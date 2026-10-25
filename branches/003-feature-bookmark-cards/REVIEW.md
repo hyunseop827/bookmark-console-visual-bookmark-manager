@@ -1,5 +1,5 @@
 # 003 북마크 카드 렌더링
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -98,14 +98,34 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-014(차단), ISSUE-015(권고)
 
+## A 5차
+
+대상 커밋: e9d2a22 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R2 참: 구현(`src/gallery/punycode.ts:73-97`)이 R2 문구와 같음. 모든 글자가 한글·한자·가나 글자이거나 `-`일 때만 유니코드, ASCII 글자·숫자·`_`가 섞이면 그대로, 닮은 글자는 한자·가나만의 라벨에서만 허용. 경계 값 모두 R2 기대와 일치
+- 그 밖의 R: 이번 diff가 건드리지 않음, R10(`npm run check`) 통과
+- ISSUE-014 고쳐짐: R2 문구가 구현과 같아짐, `xn--a_-2p7k.com` 그대로
+- ISSUE-015 고쳐짐: `xn--ggle-gx3ca`·`xn--ntel-9e5f`·`xn--ab-6n4a` 그대로, `한ー국`·`한一국`·`한丨국`·`한〇국`·`한丶국`·`한丿국`·`한ㅣ국`·`ㅡㅡ` 그대로
+
+실행한 확인:
+- 다시 읽기: DESIGN.md, IMPLEMENTATION.md, ISSUES.md·FIXES.md의 ISSUE-014·015, `src/gallery/punycode.ts`, `package.json` scripts
+- diff: `git diff --stat 4df4fbc...e9d2a22`(기록 문서 5개, `src/gallery/punycode.ts`, `tests/unit/punycode.test.ts`) / `git diff 4df4fbc...e9d2a22 -- src tests` 읽음, 기록 문서는 원문으로 확인 / `git diff --name-status main...e9d2a22` 변경 표 파일 모두 있음
+- 빌드·시험: `npm run build` built dist/ / `npm run check` 타입 검사 통과, 단위 5파일 42개 통과, 브라우저 10개 통과
+- 경계 값: `npx esbuild src/gallery/punycode.ts --format=esm --outfile=<scratchpad>/p.mjs` 뒤 `node <scratchpad>/t.mjs`(입력은 `url.domainToASCII`로 만듦): `한국`·`한-국`·`-한`·`한國`·`日-本`·`그림`·`의`·`一番`·`ラーメン`·`らーめん`·`〇〇`·`日本ー`·`ーー`·`丨丨`·`丨〇丨`·`一一` → 보임 → 보임 / `a_한`·`abc한`·`123한`·`한1`·`한_`·`１한`·`ａ한`·`g〇〇gle`·`丨ntel`·`aーb`·`한ー국`·`한一국`·`ㅡㅡ`·`한ㅣ국`·`한丨국`·`한〇국`·`한丶국`·`한丿국`·`一-番`·`ー-ー`·`一ㅡ` → 그대로 → 그대로 / `xn--` → `xn--` / `xn--.com`·`xn---.com`·`xn--zz.com` → 그대로 / `XN--3E0B707E.KR` → `한국.KR` / `xn--3e0b707e.xn--3e0b707e` → `한국.한국` / 빈 문자열 → 빈 문자열 / 목록 밖 `한〡국`·`한亅국`·`한二국`·`한ニ국`·`한ロ국` → R2대로 보임 → 보임(〡은 ISSUE-016)
+- 실행·검증 명령: 볼 것에 없어 안 함
+- A 확인: `git diff --name-only e9d2a22 HEAD -- . ':!branches/'` 출력 없음(0줄)
+
+발행한 ISSUE: ISSUE-016(권고, 반박 → 철회)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: e9d2a22
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
