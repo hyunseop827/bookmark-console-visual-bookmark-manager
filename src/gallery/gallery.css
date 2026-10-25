@@ -1,0 +1,33 @@
+:root {
+  color-scheme: dark;
+  --bg-top: #0b1030;
+  --bg-bottom: #2a1450;
+  --text: #e8e6ff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  color: var(--text);
+  background: linear-gradient(180deg, var(--bg-top), var(--bg-bottom)) fixed;
+}
+
+.gallery-header {
+  padding: 24px 32px 8px;
+}
+
+.gallery-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.cards {
+  padding: 16px 32px 48px;
+}
