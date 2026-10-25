@@ -13,9 +13,17 @@ describe('initialOf', () => {
     expect(initialOf('🎵 music')).toBe('🎵');
   });
 
-  it('returns "?" for empty or blank text', () => {
+  it('keeps the original letter when upper-casing would give several letters', () => {
+    expect(initialOf('ßtraße')).toBe('ß');
+    expect(initialOf('ﬁle')).toBe('ﬁ');
+    expect(initialOf('éclair')).toBe('É');
+  });
+
+  it('returns "?" for empty, blank or invisible-only text', () => {
     expect(initialOf('')).toBe('?');
     expect(initialOf('   ')).toBe('?');
+    expect(initialOf('\u200b\u200d')).toBe('?');
+    expect(initialOf('\u200b가')).toBe('가');
   });
 });
 

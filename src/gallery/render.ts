@@ -1,5 +1,5 @@
 // Builds the card elements. Text is always set with textContent so titles cannot inject markup.
-import { displayHost, displayTitle, isOpenable, type BookmarkItem } from './bookmarks';
+import { displayHost, displayMeta, displayTitle, isOpenable, type BookmarkItem } from './bookmarks';
 import { hueOf, initialOf } from './fallback-art';
 
 export function createCard(item: BookmarkItem, doc: Document = document): HTMLElement {
@@ -35,7 +35,7 @@ export function createCard(item: BookmarkItem, doc: Document = document): HTMLEl
   name.textContent = title;
   const meta = doc.createElement('span');
   meta.className = 'card-meta';
-  meta.textContent = [host, item.folderPath.join(' / ')].filter(Boolean).join(' · ');
+  meta.textContent = displayMeta(item);
   body.append(name, meta);
 
   card.append(thumb, body);

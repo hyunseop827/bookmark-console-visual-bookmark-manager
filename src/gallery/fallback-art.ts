@@ -1,13 +1,22 @@
 // Placeholder thumbnail for cards without an image: a gradient picked from the host name and
 // the first letter of the title. It needs no `favicon` permission.
+import { trimBlank } from './bookmarks';
 
-/** First user-visible character of `text`, upper-cased; "?" when there is none. */
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+function firstGrapheme(text: string): string | undefined {
+  return segmenter.segment(text)[Symbol.iterator]().next().value?.segment;
+}
+
+/**
+ * First user-visible character of `text`, upper-cased; "?" when there is none. When upper-casing
+ * would turn it into several letters (ß → SS), the original letter is kept.
+ */
 export function initialOf(text: string): string {
-  const trimmed = text.trim();
-  if (!trimmed) return '?';
-  const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-  const first = segmenter.segment(trimmed)[Symbol.iterator]().next().value?.segment ?? '?';
-  return first.toLocaleUpperCase();
+  const first = firstGrapheme(trimBlank(text));
+  if (!first) return '?';
+  const upper = first.toLocaleUpperCase();
+  return firstGrapheme(upper) === upper ? upper : first;
 }
 
 /** Stable hue in [0, 360) for `key` (FNV-1a hash), so the same site always gets the same colors. */

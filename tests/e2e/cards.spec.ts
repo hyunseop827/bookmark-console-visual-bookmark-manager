@@ -46,6 +46,26 @@ test('shows every bookmark as a card with title, host and folder', async ({ cont
   await expect(bookmarklet).toHaveClass(/card--disabled/);
 });
 
+test('opens browser-internal URLs that a plain link cannot open', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker, [
+    { title: '설정', url: 'chrome://settings/' },
+    { title: '데이터', url: 'data:text/html,hi' },
+    { title: '파일', url: 'file:///tmp/' },
+  ]);
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
+  await expect(page.locator('.card')).toHaveCount(3);
+  // file: URLs have no host, so the meta line is only the folder path, without a separator.
+  await expect(page.locator('.card').nth(2).locator('.card-meta')).toHaveText(/^[^·]+ \/ 시험 폴더$/);
+
+  for (const [index, url] of ['chrome://settings/', 'data:text/html,hi', 'file:///tmp/'].entries()) {
+    const opened = context.waitForEvent('page');
+    await page.locator('.card').nth(index).click();
+    expect((await opened).url()).toBe(url);
+  }
+  expect(page.url()).toBe(`chrome-extension://${extensionId}/gallery/index.html`);
+});
+
 test('shows an empty message when there are no bookmarks', async ({ context, extensionId }) => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);

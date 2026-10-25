@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { displayHost, displayTitle, flattenBookmarks, isOpenable } from '../../src/gallery/bookmarks';
+import {
+  displayHost,
+  displayMeta,
+  displayTitle,
+  flattenBookmarks,
+  isOpenable,
+  opensAsLink,
+  trimBlank,
+} from '../../src/gallery/bookmarks';
 
 type Node = chrome.bookmarks.BookmarkTreeNode;
 
@@ -60,6 +68,11 @@ describe('displayHost', () => {
     expect(displayHost('https://m.youtube.com/')).toBe('m.youtube.com');
   });
 
+  it('shows internationalized hosts in Unicode', () => {
+    expect(displayHost('https://한국.kr/')).toBe('한국.kr');
+    expect(displayHost('https://www.xn--3e0b707e.kr/')).toBe('한국.kr');
+  });
+
   it('returns "" for URLs without a host or invalid URLs', () => {
     expect(displayHost('javascript:alert(1)')).toBe('');
     expect(displayHost('not a url')).toBe('');
@@ -73,6 +86,27 @@ describe('displayTitle', () => {
     expect(displayTitle({ title: '   ', url: 'https://www.x.example/a' })).toBe('x.example');
     expect(displayTitle({ title: '', url: 'javascript:void(0)' })).toBe('javascript:void(0)');
   });
+
+  it('treats invisible characters like blanks', () => {
+    expect(displayTitle({ title: '\u200b', url: 'https://x.example/' })).toBe('x.example');
+    expect(displayTitle({ title: '\ufeff 제목 \u200d', url: 'https://x.example/' })).toBe('제목');
+  });
+});
+
+describe('trimBlank', () => {
+  it('trims whitespace and format characters but keeps them inside', () => {
+    expect(trimBlank(' \u200b a\u200db \u3000')).toBe('a\u200db');
+    expect(trimBlank('')).toBe('');
+  });
+});
+
+describe('displayMeta', () => {
+  it('joins host and folder path, leaving out empty parts', () => {
+    expect(displayMeta({ url: 'https://www.a.example/', folderPath: ['북마크바', '음악'] })).toBe('a.example · 북마크바 / 음악');
+    expect(displayMeta({ url: 'file:///tmp/a.html', folderPath: ['북마크바'] })).toBe('북마크바');
+    expect(displayMeta({ url: 'https://a.example/', folderPath: [] })).toBe('a.example');
+    expect(displayMeta({ url: 'javascript:1', folderPath: [] })).toBe('');
+  });
 });
 
 describe('isOpenable', () => {
@@ -82,5 +116,17 @@ describe('isOpenable', () => {
     expect(isOpenable('https://a.example/')).toBe(true);
     expect(isOpenable('chrome://settings')).toBe(true);
     expect(isOpenable('file:///tmp/a.html')).toBe(true);
+  });
+});
+
+describe('opensAsLink', () => {
+  it('is true only for http and https', () => {
+    expect(opensAsLink('https://a.example/')).toBe(true);
+    expect(opensAsLink('HTTP://a.example/')).toBe(true);
+    expect(opensAsLink('chrome://settings/')).toBe(false);
+    expect(opensAsLink('file:///tmp/a.html')).toBe(false);
+    expect(opensAsLink('data:text/html,hi')).toBe(false);
+    expect(opensAsLink('about:blank')).toBe(false);
+    expect(opensAsLink('not a url')).toBe(false);
   });
 });
