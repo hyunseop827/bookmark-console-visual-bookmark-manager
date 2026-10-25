@@ -19,6 +19,12 @@ let editing = false;
 let reloadPending = false;
 /** Settles when the current rename has ended (including its save). */
 let renameDone: Promise<void> = Promise.resolve();
+/** Bookmark id of the card being renamed. */
+let editingId: string | undefined;
+/** The card whose rename button was pressed last; only it opens once the previous rename ends. */
+let requestedId: string | undefined;
+/** Set on pointerdown: the press is on the button of the card being renamed. */
+let pressOnEditingCard = false;
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
 const itemsById = new Map<string, BookmarkItem>();
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -70,22 +76,43 @@ function showStatus(message: string): void {
   statusTimer = setTimeout(() => (status.textContent = ''), STATUS_MS);
 }
 
-function renameFromButton(event: MouseEvent): void {
+function editButtonCardId(event: Event): string | undefined {
   const button = (event.target as Element | null)?.closest('.card-edit');
-  const id = button?.closest<HTMLElement>('.card')?.dataset.id;
-  if (id) void openRename(id);
+  return button?.closest<HTMLElement>('.card')?.dataset.id;
+}
+
+/**
+ * Pressing the field's own card button only saves and closes the field (it loses focus on
+ * press). The press is checked on pointerdown, before the field closes.
+ */
+function notePress(event: PointerEvent): void {
+  const id = editButtonCardId(event);
+  pressOnEditingCard = id !== undefined && id === editingId;
+}
+
+function renameFromButton(event: MouseEvent): void {
+  const id = editButtonCardId(event);
+  const ownCard = pressOnEditingCard;
+  pressOnEditingCard = false;
+  if (!id || ownCard) return;
+  void openRename(id);
 }
 
 /**
  * Opens the rename field on the card of bookmark `id`. Pressing another card's button while a
- * field is open first saves and closes that field (it loses focus), then opens the new one.
+ * field is open first saves and closes that field (it loses focus), then opens the new one. If
+ * several buttons are pressed while a save is still running, the last one pressed opens.
  */
 async function openRename(id: string): Promise<void> {
+  requestedId = id;
   await renameDone;
+  if (requestedId !== id) return;
+  requestedId = undefined;
   const card = cards.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(id)}"]`);
   const item = itemsById.get(id);
   if (!card || !item || editing) return;
   editing = true;
+  editingId = id;
   let savedTitle: string | undefined;
   renameDone = new Promise((resolve) => {
     startRename(card, item.title, {
@@ -95,6 +122,7 @@ async function openRename(id: string): Promise<void> {
       },
       end: ({ committed, error }) => {
         editing = false;
+        editingId = undefined;
         if (error !== undefined) {
           showStatus(`이름을 바꾸지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
         }
@@ -115,6 +143,7 @@ async function openRename(id: string): Promise<void> {
   });
 }
 
+cards.addEventListener('pointerdown', notePress);
 cards.addEventListener('click', renameFromButton);
 cards.addEventListener('click', openWithTabsApi);
 cards.addEventListener('auxclick', openWithTabsApi);

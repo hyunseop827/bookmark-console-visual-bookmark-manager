@@ -207,3 +207,60 @@ test('Enter and Escape during input-method composition do not end renaming', asy
   await expect(card.locator('.card-title')).toHaveText('한글 이름');
   expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('한글 이름');
 });
+
+test('pressing the open field’s own button saves and closes it without reopening', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { ids } = await seed(serviceWorker, [{ title: '원래', url: 'https://a.example/' }]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const card = page.locator('.card').first();
+
+  for (const value of ['바뀐 값', '바뀐 값']) {
+    await card.locator('.card-edit').click();
+    await card.locator('.card-rename-input').fill(value);
+    await card.locator('.card-edit').click();
+    await expect(page.locator('.card-rename-input')).toHaveCount(0);
+    await expect(card.locator('.card-title')).toHaveText('바뀐 값');
+  }
+  expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('바뀐 값');
+
+  // Once closed, the same button opens the field again.
+  await card.locator('.card-edit').click();
+  await expect(card.locator('.card-rename-input')).toBeFocused();
+});
+
+test('when several buttons are pressed during a slow save, the last one opens', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { ids } = await seed(serviceWorker, [
+    { title: 'A', url: 'https://a.example/' },
+    { title: 'B', url: 'https://b.example/' },
+    { title: 'C', url: 'https://c.example/' },
+  ]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.evaluate(() => {
+    const update = chrome.bookmarks.update.bind(chrome.bookmarks);
+    chrome.bookmarks.update = (async (id: string, changes: chrome.bookmarks.UpdateChanges) => {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      return update(id, changes);
+    }) as typeof chrome.bookmarks.update;
+  });
+  const cards = page.locator('.card');
+  await cards.nth(0).locator('.card-edit').click();
+  await cards.nth(0).locator('.card-rename-input').fill('A 새 이름');
+  await cards.nth(1).hover();
+  await cards.nth(1).locator('.card-edit').click();
+  await cards.nth(2).hover();
+  await cards.nth(2).locator('.card-edit').click();
+
+  await expect(cards.nth(2).locator('.card-rename-input')).toBeFocused();
+  await expect(page.locator('.card-rename-input')).toHaveCount(1);
+  await expect(cards.nth(0).locator('.card-title')).toHaveText('A 새 이름');
+  expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('A 새 이름');
+});
