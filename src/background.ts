@@ -1,2 +1,6 @@
-// Extension service worker. The gallery entry point is added in a later task.
-export {};
+// Extension service worker.
+import { openGallery } from './background/open-gallery';
+
+chrome.action.onClicked.addListener(() => {
+  void openGallery();
+});

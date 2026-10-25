@@ -12,6 +12,10 @@ describe('manifest', () => {
     expect(manifest.minimum_chrome_version).toBe('114');
   });
 
+  it('registers the action shortcut without a default key', () => {
+    expect(manifest.commands).toEqual({ _execute_action: { description: '북마크 갤러리 열기' } });
+  });
+
   it('requests no permissions yet', () => {
     expect(manifest).not.toHaveProperty('permissions');
     expect(manifest).not.toHaveProperty('host_permissions');
