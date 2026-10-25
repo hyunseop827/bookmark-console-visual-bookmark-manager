@@ -8,10 +8,24 @@
   </head>
   <body>
     <header class="gallery-header">
-      <h1>북마크 갤러리</h1>
-      <p id="count" class="gallery-count"></p>
-      <p id="status" class="gallery-status" role="status" aria-live="polite"></p>
+      <div class="gallery-title">
+        <h1>북마크 갤러리</h1>
+        <p id="count" class="gallery-count"></p>
+        <p id="status" class="gallery-status" role="status" aria-live="polite"></p>
+      </div>
+      <input
+        id="search"
+        class="gallery-search"
+        type="search"
+        placeholder="태그 검색 (예: 힙합)"
+        aria-label="태그 검색"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <p id="storage-warning" class="gallery-warning" role="alert" hidden></p>
+      <nav id="tag-bar" class="tag-bar" aria-label="태그 목록" hidden></nav>
     </header>
+    <p id="no-results" class="search-empty" hidden></p>
     <main id="cards" class="cards" aria-live="polite"></main>
     <script type="module" src="gallery.js"></script>
   </body>

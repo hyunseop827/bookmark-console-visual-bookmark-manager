@@ -23,9 +23,71 @@ body {
 
 .gallery-header {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 24px 32px 8px;
+}
+
+.gallery-title {
+  display: flex;
   align-items: baseline;
   gap: 16px;
-  padding: 24px 32px 8px;
+  margin-right: auto;
+}
+
+.gallery-search {
+  width: min(320px, 100%);
+  padding: 8px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--glass);
+  color: var(--text);
+  font: inherit;
+}
+
+.gallery-search:focus-visible {
+  outline: 2px solid var(--glow);
+  outline-offset: 2px;
+}
+
+.gallery-warning {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(255, 120, 150, 0.15);
+  color: #ffd2dc;
+  font-size: 0.85rem;
+}
+
+.tag-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-basis: 100%;
+}
+
+.tag-chip {
+  padding: 4px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--glass);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.tag-chip[aria-pressed='true'] {
+  border-color: var(--glow);
+  color: var(--text);
+  box-shadow: 0 0 12px var(--glow);
+}
+
+.tag-chip:focus-visible {
+  outline: 2px solid var(--glow);
+  outline-offset: 2px;
 }
 
 .gallery-header h1 {
@@ -54,7 +116,8 @@ body {
   padding: 16px 32px 48px;
 }
 
-.cards-empty {
+.cards-empty,
+.search-empty {
   grid-column: 1 / -1;
   color: var(--text-dim);
   text-align: center;
@@ -94,7 +157,7 @@ body {
   outline: none;
 }
 
-.card-edit {
+.card-action {
   position: absolute;
   top: 8px;
   right: 8px;
@@ -110,12 +173,17 @@ body {
   transition: opacity 120ms ease;
 }
 
-.card:hover .card-edit,
-.card:focus-within .card-edit {
+.card-tags-edit {
+  right: 48px;
+  font-weight: 700;
+}
+
+.card:hover .card-action,
+.card:focus-within .card-action {
   opacity: 1;
 }
 
-.card-edit:focus-visible {
+.card-action:focus-visible {
   outline: 2px solid var(--glow);
   outline-offset: 2px;
 }
@@ -124,18 +192,19 @@ body {
   visibility: hidden;
 }
 
-/* While renaming, presses on the link or the card's own button reach the card itself instead. */
+/* While editing, presses on the link or the card's buttons reach the card itself instead. */
 .card--editing .card-link,
-.card--editing .card-edit {
+.card--editing .card-action {
   pointer-events: none;
 }
 
-.card-edit:disabled {
+.card-action:disabled {
   cursor: default;
   opacity: 0.4;
 }
 
-.card-rename {
+.card-rename,
+.card-tags-form {
   position: absolute;
   left: 0;
   right: 0;
@@ -143,7 +212,8 @@ body {
   padding: 8px 10px 10px;
 }
 
-.card-rename-input {
+.card-rename-input,
+.card-tags-form-input {
   width: 100%;
   padding: 6px 8px;
   border: 1px solid var(--glow);
@@ -214,9 +284,33 @@ body {
   color: var(--text-dim);
 }
 
+.card-tags {
+  display: flex;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.card-tag {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(160, 140, 255, 0.18);
+  color: var(--text);
+  font-size: 0.75rem;
+}
+
+.search-empty[hidden],
+.card[hidden] {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card,
-  .card-edit,
+  .card-action,
   .card-image {
     transition: none;
   }

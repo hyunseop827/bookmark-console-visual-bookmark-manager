@@ -23,11 +23,22 @@ function addThumbnail(thumb: HTMLElement, src: string, doc: Document): void {
   thumb.append(img);
 }
 
+function actionButton(doc: Document, className: string, symbol: string, label: string, title: string): HTMLButtonElement {
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = `card-action ${className}`;
+  button.title = label;
+  button.setAttribute('aria-label', `${label}: ${title}`);
+  button.textContent = symbol;
+  return button;
+}
+
 /**
- * A card is an <article> holding the link (thumbnail, title, meta) and, for bookmarks that can
- * be changed, a rename button next to it (a button may not sit inside a link).
+ * A card is an <article> holding the link (thumbnail, title, meta, tags) and the action buttons
+ * next to it (a button may not sit inside a link): rename, for bookmarks that can be changed, and
+ * tags, for every bookmark (tags live in the extension's storage, not in the bookmark).
  */
-export function createCard(item: BookmarkItem, doc: Document = document): HTMLElement {
+export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc: Document = document): HTMLElement {
   const title = displayTitle(item);
   const host = displayHost(item.url);
 
@@ -67,23 +78,33 @@ export function createCard(item: BookmarkItem, doc: Document = document): HTMLEl
   meta.className = 'card-meta';
   meta.textContent = displayMeta(item);
   body.append(name, meta);
+  if (tags.length > 0) {
+    const list = doc.createElement('ul');
+    list.className = 'card-tags';
+    list.setAttribute('aria-label', '태그');
+    for (const tag of tags) {
+      const chip = doc.createElement('li');
+      chip.className = 'card-tag';
+      chip.textContent = `#${tag}`;
+      list.append(chip);
+    }
+    body.append(list);
+  }
 
   link.append(thumb, body);
   card.append(link);
 
-  if (item.editable) {
-    const edit = doc.createElement('button');
-    edit.type = 'button';
-    edit.className = 'card-edit';
-    edit.title = '이름 바꾸기';
-    edit.setAttribute('aria-label', `이름 바꾸기: ${title}`);
-    edit.textContent = '✎';
-    card.append(edit);
-  }
+  card.append(actionButton(doc, 'card-tags-edit', '#', '태그 편집', title));
+  if (item.editable) card.append(actionButton(doc, 'card-edit', '✎', '이름 바꾸기', title));
   return card;
 }
 
-export function renderCards(container: HTMLElement, items: BookmarkItem[], doc: Document = document): void {
+export function renderCards(
+  container: HTMLElement,
+  items: BookmarkItem[],
+  tagsOf: (item: BookmarkItem) => readonly string[] = () => [],
+  doc: Document = document,
+): void {
   if (items.length === 0) {
     const empty = doc.createElement('p');
     empty.className = 'cards-empty';
@@ -92,6 +113,6 @@ export function renderCards(container: HTMLElement, items: BookmarkItem[], doc: 
     return;
   }
   const fragment = doc.createDocumentFragment();
-  for (const item of items) fragment.append(createCard(item, doc));
+  for (const item of items) fragment.append(createCard(item, tagsOf(item), doc));
   container.replaceChildren(fragment);
 }

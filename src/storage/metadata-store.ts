@@ -102,6 +102,11 @@ export class MetadataStore {
     return this.ready;
   }
 
+  /** True when every edit has been written to storage.sync. */
+  isSaved(): boolean {
+    return this.dirty.size === 0;
+  }
+
   getTags(key: string): string[] {
     return [...(this.data.tags.get(key) ?? [])];
   }
@@ -223,7 +228,11 @@ export class MetadataStore {
     if (!this.ready || this.dirty.size === 0) return;
     const revision = newRevision();
     const items = toItems(encodeMetadata(this.data), revision, this.chunkSlots);
-    const bytes = Object.entries(items).reduce((sum, [key, value]) => sum + itemBytes(key, value), 0);
+    // The quota is shared with anything else in storage.sync: count what is there besides the
+    // items this save replaces.
+    const ownKeys = Object.keys(items);
+    const otherBytes = (await this.area.getBytesInUse(null)) - (await this.area.getBytesInUse(ownKeys));
+    const bytes = otherBytes + ownKeys.reduce((sum, key) => sum + itemBytes(key, items[key]), 0);
     if (bytes > QUOTA_BYTES) {
       this.emitError({ type: 'quota', bytes });
       return;
@@ -241,7 +250,14 @@ export class MetadataStore {
     } catch (error) {
       this.savedRevision = previousRevision;
       for (const key of savedKeys) this.dirty.add(key);
-      this.emitError({ type: 'write', message: (error as Error).message });
+      const message = (error as Error).message;
+      // Chrome's own size check (e.g. other data grew meanwhile): like the check above, keep the
+      // edits and wait for the next edit instead of retrying a write that cannot fit.
+      if (/QUOTA_BYTES(?!_PER_ITEM)\b/.test(message) && !/WRITE_OPERATIONS/.test(message)) {
+        this.emitError({ type: 'quota', bytes });
+        return;
+      }
+      this.emitError({ type: 'write', message });
       this.scheduleSave();
     }
   }
