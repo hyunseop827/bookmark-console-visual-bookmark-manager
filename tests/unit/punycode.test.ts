@@ -30,4 +30,16 @@ describe('hostToUnicode', () => {
   it('leaves labels that fail to decode unchanged', () => {
     expect(hostToUnicode('xn--!!!.com')).toBe('xn--!!!.com');
   });
+
+  it('leaves labels that decode to control, ASCII-only or invisible text unchanged', () => {
+    expect(hostToUnicode('xn--a.com')).toBe('xn--a.com'); // U+0080
+    expect(hostToUnicode('xn--ww-.com')).toBe('xn--ww-.com'); // ASCII only
+  });
+
+  it('keeps Latin look-alike scripts in Punycode', () => {
+    expect(hostToUnicode('xn--pple-43d.com')).toBe('xn--pple-43d.com'); // Cyrillic а + pple
+    expect(hostToUnicode('xn--80ak6aa92e.com')).toBe('xn--80ak6aa92e.com'); // all-Cyrillic "аррӏе"
+    expect(hostToUnicode('xn--mxahbxey0c.gr')).toBe('xn--mxahbxey0c.gr'); // Greek
+    expect(hostToUnicode('xn--bcher-kva.de')).toBe('bücher.de'); // Latin with diacritics is fine
+  });
 });

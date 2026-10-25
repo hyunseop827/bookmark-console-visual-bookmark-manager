@@ -90,6 +90,10 @@ describe('displayTitle', () => {
   it('treats invisible characters like blanks', () => {
     expect(displayTitle({ title: '\u200b', url: 'https://x.example/' })).toBe('x.example');
     expect(displayTitle({ title: '\ufeff 제목 \u200d', url: 'https://x.example/' })).toBe('제목');
+    expect(displayTitle({ title: '\u3164', url: 'https://x.example/' })).toBe('x.example');
+    expect(displayTitle({ title: '\u2800\ufe0f\u115f\uffa0', url: 'https://x.example/' })).toBe('x.example');
+    expect(displayTitle({ title: '❤️', url: 'https://x.example/' })).toBe('❤️');
+    expect(displayTitle({ title: '\ufe0f\ufe0f', url: 'https://x.example/' })).toBe('x.example');
   });
 });
 
@@ -97,6 +101,8 @@ describe('trimBlank', () => {
   it('trims whitespace and format characters but keeps them inside', () => {
     expect(trimBlank(' \u200b a\u200db \u3000')).toBe('a\u200db');
     expect(trimBlank('')).toBe('');
+    expect(trimBlank('\u3164 이름 \u3164')).toBe('이름');
+    expect(trimBlank('🎵\ufe0f ')).toBe('🎵\ufe0f');
   });
 });
 

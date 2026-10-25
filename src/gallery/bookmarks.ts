@@ -25,12 +25,18 @@ export function flattenBookmarks(tree: chrome.bookmarks.BookmarkTreeNode[]): Boo
   return items;
 }
 
-/** Whitespace and invisible format characters (zero-width space, joiners, BOM...) at either end. */
-const EDGE_BLANKS = /^[\s\p{Cf}]+|[\s\p{Cf}]+$/gu;
+/**
+ * Whitespace and invisible characters: format characters (zero-width space, joiners, BOM...),
+ * default-ignorable characters (Hangul fillers such as U+3164, variation selectors...) and the
+ * blank braille pattern U+2800, which people use as "invisible" names. At the end, variation
+ * selectors are kept because they belong to the emoji before them (❤️).
+ */
+const LEADING_BLANKS = /^[\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]+/u;
+const TRAILING_BLANKS = /[\s\p{Cf}\u115f\u1160\u3164\uffa0\u2800]+$/u;
 
 /** `text` without leading and trailing whitespace or invisible characters. */
 export function trimBlank(text: string): string {
-  return text.replace(EDGE_BLANKS, '');
+  return text.replace(LEADING_BLANKS, '').replace(TRAILING_BLANKS, '');
 }
 
 /** Host name in Unicode without a leading "www.", or "" when the URL has none. */

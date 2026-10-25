@@ -65,14 +65,36 @@ export function decodePunycodeLabel(input: string): string {
   return String.fromCodePoint(...output);
 }
 
-/** Decodes every "xn--" label of a host name; labels that fail to decode are left as they are. */
+/** Characters a host label must not show: controls, surrogates, unassigned, private use, spaces, invisibles. */
+const UNSHOWABLE = /[\p{Cc}\p{Cs}\p{Cn}\p{Co}\p{Z}\p{Default_Ignorable_Code_Point}]/u;
+
+/**
+ * Scripts with letters that look like Latin ones (а/a, ο/o, ...). Labels using them stay in
+ * Punycode so a look-alike such as "аpple.com" cannot pass for the real site.
+ */
+const LATIN_LOOKALIKE_SCRIPTS = /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}\p{Script=Cherokee}]/u;
+
+/** True when a decoded label is safe and meaningful to show instead of its "xn--" form. */
+function isShowableLabel(decoded: string): boolean {
+  return (
+    /[^\x00-\x7f]/.test(decoded) && // an A-label must decode to something non-ASCII
+    !UNSHOWABLE.test(decoded) &&
+    !LATIN_LOOKALIKE_SCRIPTS.test(decoded)
+  );
+}
+
+/**
+ * Shows each "xn--" label of a host name in Unicode. Labels that fail to decode, decode to
+ * characters that cannot be shown, or use Latin look-alike scripts are left as they are.
+ */
 export function hostToUnicode(host: string): string {
   return host
     .split('.')
     .map((label) => {
       if (!/^xn--/i.test(label)) return label;
       try {
-        return decodePunycodeLabel(label.slice(4).toLowerCase());
+        const decoded = decodePunycodeLabel(label.slice(4).toLowerCase());
+        return isShowableLabel(decoded) ? decoded : label;
       } catch {
         return label;
       }
