@@ -1,6 +1,27 @@
 // Builds the card elements. Text is always set with textContent so titles cannot inject markup.
 import { displayHost, displayMeta, displayTitle, isOpenable, type BookmarkItem } from './bookmarks';
 import { hueOf, initialOf } from './fallback-art';
+import { PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl } from './youtube';
+
+/**
+ * Adds the thumbnail image over the fallback art. The art stays underneath, so a slow, missing
+ * or placeholder image simply leaves it visible.
+ */
+function addThumbnail(thumb: HTMLElement, src: string, doc: Document): void {
+  const img = doc.createElement('img');
+  img.className = 'card-image';
+  img.alt = '';
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.referrerPolicy = 'no-referrer';
+  img.addEventListener('load', () => {
+    if (img.naturalWidth <= PLACEHOLDER_MAX_WIDTH) img.remove();
+    else thumb.classList.add('card-thumb--image');
+  });
+  img.addEventListener('error', () => img.remove());
+  img.src = src;
+  thumb.append(img);
+}
 
 export function createCard(item: BookmarkItem, doc: Document = document): HTMLElement {
   const title = displayTitle(item);
@@ -27,6 +48,8 @@ export function createCard(item: BookmarkItem, doc: Document = document): HTMLEl
   initial.setAttribute('aria-hidden', 'true');
   initial.textContent = initialOf(title);
   thumb.append(initial);
+  const thumbnailUrl = youtubeThumbnailUrl(item.url);
+  if (thumbnailUrl) addThumbnail(thumb, thumbnailUrl, doc);
 
   const body = doc.createElement('div');
   body.className = 'card-body';
