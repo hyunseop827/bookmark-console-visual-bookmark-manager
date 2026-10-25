@@ -17,7 +17,7 @@ export interface RenameHandlers {
 export function startRename(card: HTMLElement, currentTitle: string, handlers: RenameHandlers): void {
   const doc = card.ownerDocument;
   const link = card.querySelector<HTMLElement>('.card-link');
-  const editButton = card.querySelector<HTMLElement>('.card-edit');
+  const editButton = card.querySelector<HTMLButtonElement>('.card-edit');
 
   const form = doc.createElement('form');
   form.className = 'card-rename';
@@ -32,6 +32,10 @@ export function startRename(card: HTMLElement, currentTitle: string, handlers: R
 
   card.classList.add('card--editing');
   link?.setAttribute('tabindex', '-1');
+  // Until editing (and saving) ends, the card's own button is disabled for keyboard and scripts,
+  // and CSS takes it and the link out of hit testing (.card--editing), so a press there lands on
+  // the card itself: like any press outside the field, it saves and closes it.
+  if (editButton) editButton.disabled = true;
   card.append(form);
   input.focus();
   input.select();
@@ -59,6 +63,7 @@ export function startRename(card: HTMLElement, currentTitle: string, handlers: R
     form.remove();
     card.classList.remove('card--editing');
     link?.removeAttribute('tabindex');
+    if (editButton) editButton.disabled = false;
     if (!save) editButton?.focus();
     handlers.end({ committed, ...(error !== undefined && { error }) });
   };

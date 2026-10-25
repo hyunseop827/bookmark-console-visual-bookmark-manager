@@ -124,6 +124,17 @@ body {
   visibility: hidden;
 }
 
+/* While renaming, presses on the link or the card's own button reach the card itself instead. */
+.card--editing .card-link,
+.card--editing .card-edit {
+  pointer-events: none;
+}
+
+.card-edit:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
 .card-rename {
   position: absolute;
   left: 0;

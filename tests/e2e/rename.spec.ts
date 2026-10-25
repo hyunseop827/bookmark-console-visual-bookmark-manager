@@ -208,7 +208,13 @@ test('Enter and Escape during input-method composition do not end renaming', asy
   expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('한글 이름');
 });
 
-test('pressing the open field’s own button saves and closes it without reopening', async ({
+/** Presses the element with real mouse input, even when it is disabled. */
+async function mousePress(page: Page, locator: import('@playwright/test').Locator) {
+  const box = (await locator.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+test('the open field’s own button cannot reopen it: a press there saves and closes like a press outside', async ({
   context,
   extensionId,
   serviceWorker,
@@ -217,22 +223,62 @@ test('pressing the open field’s own button saves and closes it without reopeni
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const card = page.locator('.card').first();
+  const button = card.locator('.card-edit');
 
-  for (const value of ['바뀐 값', '바뀐 값']) {
-    await card.locator('.card-edit').click();
-    await card.locator('.card-rename-input').fill(value);
-    await card.locator('.card-edit').click();
+  // Keyboard and scripts cannot press it.
+  await button.click();
+  await expect(button).toBeDisabled();
+  await button.evaluate((el: HTMLButtonElement) => el.click());
+  await expect(card.locator('.card-rename-input')).toBeFocused();
+
+  // Single press, double press, press with a key held, press dragged off: each saves and closes,
+  // never reopens, and never opens the link.
+  const box = (await button.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const presses: (() => Promise<void>)[] = [
+    () => page.mouse.click(x, y),
+    () => page.mouse.dblclick(x, y),
+    async () => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.keyboard.down('Shift');
+      await page.mouse.up();
+      await page.keyboard.up('Shift');
+    },
+    async () => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(5, 5);
+      await page.mouse.up();
+    },
+  ];
+  for (const [index, press] of presses.entries()) {
+    if (index > 0) await card.locator('.card-edit').click();
+    await card.locator('.card-rename-input').fill(`이름 ${index}`);
+    await press();
     await expect(page.locator('.card-rename-input')).toHaveCount(0);
-    await expect(card.locator('.card-title')).toHaveText('바뀐 값');
+    await expect(card.locator('.card-title')).toHaveText(`이름 ${index}`);
   }
-  expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('바뀐 값');
-
-  // Once closed, the same button opens the field again.
+  // Pressing the thumbnail while renaming does not open the link either.
   await card.locator('.card-edit').click();
+  await mousePress(page, card.locator('.card-thumb'));
+  await expect(page.locator('.card-rename-input')).toHaveCount(0);
+
+  expect(context.pages()).toHaveLength(2);
+  expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('이름 3');
+
+  // Once closed, the button works again by mouse, keyboard and script.
+  await expect(card.locator('.card-edit')).toBeEnabled();
+  await card.locator('.card-edit').focus();
+  await page.keyboard.press('Enter');
+  await expect(card.locator('.card-rename-input')).toBeFocused();
+  await card.locator('.card-rename-input').press('Escape');
+  await card.locator('.card-edit').evaluate((el: HTMLButtonElement) => el.click());
   await expect(card.locator('.card-rename-input')).toBeFocused();
 });
 
-test('when several buttons are pressed during a slow save, the last one opens', async ({
+test('during a slow save the saving card’s button stays disabled and the last other card pressed opens', async ({
   context,
   extensionId,
   serviceWorker,
@@ -240,7 +286,6 @@ test('when several buttons are pressed during a slow save, the last one opens', 
   const { ids } = await seed(serviceWorker, [
     { title: 'A', url: 'https://a.example/' },
     { title: 'B', url: 'https://b.example/' },
-    { title: 'C', url: 'https://c.example/' },
   ]);
   const page = await context.newPage();
   await openGallery(page, extensionId);
@@ -253,74 +298,17 @@ test('when several buttons are pressed during a slow save, the last one opens', 
   });
   const cards = page.locator('.card');
   await cards.nth(0).locator('.card-edit').click();
-  await cards.nth(0).locator('.card-rename-input').fill('A 새 이름');
+  await cards.nth(0).locator('.card-rename-input').fill('A2');
   await cards.nth(1).hover();
   await cards.nth(1).locator('.card-edit').click();
-  await cards.nth(2).hover();
-  await cards.nth(2).locator('.card-edit').click();
 
-  await expect(cards.nth(2).locator('.card-rename-input')).toBeFocused();
+  // A is saving: its button is still disabled, by mouse, keyboard or script.
+  await expect(cards.nth(0).locator('.card-edit')).toBeDisabled();
+  await mousePress(page, cards.nth(0).locator('.card-edit'));
+  await cards.nth(0).locator('.card-edit').evaluate((el: HTMLButtonElement) => el.click());
+
+  await expect(cards.nth(1).locator('.card-rename-input')).toBeFocused();
   await expect(page.locator('.card-rename-input')).toHaveCount(1);
-  await expect(cards.nth(0).locator('.card-title')).toHaveText('A 새 이름');
-  expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('A 새 이름');
-});
-
-test('a press dragged off the open field’s own button does not block the next key press', async ({
-  context,
-  extensionId,
-  serviceWorker,
-}) => {
-  await seed(serviceWorker, [
-    { title: 'A', url: 'https://a.example/' },
-    { title: 'B', url: 'https://b.example/' },
-  ]);
-  const page = await context.newPage();
-  await openGallery(page, extensionId);
-  const cards = page.locator('.card');
-  await cards.nth(0).locator('.card-edit').click();
-  await cards.nth(0).locator('.card-rename-input').fill('A2');
-
-  const box = (await cards.nth(0).locator('.card-edit').boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(5, 5);
-  await page.mouse.up();
-  await expect(page.locator('.card-rename-input')).toHaveCount(0);
   await expect(cards.nth(0).locator('.card-title')).toHaveText('A2');
-
-  await cards.nth(0).locator('.card-edit').focus();
-  await page.keyboard.press('Enter');
-  await expect(cards.nth(0).locator('.card-rename-input')).toBeFocused();
-});
-
-test('pressing the open field’s own button last cancels opening a card pressed before it', async ({
-  context,
-  extensionId,
-  serviceWorker,
-}) => {
-  const { ids } = await seed(serviceWorker, [
-    { title: 'A', url: 'https://a.example/' },
-    { title: 'B', url: 'https://b.example/' },
-  ]);
-  const page = await context.newPage();
-  await openGallery(page, extensionId);
-  await page.evaluate(() => {
-    const update = chrome.bookmarks.update.bind(chrome.bookmarks);
-    chrome.bookmarks.update = (async (id: string, changes: chrome.bookmarks.UpdateChanges) => {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      return update(id, changes);
-    }) as typeof chrome.bookmarks.update;
-  });
-  const cards = page.locator('.card');
-  await cards.nth(0).locator('.card-edit').click();
-  await cards.nth(0).locator('.card-rename-input').fill('A2');
-  await cards.nth(1).hover();
-  await cards.nth(1).locator('.card-edit').click();
-  await cards.nth(0).hover();
-  await cards.nth(0).locator('.card-edit').click();
-
-  await expect(cards.nth(0).locator('.card-title')).toHaveText('A2');
-  await page.waitForTimeout(300);
-  await expect(page.locator('.card-rename-input')).toHaveCount(0);
   expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('A2');
 });

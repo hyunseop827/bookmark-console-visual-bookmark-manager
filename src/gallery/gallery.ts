@@ -23,8 +23,6 @@ let renameDone: Promise<void> = Promise.resolve();
 let editingId: string | undefined;
 /** The card whose rename button was pressed last; only it opens once the previous rename ends. */
 let requestedId: string | undefined;
-/** Set on pointerdown: the press is on the button of the card being renamed. */
-let pressOnEditingCard = false;
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
 const itemsById = new Map<string, BookmarkItem>();
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -82,26 +80,13 @@ function editButtonCardId(event: Event): string | undefined {
 }
 
 /**
- * Pressing the field's own card button only saves and closes the field (it loses focus on
- * press). The press is checked on pointerdown, before the field closes. A press that ends without
- * a click (dragged off the button, a touch turned into scrolling) leaves the mark set, so any key
- * press clears it: a button pressed with the keyboard never comes through notePress.
+ * The card being renamed has its own button disabled and out of hit testing (rename.ts, CSS)
+ * from the start of editing until its save ends, so it cannot start another rename. A click that
+ * still reaches it is ignored all the same.
  */
-function notePress(event: PointerEvent): void {
-  const id = editButtonCardId(event);
-  pressOnEditingCard = id !== undefined && id === editingId;
-}
-
 function renameFromButton(event: MouseEvent): void {
   const id = editButtonCardId(event);
-  const ownCard = pressOnEditingCard;
-  pressOnEditingCard = false;
-  if (!id) return;
-  if (ownCard) {
-    // The last press closed the field; it also cancels opening a card pressed before it.
-    requestedId = undefined;
-    return;
-  }
+  if (!id || id === editingId) return;
   void openRename(id);
 }
 
@@ -150,8 +135,6 @@ async function openRename(id: string): Promise<void> {
   });
 }
 
-cards.addEventListener('pointerdown', notePress);
-document.addEventListener('keydown', () => (pressOnEditingCard = false), { capture: true });
 cards.addEventListener('click', renameFromButton);
 cards.addEventListener('click', openWithTabsApi);
 cards.addEventListener('auxclick', openWithTabsApi);
