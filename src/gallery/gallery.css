@@ -3,6 +3,10 @@
   --bg-top: #0b1030;
   --bg-bottom: #2a1450;
   --text: #e8e6ff;
+  --text-dim: #a9a4d6;
+  --glass: rgba(255, 255, 255, 0.06);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glow: rgba(160, 140, 255, 0.55);
 }
 
 * {
@@ -18,6 +22,9 @@ body {
 }
 
 .gallery-header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
   padding: 24px 32px 8px;
 }
 
@@ -28,6 +35,95 @@ body {
   letter-spacing: 0.02em;
 }
 
+.gallery-count {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.9rem;
+}
+
 .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 20px;
   padding: 16px 32px 48px;
+}
+
+.cards-empty {
+  grid-column: 1 / -1;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 64px 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: var(--glass);
+  backdrop-filter: blur(8px);
+  color: inherit;
+  text-decoration: none;
+  /* Off-screen cards skip layout and paint, which keeps thousands of bookmarks fast. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+a.card:hover,
+a.card:focus-visible {
+  transform: scale(1.03);
+  border-color: var(--glow);
+  box-shadow: 0 0 24px var(--glow);
+  outline: none;
+}
+
+.card--disabled {
+  opacity: 0.6;
+}
+
+.card-thumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(135deg, hsl(var(--hue) 70% 45%), hsl(calc(var(--hue) + 60) 60% 25%));
+}
+
+.card-initial {
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 12px;
+  min-width: 0;
+}
+
+.card-title,
+.card-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-title {
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.card-meta {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
 }
