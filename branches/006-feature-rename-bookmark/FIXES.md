@@ -1,0 +1,9 @@
+# 006 FIXES
+
+## ISSUE-001
+
+- 수정: 동작을 하나로 정함 — 편집 중 다른 카드의 버튼을 누르면 앞 입력란을 저장·닫고 누른 카드의 입력란을 연다(값을 바꿨든 아니든). `src/gallery/gallery.ts`의 `openRename`이 앞 이름 바꾸기(`renameDone`)가 끝나기를 기다린 뒤 카드를 다시 찾아 열고, 저장한 카드는 바로 새 이름 카드로 바꿈. 미뤄 둔 다시 그리기는 타이머 때도 편집 중인지 확인. DESIGN.md에 R10과 설계(이전 "한 번에 하나" 문장 대체) 추가, 브라우저 시험 추가(`--repeat-each 4` 통과). 커밋 3a04f08.
+
+## ISSUE-002
+
+- 수정: `src/gallery/rename.ts`가 `compositionstart`~`compositionend` 사이의 제출과 Escape를 무시함. DESIGN.md에 R11 추가, 조합 이벤트를 보내는 브라우저 시험 추가(실제 입력기는 자동화 불가). 커밋 3a04f08.
