@@ -12,8 +12,11 @@ export const KEY_LENGTH = 8;
 /**
  * The form of `url` that decides which bookmarks share metadata:
  * - YouTube videos become "youtube:<id>" (watch, youtu.be, shorts... of one video are the same);
- * - http(s) URLs lose the fragment, tracking parameters, a leading "www.", the default port and
- *   the trailing "/" of an empty path; the remaining query parameters are sorted;
+ * - http(s) URLs take the browser's canonical form (lower-case host, Punycode for international
+ *   hosts, percent-encoded path) and lose the fragment, tracking parameters (any letter case), a
+ *   leading "www.", the default port and the "/" of an empty path; user info is kept; the
+ *   remaining query parameters are sorted by name and written in form encoding ("?a" → "?a=",
+ *   "%20" → "+"), which servers read the same way;
  * - other URLs are only trimmed.
  */
 export function normalizeUrl(url: string): string {
@@ -32,9 +35,11 @@ export function normalizeUrl(url: string): string {
   const params = [...parsed.searchParams].filter(([name]) => !TRACKING_PARAMS.test(name));
   params.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const query = new URLSearchParams(params).toString();
+  const password = parsed.password ? `:${parsed.password}` : '';
+  const userInfo = parsed.username || password ? `${parsed.username}${password}@` : '';
   const host = parsed.host.replace(/^www\./, '');
   const path = parsed.pathname === '/' ? '' : parsed.pathname;
-  return `${parsed.protocol}//${host}${path}${query ? `?${query}` : ''}`;
+  return `${parsed.protocol}//${userInfo}${host}${path}${query ? `?${query}` : ''}`;
 }
 
 function base64url(bytes: Uint8Array): string {

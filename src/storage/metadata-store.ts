@@ -4,12 +4,13 @@
 // most once per MIN_SAVE_INTERVAL_MS (storage.sync allows 120 writes a minute and 1,800 an hour).
 // Changes saved on another PC arrive through onChanged and replace the local copy (last write
 // wins), except for keys edited here that are not saved yet.
+import { trimBlank } from '../gallery/bookmarks';
 import {
-  CHUNK_PREFIX,
+  CHUNK_KEY,
   MANIFEST_KEY,
   QUOTA_BYTES,
   assemble,
-  chunkKey,
+  chunkSlots,
   decodeMetadata,
   encodeMetadata,
   itemBytes,
@@ -28,7 +29,6 @@ export const MAX_TAG_LENGTH = 50;
 export interface SyncArea {
   get(keys?: string | string[] | null): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
-  remove(keys: string | string[]): Promise<void>;
   getBytesInUse(keys?: string | string[] | null): Promise<number>;
   onChanged: {
     addListener(callback: (changes: Record<string, chrome.storage.StorageChange>) => void): void;
@@ -50,21 +50,25 @@ export interface Usage {
   nearLimit: boolean;
 }
 
-/** Trims tags, joins inner whitespace, cuts them to MAX_TAG_LENGTH characters and drops empty or repeated ones (ignoring case). */
+/**
+ * Cleans tags: Unicode NFC form, invisible characters and whitespace trimmed (as for card titles),
+ * inner whitespace joined into one space, cut to MAX_TAG_LENGTH characters; empty tags and repeats
+ * that differ only in letter case are dropped. Case is compared without the PC's locale, so every
+ * PC decides repeats the same way.
+ */
 export function normalizeTags(tags: readonly string[]): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
   for (const raw of tags) {
-    const tag = [...raw.trim().replace(/\s+/g, ' ')].slice(0, MAX_TAG_LENGTH).join('').trim();
-    const folded = tag.toLocaleLowerCase();
+    const cleaned = trimBlank(raw.normalize('NFC')).replace(/\s+/g, ' ');
+    const tag = trimBlank([...cleaned].slice(0, MAX_TAG_LENGTH).join(''));
+    const folded = tag.toLowerCase();
     if (!tag || seen.has(folded)) continue;
     seen.add(folded);
     result.push(tag);
   }
   return result;
 }
-
-const CHUNK_KEY = new RegExp(`^${CHUNK_PREFIX}\\d+$`);
 
 function newRevision(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -76,8 +80,8 @@ export class MetadataStore {
   /** False until a complete, readable snapshot was loaded; no saves happen before that. */
   private ready = false;
   private savedRevision: string | undefined;
-  /** Number of chunks written by the last save we know of, so shrinking can remove the rest. */
-  private savedChunkCount = 0;
+  /** Chunk slots present in storage, so a smaller save can blank the ones it no longer needs. */
+  private chunkSlots = 0;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private lastSaveAt = -Infinity;
   private saving: Promise<void> = Promise.resolve();
@@ -155,25 +159,28 @@ export class MetadataStore {
   }
 
   private async reload(): Promise<void> {
-    const assembled = assemble(await this.area.get(null));
+    const items = await this.area.get(null);
+    const slots = chunkSlots(items);
+    const assembled = assemble(items);
     if (assembled.state === 'incomplete') return; // wait for the rest of the save to arrive
     if (assembled.state === 'empty') {
-      this.applySnapshot({ tags: new Map() }, undefined, 0);
+      this.applySnapshot({ tags: new Map() }, undefined, slots);
       return;
     }
     let snapshot: Metadata;
     try {
+      if (assembled.state === 'invalid') throw new Error(assembled.reason);
       snapshot = decodeMetadata(assembled.text);
     } catch (error) {
       this.ready = false;
       this.emitError({ type: 'unreadable', message: (error as Error).message });
       return;
     }
-    this.applySnapshot(snapshot, assembled.revision, assembled.chunkCount);
+    this.applySnapshot(snapshot, assembled.revision, slots);
   }
 
   /** Takes a saved snapshot as the new state, keeping local edits that are not saved yet. */
-  private applySnapshot(snapshot: Metadata, revision: string | undefined, chunkCount: number): void {
+  private applySnapshot(snapshot: Metadata, revision: string | undefined, slots: number): void {
     for (const key of this.dirty) {
       const local = this.data.tags.get(key);
       if (local) snapshot.tags.set(key, local);
@@ -181,7 +188,7 @@ export class MetadataStore {
     }
     this.data = snapshot;
     this.savedRevision = revision;
-    this.savedChunkCount = chunkCount;
+    this.chunkSlots = slots;
     const wasReady = this.ready;
     this.ready = true;
     this.emitChange();
@@ -215,32 +222,24 @@ export class MetadataStore {
   private async save(): Promise<void> {
     if (!this.ready || this.dirty.size === 0) return;
     const revision = newRevision();
-    const items = toItems(encodeMetadata(this.data), revision);
+    const items = toItems(encodeMetadata(this.data), revision, this.chunkSlots);
     const bytes = Object.entries(items).reduce((sum, [key, value]) => sum + itemBytes(key, value), 0);
     if (bytes > QUOTA_BYTES) {
       this.emitError({ type: 'quota', bytes });
       return;
     }
 
-    const chunkCount = Object.keys(items).length - 1;
     const savedKeys = new Set(this.dirty);
     this.dirty.clear();
     this.lastSaveAt = Date.now();
+    // Mark the revision first so the onChanged echo of this write is recognized as ours.
+    const previousRevision = this.savedRevision;
+    this.savedRevision = revision;
     try {
-      // Mark the revision first so the onChanged echo of this write is recognized as ours.
-      const previousRevision = this.savedRevision;
-      this.savedRevision = revision;
-      try {
-        await this.area.set(items);
-      } catch (error) {
-        this.savedRevision = previousRevision;
-        throw error;
-      }
-      const stale = [];
-      for (let index = chunkCount; index < this.savedChunkCount; index += 1) stale.push(chunkKey(index));
-      this.savedChunkCount = chunkCount;
-      if (stale.length > 0) await this.area.remove(stale);
+      await this.area.set(items);
+      this.chunkSlots = Math.max(this.chunkSlots, Object.keys(items).length - 1);
     } catch (error) {
+      this.savedRevision = previousRevision;
       for (const key of savedKeys) this.dirty.add(key);
       this.emitError({ type: 'write', message: (error as Error).message });
       this.scheduleSave();

@@ -31,6 +31,12 @@ describe('normalizeTags', () => {
     expect(normalizeTags(['  힙합 ', 'Lo  fi', '', '   ', 'lo fi', 'HIPHOP', 'hiphop'])).toEqual(['힙합', 'Lo fi', 'HIPHOP']);
   });
 
+  it('compares in NFC form and without locale rules, and drops invisible-only tags', () => {
+    expect(normalizeTags(['e\u0301', '\u00e9'])).toEqual(['\u00e9']);
+    expect(normalizeTags(['İstanbul', 'i̇stanbul'])).toEqual(['İstanbul']);
+    expect(normalizeTags(['\u200b', '\u3164', '\u200b태그\u200b'])).toEqual(['태그']);
+  });
+
   it(`cuts tags to ${MAX_TAG_LENGTH} characters without breaking emoji`, () => {
     expect(normalizeTags(['가'.repeat(80)])).toEqual(['가'.repeat(MAX_TAG_LENGTH)]);
     expect([...normalizeTags(['🎵'.repeat(80)])[0]!]).toHaveLength(MAX_TAG_LENGTH);
@@ -148,16 +154,27 @@ describe('MetadataStore', () => {
     expect((await MetadataStore.open(area)).getTags(A)).toEqual(['x']);
   });
 
-  it('removes chunks that a smaller save no longer uses', async () => {
+  it('blanks chunk slots a smaller save no longer uses, in the same write', async () => {
     const area = new FakeSyncArea();
     const store = await MetadataStore.open(area);
     for (let i = 0; i < 2000; i += 1) store.setTags(key(i), ['a']);
     await store.flush();
-    const chunks = [...area.items.keys()].filter((k) => k.startsWith('c')).length;
-    expect(chunks).toBeGreaterThan(1);
+    const slots = [...area.items.keys()].filter((k) => /^c\d+$/.test(k)).length;
+    expect(slots).toBeGreaterThan(1);
     for (let i = 0; i < 2000; i += 1) store.setTags(key(i), []);
+    await vi.advanceTimersByTimeAsync(MIN_SAVE_INTERVAL_MS);
     await store.flush();
-    expect([...area.items.keys()].sort()).toEqual(['c0', 'm']);
+    expect(area.removeCalls).toEqual([]);
+    expect(area.setCalls).toHaveLength(2);
+    for (let i = 1; i < slots; i += 1) expect(area.items.get(`c${i}`)).toBe(0);
+    expect(await store.usage()).toMatchObject({ bytes: expect.any(Number) });
+    expect((await store.usage()).bytes).toBeLessThan(200);
+
+    // Slots left by another PC's larger save are blanked too.
+    const other = await MetadataStore.open(area);
+    other.setTags(A, ['x']);
+    await other.flush();
+    expect(area.items.get(`c${slots - 1}`)).toBe(0);
   });
 
   it('applies changes saved on another PC and tells listeners', async () => {
@@ -201,17 +218,30 @@ describe('MetadataStore', () => {
     expect(store.getTags(key(1))).toEqual(['remote']);
   });
 
-  it('does not save over data it cannot read, and reports it', async () => {
+  it.each([
+    ['a newer document format', toItems('{"v":2,"tags":[],"items":"","future":true}', 'future')],
+    ['a newer manifest format', { m: { v: 2, r: 'future', n: 1, parts: [] }, c0: { r: 'future', s: '{}' } }],
+    ['a null manifest', { m: null }],
+    ['a manifest that is not an object', { m: 'garbage' }],
+    ['a manifest without a revision', { m: { v: 1, n: 1 }, c0: { r: 'x', s: '{}' } }],
+    ['a manifest with no chunks', { m: { v: 1, r: 'x', n: 0 } }],
+    ['a damaged chunk', toItems('{not json', 'broken')],
+  ])('does not save over %s, and reports it', async (_, items) => {
     const area = new FakeSyncArea();
-    area.remoteWrite(toItems('{"v":2,"tags":[],"items":"","future":true}', 'future'));
-    const errors: StoreError[] = [];
+    area.remoteWrite(items);
     const store = await MetadataStore.open(area);
-    expect(store.isReady()).toBe(false);
+    const errors: StoreError[] = [];
     store.onError((error) => errors.push(error));
+    expect(store.isReady()).toBe(false);
     store.setTags(A, ['x']);
     await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS * 5);
     expect(area.setCalls).toHaveLength(0);
     expect(store.getTags(A)).toEqual(['x']);
+
+    // A damaged manifest arriving later is reported to listeners as well.
+    area.remoteWrite({ m: null });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(errors.map((error) => error.type)).toEqual(['unreadable']);
   });
 
   it('does not save before an incomplete snapshot completes, then saves pending edits', async () => {

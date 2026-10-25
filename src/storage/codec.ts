@@ -108,40 +108,74 @@ export function splitText(text: string, maxBytes = CHUNK_TEXT_BYTES): string[] {
   return pieces;
 }
 
+export const CHUNK_KEY = new RegExp(`^${CHUNK_PREFIX}(\\d+)$`);
+
 export function chunkKey(index: number): string {
   return `${CHUNK_PREFIX}${index}`;
 }
 
-/** The storage items for `text` under revision `revision`: the manifest and every chunk. */
-export function toItems(text: string, revision: string): Record<string, Manifest | Chunk> {
+/**
+ * The storage items for `text` under revision `revision`: the manifest and every chunk. Slots up
+ * to `slots` that this text does not need are overwritten with UNUSED_CHUNK in the same write,
+ * which frees their space without a separate remove() call (that would cost another write).
+ */
+export function toItems(text: string, revision: string, slots = 0): Record<string, Manifest | Chunk | typeof UNUSED_CHUNK> {
   const pieces = splitText(text);
-  const items: Record<string, Manifest | Chunk> = {
+  const items: Record<string, Manifest | Chunk | typeof UNUSED_CHUNK> = {
     [MANIFEST_KEY]: { v: FORMAT_VERSION, r: revision, n: pieces.length },
   };
   pieces.forEach((s, index) => {
     items[chunkKey(index)] = { r: revision, s };
   });
+  for (let index = pieces.length; index < slots; index += 1) items[chunkKey(index)] = UNUSED_CHUNK;
   return items;
 }
+
+/** Value left in a chunk slot that a smaller save no longer uses (3 bytes instead of up to 8 KB). */
+export const UNUSED_CHUNK = 0;
 
 export type Assembled =
   | { state: 'empty' }
   | { state: 'incomplete' }
+  /** The manifest is damaged or from a newer format version. */
+  | { state: 'invalid'; reason: string }
   | { state: 'ready'; revision: string; chunkCount: number; text: string };
 
+function isManifest(value: unknown): value is Manifest {
+  if (typeof value !== 'object' || value === null) return false;
+  const { r, n } = value as Partial<Manifest>;
+  return typeof r === 'string' && r !== '' && Number.isInteger(n) && n! >= 1;
+}
+
 /**
- * Joins the chunks listed by the manifest. "incomplete" means some chunk is missing or from
- * another save, which happens while a save from another PC is still arriving.
+ * Joins the chunks listed by the manifest. The manifest is one item and arrives whole, so a bad
+ * manifest is "invalid"; "incomplete" means some chunk is missing or from another save, which
+ * happens while a save from another PC is still arriving.
  */
 export function assemble(items: Record<string, unknown>): Assembled {
-  const manifest = items[MANIFEST_KEY] as Partial<Manifest> | undefined;
-  if (manifest === undefined) return { state: 'empty' };
-  if (typeof manifest.r !== 'string' || typeof manifest.n !== 'number') return { state: 'incomplete' };
+  if (!(MANIFEST_KEY in items)) return { state: 'empty' };
+  const manifest = items[MANIFEST_KEY];
+  if (!isManifest(manifest)) return { state: 'invalid', reason: 'malformed manifest' };
+  if (manifest.v !== FORMAT_VERSION) {
+    return { state: 'invalid', reason: `unsupported metadata format version: ${String(manifest.v)}` };
+  }
   let text = '';
   for (let index = 0; index < manifest.n; index += 1) {
-    const chunk = items[chunkKey(index)] as Partial<Chunk> | undefined;
-    if (!chunk || chunk.r !== manifest.r || typeof chunk.s !== 'string') return { state: 'incomplete' };
+    const chunk = items[chunkKey(index)] as Partial<Chunk> | null | undefined;
+    if (typeof chunk !== 'object' || chunk === null || chunk.r !== manifest.r || typeof chunk.s !== 'string') {
+      return { state: 'incomplete' };
+    }
     text += chunk.s;
   }
   return { state: 'ready', revision: manifest.r, chunkCount: manifest.n, text };
+}
+
+/** Number of chunk slots (c0 up to the highest cN present in `items`), used or not. */
+export function chunkSlots(items: Record<string, unknown>): number {
+  let slots = 0;
+  for (const key of Object.keys(items)) {
+    const match = CHUNK_KEY.exec(key);
+    if (match) slots = Math.max(slots, Number(match[1]) + 1);
+  }
+  return slots;
 }

@@ -3,6 +3,7 @@ import {
   CHUNK_TEXT_BYTES,
   QUOTA_BYTES_PER_ITEM,
   assemble,
+  chunkSlots,
   decodeMetadata,
   encodeMetadata,
   itemBytes,
@@ -91,6 +92,33 @@ describe('toItems / assemble', () => {
     expect(assemble({ ...items, c1: { r: 'old', s: 'x' } })).toEqual({ state: 'incomplete' });
     const { c2: _missing, ...withoutLast } = items;
     expect(assemble(withoutLast)).toEqual({ state: 'incomplete' });
-    expect(assemble({ m: 'garbage' })).toEqual({ state: 'incomplete' });
+  });
+
+  it.each([
+    ['null', null],
+    ['a string', 'garbage'],
+    ['a number', 5],
+    ['no revision', { v: 1, n: 1 }],
+    ['a numeric revision', { v: 1, r: 1, n: 1 }],
+    ['zero chunks', { v: 1, r: 'x', n: 0 }],
+    ['negative chunks', { v: 1, r: 'x', n: -1 }],
+    ['fractional chunks', { v: 1, r: 'x', n: 1.5 }],
+  ])('reports a manifest with %s as invalid', (_, manifest) => {
+    expect(assemble({ m: manifest })).toMatchObject({ state: 'invalid' });
+  });
+
+  it('reports a newer manifest version as invalid', () => {
+    expect(assemble({ m: { v: 2, r: 'x', n: 1 }, c0: { r: 'x', s: '' } })).toEqual({
+      state: 'invalid',
+      reason: 'unsupported metadata format version: 2',
+    });
+  });
+
+  it('blanks unused slots and counts every slot', () => {
+    const items = toItems('short', 'r', 4);
+    expect(items).toMatchObject({ c0: { r: 'r', s: 'short' }, c1: 0, c2: 0, c3: 0 });
+    expect(assemble(items)).toMatchObject({ state: 'ready', text: 'short', chunkCount: 1 });
+    expect(chunkSlots({ m: 1, c0: 1, c5: 0, c: 1, cx: 1 })).toBe(6);
+    expect(chunkSlots({})).toBe(0);
   });
 });
