@@ -1,5 +1,5 @@
 # 005 메타데이터 저장 계층
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -55,14 +55,36 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-006(차단), ISSUE-007(권고)
 
+## A 3차
+
+대상 커밋: 11dfa7e (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1 참: 아래 경계 값이 모두 R1 문장과 같음, 단위 시험 통과
+- R6 참: 조각 수가 범위 밖인 목록은 처음 열 때(`ready=false`)와 `onChanged`(`unreadable` 1회, 저장 0회) 모두 `unreadable`
+- R11 참: `npm run check` 통과
+- 나머지 R은 이번 diff가 코드를 바꾸지 않음(이전 차수 그대로), 전체 시험 통과
+- ISSUE-006 고쳐짐: `src/storage/url-key.ts:10` `/^(utm_[\s\S]*|…)$/i`, 단위 시험 기대값 R1대로(`tests/unit/url-key.test.ts:37-40`)
+- ISSUE-007 고쳐짐: `src/storage/codec.ts:149` `n < MAX_ITEMS(512)`, n=511·조각 511개는 `ready`
+
+실행한 확인:
+- 다시 읽기: DESIGN.md(R6 "1 이상 511 이하 정수"), IMPLEMENTATION.md(변경 표 11개 경로), ISSUES.md·FIXES.md의 ISSUE-006·007
+- diff: `git diff --stat b2a97c3...11dfa7e` 9 files +118 −19 / `git diff b2a97c3...11dfa7e` 읽음 / `git diff --name-status main...11dfa7e` 16개, 변경 표 11개 모두 / `git status --short` 깨끗함 / `git diff 11dfa7e HEAD --name-only` 기록 문서만
+- 빌드·시험: `npm run build` built dist/ / `npm run check` tsc 통과, Vitest 9파일 138개 통과, Playwright 13개 통과
+- 경계 값: `npx vitest run --config <scratchpad>/rv/vitest.config.mjs --silent=false` 임시 시험 3개 통과: `utm_=1`·`UTM_=1`·`utm_a-b=1`·`utm_캠페인=1`·`utm_%20x=1`·`utm_+x=1`·`utm_%0A=1`·`utm_source`(값 없음)·`Utm_Source=1`·`SI=1` → 제거 → 제거 / `utm=1`·`utmsource=1`·`xutm_a=1`·`utm-source=1`·`sid=1`·`ＵＴＭ_a=1` → 남음 → 남음 / `fbclid=1&x=2` → `?x=2` → 같음 / `x=1&utm_=&y=2` → `?x=1&y=2` → 같음 / 정해지지 않음 `%75tm_source=1` → 빠짐(디코딩한 이름으로 비교) / `assemble`: n=511 조각 없음 → incomplete → 같음, n=511 조각 511개 → ready → 같음, n=512·1e9·Infinity·510.5·"3"·v:2 n=1000·v:2 n=1 → invalid → invalid / 스토어: 열 때 n=512·1e9 → `ready=false` → 같음, `onChanged`로 n=1e9 → `unreadable` → `[{"type":"unreadable","message":"malformed manifest"}]`, 이후 `setTags` 저장 없음
+- 실행·검증 명령: 볼 것에 없어 안 함
+- A 확인: `git diff --name-only 11dfa7e HEAD -- . ':!branches/'` 출력 없음(0줄)
+
+발행한 ISSUE: 없음(ISSUE-006·007 확인됨)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 11dfa7e
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
