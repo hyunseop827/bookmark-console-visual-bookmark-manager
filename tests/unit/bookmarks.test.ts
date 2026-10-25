@@ -71,6 +71,7 @@ describe('displayHost', () => {
   it('shows internationalized hosts in Unicode', () => {
     expect(displayHost('https://한국.kr/')).toBe('한국.kr');
     expect(displayHost('https://www.xn--3e0b707e.kr/')).toBe('한국.kr');
+    expect(displayHost('https://www.xn--pple-43d.com/')).toBe('xn--pple-43d.com');
   });
 
   it('returns "" for URLs without a host or invalid URLs', () => {
@@ -103,6 +104,9 @@ describe('trimBlank', () => {
     expect(trimBlank('')).toBe('');
     expect(trimBlank('\u3164 이름 \u3164')).toBe('이름');
     expect(trimBlank('🎵\ufe0f ')).toBe('🎵\ufe0f');
+    const england = '🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
+    expect(trimBlank(`England ${england}`)).toBe(`England ${england}`);
+    expect(trimBlank(`${england} \u200b`)).toBe(england);
   });
 });
 

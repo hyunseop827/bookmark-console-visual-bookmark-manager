@@ -36,10 +36,29 @@ describe('hostToUnicode', () => {
     expect(hostToUnicode('xn--ww-.com')).toBe('xn--ww-.com'); // ASCII only
   });
 
-  it('keeps Latin look-alike scripts in Punycode', () => {
-    expect(hostToUnicode('xn--pple-43d.com')).toBe('xn--pple-43d.com'); // Cyrillic а + pple
-    expect(hostToUnicode('xn--80ak6aa92e.com')).toBe('xn--80ak6aa92e.com'); // all-Cyrillic "аррӏе"
-    expect(hostToUnicode('xn--mxahbxey0c.gr')).toBe('xn--mxahbxey0c.gr'); // Greek
-    expect(hostToUnicode('xn--bcher-kva.de')).toBe('bücher.de'); // Latin with diacritics is fine
+  it('shows Korean, Chinese and Japanese labels, including the kana long vowel mark', () => {
+    expect(hostToUnicode('xn--3e0b707e.kr')).toBe('한국.kr');
+    expect(hostToUnicode('xn--wgv71a119e.jp')).toBe('日本語.jp');
+    expect(hostToUnicode('xn--eckwd4c7c.jp')).toBe('ドメイン.jp');
+    expect(hostToUnicode('xn--abc-061p.kr')).toBe('abc한.kr');
+  });
+
+  it('keeps look-alike, other-script, invisible and malformed labels in Punycode', () => {
+    for (const label of [
+      'xn--pple-43d', // Cyrillic а + pple
+      'xn--80ak6aa92e', // all Cyrillic
+      'xn--mxahbxey0c', // Greek
+      'xn--pple-p5b', // ɑpple (Latin alpha)
+      'xn--ntel-kza', // ıntel (dotless i)
+      'xn--pple-zg0y', // full-width ａpple
+      'xn--pple-p25o', // Lisu ꓮpple
+      'xn--6ii', // U+2800 blank braille
+      'xn--lsa6188h', // starts with a combining mark
+      'xn--bcher-kva', // bücher: Latin beyond ASCII stays in Punycode too
+      'xn--e28h', // emoji
+      'xn--9a', // £
+    ]) {
+      expect(hostToUnicode(`${label}.com`)).toBe(`${label}.com`);
+    }
   });
 });

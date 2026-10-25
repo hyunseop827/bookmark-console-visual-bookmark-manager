@@ -1,5 +1,5 @@
-// Punycode decoding (RFC 3492) so internationalized host names show as people wrote them,
-// e.g. "xn--3e0b707e.kr" → "한국.kr". Browsers have no built-in API for this.
+// Punycode decoding (RFC 3492) so Korean, Chinese and Japanese host names show as people wrote
+// them, e.g. "xn--3e0b707e.kr" → "한국.kr". Browsers have no built-in API for this.
 
 const BASE = 36;
 const T_MIN = 1;
@@ -65,27 +65,34 @@ export function decodePunycodeLabel(input: string): string {
   return String.fromCodePoint(...output);
 }
 
-/** Characters a host label must not show: controls, surrogates, unassigned, private use, spaces, invisibles. */
-const UNSHOWABLE = /[\p{Cc}\p{Cs}\p{Cn}\p{Co}\p{Z}\p{Default_Ignorable_Code_Point}]/u;
+/** Scripts shown in Unicode: Korean, Chinese characters and Japanese kana. */
+const ALLOWED_SCRIPT = /[\p{scx=Hangul}\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}]/u;
+const LETTER_MARK_OR_NUMBER = /[\p{L}\p{M}\p{N}]/u;
+const INVISIBLE = /\p{Default_Ignorable_Code_Point}/u;
+
+function isShowableChar(char: string): boolean {
+  if (/^[a-z0-9-]$/.test(char)) return true;
+  return ALLOWED_SCRIPT.test(char) && LETTER_MARK_OR_NUMBER.test(char) && !INVISIBLE.test(char);
+}
 
 /**
- * Scripts with letters that look like Latin ones (а/a, ο/o, ...). Labels using them stay in
- * Punycode so a look-alike such as "аpple.com" cannot pass for the real site.
+ * True when a decoded label may be shown instead of its "xn--" form: it has non-ASCII text (an
+ * A-label must), does not start with a combining mark, and every character is ASCII or a letter
+ * of an allowed script. Allowing only scripts that do not look like Latin keeps look-alikes such
+ * as "аpple.com" (Cyrillic а) or "ａpple.com" (full-width) in Punycode, as Chrome's address bar does.
  */
-const LATIN_LOOKALIKE_SCRIPTS = /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}\p{Script=Cherokee}]/u;
-
-/** True when a decoded label is safe and meaningful to show instead of its "xn--" form. */
 function isShowableLabel(decoded: string): boolean {
+  const chars = [...decoded];
   return (
-    /[^\x00-\x7f]/.test(decoded) && // an A-label must decode to something non-ASCII
-    !UNSHOWABLE.test(decoded) &&
-    !LATIN_LOOKALIKE_SCRIPTS.test(decoded)
+    chars.some((char) => char > '\x7f') &&
+    !/^\p{M}/u.test(decoded) &&
+    chars.every(isShowableChar)
   );
 }
 
 /**
- * Shows each "xn--" label of a host name in Unicode. Labels that fail to decode, decode to
- * characters that cannot be shown, or use Latin look-alike scripts are left as they are.
+ * Shows each "xn--" label of a host name in Unicode. Labels that fail to decode or are not
+ * showable (see isShowableLabel) are left as they are.
  */
 export function hostToUnicode(host: string): string {
   return host

@@ -11,6 +11,8 @@ describe('initialOf', () => {
   it('keeps multi-code-point characters whole', () => {
     expect(initialOf('👨‍👩‍👧 family')).toBe('👨‍👩‍👧');
     expect(initialOf('🎵 music')).toBe('🎵');
+    const england = '🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
+    expect(initialOf(england)).toBe(england);
   });
 
   it('keeps the original letter when upper-casing would give several letters', () => {

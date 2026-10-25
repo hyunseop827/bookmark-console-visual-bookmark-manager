@@ -34,9 +34,21 @@ export function flattenBookmarks(tree: chrome.bookmarks.BookmarkTreeNode[]): Boo
 const LEADING_BLANKS = /^[\s\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]+/u;
 const TRAILING_BLANKS = /[\s\p{Cf}\u115f\u1160\u3164\uffa0\u2800]+$/u;
 
+/** Tag characters spell out subdivision flags (🏴 + tags = England) and must stay after the 🏴. */
+const TAG_CHAR = /[\u{E0020}-\u{E007F}]/u;
+
 /** `text` without leading and trailing whitespace or invisible characters. */
 export function trimBlank(text: string): string {
-  return text.replace(LEADING_BLANKS, '').replace(TRAILING_BLANKS, '');
+  const withoutLeading = text.replace(LEADING_BLANKS, '');
+  const trailing = TRAILING_BLANKS.exec(withoutLeading);
+  if (!trailing) return withoutLeading;
+  // Keep the trailing run up to its last tag character, so a flag at the end stays whole.
+  const run = [...trailing[0]];
+  let keep = 0;
+  run.forEach((char, index) => {
+    if (TAG_CHAR.test(char)) keep = index + 1;
+  });
+  return withoutLeading.slice(0, trailing.index) + run.slice(0, keep).join('');
 }
 
 /** Host name in Unicode without a leading "www.", or "" when the URL has none. */
