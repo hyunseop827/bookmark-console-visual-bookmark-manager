@@ -51,6 +51,29 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-007(권고), ISSUE-008(권고), ISSUE-009(권고)
 
+## A 3차
+
+대상 커밋: babf8f5 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R2 거짓: U+2800만 담은 라벨 `xn--6ii.com`이 `⠀.com`으로 보임(ISSUE-011). 나머지 확인한 입력은 R2대로
+- R3 거짓: 잉글랜드·스코틀랜드 깃발 이모지가 끝 다듬기로 깨짐(ISSUE-010). 나머지 보이지 않는 글자 입력은 R3대로
+- R10 참: `npm run check` 통과
+- 그 밖의 R은 다시 하는 리뷰 범위 밖
+- ISSUE-007 고쳐짐: `isShowableLabel`(`src/gallery/punycode.ts:68-101`), `xn--a.com`·`xn--ww-.com`·ZWSP·소프트 하이픈·RLO·BOM·U+3000·NBSP·PUA·U+0378·U+3164 라벨 그대로(U+2800은 ISSUE-011)
+- ISSUE-008 고쳐짐: U+3164·U+2800·U+FE0F·U+115F·U+1160·U+FFA0·CGJ·U+E0001·U+180E·U+00AD·U+2060만 있는 제목 → 호스트·`?`, ❤️ 유지(태그 이모지는 ISSUE-010)
+- ISSUE-009 고쳐짐: 키릴·그리스·아르메니아·체로키 라벨 그대로(`xn--pple-43d.com`, `xn--80ak6aa92e.com`, `xn--mxahbxey0c.gr`, `xn--p1ai`, `xn--ebb`, `xn--g9d`, 키릴+한자)
+
+실행한 확인:
+- 다시 읽기: DESIGN.md, IMPLEMENTATION.md(변경 표 13개 경로), ISSUES.md·FIXES.md의 ISSUE-007~009, `src/gallery/bookmarks.ts`, `src/gallery/fallback-art.ts`, `src/gallery/punycode.ts`, `src/gallery/render.ts`, `.workflow/PROJECT_CONTEXT.md` 실행·검증 명령 절, `package.json`
+- diff: `git diff --stat 4433779...babf8f5` 9개 파일 / `git diff 4433779...babf8f5` 전체 읽음 / `git diff --stat babf8f5 HEAD` 기록 문서만 / `git diff --name-status main...babf8f5` 18개, 변경 표 13개 모두 / `git show 4433779:src/gallery/bookmarks.ts | grep -n "EDGE_BLANKS ="` 이전 정규식 확인
+- 빌드·시험: `npm run check` typecheck 통과, vitest 5파일 41개 통과, built dist/, playwright 10개 통과
+- 경계 값: `npx esbuild <scratchpad>/edge2.ts --bundle --platform=node --outfile=<scratchpad>/edge2.cjs --log-level=warning && node <scratchpad>/edge2.cjs`: `xn--a.com`·`xn--ww-.com`·`xn--k.com`·`xn--` → 그대로 → 그대로 / `xn--3e0b707e.kr` → `한국.kr` → `한국.kr` / `XN--3E0B707E.KR` → 정해지지 않음 → `한국.KR` / `xn--bcher-kva.de` → `bücher.de` → `bücher.de` / `xn--9a.com` → `£.com` → `£.com` / `xn--e28h` → 유니코드 → 😀 / 보이지 않는 글자·PUA·미할당·U+3164 라벨 → 그대로 → 그대로 / 키릴·그리스·아르메니아·체로키 → 그대로 → 그대로 / `www.xn--pple-43d.com` → `xn--pple-43d.com` → 같음 / `xn--6ii` → 그대로 → `⠀.com`(ISSUE-011) / `xn--pple-p5b`·`xn--ntel-kza`·`xn--pple-p25o`·`xn--pple-zg0y` → 설계상 유니코드 → `ɑpple.com`·`ıntel.com`·`ꓮpple.com`·`ａpple.com`(ISSUE-012) / `xn--lsa6188h` → 설계상 유니코드 → `́한.com`(ISSUE-013) / 제목: 보이지 않는 글자만 → 호스트·`?` → 모두 같음 / `ㅤaㅤ` → `a`·`A` → 같음 / ❤️·❤️ㅤ·1️⃣·👨‍👩‍👧 → 그대로 → 그대로 / `a`+ZWJ → `a` → `a` / `가ㅤ나` → 정해지지 않음 → `가ㅤ나`·`가` / `a`+U+034F·U+180B·U+FE0E → 정해지지 않음 → 끝 글자 남음 / U+FFFC → 정해지지 않음 → 그대로 / 잉글랜드·스코틀랜드 깃발, `England 🏴󠁧󠁢󠁥󠁮󠁧󠁿` → 깃발 그대로 → 🏴만(ISSUE-010). `node --input-type=module -e "$(cat <scratchpad>/urlcheck.mjs)"`: Chromium 156 `new URL`이 `xn--6ii.com`·`xn--lsa6188h.com`·`xn--pple-zg0y.com`·`xn--9a.com`·`xn--a.com`·`xn--vhk.com`·`xn--pple-p5b.com`·`xn--pple-p25o.com`·`xn--e28h.com`·`xn--zug1352e.com`을 받아들임(Node는 lsa6188h·pple-zg0y·a·vhk·zug1352e에서 오류)
+- 실행·검증 명령: 볼 것에 없어 안 함
+- 작업 밖 원인: 없음
+
+발행한 ISSUE: ISSUE-010(차단), ISSUE-011(차단), ISSUE-012(권고), ISSUE-013(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음
