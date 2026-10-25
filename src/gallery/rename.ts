@@ -11,6 +11,8 @@ export interface RenameHandlers {
 /**
  * Opens the rename field on `card`. Enter or leaving the field saves, Escape cancels. The field
  * starts with the bookmark's own title (not the host shown for untitled bookmarks), all selected.
+ * While an input method is composing (Korean, Japanese...), Enter and Escape belong to the
+ * composition and are ignored here.
  */
 export function startRename(card: HTMLElement, currentTitle: string, handlers: RenameHandlers): void {
   const doc = card.ownerDocument;
@@ -33,6 +35,10 @@ export function startRename(card: HTMLElement, currentTitle: string, handlers: R
   card.append(form);
   input.focus();
   input.select();
+
+  let composing = false;
+  input.addEventListener('compositionstart', () => (composing = true));
+  input.addEventListener('compositionend', () => (composing = false));
 
   let finished = false;
   const finish = async (save: boolean) => {
@@ -59,10 +65,10 @@ export function startRename(card: HTMLElement, currentTitle: string, handlers: R
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    void finish(true);
+    if (!composing) void finish(true);
   });
   input.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !composing && !event.isComposing) {
       event.preventDefault();
       void finish(false);
     }

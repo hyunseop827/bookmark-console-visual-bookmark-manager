@@ -139,3 +139,71 @@ test('clicking inside the field does not open the link', async ({ context, exten
   expect(context.pages()).toHaveLength(2);
   await expect(card.locator('.card-rename-input')).toBeFocused();
 });
+
+test('pressing another card’s button saves the open field and opens the new one', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { ids } = await seed(serviceWorker, [
+    { title: '첫째', url: 'https://a.example/' },
+    { title: '둘째', url: 'https://b.example/' },
+    { title: '셋째', url: 'https://c.example/' },
+  ]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const cards = page.locator('.card');
+
+  // Unchanged field: the next card opens.
+  await cards.nth(0).locator('.card-edit').click();
+  await cards.nth(1).hover();
+  await cards.nth(1).locator('.card-edit').click();
+  await expect(page.locator('.card-rename-input')).toHaveCount(1);
+  await expect(cards.nth(1).locator('.card-rename-input')).toBeFocused();
+
+  // Changed field: it is saved, and the next card opens as well.
+  await cards.nth(1).locator('.card-rename-input').fill('둘째 새 이름');
+  await cards.nth(2).hover();
+  await cards.nth(2).locator('.card-edit').click();
+  await expect(cards.nth(2).locator('.card-rename-input')).toBeFocused();
+  await expect(page.locator('.card-rename-input')).toHaveCount(1);
+  await expect(cards.nth(1).locator('.card-title')).toHaveText('둘째 새 이름');
+  expect(await bookmarkTitle(serviceWorker, ids[1]!)).toBe('둘째 새 이름');
+
+  await cards.nth(2).locator('.card-rename-input').fill('셋째 새 이름');
+  await cards.nth(2).locator('.card-rename-input').press('Enter');
+  await expect(cards.nth(2).locator('.card-title')).toHaveText('셋째 새 이름');
+  await expect(cards.nth(0).locator('.card-title')).toHaveText('첫째');
+});
+
+test('Enter and Escape during input-method composition do not end renaming', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { ids } = await seed(serviceWorker, [{ title: '이름', url: 'https://a.example/' }]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const card = page.locator('.card').first();
+  await card.locator('.card-edit').click();
+  const input = card.locator('.card-rename-input');
+  await input.fill('한글');
+
+  // While composing, the form submission (Enter) and Escape are ignored.
+  await input.evaluate((el: HTMLInputElement) => {
+    el.dispatchEvent(new CompositionEvent('compositionstart'));
+    el.form!.requestSubmit();
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
+  await expect(input).toBeVisible();
+  expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('이름');
+
+  // Once the composition ends, Enter saves the whole text.
+  await input.evaluate((el: HTMLInputElement) => {
+    el.value = '한글 이름';
+    el.dispatchEvent(new CompositionEvent('compositionend'));
+  });
+  await input.press('Enter');
+  await expect(card.locator('.card-title')).toHaveText('한글 이름');
+  expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('한글 이름');
+});

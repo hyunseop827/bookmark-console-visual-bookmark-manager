@@ -2,7 +2,7 @@
 // change in Chrome (including changes synced from other PCs).
 import { flattenBookmarks, opensAsLink, type BookmarkItem } from './bookmarks';
 import { startRename } from './rename';
-import { renderCards } from './render';
+import { createCard, renderCards } from './render';
 
 /** Bookmark events often come in bursts (imports, folder moves); reload once per burst. */
 const RELOAD_DELAY_MS = 150;
@@ -17,6 +17,8 @@ let importing = false;
 /** While a card is being renamed, reloads wait so the field is not wiped out by a re-render. */
 let editing = false;
 let reloadPending = false;
+/** Settles when the current rename has ended (including its save). */
+let renameDone: Promise<void> = Promise.resolve();
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
 const itemsById = new Map<string, BookmarkItem>();
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -42,7 +44,10 @@ function scheduleReload(): void {
     return;
   }
   clearTimeout(reloadTimer);
-  reloadTimer = setTimeout(() => void load(), RELOAD_DELAY_MS);
+  reloadTimer = setTimeout(() => {
+    if (editing) reloadPending = true;
+    else void load();
+  }, RELOAD_DELAY_MS);
 }
 
 /**
@@ -67,26 +72,46 @@ function showStatus(message: string): void {
 
 function renameFromButton(event: MouseEvent): void {
   const button = (event.target as Element | null)?.closest('.card-edit');
-  const card = button?.closest<HTMLElement>('.card');
-  const item = card && itemsById.get(card.dataset.id ?? '');
+  const id = button?.closest<HTMLElement>('.card')?.dataset.id;
+  if (id) void openRename(id);
+}
+
+/**
+ * Opens the rename field on the card of bookmark `id`. Pressing another card's button while a
+ * field is open first saves and closes that field (it loses focus), then opens the new one.
+ */
+async function openRename(id: string): Promise<void> {
+  await renameDone;
+  const card = cards.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(id)}"]`);
+  const item = itemsById.get(id);
   if (!card || !item || editing) return;
   editing = true;
-  startRename(card, item.title, {
-    commit: async (title) => {
-      await chrome.bookmarks.update(item.id, { title });
-    },
-    end: ({ committed, error }) => {
-      editing = false;
-      if (error !== undefined) {
-        showStatus(`이름을 바꾸지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
-      }
-      // A successful rename comes back as bookmarks.onChanged; other changes may have waited.
-      if (reloadPending || error !== undefined) {
-        reloadPending = false;
-        scheduleReload();
-      }
-      if (committed) showStatus('');
-    },
+  let savedTitle: string | undefined;
+  renameDone = new Promise((resolve) => {
+    startRename(card, item.title, {
+      commit: async (title) => {
+        await chrome.bookmarks.update(item.id, { title });
+        savedTitle = title;
+      },
+      end: ({ committed, error }) => {
+        editing = false;
+        if (error !== undefined) {
+          showStatus(`이름을 바꾸지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        if (committed && savedTitle !== undefined) {
+          // Show the new name right away; the onChanged reload may wait for another rename.
+          const renamed = { ...item, title: savedTitle };
+          itemsById.set(id, renamed);
+          if (card.isConnected) card.replaceWith(createCard(renamed));
+          showStatus('');
+        }
+        if (reloadPending || error !== undefined) {
+          reloadPending = false;
+          scheduleReload();
+        }
+        resolve();
+      },
+    });
   });
 }
 
