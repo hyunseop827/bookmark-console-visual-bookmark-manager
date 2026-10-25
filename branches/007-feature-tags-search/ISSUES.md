@@ -2,7 +2,7 @@
 
 ## ISSUE-001 (차단) 공백이 든 태그 칩이 눌린 상태가 되지 않고 다시 눌러도 검색이 지워지지 않음
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R6 (R2·R5와도 관련)
 - 위치: `src/gallery/gallery.ts`의 `renderTagBar`·`applyFilter`(눌림 판정 `terms.length === 1 && parseQuery(tag).join(' ') === terms[0]`), `filterByChip`
 - 기대·실제: 설계가 태그 안의 공백을 허용하므로(`lo fi`) 그 칩을 누르면 `aria-pressed="true"`, 다시 누르면 검색이 지워져야 한다. 검색어가 낱말 2개로 나뉘어 `terms.length`가 2가 되어 칩이 눌린 상태가 되지 않고, 다시 눌러도 같은 태그가 다시 들어간다.

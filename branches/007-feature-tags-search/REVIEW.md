@@ -1,5 +1,5 @@
 # 007 태그 붙이기와 태그 검색
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -29,14 +29,35 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(차단), ISSUE-003(권고)
 
+## A 2차
+
+대상 커밋: f1a5902 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R6 참: 칩을 누르면 검색란이 그 태그·`aria-pressed="true"`, 다시 누르면 지워짐, 공백 든 태그도 같음(시험·경계 값)
+- R5 참: 검색 규칙 안 바뀜(`parseQuery`/`matchesTags`는 diff에 없음), e2e 통과
+- R12 참: `npm run check` 통과
+- 다른 R은 이번 diff와 관련 없음, 전체 시험 통과
+- ISSUE-001 고쳐짐: `src/gallery/gallery.ts:97-101` `isChipActive`를 `renderTagBar`(:113)·`applyFilter`(:136)가 같이 씀, `filterByChip`(:311-317)은 눌린 칩이면 검색 지움, DESIGN.md R6·설계 반영, `tests/e2e/tags.spec.ts:130-140` 통과
+
+실행한 확인:
+- 다시 읽기: DESIGN.md, IMPLEMENTATION.md, ISSUES.md(001 수정됨·002 확인됨·003 철회), FIXES.md, `.workflow/PROJECT_CONTEXT.md` 실행·검증 명령 절, `playwright.config.ts`, `tests/e2e/tags.spec.ts` 1~60줄, `package.json` scripts
+- diff: `git diff 4c19166...f1a5902 --stat && git diff 4c19166...f1a5902` 4개 파일(DESIGN.md, IMPLEMENTATION.md, `src/gallery/gallery.ts` +8/-4, `tests/e2e/tags.spec.ts` +12) / `git rev-parse --short HEAD && git diff --stat f1a5902 HEAD -- . ':!branches'` 2ac8633, 기록 폴더 밖 변경 없음
+- 빌드·시험: `npm run check` built dist/, tsc 오류 없음, 단위 10파일 149개 통과, 브라우저 32개 통과
+- 경계 값: `npx playwright test --config <scratchpad>/pw.config.ts chip.spec` 1개 통과(처음엔 설정 모듈 경로 문제, 같은 폴더의 다른 임시 시험 결과는 안 씀), 카드 A=`Lo Fi`, B=`lo fi`, C=`lo #fi`, D=`lo`: `#lo fi` 칩 → 검색란 `lo fi`·`lo fi`·`Lo Fi`·`lo #fi` 칩 눌림·`lo` 안 눌림 → 같음 / 다시 → 지워짐·모두 안 눌림 → 같음 / `#Lo Fi` → `Lo Fi`·세 칩 눌림 → 같음 / 그 상태에서 `#lo fi` → 지워짐 → 같음 / `#lo #fi` → `lo #fi`·세 칩 → 같음, 다시 → 지워짐 → 같음 / `fi lo` → 눌린 칩 없음 → 같음 / `#lo, FI` → 세 칩 → 같음, 그 상태 `#lo fi` → 지워짐 → 같음 / `lo` → `#lo`만 → 같음 / `lo fi x` → 없음 → 같음 / 공백만 → 없음 → 같음
+- 실행·검증 명령: 볼 것에 없어 안 함
+- A 확인: `git diff --name-only f1a5902 HEAD -- . ':!branches/'` 출력 없음(0줄)
+
+발행한 ISSUE: 없음(ISSUE-001 확인됨)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: f1a5902
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
