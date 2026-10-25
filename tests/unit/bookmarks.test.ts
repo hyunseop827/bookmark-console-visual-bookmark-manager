@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { displayHost, displayTitle, flattenBookmarks, isOpenable } from '../../src/gallery/bookmarks';
+
+type Node = chrome.bookmarks.BookmarkTreeNode;
+
+function folder(id: string, title: string, children: Node[]): Node {
+  return { id, title, children, parentId: '0', syncing: false } as Node;
+}
+
+/** The unnamed root node getTree() returns; it has no parentId. */
+function root(children: Node[]): Node {
+  return { id: '0', title: '', children, syncing: false } as Node;
+}
+
+function bookmark(id: string, title: string, url: string): Node {
+  return { id, title, url, parentId: 'x', syncing: false } as Node;
+}
+
+describe('flattenBookmarks', () => {
+  it('lists bookmarks in tree order with their folder path, skipping folders and the root name', () => {
+    const tree = [
+      root([
+        folder('1', '북마크바', [
+          bookmark('10', 'A', 'https://a.example/'),
+          folder('11', '음악', [bookmark('12', 'B', 'https://b.example/'), folder('13', '빈 폴더', [])]),
+          bookmark('14', 'C', 'https://c.example/'),
+        ]),
+        folder('2', '기타 북마크', [bookmark('20', 'D', 'https://d.example/')]),
+      ]),
+    ];
+    expect(flattenBookmarks(tree)).toEqual([
+      { id: '10', title: 'A', url: 'https://a.example/', folderPath: ['북마크바'] },
+      { id: '12', title: 'B', url: 'https://b.example/', folderPath: ['북마크바', '음악'] },
+      { id: '14', title: 'C', url: 'https://c.example/', folderPath: ['북마크바'] },
+      { id: '20', title: 'D', url: 'https://d.example/', folderPath: ['기타 북마크'] },
+    ]);
+  });
+
+  it('returns an empty list for an empty tree or folders without bookmarks', () => {
+    expect(flattenBookmarks([])).toEqual([]);
+    expect(flattenBookmarks([root([folder('1', '북마크바', [])])])).toEqual([]);
+  });
+
+  it('keeps an empty-url bookmark as a bookmark, not a folder', () => {
+    const tree = [root([folder('1', 'F', [bookmark('5', 'x', '')])])];
+    expect(flattenBookmarks(tree)).toHaveLength(1);
+  });
+
+  it('handles deep nesting', () => {
+    let node: Node = bookmark('leaf', 'deep', 'https://deep.example/');
+    for (let i = 0; i < 200; i += 1) node = folder(`f${i}`, `f${i}`, [node]);
+    const [item] = flattenBookmarks([root([node])]);
+    expect(item?.folderPath).toHaveLength(200);
+  });
+});
+
+describe('displayHost', () => {
+  it('drops a leading www. and keeps other subdomains', () => {
+    expect(displayHost('https://www.youtube.com/watch?v=1')).toBe('youtube.com');
+    expect(displayHost('https://m.youtube.com/')).toBe('m.youtube.com');
+  });
+
+  it('returns "" for URLs without a host or invalid URLs', () => {
+    expect(displayHost('javascript:alert(1)')).toBe('');
+    expect(displayHost('not a url')).toBe('');
+    expect(displayHost('')).toBe('');
+  });
+});
+
+describe('displayTitle', () => {
+  it('prefers the trimmed title, then the host, then the url', () => {
+    expect(displayTitle({ title: '  힙합 모음  ', url: 'https://x.example/' })).toBe('힙합 모음');
+    expect(displayTitle({ title: '   ', url: 'https://www.x.example/a' })).toBe('x.example');
+    expect(displayTitle({ title: '', url: 'javascript:void(0)' })).toBe('javascript:void(0)');
+  });
+});
+
+describe('isOpenable', () => {
+  it('rejects bookmarklets in any case and accepts other schemes', () => {
+    expect(isOpenable('javascript:alert(1)')).toBe(false);
+    expect(isOpenable('  JavaScript:alert(1)')).toBe(false);
+    expect(isOpenable('https://a.example/')).toBe(true);
+    expect(isOpenable('chrome://settings')).toBe(true);
+    expect(isOpenable('file:///tmp/a.html')).toBe(true);
+  });
+});
