@@ -19,3 +19,11 @@
 ## ISSUE-005
 
 - 수정: `normalizeTags`가 NFC로 바꾸고, `trimBlank`로 앞뒤 보이지 않는 글자를 빼고, `toLowerCase`(로캘 무관)로 비교함. R9·설계 갱신, 시험 추가. 커밋 b2a97c3.
+
+## ISSUE-006
+
+- 수정: 정규식을 `utm_[\s\S]*`로 바꿔 `utm_`로 시작하는 이름은 뒤가 비거나 하이픈·한글이 붙어도 모두 뺌(대소문자 무관). 단위 시험 기대값을 R1대로 고치고 `utm_`·`utm_a-b`·`utm_캠페인`·`utmsource`(남음) 추가. R1·설계 문구를 "`utm_`로 시작하는 모든 이름"으로 고침. 커밋 11dfa7e.
+
+## ISSUE-007
+
+- 수정: `isManifest`가 조각 수를 1 이상 511 이하(`MAX_ITEMS` 512에서 목록 하나를 뺌)로 제한해, 넘으면 `invalid` → `unreadable`. codec 시험 추가, R6·설계 갱신. 커밋 11dfa7e.

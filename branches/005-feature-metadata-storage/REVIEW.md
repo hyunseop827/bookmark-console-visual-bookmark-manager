@@ -28,6 +28,33 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001~003(차단), ISSUE-004~005(권고)
 
+## A 2차
+
+대상 커밋: b2a97c3 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1 거짓: 사용자 정보 유지·표준형 변환은 맞음, `utm_*` 규칙과 구현이 다름(ISSUE-006)
+- R4 참: `src/storage`에 `remove` 호출 없음, 저장마다 `set` 한 번(`metadata-store.ts:238`)
+- R6 참: null·문자열·숫자·`r` 없음·`n` 0·1.5·`v:2` 목록 모두 `unreadable`(처음 열 때와 `onChanged`), 올바른 스냅샷이 오면 다시 준비·보류한 편집 저장
+- R7 참: 남는 자리를 같은 `set`에서 `0`으로 덮음, 다른 PC가 남긴 자리·`set` 실패 뒤 재시도도 같음, `remove` 0회
+- R9 참: NFC, `trimBlank`, `toLowerCase` 비교
+- R11 참: `npm run check` 통과
+- ISSUE-001 고쳐짐: `url-key.ts:38-42`가 `user:pw@` 유지, 그 밖의 변환은 R1·설계에 적음
+- ISSUE-002 고쳐짐: `isManifest`·버전 검사 → `invalid` → `unreadable`, `m=null` TypeError 없음
+- ISSUE-003 고쳐짐: `remove` 없음, `toItems(text, revision, slots)`로 `0` 덮어쓰기, `chunkSlots`가 가장 큰 `cN`으로 셈
+- ISSUE-004 고쳐짐: 쓰기가 `set` 하나
+- ISSUE-005 고쳐짐: 대상 입력 모두 기대대로
+
+실행한 확인:
+- 다시 읽기: DESIGN.md, IMPLEMENTATION.md(변경 표 11개 경로), ISSUES.md·FIXES.md의 ISSUE-001~005
+- diff: `git diff c2cd06d...b2a97c3 --stat`, `git diff c2cd06d...b2a97c3 -- src`, `git diff c2cd06d...b2a97c3 -- tests` 8개 파일 / `git diff --name-status main...b2a97c3` 변경 표 11개 모두 / `git diff --stat b2a97c3 33b0617` 기록 문서만 / `git rev-parse --short HEAD` 33b0617, `git status --short` 깨끗함 / `grep -rn "remove" src/storage/` 주석 두 곳만
+- 빌드·시험: `npm run build` built dist/ / `npm run check` tsc 통과, 단위 9파일 136개 통과, 브라우저 13개 통과
+- 경계 값: `npx vitest run --root <프로젝트> --config <scratchpad>/rv/vitest.config.mjs`(첫 시도는 설정 파일 시작 오류, 일반 객체 설정으로 다시 실행): `https://:pw@example.com/` → 같은 형태 → 같음 / `https://user@www.example.com:443/?b=1&a=2#x` → `https://user@example.com?a=2&b=1` → 같음 / `https://us%20er:p%40w@Example.COM/a` → 사용자 정보 그대로·호스트 소문자 → 같음 / `http://user:@example.com` → `http://user@example.com` → 같음 / `https://u@www.youtube.com/watch?v=…` → `youtube:dQw4w9WgXcQ` → 같음 / `:8080` → 유지 → 같음 / 앞뒤 공백 → 뺌 → 같음 / `''` → `''` / `?a=1&a=0` → 순서 유지 → 같음 / `?utm_=1&utm_a-b=2&SI=3&Fbclid=4&x=1` → `?x=1` → `?utm_=1&utm_a-b=2&x=1`(ISSUE-006). 목록: `v` 없음·`v:'1'`·`n:Infinity`·`[]`·`r:''` → invalid / `n:2` → incomplete / `n:1e9` → incomplete(ISSUE-007). 스토어: 원격 `m={v:3}` 뒤 편집 → `unreadable`·저장 없음 → 같음 / 그 뒤 올바른 스냅샷 → 준비·보류 편집 저장·원격 반영 → set 2회, `B=['b']`, `C=['r']`, `A=[]` / 원격 `m=5` → `unreadable` → 같음. 조각 자리: 2,000개(조각 3개) → 다른 스토어가 모두 지움 → `c1`·`c2` `0`, 108바이트, `remove` 없음 → 같음 / 늘렸다 줄이며 `set` 한 번 실패 → `write` 뒤 재시도로 비움 → 같음. 태그: `['ß','SS','ss']` → `['ß','SS']`·`['I','ı','i']` → `['I','ı']`(정해지지 않음, 설계상 `toLowerCase`), `[' a　　b​ ','A B']` → `['a b']`, `'a'*49+' b'` → a 49개, 조합형 120 코드 포인트 → 50자, `['﻿','⁠x','']` → `['x']`
+- 실행·검증 명령: 볼 것에 없어 안 함
+- 작업 밖 원인: 없음
+
+발행한 ISSUE: ISSUE-006(차단), ISSUE-007(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음
