@@ -264,3 +264,63 @@ test('when several buttons are pressed during a slow save, the last one opens', 
   await expect(cards.nth(0).locator('.card-title')).toHaveText('A 새 이름');
   expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('A 새 이름');
 });
+
+test('a press dragged off the open field’s own button does not block the next key press', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, [
+    { title: 'A', url: 'https://a.example/' },
+    { title: 'B', url: 'https://b.example/' },
+  ]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const cards = page.locator('.card');
+  await cards.nth(0).locator('.card-edit').click();
+  await cards.nth(0).locator('.card-rename-input').fill('A2');
+
+  const box = (await cards.nth(0).locator('.card-edit').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await expect(page.locator('.card-rename-input')).toHaveCount(0);
+  await expect(cards.nth(0).locator('.card-title')).toHaveText('A2');
+
+  await cards.nth(0).locator('.card-edit').focus();
+  await page.keyboard.press('Enter');
+  await expect(cards.nth(0).locator('.card-rename-input')).toBeFocused();
+});
+
+test('pressing the open field’s own button last cancels opening a card pressed before it', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { ids } = await seed(serviceWorker, [
+    { title: 'A', url: 'https://a.example/' },
+    { title: 'B', url: 'https://b.example/' },
+  ]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.evaluate(() => {
+    const update = chrome.bookmarks.update.bind(chrome.bookmarks);
+    chrome.bookmarks.update = (async (id: string, changes: chrome.bookmarks.UpdateChanges) => {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      return update(id, changes);
+    }) as typeof chrome.bookmarks.update;
+  });
+  const cards = page.locator('.card');
+  await cards.nth(0).locator('.card-edit').click();
+  await cards.nth(0).locator('.card-rename-input').fill('A2');
+  await cards.nth(1).hover();
+  await cards.nth(1).locator('.card-edit').click();
+  await cards.nth(0).hover();
+  await cards.nth(0).locator('.card-edit').click();
+
+  await expect(cards.nth(0).locator('.card-title')).toHaveText('A2');
+  await page.waitForTimeout(300);
+  await expect(page.locator('.card-rename-input')).toHaveCount(0);
+  expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('A2');
+});

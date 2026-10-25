@@ -83,7 +83,9 @@ function editButtonCardId(event: Event): string | undefined {
 
 /**
  * Pressing the field's own card button only saves and closes the field (it loses focus on
- * press). The press is checked on pointerdown, before the field closes.
+ * press). The press is checked on pointerdown, before the field closes. A press that ends without
+ * a click (dragged off the button, a touch turned into scrolling) leaves the mark set, so any key
+ * press clears it: a button pressed with the keyboard never comes through notePress.
  */
 function notePress(event: PointerEvent): void {
   const id = editButtonCardId(event);
@@ -94,7 +96,12 @@ function renameFromButton(event: MouseEvent): void {
   const id = editButtonCardId(event);
   const ownCard = pressOnEditingCard;
   pressOnEditingCard = false;
-  if (!id || ownCard) return;
+  if (!id) return;
+  if (ownCard) {
+    // The last press closed the field; it also cancels opening a card pressed before it.
+    requestedId = undefined;
+    return;
+  }
   void openRename(id);
 }
 
@@ -144,6 +151,7 @@ async function openRename(id: string): Promise<void> {
 }
 
 cards.addEventListener('pointerdown', notePress);
+document.addEventListener('keydown', () => (pressOnEditingCard = false), { capture: true });
 cards.addEventListener('click', renameFromButton);
 cards.addEventListener('click', openWithTabsApi);
 cards.addEventListener('auxclick', openWithTabsApi);
