@@ -5,7 +5,8 @@
   "description": "크롬 북마크를 전용 탭에서 썸네일 타일로 펼쳐 보여 줍니다.",
   "minimum_chrome_version": "114",
   "permissions": [
-    "bookmarks"
+    "bookmarks",
+    "storage"
   ],
   "background": {
     "service_worker": "background.js",

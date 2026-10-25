@@ -16,8 +16,8 @@ describe('manifest', () => {
     expect(manifest.commands).toEqual({ _execute_action: { description: '북마크 갤러리 열기' } });
   });
 
-  it('requests only the bookmarks permission and no host permissions', () => {
-    expect(manifest.permissions).toEqual(['bookmarks']);
+  it('requests only the bookmarks and storage permissions and no host permissions', () => {
+    expect(manifest.permissions).toEqual(['bookmarks', 'storage']);
     expect(manifest).not.toHaveProperty('host_permissions');
     expect(manifest).not.toHaveProperty('optional_host_permissions');
   });

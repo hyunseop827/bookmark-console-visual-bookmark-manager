@@ -1,5 +1,5 @@
 // Launches Chromium with dist/ loaded as an unpacked extension.
-import { chromium, test as base, type BrowserContext, type Worker } from '@playwright/test';
+import { chromium, test as base, type BrowserContext, type Page, type Worker } from '@playwright/test';
 import { build } from 'esbuild';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,10 +8,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const extensionPath = path.join(root, 'dist');
 
 /**
- * Bundles a source module and installs its exports in the service worker as `globalThis[name]`,
- * so tests can call the real code. The toolbar button itself cannot be clicked from Playwright.
+ * Bundles a source module and installs its exports in the service worker or an extension page as
+ * `globalThis[name]`, so tests can call the real code. The toolbar button itself cannot be clicked
+ * from Playwright.
  */
-export async function installModule(worker: Worker, entry: string, name: string): Promise<void> {
+export async function installModule(target: Worker | Page, entry: string, name: string): Promise<void> {
   const result = await build({
     entryPoints: [path.join(root, entry)],
     bundle: true,
@@ -22,7 +23,9 @@ export async function installModule(worker: Worker, entry: string, name: string)
   });
   const code = result.outputFiles[0]?.text;
   if (!code) throw new Error(`could not bundle ${entry}`);
-  await worker.evaluate(`${code}\nglobalThis.${name} = ${name};`);
+  const script = `${code}\nglobalThis.${name} = ${name};`;
+  if ('mainFrame' in target) await target.evaluate(script);
+  else await target.evaluate(script);
 }
 
 export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker; extensionId: string }>({
