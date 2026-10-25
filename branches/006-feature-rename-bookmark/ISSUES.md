@@ -34,7 +34,7 @@
 
 ## ISSUE-005 (차단) pointerdown 표시가 남아 다음 키보드 누름을 무시함
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R12("닫힌 뒤 다시 누르면 열린다"), R2
 - 위치: `src/gallery/gallery.ts`의 `notePress`·`renameFromButton`(`pressOnEditingCard`는 click이 올 때만 지워짐)
 - 기대·실제: 편집 중인 카드 버튼에서 pointerdown 뒤 click 없이 끝나면(누른 채 끌어 떼기, 터치 스크롤 pointercancel 등) 입력란은 저장·닫히지만 `pressOnEditingCard=true`가 남아, 다음 키보드(Enter·Space) 버튼 누름이 어느 카드든 한 번 무시된다.
@@ -42,8 +42,32 @@
 
 ## ISSUE-006 (차단) R12와 R13이 겹치는 경우를 설계가 정하지 않음
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R12, R13
 - 위치: `src/gallery/gallery.ts`의 `renameFromButton`(저장 중에도 `editingId`가 남아 자기 버튼 누름이 무시됨)
 - 기대·실제: 저장 중 B를 누르고 이어서 편집 중인 A 버튼을 누르면 R13 글자대로는 A, R12로 보면 A 누름은 닫기일 뿐이다. 실제는 B가 열린다. 설계와 이유가 이 조합을 정하지 않았다.
 - 근거: 경계 값 a(update 800ms 지연).
+
+## ISSUE-007 (차단) 자기 버튼을 누르는 도중의 키 누름이 R12의 닫기를 깸
+
+- 상태: 수정됨
+- 관련 R: R12
+- 위치: `src/gallery/gallery.ts:154`
+- 기대·실제: 편집 중인 카드의 자기 버튼을 누르면 닫기만 해야 한다. pointerdown과 click 사이에 아무 keydown(Shift·Cmd, Windows의 수정 키 반복)이 오면 기록이 지워져 다시 열린다.
+- 근거: 경계 값 d(값 안 바꿈) A가 다시 열림, d5(느린 저장) 저장 뒤 A가 다시 열림.
+
+## ISSUE-008 (차단) 클릭이 오지 않은 누름의 기록이 마우스·키보드를 거치지 않는 클릭을 한 번 막음
+
+- 상태: 수정됨
+- 관련 R: R2, R12
+- 위치: `src/gallery/gallery.ts:90-98`, `:154`
+- 기대·실제: 기록이 남은 뒤 pointerdown·keydown 없이 오는 클릭(화면 낭독기·음성 제어의 누르기, `element.click()`)은 열려야 한다. 첫 클릭이 무시된다. 값을 바꾸고 보통 속도로 자기 버튼을 클릭해도 저장이 끝나 카드가 바뀌면 click이 오지 않아 기록이 남는다.
+- 근거: 경계 값 a, k.
+
+## ISSUE-009 (차단) 키보드로 누른 자기 버튼은 R12·R13의 닫기로 취급되지 않음
+
+- 상태: 수정됨
+- 관련 R: R13, R12
+- 위치: `src/gallery/gallery.ts:95-105`(자기 버튼인지를 pointerdown에서만 판정)
+- 기대·실제: 저장 중 B를 누르고 마지막으로 편집 중인 A의 자기 버튼을 키보드로 누르면 아무 카드도 열리지 않아야 한다(R13). A가 다시 열린다. 마우스로는 열리지 않는다.
+- 근거: 경계 값 i, i2, j.

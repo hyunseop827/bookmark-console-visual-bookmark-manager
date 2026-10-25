@@ -70,6 +70,29 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-005(차단), ISSUE-006(차단)
 
+## A 4차
+
+대상 커밋: 3133e61 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R12 거짓: 자기 버튼을 누르는 도중 키가 눌리면 닫히지 않고 다시 열림(ISSUE-007)
+- R13 거짓: 마지막 누름이 키보드로 누른 자기 버튼이면 그 카드가 다시 열림(ISSUE-009)
+- R2 거짓(일부 경로): 마우스·키보드 없이 오는 클릭이 한 번 무시됨(ISSUE-008)
+- R9 참: `npm run check` 통과
+- R1, R3~R8, R10, R11 참: 전체 시험 통과, 이번 diff가 해당 코드를 건드리지 않음
+- ISSUE-005 고쳐짐(적힌 범위 안): 끌어 뗀 뒤 Enter·Space·마우스 클릭 모두 열림(`rename.spec.ts:268`, 경계 값 b, c), 고침 때문에 ISSUE-007·008이 생김
+- ISSUE-006: 마우스는 고쳐짐(`:296`, 경계 값 f, g, h), 키보드는 아니오(ISSUE-009)
+
+실행한 확인:
+- 다시 읽기: DESIGN.md, IMPLEMENTATION.md(변경 표 9개 경로), ISSUES.md, FIXES.md, `.workflow/PROJECT_CONTEXT.md` 실행·검증 명령 절
+- diff: `git diff a123bde...3133e61 --stat; git diff a123bde...3133e61` 7개 파일 +126 −8(코드는 `src/gallery/gallery.ts` +12 −1, `tests/e2e/rename.spec.ts` +60) / `git diff 3133e61 HEAD --stat` 기록 문서 5개만(HEAD 372a4eb) / `git diff --name-status main...3133e61` 변경 표 9개 모두 / `git status --short` 깨끗함
+- 빌드·시험: `npm run build` built dist/ / `npm run check` 타입 검사 통과, 단위 9파일 139개 통과, e2e 25개 통과 / `npx playwright test tests/e2e/rename.spec.ts -g "dragged off|cancels opening" --repeat-each 3` 6개 통과
+- 경계 값: `npx playwright test --config <scratchpad>/r3/pw.config.mjs`(12개) 뒤 `-g d4`, `-g "k:|d5|d6|d7|i2"`: a. 끌어 뗀 뒤 B `element.click()` → B 열림 → 안 열림(ISSUE-008) / a2. 끌어 떼기 없이 B `click()` → 열림 → 열림 / b. 끌어 뗀 뒤 마우스 B → 열림 → 열림 / c. 끌어 뗀 뒤 A 버튼 Space → A 열림 → 열림 / d(값 바꿈). A 버튼 down → Shift keydown → up → 닫기만 → 닫힘(저장이 빨라 click이 안 옴) / d(안 바꿈). 같은 조작 → 닫기만 → A 다시 열림(ISSUE-007) / d3. Shift 누른 채 press·repeat keydown → 닫기만 → 닫힘 / d5. 느린 저장·값 바꿈·d 조작 → 닫기만 → 저장 뒤 A 다시 열림(ISSUE-007) / d6. 값 그대로 자기 버튼 클릭 → 닫기만 → 닫힘 / d7. 값 그대로 Shift+클릭 → 닫기만 → 닫힘 / f. 느린 저장 B → A 자기 → C → C → C / g. 느린 저장 A 자기 → B → B → B / h. 느린 저장 B → A 자기 → 기다린 뒤 A → 없음 뒤 A → 같음 / i, i2. 느린 저장 마우스 B → Shift+Tab 두 번으로 A 자기 → Enter → 안 열림 → A 열림(ISSUE-009) / j. 느린 저장 입력란에서 Shift+Tab → Enter → 정해지지 않음 → A 열림 / k. 값 바꾸고 자기 버튼 클릭(150ms) → B `click()` 두 번 → 닫힘·B 열림 → 첫 `click()` 무시, 두 번째에 열림(ISSUE-008)
+- 실행·검증 명령: 볼 것에 없어 안 함
+- 작업 밖 원인: 실제 보조 기술(VoiceOver, NVDA, 음성 제어)이 보내는 이벤트는 기기·도구가 없어 `element.click()`으로 흉내, Windows 수정 키 반복은 macOS에서 재현 못 해 합성 keydown과 `keyboard.down`으로 대신
+
+발행한 ISSUE: ISSUE-007(차단), ISSUE-008(차단), ISSUE-009(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음
