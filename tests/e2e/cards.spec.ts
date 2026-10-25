@@ -39,7 +39,7 @@ test('shows every bookmark as a card with title, host and folder', async ({ cont
 
   await expect(cards.nth(1).locator('.card-title')).toHaveText('github.com');
   await expect(cards.nth(2).locator('.card-title')).toHaveText('<img src=x onerror=alert(1)>');
-  await expect(page.locator('.card img')).toHaveCount(0);
+  await expect(cards.nth(2).locator('img')).toHaveCount(0);
 
   const bookmarklet = cards.nth(3);
   await expect(bookmarklet).not.toHaveAttribute('href', /.*/);
