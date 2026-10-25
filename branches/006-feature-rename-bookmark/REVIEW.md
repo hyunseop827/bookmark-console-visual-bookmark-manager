@@ -93,6 +93,29 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-007(차단), ISSUE-008(차단), ISSUE-009(차단)
 
+## A 5차
+
+대상 커밋: 111cc3a (리뷰: 서브 에이전트)
+
+R별 판정:
+- R12 거짓: 키를 누른 채·끌어 떼기·값 바꾼 뒤 두 번 누름은 참, 값 그대로 자기 버튼·썸네일 두 번 누름은 다름(ISSUE-010)
+- R13 참: 저장 중 B→C → C(f), B(마우스)→A 비활성(마우스)→C(키보드) → C(g), B(키보드)→A(마우스) → B(g2)
+- R9 참: `npm run check` 통과
+- 그 밖의 R은 범위 밖
+- ISSUE-007 고쳐짐: 누름 기록 없어짐, c(값 그대로 Shift+자기 버튼) 닫힘, c2(값 바꿈·느린 저장·누르는 도중 Meta) 닫힘·저장·다시 안 열림
+- ISSUE-008 고쳐짐: 남는 상태 없음, d(끌어 뗀 뒤 B `element.click()`) B 열림, d2(A 스크립트 클릭) A 열림, d3(값 바꿔 자기 버튼으로 저장 뒤 A 스크립트 클릭) A 열림
+- ISSUE-009 고쳐짐: 저장 중 A 버튼 `focus()` 안 됨(e: `false`), R13 문구 맞춤, f·g·g2 설계대로
+
+실행한 확인:
+- 다시 읽기: DESIGN.md, IMPLEMENTATION.md(변경 표 9개 경로), ISSUES.md·FIXES.md의 ISSUE-007~009
+- diff: `git diff 3133e61...111cc3a`(소스 gallery.css·gallery.ts·rename.ts, 시험 rename.spec.ts, 기록 문서) / `git log --oneline main..HEAD` HEAD ba06a56 / `git diff --stat 111cc3a HEAD` 기록 문서 5개만 / `git status --short` 변경 없음 / `git diff --name-status main...111cc3a` 변경 표 9개 모두
+- 빌드·시험: `npm run check` tsc 통과, vitest 9파일 139개 통과, 빌드 통과, Playwright 23개 통과
+- 경계 값: `npx playwright test --config <scratchpad>/e2e/pw.config.mjs r5`(첫 실행은 리뷰 스크립트 오류로 실패, 고친 뒤 1개 통과, e·g는 지연이 겹쳐 판단에서 빼고 r5b로 다시), `npx playwright test --config <scratchpad>/e2e/pw.config.mjs r5b` 1개 통과: a/k. 값 그대로 자기 버튼 두 번 → 닫힘 → 다시 열림(3번 중 3번, ISSUE-010) / a2. 값 그대로 한 번 → 닫힘 → 닫힘 / a3. 값 바꿈 실제 update 두 번 → 닫힘·저장 → 같음(3번 중 3번) / a4/k2. 값 그대로 썸네일 두 번 → 닫힘·링크 안 열림 → 링크 열림(2번 중 2번, ISSUE-010) / b. 값 바꿈 300ms 지연 두 번 → 닫힘 → 닫힘 / b2. 300ms 지연 200ms 간격 세 번 → 정하지 않음 → 타이밍에 따라 열림·닫힘 / c. Shift 누른 채 클릭 → 닫힘 → 닫힘 / c2. 누르는 도중 Meta → 닫힘·저장 → 같음 / d·d2·d3 → 열림 → 열림 / e. 저장 중 A `focus()` → 안 됨 → `false` / f. 저장 중 B→C → C → C / g → C → C / g2 → B → B / h. B 입력란 Shift+Tab → 포커스 이동·저장·닫기 → B `card-link`로 감(닫혔는지는 확인 못 함, 판정 안 함)
+- 실행·검증 명령: 볼 것에 없어 안 함
+- 작업 밖 원인: 없음
+
+발행한 ISSUE: ISSUE-010(차단), ISSUE-011(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음

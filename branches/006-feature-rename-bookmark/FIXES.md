@@ -35,3 +35,11 @@
 ## ISSUE-009
 
 - 수정: 편집·저장 중인 카드의 버튼은 `disabled`라 키보드로 갈 수도 누를 수도 없어 요청이 되지 않음. 저장 중 그 버튼을 마우스·스크립트로 눌러도 마지막에 누른 다른 카드(B)가 열림을 시험으로 확인. R13 문구를 이에 맞게 정리. 커밋 111cc3a.
+
+## ISSUE-010
+
+- 수정: 편집·저장 중 그 카드에서 입력란 밖의 `mousedown`을 취소해(`src/gallery/rename.ts`의 `keepFocus`) 포커스가 입력란을 떠나지 않게 함. 그래서 카드 위 누름(버튼·썸네일, 한 번·두 번·키 누른 채·끌어 떼기, 값 같음·바꿈)은 모두 아무 일도 없고, ✎를 두 번 눌러 열어도 둘째 누름이 닫지 않음. 저장·닫기는 Enter·Escape·카드 밖 누름으로만. R12·설계 다시 씀, 브라우저 시험 바꿈(`--repeat-each 4` 통과). 커밋 15852bd.
+
+## ISSUE-011
+
+- 수정: 저장 중 B→C를 누르면 C가 열리는 브라우저 시험(`when several other cards are pressed during a slow save, the last one opens`)을 되살림. 커밋 15852bd.
