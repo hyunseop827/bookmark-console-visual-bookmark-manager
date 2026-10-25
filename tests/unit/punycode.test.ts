@@ -40,7 +40,10 @@ describe('hostToUnicode', () => {
     expect(hostToUnicode('xn--3e0b707e.kr')).toBe('한국.kr');
     expect(hostToUnicode('xn--wgv71a119e.jp')).toBe('日本語.jp');
     expect(hostToUnicode('xn--eckwd4c7c.jp')).toBe('ドメイン.jp');
-    expect(hostToUnicode('xn--abc-061p.kr')).toBe('abc한.kr');
+    expect(hostToUnicode('xn----yj6eo17h.kr')).toBe('한-국.kr');
+    expect(hostToUnicode('xn--4gqu47g.jp')).toBe('一番.jp'); // look-alike 一 in a Chinese/Japanese word
+    expect(hostToUnicode('xn--4dkp5a8a.jp')).toBe('ラーメン.jp');
+    expect(hostToUnicode('xn--w6ja.cn')).toBe('〇〇.cn');
   });
 
   it('keeps look-alike, other-script, invisible and malformed labels in Punycode', () => {
@@ -57,6 +60,15 @@ describe('hostToUnicode', () => {
       'xn--bcher-kva', // bücher: Latin beyond ASCII stays in Punycode too
       'xn--e28h', // emoji
       'xn--9a', // £
+      'xn--abc-061p', // abc한: ASCII letters mixed in
+      'xn--123-061p', // 123한: ASCII digits mixed in
+      'xn--a_-2p7k', // a_한
+      'xn--ggle-gx3ca', // g〇〇gle
+      'xn--ntel-9e5f', // 丨ntel
+      'xn--ab-6n4a', // aーb
+      'xn--wek6068ahbza', // 한ー국: look-alike hyphen next to Korean
+      'xn--4gq793uhbza', // 한一국
+      'xn--8sda', // ㅡㅡ
     ]) {
       expect(hostToUnicode(`${label}.com`)).toBe(`${label}.com`);
     }

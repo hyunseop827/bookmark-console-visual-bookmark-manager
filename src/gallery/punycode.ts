@@ -70,24 +70,30 @@ const ALLOWED_SCRIPT = /[\p{scx=Hangul}\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakan
 const LETTER_MARK_OR_NUMBER = /[\p{L}\p{M}\p{N}]/u;
 const INVISIBLE = /\p{Default_Ignorable_Code_Point}/u;
 
-function isShowableChar(char: string): boolean {
-  if (/^[a-z0-9-]$/.test(char)) return true;
+/**
+ * Allowed characters that look like "-", "0", "l" or "I": 〇 一 丨 丶 丿 ー and the Hangul vowels
+ * ㅡ ㅣ (also as the conjoining jamo ᅳ ᅵ that IDNA normalization produces). They are fine in
+ * Chinese or Japanese words but could fake a hyphen next to Korean (한ー국 vs 한-국).
+ */
+const LOOKALIKE = /[\u3007\u4e00\u4e28\u4e36\u4e3f\u30fc\u3161\u3163\u1173\u1175]/u;
+const HAN_OR_KANA = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}]/u;
+
+function isAllowedLetter(char: string): boolean {
   return ALLOWED_SCRIPT.test(char) && LETTER_MARK_OR_NUMBER.test(char) && !INVISIBLE.test(char);
 }
 
 /**
- * True when a decoded label may be shown instead of its "xn--" form: it has non-ASCII text (an
- * A-label must), does not start with a combining mark, and every character is ASCII or a letter
- * of an allowed script. Allowing only scripts that do not look like Latin keeps look-alikes such
- * as "аpple.com" (Cyrillic а) or "ａpple.com" (full-width) in Punycode, as Chrome's address bar does.
+ * True when a decoded label may be shown instead of its "xn--" form. Every character must be a
+ * Korean, Chinese or Japanese letter, or "-"; ASCII letters and digits are not allowed, because a
+ * fake of a Latin domain always mixes them with look-alikes (аpple, ａpple, g〇〇gle, 丨ntel).
+ * The label must not start with a combining mark, and look-alike characters (LOOKALIKE) are only
+ * allowed in labels made of Chinese characters and kana alone.
  */
 function isShowableLabel(decoded: string): boolean {
   const chars = [...decoded];
-  return (
-    chars.some((char) => char > '\x7f') &&
-    !/^\p{M}/u.test(decoded) &&
-    chars.every(isShowableChar)
-  );
+  if (!chars.some(isAllowedLetter) || /^\p{M}/u.test(decoded)) return false;
+  if (!chars.every((char) => char === '-' || isAllowedLetter(char))) return false;
+  return !LOOKALIKE.test(decoded) || chars.every((char) => HAN_OR_KANA.test(char));
 }
 
 /**
