@@ -20,8 +20,8 @@ function root(children: Node[]): Node {
   return { id: '0', title: '', children, syncing: false } as Node;
 }
 
-function bookmark(id: string, title: string, url: string): Node {
-  return { id, title, url, parentId: 'x', syncing: false } as Node;
+function bookmark(id: string, title: string, url: string, extra: Partial<Node> = {}): Node {
+  return { id, title, url, parentId: 'x', syncing: false, ...extra } as Node;
 }
 
 describe('flattenBookmarks', () => {
@@ -37,11 +37,16 @@ describe('flattenBookmarks', () => {
       ]),
     ];
     expect(flattenBookmarks(tree)).toEqual([
-      { id: '10', title: 'A', url: 'https://a.example/', folderPath: ['북마크바'] },
-      { id: '12', title: 'B', url: 'https://b.example/', folderPath: ['북마크바', '음악'] },
-      { id: '14', title: 'C', url: 'https://c.example/', folderPath: ['북마크바'] },
-      { id: '20', title: 'D', url: 'https://d.example/', folderPath: ['기타 북마크'] },
+      { id: '10', title: 'A', url: 'https://a.example/', folderPath: ['북마크바'], editable: true },
+      { id: '12', title: 'B', url: 'https://b.example/', folderPath: ['북마크바', '음악'], editable: true },
+      { id: '14', title: 'C', url: 'https://c.example/', folderPath: ['북마크바'], editable: true },
+      { id: '20', title: 'D', url: 'https://d.example/', folderPath: ['기타 북마크'], editable: true },
     ]);
+  });
+
+  it('marks bookmarks Chrome does not let extensions change as not editable', () => {
+    const tree = [root([folder('1', 'F', [bookmark('5', '관리됨', 'https://m.example/', { unmodifiable: 'managed' })])])];
+    expect(flattenBookmarks(tree)[0]?.editable).toBe(false);
   });
 
   it('returns an empty list for an empty tree or folders without bookmarks', () => {

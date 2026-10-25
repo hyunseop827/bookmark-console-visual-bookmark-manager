@@ -34,15 +34,15 @@ test('shows every bookmark as a card with title, host and folder', async ({ cont
   await expect(first.locator('.card-meta')).toContainText('youtube.com');
   await expect(first.locator('.card-meta')).toContainText('시험 폴더');
   await expect(first.locator('.card-initial')).toHaveText('힙');
-  await expect(first).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abc');
-  await expect(first).toHaveAttribute('target', '_blank');
+  await expect(first.locator('.card-link')).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abc');
+  await expect(first.locator('.card-link')).toHaveAttribute('target', '_blank');
 
   await expect(cards.nth(1).locator('.card-title')).toHaveText('github.com');
   await expect(cards.nth(2).locator('.card-title')).toHaveText('<img src=x onerror=alert(1)>');
   await expect(cards.nth(2).locator('img')).toHaveCount(0);
 
   const bookmarklet = cards.nth(3);
-  await expect(bookmarklet).not.toHaveAttribute('href', /.*/);
+  await expect(bookmarklet.locator('.card-link')).not.toHaveAttribute('href', /.*/);
   await expect(bookmarklet).toHaveClass(/card--disabled/);
 });
 
@@ -60,7 +60,7 @@ test('opens browser-internal URLs that a plain link cannot open', async ({ conte
 
   for (const [index, url] of ['chrome://settings/', 'data:text/html,hi', 'file:///tmp/'].entries()) {
     const opened = context.waitForEvent('page');
-    await page.locator('.card').nth(index).click();
+    await page.locator('.card-link').nth(index).click();
     expect((await opened).url()).toBe(url);
   }
   expect(page.url()).toBe(`chrome-extension://${extensionId}/gallery/index.html`);

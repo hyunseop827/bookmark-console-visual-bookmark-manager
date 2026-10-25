@@ -7,6 +7,8 @@ export interface BookmarkItem {
   url: string;
   /** Names of the folders above the bookmark, outermost first (e.g. ["북마크바", "음악"]). */
   folderPath: string[];
+  /** False for bookmarks Chrome does not let extensions change (managed by an administrator). */
+  editable: boolean;
 }
 
 /** Bookmarks in tree order (the order Chrome's bookmark manager shows), folders excluded. */
@@ -15,7 +17,13 @@ export function flattenBookmarks(tree: chrome.bookmarks.BookmarkTreeNode[]): Boo
   // The tree has one unnamed root whose children are the top-level folders; skip its name.
   const visit = (node: chrome.bookmarks.BookmarkTreeNode, path: string[]) => {
     if (node.url !== undefined) {
-      items.push({ id: node.id, title: node.title, url: node.url, folderPath: path });
+      items.push({
+        id: node.id,
+        title: node.title,
+        url: node.url,
+        folderPath: path,
+        editable: node.unmodifiable === undefined,
+      });
       return;
     }
     const childPath = node.parentId === undefined ? path : [...path, node.title];

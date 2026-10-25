@@ -1,15 +1,30 @@
 // Gallery page script: loads every bookmark and shows it as a card, and reloads when bookmarks
 // change in Chrome (including changes synced from other PCs).
-import { flattenBookmarks, opensAsLink } from './bookmarks';
-import { renderCards } from './render';
+import { flattenBookmarks, opensAsLink, type BookmarkItem } from './bookmarks';
+import { startRename } from './rename';
+import { createCard, renderCards } from './render';
 
 /** Bookmark events often come in bursts (imports, folder moves); reload once per burst. */
 const RELOAD_DELAY_MS = 150;
+/** How long a status message (such as a failed rename) stays visible. */
+const STATUS_MS = 6000;
 
 const cards = document.getElementById('cards')!;
 const count = document.getElementById('count')!;
+const status = document.getElementById('status')!;
 
 let importing = false;
+/** While a card is being renamed, reloads wait so the field is not wiped out by a re-render. */
+let editing = false;
+let reloadPending = false;
+/** Settles when the current rename has ended (including its save). */
+let renameDone: Promise<void> = Promise.resolve();
+/** Bookmark id of the card being renamed. */
+let editingId: string | undefined;
+/** The card whose rename button was pressed last; only it opens once the previous rename ends. */
+let requestedId: string | undefined;
+let statusTimer: ReturnType<typeof setTimeout> | undefined;
+const itemsById = new Map<string, BookmarkItem>();
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
 /** Increases with every load; a load that finishes after a newer one started is dropped. */
 let loadSeq = 0;
@@ -19,6 +34,8 @@ async function load(): Promise<void> {
   const tree = await chrome.bookmarks.getTree();
   if (seq !== loadSeq) return;
   const items = flattenBookmarks(tree);
+  itemsById.clear();
+  for (const item of items) itemsById.set(item.id, item);
   renderCards(cards, items);
   count.textContent = `북마크 ${items.length.toLocaleString('ko-KR')}개`;
   document.body.dataset.ready = 'true';
@@ -26,8 +43,15 @@ async function load(): Promise<void> {
 
 function scheduleReload(): void {
   if (importing) return;
+  if (editing) {
+    reloadPending = true;
+    return;
+  }
   clearTimeout(reloadTimer);
-  reloadTimer = setTimeout(() => void load(), RELOAD_DELAY_MS);
+  reloadTimer = setTimeout(() => {
+    if (editing) reloadPending = true;
+    else void load();
+  }, RELOAD_DELAY_MS);
 }
 
 /**
@@ -35,8 +59,8 @@ function scheduleReload(): void {
  * A middle click or Ctrl/Cmd click opens the tab in the background, like a normal link.
  */
 function openWithTabsApi(event: MouseEvent): void {
-  const card = (event.target as Element | null)?.closest('a.card');
-  const url = card?.getAttribute('href');
+  const link = (event.target as Element | null)?.closest('a.card-link');
+  const url = link?.getAttribute('href');
   if (!url || opensAsLink(url)) return;
   if (event.type === 'click' ? event.button !== 0 : event.button !== 1) return;
   event.preventDefault();
@@ -44,6 +68,74 @@ function openWithTabsApi(event: MouseEvent): void {
   void chrome.tabs.create({ url, active: !background });
 }
 
+function showStatus(message: string): void {
+  status.textContent = message;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => (status.textContent = ''), STATUS_MS);
+}
+
+function editButtonCardId(event: Event): string | undefined {
+  const button = (event.target as Element | null)?.closest('.card-edit');
+  return button?.closest<HTMLElement>('.card')?.dataset.id;
+}
+
+/**
+ * The card being renamed has its own button disabled and out of hit testing (rename.ts, CSS)
+ * from the start of editing until its save ends, so it cannot start another rename. A click that
+ * still reaches it is ignored all the same.
+ */
+function renameFromButton(event: MouseEvent): void {
+  const id = editButtonCardId(event);
+  if (!id || id === editingId) return;
+  void openRename(id);
+}
+
+/**
+ * Opens the rename field on the card of bookmark `id`. Pressing another card's button while a
+ * field is open first saves and closes that field (it loses focus), then opens the new one. If
+ * several buttons are pressed while a save is still running, the last one pressed opens.
+ */
+async function openRename(id: string): Promise<void> {
+  requestedId = id;
+  await renameDone;
+  if (requestedId !== id) return;
+  requestedId = undefined;
+  const card = cards.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(id)}"]`);
+  const item = itemsById.get(id);
+  if (!card || !item || editing) return;
+  editing = true;
+  editingId = id;
+  let savedTitle: string | undefined;
+  renameDone = new Promise((resolve) => {
+    startRename(card, item.title, {
+      commit: async (title) => {
+        await chrome.bookmarks.update(item.id, { title });
+        savedTitle = title;
+      },
+      end: ({ committed, error }) => {
+        editing = false;
+        editingId = undefined;
+        if (error !== undefined) {
+          showStatus(`이름을 바꾸지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        if (committed && savedTitle !== undefined) {
+          // Show the new name right away; the onChanged reload may wait for another rename.
+          const renamed = { ...item, title: savedTitle };
+          itemsById.set(id, renamed);
+          if (card.isConnected) card.replaceWith(createCard(renamed));
+          showStatus('');
+        }
+        if (reloadPending || error !== undefined) {
+          reloadPending = false;
+          scheduleReload();
+        }
+        resolve();
+      },
+    });
+  });
+}
+
+cards.addEventListener('click', renameFromButton);
 cards.addEventListener('click', openWithTabsApi);
 cards.addEventListener('auxclick', openWithTabsApi);
 
