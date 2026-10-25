@@ -134,6 +134,35 @@ describe('MetadataStore', () => {
     expect(store.getTags(key(5))).toEqual(['고유한 긴 태그 이름 5']);
   });
 
+  it('counts other data in storage.sync toward the quota', async () => {
+    const area = new FakeSyncArea();
+    area.items.set('other', 'x'.repeat(101_800));
+    const store = await MetadataStore.open(area);
+    const errors: StoreError[] = [];
+    store.onError((error) => errors.push(error));
+    store.setTags(A, ['a'.repeat(50), 'b'.repeat(50), 'c'.repeat(50)].concat(Array.from({ length: 40 }, (_, i) => `태그${i}`)));
+    await store.flush();
+    expect(errors.map((error) => error.type)).toEqual(['quota']);
+    expect(area.setCalls).toHaveLength(0);
+    expect(store.isSaved()).toBe(false);
+  });
+
+  it('treats a quota rejection from Chrome as a quota error without retrying', async () => {
+    const area = new FakeSyncArea();
+    const store = await MetadataStore.open(area);
+    const errors: StoreError[] = [];
+    store.onError((error) => errors.push(error));
+    area.failNextSet = new Error('QUOTA_BYTES quota exceeded');
+    store.setTags(A, ['x']);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS * 3);
+    expect(errors.map((error) => error.type)).toEqual(['quota']);
+    expect(area.setCalls).toHaveLength(0);
+    // The next edit tries again.
+    store.setTags(B, ['y']);
+    await store.flush();
+    expect(store.isSaved()).toBe(true);
+  });
+
   it('warns near the limit', async () => {
     const area = new FakeSyncArea();
     const store = await MetadataStore.open(area);

@@ -1,44 +1,140 @@
-// Gallery page script: loads every bookmark and shows it as a card, and reloads when bookmarks
-// change in Chrome (including changes synced from other PCs).
+// Gallery page script: loads every bookmark and shows it as a card, keeps tags in sync through the
+// metadata store, filters cards by tag, and reloads when bookmarks or tags change in Chrome
+// (including changes synced from other PCs).
+import { MetadataStore, type StoreError } from '../storage/metadata-store';
+import { urlKey } from '../storage/url-key';
 import { flattenBookmarks, opensAsLink, type BookmarkItem } from './bookmarks';
-import { startRename } from './rename';
+import { startInlineEdit } from './inline-edit';
 import { createCard, renderCards } from './render';
+import { formatTagInput, matchesTags, parseQuery, parseTagInput } from './tags';
 
 /** Bookmark events often come in bursts (imports, folder moves); reload once per burst. */
 const RELOAD_DELAY_MS = 150;
 /** How long a status message (such as a failed rename) stays visible. */
 const STATUS_MS = 6000;
+/** Storage usage is checked this long after tags change, once the debounced save has run. */
+const USAGE_CHECK_DELAY_MS = 2500;
+
+type EditKind = 'rename' | 'tags';
 
 const cards = document.getElementById('cards')!;
 const count = document.getElementById('count')!;
 const status = document.getElementById('status')!;
+const search = document.getElementById('search') as HTMLInputElement;
+const tagBar = document.getElementById('tag-bar')!;
+const noResults = document.getElementById('no-results')!;
+const storageWarning = document.getElementById('storage-warning')!;
 
 let importing = false;
-/** While a card is being renamed, reloads wait so the field is not wiped out by a re-render. */
+/** While a card is being edited, re-renders wait so the field is not wiped out. */
 let editing = false;
 let reloadPending = false;
-/** Settles when the current rename has ended (including its save). */
-let renameDone: Promise<void> = Promise.resolve();
-/** Bookmark id of the card being renamed. */
+let renderPending = false;
+/** Settles when the current edit has ended (including its save). */
+let editDone: Promise<void> = Promise.resolve();
+/** Bookmark id of the card being edited. */
 let editingId: string | undefined;
-/** The card whose rename button was pressed last; only it opens once the previous rename ends. */
-let requestedId: string | undefined;
+/** The card action pressed last; only it opens once the previous edit ends. */
+let requested: { id: string; kind: EditKind } | undefined;
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
+let usageTimer: ReturnType<typeof setTimeout> | undefined;
+let items: BookmarkItem[] = [];
 const itemsById = new Map<string, BookmarkItem>();
+/** Metadata key of each bookmark URL (see url-key.ts), computed once per URL. */
+const keysByUrl = new Map<string, string>();
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
 /** Increases with every load; a load that finishes after a newer one started is dropped. */
 let loadSeq = 0;
+/** Persistent storage problems shown above the tag bar, by kind. */
+const storageProblems = new Map<'unreadable' | 'quota' | 'nearLimit', string>();
+
+const store = await MetadataStore.open();
+
+function tagsOf(item: BookmarkItem): string[] {
+  const key = keysByUrl.get(item.url);
+  return key ? store.getTags(key) : [];
+}
 
 async function load(): Promise<void> {
   const seq = ++loadSeq;
   const tree = await chrome.bookmarks.getTree();
+  const loaded = flattenBookmarks(tree);
+  await Promise.all(
+    loaded
+      .filter((item) => !keysByUrl.has(item.url))
+      .map(async (item) => keysByUrl.set(item.url, await urlKey(item.url))),
+  );
   if (seq !== loadSeq) return;
-  const items = flattenBookmarks(tree);
+  items = loaded;
   itemsById.clear();
   for (const item of items) itemsById.set(item.id, item);
-  renderCards(cards, items);
-  count.textContent = `북마크 ${items.length.toLocaleString('ko-KR')}개`;
+  render();
   document.body.dataset.ready = 'true';
+}
+
+/** Draws the cards, the tag bar and the search result for the current items, tags and query. */
+function render(): void {
+  renderCards(cards, items, tagsOf);
+  renderTagBar();
+  applyFilter();
+}
+
+/**
+ * Tags of the current bookmarks with the number of bookmarks carrying each, most used first, then
+ * by name. Bookmarks of the same page share tags, so each of them counts; tags left over from
+ * deleted bookmarks are not listed.
+ */
+function tagCounts(): { tag: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    for (const tag of tagsOf(item)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([tag, uses]) => ({ tag, count: uses }))
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+}
+
+/** A tag chip shows as pressed when the search is exactly that tag (its words, in order). */
+function isChipActive(tag: string, terms: readonly string[]): boolean {
+  const tagTerms = parseQuery(tag);
+  return tagTerms.length > 0 && tagTerms.length === terms.length && tagTerms.every((term, i) => term === terms[i]);
+}
+
+function renderTagBar(): void {
+  const terms = parseQuery(search.value);
+  const all = tagCounts();
+  tagBar.hidden = all.length === 0;
+  tagBar.replaceChildren(
+    ...all.map(({ tag, count: uses }) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'tag-chip';
+      chip.dataset.tag = tag;
+      chip.setAttribute('aria-pressed', String(isChipActive(tag, terms)));
+      chip.textContent = `#${tag} ${uses}`;
+      return chip;
+    }),
+  );
+}
+
+/** Shows only the cards whose tags match the search query, and updates the count. */
+function applyFilter(): void {
+  const terms = parseQuery(search.value);
+  let shown = 0;
+  for (const card of cards.querySelectorAll<HTMLElement>('.card')) {
+    const item = itemsById.get(card.dataset.id ?? '');
+    const visible = item !== undefined && matchesTags(tagsOf(item), terms);
+    card.hidden = !visible;
+    if (visible) shown += 1;
+  }
+  const total = items.length.toLocaleString('ko-KR');
+  count.textContent = terms.length === 0 ? `북마크 ${total}개` : `북마크 ${total}개 중 ${shown.toLocaleString('ko-KR')}개`;
+  const empty = terms.length > 0 && shown === 0 && items.length > 0;
+  noResults.hidden = !empty;
+  noResults.textContent = empty ? `‘${search.value.trim()}’ 태그가 붙은 북마크가 없습니다.` : '';
+  for (const chip of tagBar.querySelectorAll<HTMLElement>('.tag-chip')) {
+    chip.setAttribute('aria-pressed', String(isChipActive(chip.dataset.tag ?? '', terms)));
+  }
 }
 
 function scheduleReload(): void {
@@ -52,6 +148,14 @@ function scheduleReload(): void {
     if (editing) reloadPending = true;
     else void load();
   }, RELOAD_DELAY_MS);
+}
+
+/** Tags changed (here or on another PC): redraw now, or after the current edit. */
+function onTagsChanged(): void {
+  if (editing) renderPending = true;
+  else render();
+  clearTimeout(usageTimer);
+  usageTimer = setTimeout(() => void checkUsage(), USAGE_CHECK_DELAY_MS);
 }
 
 /**
@@ -74,70 +178,157 @@ function showStatus(message: string): void {
   statusTimer = setTimeout(() => (status.textContent = ''), STATUS_MS);
 }
 
-function editButtonCardId(event: Event): string | undefined {
-  const button = (event.target as Element | null)?.closest('.card-edit');
-  return button?.closest<HTMLElement>('.card')?.dataset.id;
+function showStorageWarnings(): void {
+  const messages = [...storageProblems.values()];
+  storageWarning.hidden = messages.length === 0;
+  storageWarning.textContent = messages.join(' ');
+}
+
+async function checkUsage(): Promise<void> {
+  const usage = await store.usage();
+  if (usage.nearLimit) {
+    const percent = Math.floor(usage.ratio * 100);
+    storageProblems.set('nearLimit', `태그 저장 공간을 ${percent}% 쓰고 있습니다. 가득 차면 태그를 더 저장할 수 없습니다.`);
+  } else {
+    storageProblems.delete('nearLimit');
+  }
+  if (store.isReady()) storageProblems.delete('unreadable');
+  if (store.isSaved()) storageProblems.delete('quota');
+  showStorageWarnings();
+}
+
+function onStoreError(error: StoreError): void {
+  if (error.type === 'unreadable') {
+    storageProblems.set(
+      'unreadable',
+      '다른 기기에서 저장한 태그를 읽을 수 없어, 그 데이터를 지키려고 태그를 저장하지 않습니다. 확장 프로그램을 최신 버전으로 업데이트해 주세요.',
+    );
+  } else if (error.type === 'quota') {
+    storageProblems.set('quota', '태그 저장 공간이 가득 차 새 태그를 저장하지 못했습니다. 쓰지 않는 태그를 지워 주세요.');
+  } else {
+    showStatus(`태그를 저장하지 못했습니다. 잠시 뒤 다시 저장합니다. (${error.message})`);
+  }
+  showStorageWarnings();
+}
+
+function actionFromEvent(event: Event): { id: string; kind: EditKind } | undefined {
+  const button = (event.target as Element | null)?.closest('.card-action');
+  const id = button?.closest<HTMLElement>('.card')?.dataset.id;
+  if (!button || !id) return undefined;
+  return { id, kind: button.classList.contains('card-edit') ? 'rename' : 'tags' };
 }
 
 /**
- * The card being renamed has its own button disabled and out of hit testing (rename.ts, CSS)
- * from the start of editing until its save ends, so it cannot start another rename. A click that
- * still reaches it is ignored all the same.
+ * The card being edited has its buttons disabled and out of hit testing (inline-edit.ts, CSS)
+ * from the start of editing until its save ends, so they cannot start another edit. A click that
+ * still reaches them is ignored all the same.
  */
-function renameFromButton(event: MouseEvent): void {
-  const id = editButtonCardId(event);
-  if (!id || id === editingId) return;
-  void openRename(id);
+function editFromButton(event: MouseEvent): void {
+  const action = actionFromEvent(event);
+  if (!action || action.id === editingId) return;
+  void openEditor(action);
 }
 
 /**
- * Opens the rename field on the card of bookmark `id`. Pressing another card's button while a
- * field is open first saves and closes that field (it loses focus), then opens the new one. If
- * several buttons are pressed while a save is still running, the last one pressed opens.
+ * Opens the rename or tag field on a card. Pressing another card's button while a field is open
+ * first saves and closes that field (it loses focus), then opens the new one. If several buttons
+ * are pressed while a save is still running, the last one pressed opens.
  */
-async function openRename(id: string): Promise<void> {
-  requestedId = id;
-  await renameDone;
-  if (requestedId !== id) return;
-  requestedId = undefined;
+async function openEditor(action: { id: string; kind: EditKind }): Promise<void> {
+  requested = action;
+  await editDone;
+  if (requested !== action) return;
+  requested = undefined;
+  const { id, kind } = action;
   const card = cards.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(id)}"]`);
   const item = itemsById.get(id);
   if (!card || !item || editing) return;
   editing = true;
   editingId = id;
+  const opener = card.querySelector<HTMLElement>(kind === 'rename' ? '.card-edit' : '.card-tags-edit');
   let savedTitle: string | undefined;
-  renameDone = new Promise((resolve) => {
-    startRename(card, item.title, {
-      commit: async (title) => {
-        await chrome.bookmarks.update(item.id, { title });
-        savedTitle = title;
-      },
-      end: ({ committed, error }) => {
-        editing = false;
-        editingId = undefined;
-        if (error !== undefined) {
-          showStatus(`이름을 바꾸지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
-        }
-        if (committed && savedTitle !== undefined) {
-          // Show the new name right away; the onChanged reload may wait for another rename.
-          const renamed = { ...item, title: savedTitle };
-          itemsById.set(id, renamed);
-          if (card.isConnected) card.replaceWith(createCard(renamed));
-          showStatus('');
-        }
-        if (reloadPending || error !== undefined) {
-          reloadPending = false;
-          scheduleReload();
-        }
-        resolve();
-      },
-    });
+
+  editDone = new Promise((resolve) => {
+    const end = ({ committed, error }: { committed: boolean; error?: unknown }) => {
+      editing = false;
+      editingId = undefined;
+      if (error !== undefined) {
+        const what = kind === 'rename' ? '이름을 바꾸지' : '태그를 바꾸지';
+        showStatus(`${what} 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      if (committed && savedTitle !== undefined) {
+        // Show the new name right away; the onChanged reload may wait for another edit.
+        const renamed = { ...item, title: savedTitle };
+        itemsById.set(id, renamed);
+        items = items.map((other) => (other.id === id ? renamed : other));
+        if (card.isConnected) card.replaceWith(createCard(renamed, tagsOf(renamed)));
+        showStatus('');
+      }
+      if (renderPending) {
+        renderPending = false;
+        render();
+      }
+      if (reloadPending || error !== undefined) {
+        reloadPending = false;
+        scheduleReload();
+      }
+      resolve();
+    };
+
+    if (kind === 'rename') {
+      startInlineEdit(card, {
+        value: item.title,
+        label: '북마크 이름',
+        className: 'card-rename',
+        returnFocusTo: opener,
+        commit: async (title) => {
+          await chrome.bookmarks.update(item.id, { title });
+          savedTitle = title;
+        },
+        end,
+      });
+    } else {
+      const key = keysByUrl.get(item.url)!;
+      const current = store.getTags(key);
+      startInlineEdit(card, {
+        value: formatTagInput(current),
+        label: '태그 (쉼표로 구분)',
+        className: 'card-tags-form',
+        placeholder: '힙합, lofi',
+        returnFocusTo: opener,
+        commit: async (text) => {
+          const next = parseTagInput(text);
+          if (next.join('\n') === current.join('\n')) return;
+          renderPending = true;
+          store.setTags(key, next);
+        },
+        end,
+      });
+    }
   });
 }
 
-cards.addEventListener('click', renameFromButton);
+function filterByChip(event: MouseEvent): void {
+  const chip = (event.target as Element | null)?.closest<HTMLElement>('.tag-chip');
+  const tag = chip?.dataset.tag;
+  if (tag === undefined) return;
+  search.value = chip?.getAttribute('aria-pressed') === 'true' ? '' : tag;
+  applyFilter();
+}
+
+cards.addEventListener('click', editFromButton);
 cards.addEventListener('click', openWithTabsApi);
 cards.addEventListener('auxclick', openWithTabsApi);
+search.addEventListener('input', applyFilter);
+tagBar.addEventListener('click', filterByChip);
+
+store.onChange(onTagsChanged);
+store.onError(onStoreError);
+// Save pending tag edits before the tab goes away or into the background.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') void store.flush();
+});
+window.addEventListener('pagehide', () => void store.flush());
 
 for (const event of [
   chrome.bookmarks.onCreated,
@@ -156,4 +347,9 @@ chrome.bookmarks.onImportEnded.addListener(() => {
   scheduleReload();
 });
 
+if (!store.isReady()) {
+  storageProblems.set('unreadable', '다른 기기에서 저장한 태그를 읽는 중이거나 읽을 수 없어, 지금은 태그를 저장하지 않습니다.');
+  showStorageWarnings();
+}
 void load();
+void checkUsage();
