@@ -1,5 +1,5 @@
 # 006 북마크 이름 바꾸기
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -116,14 +116,37 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-010(차단), ISSUE-011(권고)
 
+## A 6차
+
+대상 커밋: 15852bd (리뷰: 서브 에이전트)
+
+R별 판정:
+- R12 참: 편집 중인 카드 위 입력란 밖 누름(버튼·썸네일·가장자리, 한 번·두 번·세 번, 가운데 버튼, Cmd·Ctrl, 저장 중)에서 입력란이 열린 채 포커스·값 유지, `update` 0회, 새 탭 없음. ✎ 두 번 눌러 열면 둘째가 닫지 않음. 카드 밖(h1) 누름은 저장·닫힘, 그 뒤 버튼 다시 쓸 수 있음(`src/gallery/rename.ts:40-44,73`, `src/gallery/gallery.css:127-131`, `tests/e2e/rename.spec.ts:217`, 경계 값 a~h)
+- R13 참: 저장 중 B→C → C, B→C→B → B, 마우스 B·키보드 C → C, 입력란 하나(`tests/e2e/rename.spec.ts:277`, 경계 값 j, k)
+- R10 참: 값 그대로 다른 카드 ✎ → 그 카드로 옮겨짐(경계 값 i)
+- R9 참: `npm run check` 통과
+- R1~R8, R11 참: 전체 시험 통과, 코드 변경은 `rename.ts` 7줄과 시험뿐
+- ISSUE-010 고쳐짐: 경계 값 a, b와 시험 `:217`에서 재현 안 됨, R12·설계·변경 표 반영
+- ISSUE-011 고쳐짐: B→C 시험 `tests/e2e/rename.spec.ts:277` 되살아나 통과
+
+실행한 확인:
+- 다시 읽기: DESIGN.md, IMPLEMENTATION.md, ISSUES.md·FIXES.md의 ISSUE-010·011, `src/gallery/rename.ts`, `src/gallery/gallery.css`의 `card--editing`, `.workflow/PROJECT_CONTEXT.md` 실행·검증 명령 절
+- diff: `git diff --stat 111cc3a...15852bd && git diff 111cc3a...15852bd` 7개 파일 +138 −43(코드 `src/gallery/rename.ts` +11 −2와 `tests/e2e/rename.spec.ts`) / `git rev-parse --short HEAD && git status --short && git diff --name-status 15852bd HEAD` 015b3e0, 깨끗함, 기록 문서 5개만
+- 빌드·시험: `npm run build` built dist/ / `npm run check` tsc 통과, 단위 9파일 139개 통과, e2e 24개 통과 / `npx playwright test tests/e2e/rename.spec.ts -g "presses anywhere|several other cards" --repeat-each 3` 6개 통과
+- 경계 값: `npx playwright test --config <scratchpad>/r6/pw.config.mjs`(처음 두 번은 설정 문제로 실패, package.json 더해 10개 통과·1개(c) 시험 작성 오류) 뒤 `-g "c2?:"` 2개 통과: a. 값 그대로 자기 ✎ 두 번 → 열린 채·포커스·값 유지·update 0·새 탭 없음 → 같음 / b. 값 그대로 썸네일 두 번 → 같음 → 같음 / c. 카드 안 가장자리 한 번·두 번 → 열린 채 → 열린 채(둥근 모서리 2px 안쪽은 그리드 자리라 카드 밖, c2로 확인) / d. 썸네일 가운데 버튼·Cmd·Ctrl → 링크 안 열림·열린 채 → 같음 / e. ✎ 두 번 열고 세 번 누른 뒤 '새'로 바꾸고 h1 → 저장·닫힘·다시 누르면 '새' → 같음 / f. 느린 저장 중 썸네일·✎ 두 번 → 새 탭 없음·저장 뒤 닫힘·다시 안 열림 → 같음 / g. 'x'로 바꾸고 썸네일 두 번 뒤 Escape → 닫힘·포커스 ✎·제목 'A' → 같음 / h. 닫힌 뒤 썸네일 → 링크 새 탭 → 열림 / i. 값 그대로 B ✎ → B 포커스·입력란 1개 → 같음 / j. 느린 저장 중 B→C→B → B만 → 같음 / k. 느린 저장 중 마우스 B·Enter C → C만 → 같음
+- 실행·검증 명령: 볼 것에 없어 안 함
+- A 확인: `git diff --name-only 15852bd HEAD -- . ':!branches/'` 출력 없음(0줄)
+
+발행한 ISSUE: 없음(ISSUE-010·011 확인됨)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 15852bd
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
