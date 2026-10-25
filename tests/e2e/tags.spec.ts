@@ -127,6 +127,18 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
   await expect(chip).toHaveAttribute('aria-pressed', 'false');
   expect(await visibleTitles()).toEqual(['A', 'B', 'C']);
 
+  // A chip for a tag with spaces works the same way.
+  await setTags(page, 1, 'lo fi');
+  const spaced = page.locator('.tag-chip', { hasText: '#lo fi' });
+  await spaced.click();
+  await expect(search).toHaveValue('lo fi');
+  await expect(spaced).toHaveAttribute('aria-pressed', 'true');
+  expect(await visibleTitles()).toEqual(['B']);
+  await spaced.click();
+  await expect(search).toHaveValue('');
+  await expect(spaced).toHaveAttribute('aria-pressed', 'false');
+  await setTags(page, 1, 'HipHop');
+
   // The filter stays applied when tags change while searching.
   await search.fill('힙합');
   await setTags(page, 2, '재즈');

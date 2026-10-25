@@ -94,6 +94,12 @@ function tagCounts(): { tag: string; count: number }[] {
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
+/** A tag chip shows as pressed when the search is exactly that tag (its words, in order). */
+function isChipActive(tag: string, terms: readonly string[]): boolean {
+  const tagTerms = parseQuery(tag);
+  return tagTerms.length > 0 && tagTerms.length === terms.length && tagTerms.every((term, i) => term === terms[i]);
+}
+
 function renderTagBar(): void {
   const terms = parseQuery(search.value);
   const all = tagCounts();
@@ -104,8 +110,7 @@ function renderTagBar(): void {
       chip.type = 'button';
       chip.className = 'tag-chip';
       chip.dataset.tag = tag;
-      const active = terms.length === 1 && parseQuery(tag).join(' ') === terms[0];
-      chip.setAttribute('aria-pressed', String(active));
+      chip.setAttribute('aria-pressed', String(isChipActive(tag, terms)));
       chip.textContent = `#${tag} ${uses}`;
       return chip;
     }),
@@ -128,8 +133,7 @@ function applyFilter(): void {
   noResults.hidden = !empty;
   noResults.textContent = empty ? `‘${search.value.trim()}’ 태그가 붙은 북마크가 없습니다.` : '';
   for (const chip of tagBar.querySelectorAll<HTMLElement>('.tag-chip')) {
-    const active = terms.length === 1 && parseQuery(chip.dataset.tag ?? '').join(' ') === terms[0];
-    chip.setAttribute('aria-pressed', String(active));
+    chip.setAttribute('aria-pressed', String(isChipActive(chip.dataset.tag ?? '', terms)));
   }
 }
 
