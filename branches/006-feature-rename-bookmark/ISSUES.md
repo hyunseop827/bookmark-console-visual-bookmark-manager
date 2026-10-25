@@ -18,7 +18,7 @@
 
 ## ISSUE-003 (차단) 편집 중인 카드 자신의 버튼을 누르면 저장한 뒤 다시 엶(설계에 없음)
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R10(주변 동작), 기록 문서와 실제 변경의 불일치
 - 위치: `src/gallery/gallery.ts:73-88`(`renameFromButton`이 편집 중인 카드인지 가리지 않음), `src/gallery/gallery.css:113-115`(`:focus-within`으로 버튼이 보임)
 - 기대·실제: R10과 설계는 다른 카드만 다루고 자신의 버튼 동작은 정하지 않았다. 값을 바꿨으면 저장한 뒤 같은 카드 입력란이 새 이름으로 다시 열린다. 14254fd에서는 닫힌 채였다.
@@ -26,8 +26,24 @@
 
 ## ISSUE-004 (차단) 저장을 기다리는 동안 여러 버튼을 누르면 처음 누른 카드만 열림(설계에 없음)
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R10
 - 위치: `src/gallery/gallery.ts:83-87`
 - 기대·실제: 설계는 여러 번 눌렀을 때 어느 카드를 여는지 정하지 않았다. B를 누른 뒤 저장 중에 C를 누르면 B가 열리고 C는 열리지 않는다. 저장하는 동안 A 입력란은 비활성으로 남는다.
 - 근거: 경계 값 f(`update`를 800ms 늦춤).
+
+## ISSUE-005 (차단) pointerdown 표시가 남아 다음 키보드 누름을 무시함
+
+- 상태: 수정됨
+- 관련 R: R12("닫힌 뒤 다시 누르면 열린다"), R2
+- 위치: `src/gallery/gallery.ts`의 `notePress`·`renameFromButton`(`pressOnEditingCard`는 click이 올 때만 지워짐)
+- 기대·실제: 편집 중인 카드 버튼에서 pointerdown 뒤 click 없이 끝나면(누른 채 끌어 떼기, 터치 스크롤 pointercancel 등) 입력란은 저장·닫히지만 `pressOnEditingCard=true`가 남아, 다음 키보드(Enter·Space) 버튼 누름이 어느 카드든 한 번 무시된다.
+- 근거: 경계 값 b(끌어 떼기 뒤 B 버튼 Enter → 안 열림), b2(A 버튼 Enter → 안 열림), 대조 ctrl1(Escape로 닫은 뒤 Enter → 열림).
+
+## ISSUE-006 (차단) R12와 R13이 겹치는 경우를 설계가 정하지 않음
+
+- 상태: 수정됨
+- 관련 R: R12, R13
+- 위치: `src/gallery/gallery.ts`의 `renameFromButton`(저장 중에도 `editingId`가 남아 자기 버튼 누름이 무시됨)
+- 기대·실제: 저장 중 B를 누르고 이어서 편집 중인 A 버튼을 누르면 R13 글자대로는 A, R12로 보면 A 누름은 닫기일 뿐이다. 실제는 B가 열린다. 설계와 이유가 이 조합을 정하지 않았다.
+- 근거: 경계 값 a(update 800ms 지연).

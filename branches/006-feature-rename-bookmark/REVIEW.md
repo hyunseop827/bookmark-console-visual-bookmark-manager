@@ -48,6 +48,28 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-003(차단), ISSUE-004(차단)
 
+## A 3차
+
+대상 커밋: a123bde (리뷰: 서브 에이전트)
+
+R별 판정:
+- R10 참: 경계 값 a·d·e·i에서 앞 입력란 저장·닫힘, 누른 카드 열림, 시험 16번 통과
+- R12 거짓(일부 입력): 기본 경우는 참(h, 시험 18번), 끌어 떼기 뒤 "닫힌 뒤 다시 누르면 열린다"가 거짓(b2, ISSUE-005)
+- R13 일부 입력에서 거짓 또는 설계에 없음: B→C→B·B 두 번은 참, 마지막이 편집 중인 카드 자신이면 R12와 부딪히고 결과 B(ISSUE-006)
+- R9 참: `npm run check` 통과
+- ISSUE-003 고쳐짐: `notePress`(pointerdown)·`renameFromButton`, h(값 그대로 자기 버튼) 닫히고 다시 안 열림, 시험 18번 통과
+- ISSUE-004 고쳐짐: `openRename`의 `requestedId`, d(B 두 번)·e(B→C→B)·i(빠른 B→C) 모두 마지막 카드만 열림, 시험 19번 통과
+
+실행한 확인:
+- 다시 읽기: DESIGN.md(R 13개), IMPLEMENTATION.md, ISSUES.md·FIXES.md의 ISSUE-003·004, `tests/e2e/rename.spec.ts` 211~259줄
+- diff: `git diff 3a04f08...a123bde --stat`, `git diff 3a04f08...a123bde -- src`(경로를 나눠 읽어 `tests/e2e/rename.spec.ts`의 diff 본문은 읽지 않고 현재 파일을 읽음) / `git rev-parse --short HEAD` 5713e1f, `git status --short` 변경 없음 / `git diff --stat a123bde 5713e1f` 기록 문서 5개만
+- 빌드·시험: `npm run check`(두 번) typecheck 통과, vitest 9파일 139개 통과, built dist/, Playwright 23개 통과
+- 경계 값: `npx playwright test --config <scratchpad>/e2e/pw.config.mjs`(`ctrl` 필터 포함, edge.spec·ctrl.spec, 같은 폴더의 예전 boundary.spec 결과는 판단에 안 씀): a) A→A2, B 버튼, 저장 중 A 버튼(update 800ms 지연) → 설계 정하지 않음 → B 열림·A2 저장(ISSUE-006) / b) A 편집 중 A 버튼 누른 채 끌어 떼기 → B 버튼 Enter → B 열림 → 안 열림(ISSUE-005) / b2) b 뒤 A 버튼 Enter → A 열림 → 안 열림(ISSUE-005) / ctrl1) Escape로 닫은 뒤 B 버튼 Enter → 열림 → 열림 / ctrl2) 끌어 떼기 뒤 마우스로 B 클릭 → 열림 → 열림 / d) 저장 중 B 두 번 → B 하나 열림·포커스 → 같음 / e) 저장 중 B→C→B → B → B / g) 저장 중 A 버튼 두 번 → 닫힘 → 닫힘·A2 저장 / h) 값 그대로 A 버튼 → 닫힘 → 닫힘 / i) 값 그대로 B→C → C → C
+- 실행·검증 명령: 볼 것에 없어 안 함
+- 작업 밖 원인: 없음
+
+발행한 ISSUE: ISSUE-005(차단), ISSUE-006(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음

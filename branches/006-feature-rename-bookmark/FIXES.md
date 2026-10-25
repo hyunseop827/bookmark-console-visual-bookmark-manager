@@ -15,3 +15,11 @@
 ## ISSUE-004
 
 - 수정: 동작을 정함 — 저장 중 여러 버튼을 누르면 마지막에 누른 카드만 연다(`requestedId`). DESIGN.md에 R13과 설계 추가, `update`를 800ms 늦춘 브라우저 시험 추가(`--repeat-each 3` 통과). 커밋 a123bde.
+
+## ISSUE-005
+
+- 수정: `document`의 `keydown`(capture)에서 `pressOnEditingCard`를 지워, 클릭 없이 끝난 누름의 기록이 다음 키보드 누름을 막지 않게 함(마우스는 다음 `pointerdown`이 다시 정함). R12·설계 갱신, 끌어 떼기 뒤 Enter로 여는 브라우저 시험 추가. 커밋 3133e61.
+
+## ISSUE-006
+
+- 수정: 동작을 정함 — 마지막 누름이 편집 중인 카드 자신의 버튼(닫기)이면 그 앞의 열기 요청(`requestedId`)도 취소해 아무 카드도 열지 않음. R13·설계 갱신, `update`를 늦춘 브라우저 시험 추가(`--repeat-each 3` 통과). 커밋 3133e61.
