@@ -10,5 +10,10 @@
   },
   "action": {
     "default_title": "북마크 갤러리 열기"
+  },
+  "commands": {
+    "_execute_action": {
+      "description": "북마크 갤러리 열기"
+    }
   }
 }
