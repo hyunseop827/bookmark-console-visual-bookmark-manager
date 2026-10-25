@@ -34,7 +34,10 @@ describe('normalizeUrl', () => {
   it('uses the canonical URL form and drops tracking parameters in any case', () => {
     expect(normalizeUrl('HTTPS://WWW.EXAMPLE.COM')).toBe('https://example.com');
     expect(normalizeUrl('https://例え.jp/パス')).toBe('https://xn--r8jz45g.jp/%E3%83%91%E3%82%B9');
-    expect(normalizeUrl('https://example.com/?UTM_Source=x&Si=1&utm_=k')).toBe('https://example.com?utm_=k');
+    expect(normalizeUrl('https://example.com/?UTM_Source=x&Si=1&utm_=k&utm_a-b=2&utm_캠페인=3&Fbclid=4&x=1')).toBe(
+      'https://example.com?x=1',
+    );
+    expect(normalizeUrl('https://example.com/?utmsource=1')).toBe('https://example.com?utmsource=1');
     expect(normalizeUrl('https://example.com/?q=a%20b&a')).toBe('https://example.com?a=&q=a+b');
   });
 

@@ -103,6 +103,8 @@ describe('toItems / assemble', () => {
     ['zero chunks', { v: 1, r: 'x', n: 0 }],
     ['negative chunks', { v: 1, r: 'x', n: -1 }],
     ['fractional chunks', { v: 1, r: 'x', n: 1.5 }],
+    ['more chunks than storage.sync can hold', { v: 1, r: 'x', n: 512 }],
+    ['an absurd chunk count', { v: 1, r: 'x', n: 1e9 }],
   ])('reports a manifest with %s as invalid', (_, manifest) => {
     expect(assemble({ m: manifest })).toMatchObject({ state: 'invalid' });
   });

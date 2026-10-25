@@ -3,8 +3,11 @@
 // URL, so bookmarks of the same page share their metadata.
 import { parseYouTubeUrl } from '../gallery/youtube';
 
-/** Query parameters that only track where a click came from; they do not change the page. */
-const TRACKING_PARAMS = /^(utm_\w+|fbclid|gclid|dclid|msclkid|mc_eid|igshid|si)$/i;
+/**
+ * Query parameters that only track where a click came from; they do not change the page. Every
+ * name starting with "utm_" counts, whatever follows.
+ */
+const TRACKING_PARAMS = /^(utm_[\s\S]*|fbclid|gclid|dclid|msclkid|mc_eid|igshid|si)$/i;
 
 /** Length of a metadata key: 8 base64url characters = 48 bits. */
 export const KEY_LENGTH = 8;

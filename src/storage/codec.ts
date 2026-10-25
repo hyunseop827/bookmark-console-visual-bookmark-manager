@@ -12,6 +12,7 @@
 export const FORMAT_VERSION = 1;
 export const QUOTA_BYTES = 102_400;
 export const QUOTA_BYTES_PER_ITEM = 8_192;
+export const MAX_ITEMS = 512;
 /** Bytes left for a chunk's text after its key and the {"r":…,"s":…} wrapper. */
 export const CHUNK_TEXT_BYTES = QUOTA_BYTES_PER_ITEM - 128;
 export const MANIFEST_KEY = 'm';
@@ -144,7 +145,8 @@ export type Assembled =
 function isManifest(value: unknown): value is Manifest {
   if (typeof value !== 'object' || value === null) return false;
   const { r, n } = value as Partial<Manifest>;
-  return typeof r === 'string' && r !== '' && Number.isInteger(n) && n! >= 1;
+  // The manifest itself takes one of the MAX_ITEMS items, so more chunks than that can never all arrive.
+  return typeof r === 'string' && r !== '' && Number.isInteger(n) && n! >= 1 && n! < MAX_ITEMS;
 }
 
 /**
