@@ -1,0 +1,141 @@
+import type { Page, Worker } from '@playwright/test';
+import { expect, test } from './fixtures';
+
+async function seed(worker: Worker, items: { title: string; url: string }[]) {
+  return worker.evaluate(async (list) => {
+    const folder = await chrome.bookmarks.create({ parentId: '2', title: '이름 시험' });
+    const ids: string[] = [];
+    for (const item of list) ids.push((await chrome.bookmarks.create({ parentId: folder.id, ...item })).id);
+    return { folderId: folder.id, ids };
+  }, items);
+}
+
+function bookmarkTitle(worker: Worker, id: string) {
+  return worker.evaluate(async (bookmarkId) => (await chrome.bookmarks.get(bookmarkId))[0]?.title, id);
+}
+
+async function openGallery(page: Page, extensionId: string) {
+  await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+}
+
+test('renames a bookmark in Chrome with Enter and shows the new name', async ({ context, extensionId, serviceWorker }) => {
+  const { ids } = await seed(serviceWorker, [{ title: '옛 이름', url: 'https://a.example/' }]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+
+  const card = page.locator('.card').first();
+  await card.hover();
+  await card.locator('.card-edit').click();
+  const input = card.locator('.card-rename-input');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('옛 이름');
+  expect(await input.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 4]);
+
+  await input.fill('  새 이름  ');
+  await input.press('Enter');
+  await expect(card.locator('.card-title')).toHaveText('새 이름');
+  await expect(page.locator('.card-rename-input')).toHaveCount(0);
+  expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('새 이름');
+  expect(context.pages()).toHaveLength(2); // the fixture's blank page and the gallery: no link was opened
+});
+
+test('Escape cancels and leaving the field saves', async ({ context, extensionId, serviceWorker }) => {
+  const { ids } = await seed(serviceWorker, [
+    { title: '그대로', url: 'https://a.example/' },
+    { title: '바꿀 것', url: 'https://b.example/' },
+  ]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+
+  const first = page.locator('.card').nth(0);
+  await first.locator('.card-edit').focus();
+  await page.keyboard.press('Enter');
+  await first.locator('.card-rename-input').fill('취소될 이름');
+  await page.keyboard.press('Escape');
+  await expect(first.locator('.card-rename-input')).toHaveCount(0);
+  await expect(first.locator('.card-edit')).toBeFocused();
+  await expect(first.locator('.card-title')).toHaveText('그대로');
+  expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('그대로');
+
+  const second = page.locator('.card').nth(1);
+  await second.locator('.card-edit').click();
+  await second.locator('.card-rename-input').fill('밖을 눌러 저장');
+  await page.locator('h1').click();
+  await expect(second.locator('.card-title')).toHaveText('밖을 눌러 저장');
+  expect(await bookmarkTitle(serviceWorker, ids[1]!)).toBe('밖을 눌러 저장');
+});
+
+test('an empty name falls back to the host, and an unchanged name writes nothing', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { ids } = await seed(serviceWorker, [{ title: '이름', url: 'https://www.host.example/' }]);
+  await serviceWorker.evaluate(() => {
+    (globalThis as unknown as { changes: number }).changes = 0;
+    chrome.bookmarks.onChanged.addListener(() => (globalThis as unknown as { changes: number }).changes++);
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const card = page.locator('.card').first();
+
+  await card.locator('.card-edit').click();
+  await card.locator('.card-rename-input').fill(' 이름 ');
+  await card.locator('.card-rename-input').press('Enter');
+  await expect(card.locator('.card-rename-input')).toHaveCount(0);
+  expect(await serviceWorker.evaluate(() => (globalThis as unknown as { changes: number }).changes)).toBe(0);
+
+  await card.locator('.card-edit').click();
+  await card.locator('.card-rename-input').fill('   ');
+  await card.locator('.card-rename-input').press('Enter');
+  await expect(card.locator('.card-title')).toHaveText('host.example');
+  expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('');
+});
+
+test('other bookmark changes wait until renaming ends', async ({ context, extensionId, serviceWorker }) => {
+  const { folderId } = await seed(serviceWorker, [{ title: '편집 중', url: 'https://a.example/' }]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const card = page.locator('.card').first();
+  await card.locator('.card-edit').click();
+  await card.locator('.card-rename-input').fill('입력하던 글');
+
+  await serviceWorker.evaluate(
+    (parentId) => chrome.bookmarks.create({ parentId, title: '다른 PC에서 추가', url: 'https://b.example/' }),
+    folderId,
+  );
+  await page.waitForTimeout(500);
+  await expect(page.locator('.card-rename-input')).toHaveValue('입력하던 글');
+  await expect(page.locator('.card')).toHaveCount(1);
+
+  await page.locator('.card-rename-input').press('Enter');
+  await expect(page.locator('.card')).toHaveCount(2);
+  await expect(page.locator('.card-title').first()).toHaveText('입력하던 글');
+});
+
+test('shows an error when the bookmark disappeared while renaming', async ({ context, extensionId, serviceWorker }) => {
+  const { ids } = await seed(serviceWorker, [{ title: '사라질 것', url: 'https://a.example/' }]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const card = page.locator('.card').first();
+  await card.locator('.card-edit').click();
+  await serviceWorker.evaluate((id) => chrome.bookmarks.remove(id), ids[0]!);
+  await card.locator('.card-rename-input').fill('새 이름');
+  await card.locator('.card-rename-input').press('Enter');
+  await expect(page.locator('#status')).toContainText('이름을 바꾸지 못했습니다');
+  await expect(page.locator('.cards-empty')).toBeVisible();
+});
+
+test('clicking inside the field does not open the link', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker, [{ title: '링크', url: 'https://a.example/' }]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const card = page.locator('.card').first();
+  await card.locator('.card-edit').click();
+  await card.locator('.card-rename-input').click();
+  await card.locator('.card-rename-input').click({ button: 'middle' });
+  await page.waitForTimeout(300);
+  expect(context.pages()).toHaveLength(2);
+  await expect(card.locator('.card-rename-input')).toBeFocused();
+});
