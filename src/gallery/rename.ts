@@ -33,9 +33,15 @@ export function startRename(card: HTMLElement, currentTitle: string, handlers: R
   card.classList.add('card--editing');
   link?.setAttribute('tabindex', '-1');
   // Until editing (and saving) ends, the card's own button is disabled for keyboard and scripts,
-  // and CSS takes it and the link out of hit testing (.card--editing), so a press there lands on
-  // the card itself: like any press outside the field, it saves and closes it.
+  // and CSS takes it and the link out of hit testing (.card--editing), so presses there land on
+  // the card itself. Those presses must not take focus from the field (that would save and close
+  // it, and a second press of a double click would then reach the button or link again), so
+  // their mousedown is cancelled: pressing anywhere on the card except the field does nothing.
   if (editButton) editButton.disabled = true;
+  const keepFocus = (event: MouseEvent) => {
+    if (event.target !== input) event.preventDefault();
+  };
+  card.addEventListener('mousedown', keepFocus);
   card.append(form);
   input.focus();
   input.select();
@@ -64,6 +70,7 @@ export function startRename(card: HTMLElement, currentTitle: string, handlers: R
     card.classList.remove('card--editing');
     link?.removeAttribute('tabindex');
     if (editButton) editButton.disabled = false;
+    card.removeEventListener('mousedown', keepFocus);
     if (!save) editButton?.focus();
     handlers.end({ committed, ...(error !== undefined && { error }) });
   };
