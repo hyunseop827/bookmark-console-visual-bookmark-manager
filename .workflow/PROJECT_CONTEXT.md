@@ -5,7 +5,7 @@
 # PROJECT_CONTEXT — 북마크 타일 갤러리 크롬 확장 (가칭)
 
 > 마지막 업데이트: 2026-10-25
-> 상태: 아이디어 정리 · 시장 조사 · 기술 타당성 체크 완료 / **코드 없음**
+> 상태: 아이디어 정리 · 시장 조사 · 기술 타당성 체크 완료 / 개발 기반(빌드·시험) 세팅됨
 
 ---
 
@@ -243,3 +243,14 @@
 - Bookmark Dashboard: https://www.bookmark-dashboard.online/
 - Raindrop.io: https://www.raindrop.io
 - 그 외: TabGrid, StartGrid, Signpost, Tag Bookmarks, Bookmark Tags, Bookmark Manager Youtube (크롬 웹스토어에서 검색)
+
+## 17. 실행·검증 명령
+
+- 설치: `npm ci` (처음 한 번은 브라우저 시험용 Chromium도 받는다: `npx playwright install chromium`)
+- 빌드: `npm run build` — `dist/`를 지우고 압축해제 확장을 새로 만든다
+- 타입 검사: `npm run typecheck`
+- 시험(단위): `npm test` — Vitest, `tests/unit/`
+- 시험(브라우저): `npm run test:e2e` — 빌드한 뒤 Playwright가 `dist/`를 Chromium에 확장으로 올려 `tests/e2e/`를 실행한다
+- 전체 확인: `npm run check` — 타입 검사 + 단위 시험 + 브라우저 시험
+- 실제 실행: `npm run build` 뒤 크롬 `chrome://extensions`에서 개발자 모드를 켜고 "압축해제된 확장 프로그램 로드"로 `dist/`를 고른다. 자동 확인은 브라우저 시험으로 한다
+- 빌드 결과물: `dist/`, `node_modules/`, `test-results/`, `playwright-report/`

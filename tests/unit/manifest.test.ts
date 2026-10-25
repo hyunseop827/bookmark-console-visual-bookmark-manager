@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import manifest from '../../src/manifest.json';
+
+describe('manifest', () => {
+  it('is a Manifest V3 extension with a module service worker', () => {
+    expect(manifest.manifest_version).toBe(3);
+    expect(manifest.background).toEqual({ service_worker: 'background.js', type: 'module' });
+  });
+
+  it('has a toolbar action and requires Chrome 114 for runtime.getContexts', () => {
+    expect(manifest.action).toBeDefined();
+    expect(manifest.minimum_chrome_version).toBe('114');
+  });
+
+  it('requests no permissions yet', () => {
+    expect(manifest).not.toHaveProperty('permissions');
+    expect(manifest).not.toHaveProperty('host_permissions');
+  });
+});
