@@ -74,6 +74,30 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-010(차단), ISSUE-011(차단), ISSUE-012(권고), ISSUE-013(권고)
 
+## A 4차
+
+대상 커밋: 4df4fbc (리뷰: 서브 에이전트)
+
+R별 판정:
+- R2 거짓: `xn--a_-2p7k.com`(`a_한`)이 `xn--`로 남는데 R2 문구로는 ASCII라 유니코드여야 함(ISSUE-014). 그 밖에 R2에 적힌 경우는 모두 R2대로
+- R3 참: 태그 깃발이 끝·처음·두 번 연속·뒤에 ZWSP·U+3164가 붙어도 남음, `initialOf`도 깃발 한 글자
+- R10 참: `npm run check` 통과
+- 변경 표 13개 파일 모두 `git diff --name-status main...4df4fbc`에 있음
+- ISSUE-010 고쳐짐: `bookmarks.ts:40-52` `trimBlank`, `England 🏴󠁧󠁢󠁥󠁮󠁧󠁿` 그대로
+- ISSUE-011 고쳐짐: `xn--6ii.com` 그대로
+- ISSUE-012 고쳐짐: `ɑpple`·`ıntel`·`ａpple`·`ꓮpple` 모두 `xn--`(한자·가나 안 닮은 글자는 ISSUE-015)
+- ISSUE-013 고쳐짐: `xn--lsa6188h.com` 그대로
+
+실행한 확인:
+- 다시 읽기: DESIGN.md, IMPLEMENTATION.md(변경 표 13개 경로), ISSUES.md·FIXES.md의 ISSUE-010~013, `.workflow/PROJECT_CONTEXT.md` 실행·검증 명령 절
+- diff: `git diff --stat babf8f5...4df4fbc` 10개 파일 / `git diff babf8f5...4df4fbc -- src tests` 읽음, `git diff --stat babf8f5...4df4fbc -- branches` 기록 문서 5개 / `git diff --name-status main...4df4fbc` 변경 표와 일치 / `git rev-parse --short HEAD && git status --short` 6a30f1a, 깨끗함
+- 빌드·시험: `npm run build` built dist/ / `npm run check` 단위 5파일 42개 통과, 브라우저 10개 통과 / `npm run typecheck` 종료 코드 0
+- 경계 값: `node_modules/.bin/esbuild <scratchpad>/edge.ts --bundle --platform=node --format=esm --outfile=<scratchpad>/edge.mjs --log-level=warning && node <scratchpad>/edge.mjs`: `England 🏴+태그` → 그대로 → 그대로 / 스코틀랜드 깃발+` Scotland` → 그대로 → 그대로 / `Flag 🏴+태그 ␠ZWSP U+3164 ␠` → `Flag 🏴+태그` → 같음 / 깃발 두 개+공백 → 깃발 두 개 → 같음 / `abc ZWSP` → `abc` → `abc` / `❤️ ZWSP` → `❤️` → `❤️` / 태그 글자만 → `''` → `''`(displayTitle `a.com`) / 공백만·빈 값 → `''` → `''` / U+3164+깃발 → 깃발 → 깃발 / `abc ␠U+E0067` → 설계대로 그대로 → 같음 / `abc ␠U+E007F ␠` → `abc ␠U+E007F` → 같음 / 호스트: `한국`·`日本語`·`ドメイン`·`abc한`·`한-`·`々`·`一`·U+20000 → 유니코드 → 유니코드 / `⠀`·`́한`·`bücher`·`한U+3164국`·`한ZWJ국`·`한국FE0F` → xn-- → xn-- / `a_한`(xn--a_-2p7k) → R2로는 `a_한.com` → `xn--a_-2p7k.com`(ISSUE-014) / `XN--3E0B707E.kr` → `한국.kr` / `xn--.com`·`.`·`''` → 그대로 / `xn--3e0b707e.xn--3e0b707e` → `한국.한국` / `g〇〇gle`·`丨ntel` → 설계 의도상 xn-- → 유니코드(ISSUE-015) / `aーb` → 유니코드(ISSUE-015) / Node URL이 무효로 본 `googㅣe`·`ㅇㅇ`·`ㄱ`·반각 `ｱ` → 유니코드(북마크로 들어오기 어려워 문제 아님)
+- 실행·검증 명령: 볼 것에 없어 안 함
+- 작업 밖 원인: 없음
+
+발행한 ISSUE: ISSUE-014(차단), ISSUE-015(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음
