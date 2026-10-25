@@ -26,6 +26,28 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(권고)
 
+## A 2차
+
+대상 커밋: 3a04f08 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1~R8 참: 바뀐 부분 관련 경계 값(c·d·h)에서도 그대로, 전체 e2e 통과
+- R9 참: `npm run check` 통과
+- R10 참: 값을 바꿨든 아니든 앞 입력란 저장·닫힘, 누른 카드 열림(`rename.spec.ts:143`, 경계 값 d·h, `src/gallery/gallery.ts:83-116`)
+- R11 참: 조합 중 submit·Escape 무시(`src/gallery/rename.ts:39-41,66-75`), 조합 끝난 뒤 Enter 전체 저장(`rename.spec.ts:179`, 경계 값 j·l)
+- ISSUE-001 고쳐짐: 동작 하나로 정해짐, R10·설계 추가, 타이머 때도 편집 중 확인(`gallery.ts:47-50`), h에서 B 편집 중 다시 그리지 않음
+- ISSUE-002 고쳐짐: 조합 중 submit 무시, Escape는 `composing`·`isComposing`이면 무시, R11·시험 추가
+
+실행한 확인:
+- 다시 읽기: DESIGN.md(R 11개), IMPLEMENTATION.md(변경 표 9개 경로), ISSUES.md, FIXES.md, `.workflow/PROJECT_CONTEXT.md` 실행·검증 명령 절
+- diff: `git diff 14254fd...3a04f08 --stat && git diff 14254fd...3a04f08` 5개 파일 +187 −22 / `git diff --name-status main...3a04f08` 변경 표 파일 모두 / `git status --short` 깨끗함
+- 빌드·시험: `npm run check` 타입 검사 통과, 단위 9파일 139개 통과, built dist/, e2e 21개 통과
+- 경계 값: `npx playwright test --config <scratchpad>/e2e/pw.config.mjs`(boundary.spec 22개 통과, 같은 폴더의 다른 spec은 판단에 안 씀): c. A 값 바꾼 뒤 A 삭제·B 버튼 → 오류·B 열림·B 끝난 뒤 다시 그림 → "이름을 바꾸지 못했습니다: Can't find parent bookmark for id.", B 포커스, 카드 3장 → B 끝난 뒤 2장 / d. A에 공백만·B 버튼 → 제목 ""·호스트·B 열림 → 같음 / e. A 값 바꾼 뒤 A 자신의 버튼 → 정해지지 않음 → "A새" 저장 후 A 입력란 다시 열림(ISSUE-003) / f. `update` 800ms 늦춤, A 바꾸고 B, 저장 중 C → 정해지지 않음 → A 입력란 비활성, 저장 뒤 B 열림, C 안 열림(ISSUE-004) / h. A 편집 중 D 추가, A 바꾸고 B로 옮겨 타이핑 → B 입력 유지·D는 B 뒤 → 카드 3장, "입력중" 그대로, Enter 뒤 4장 / i. 조합 중 밖을 누름 → 저장 → "조합중" 저장 / j. `isComposing` Escape → 닫히지 않음 → 같음 / l. `compositionstart` 뒤 Enter·Escape → 끝나지 않음 → "A1" 그대로 / m. A 조합 중 B 버튼, B 입력 Enter → B 열림·저장 → "B새", 입력란 0개
+- 실행·검증 명령: 볼 것에 없어 안 함
+- 작업 밖 원인: 실제 한글 IME 조합은 Playwright로 자동화할 수 없어 조합 이벤트로만 확인(실제 macOS 크롬의 이벤트 순서는 확인 못 함)
+
+발행한 ISSUE: ISSUE-003(차단), ISSUE-004(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음

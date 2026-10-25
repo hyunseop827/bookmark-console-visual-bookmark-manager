@@ -7,3 +7,11 @@
 ## ISSUE-002
 
 - 수정: `src/gallery/rename.ts`가 `compositionstart`~`compositionend` 사이의 제출과 Escape를 무시함. DESIGN.md에 R11 추가, 조합 이벤트를 보내는 브라우저 시험 추가(실제 입력기는 자동화 불가). 커밋 3a04f08.
+
+## ISSUE-003
+
+- 수정: 동작을 정함 — 편집 중인 카드 자신의 버튼은 저장하고 닫기만 한다. `pointerdown`에서 누른 버튼이 편집 중인 카드(`editingId`)인지 기록하고, 그 클릭은 다시 열지 않음(`src/gallery/gallery.ts`의 `notePress`·`renameFromButton`). DESIGN.md에 R12와 설계 추가, 브라우저 시험 추가. 커밋 a123bde.
+
+## ISSUE-004
+
+- 수정: 동작을 정함 — 저장 중 여러 버튼을 누르면 마지막에 누른 카드만 연다(`requestedId`). DESIGN.md에 R13과 설계 추가, `update`를 800ms 늦춘 브라우저 시험 추가(`--repeat-each 3` 통과). 커밋 a123bde.
