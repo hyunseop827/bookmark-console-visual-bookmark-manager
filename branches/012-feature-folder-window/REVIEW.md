@@ -1,5 +1,5 @@
 # 012 폴더 창과 폴더 관리, 삭제 확인
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -71,14 +71,38 @@
 
 발행한 ISSUE: ISSUE-005(차단)
 
+## A 4차
+
+대상 커밋: 971cc63 (리뷰: 서브 에이전트)
+
+다시 하는 리뷰: 이전 대상 커밋 52e4f98, 볼 것: ISSUE-005
+
+- ISSUE-005 고쳐짐: `src/gallery/gallery.ts:152-164`의 `rememberFocus`가 모든 클래스로 선택자를 만들어(`.card-action.card-delete` 등) 같은 타일의 같은 버튼으로 돌아감. 버튼 클래스는 `card-tags-edit`, `card-edit`, `card-delete`로 서로 다르고 고정(`render.ts:26-29, 86-89, 146-147`). 경계 G1~G7, W1~W5 모두 맞음, `folders.spec.ts:366` 통과 → 확인됨
+- R3 참: 새 폴더 뒤 포커스 시험이 `npm run check` 안에서 통과
+- R7 참: 다시 그리기와 같은 버튼으로의 포커스 되돌리기 모두 맞음(G1~G7, W1~W5)
+- R9 참: `npm run check` 종료 코드 0
+- R1, R2, R4, R5, R6, R8: 이번 diff에서 바뀐 곳 없음, 전체 시험 통과
+- 사용자가 뺀 확인(모바일 북마크 폴더 타일, 관리자가 관리하는 북마크·폴더)은 하지 않고 판정에서 뺌
+
+실행한 확인:
+
+- 다시 읽기: `cd /Users/hyunseop/Developer/Projects/chrome-extension-project && ls branches/012-feature-folder-window/ && cat branches/012-feature-folder-window/DESIGN.md branches/012-feature-folder-window/IMPLEMENTATION.md && sed -n '/ISSUE-005/,/^## ISSUE-006/p' branches/012-feature-folder-window/ISSUES.md && sed -n '/## ISSUE-005/,$p' branches/012-feature-folder-window/FIXES.md` → 읽음, ISSUE-005 `수정됨`. `git status --short; git log --oneline -1; cat playwright.config.ts; sed -n 1,60p tests/e2e/fixtures.ts; grep -n "className\|classList" src/gallery/render.ts src/gallery/gallery.ts | head -60; sed -n 1,60p tests/e2e/folders.spec.ts; ls edge* 2>/dev/null` → 깨끗함, HEAD 7d17d10, `ls edge*`는 일치 파일이 없어 종료 코드 1(결과에 영향 없음). `grep -n "actionButton(doc" src/gallery/render.ts` → 버튼 클래스 `card-tags-edit`, `card-edit`, `card-delete`
+- diff: `git diff 52e4f98...971cc63 && sed -n '/실행·검증 명령/,/^## /p' .workflow/PROJECT_CONTEXT.md` → 코드는 `gallery.ts`(+4, -3)와 `folders.spec.ts`(+19, 시험 1개)뿐, 나머지는 기록 문서. `git status --short; git diff --name-status main...971cc63` → 깨끗함, 변경 표의 파일이 모두 있음
+- 빌드·시험: `npm run check` → EXIT 0, typecheck 통과, Vitest 10개 파일 159개 통과, build 뒤 Playwright 56개 통과(1.6분, `folders.spec.ts:366` 포함)
+- 경계 값: `npx playwright test -c .../scratchpad/edge/edge.config.ts` → 설정의 `__dirname` 오류(ESM)로 실행되지 않음. `__dirname`을 절대 경로로 바꾼 뒤(`sed -i '' ...`) `npx playwright test -c /private/tmp/claude-501/-Users-hyunseop-Developer-Projects-chrome-extension-project/200a07af-73d8-4082-8db9-23bd8e1dd4c0/scratchpad/edge/edge.config.ts` → 1 passed(13.7초). 포커스를 둔 뒤 다른 곳에서 북마크를 만들어 0.8초, 기대는 같은 타일의 같은 버튼. 바깥: G1 카드 `✎` → `card-edit`, G2 카드 `🗑` → `card-delete`, G3 카드 `#` → `card-tags-edit`, G4 카드 링크 → `card-link`, G5 폴더 `✎` → `card-edit`, G6 폴더 `🗑` → `card-delete`, G7 폴더 열기 → `folder-open`(모두 맞음). 폴더 창 안: W1 `재즈` `🗑` → `card-delete`, W2 `재즈` `✎` → `card-edit`, W3 `재즈` 열기 → `folder-open`, W4 카드 H `🗑` → `card-delete`, W5 카드 H `✎` → `card-edit`(모두 맞음, 창 열린 채). 사용자가 뺀 확인은 하지 않음
+- 실행·검증 명령: 없음
+- A 확인: `git diff --name-only 971cc63 HEAD -- . ':!branches/'` → 비어 있음
+
+발행한 ISSUE: ISSUE-006(권고)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 971cc63
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |

@@ -19,3 +19,7 @@
 ## ISSUE-005
 
 - 수정: `src/gallery/gallery.ts`의 `rememberFocus`가 첫 클래스 대신 포커스가 있던 버튼의 모든 클래스로 선택자를 만들어(`.card-action.card-delete` 등) 같은 타일의 같은 버튼에 되돌린다. 시험: `tests/e2e/folders.spec.ts`의 "a redraw puts focus back on the same button of the same tile"(카드 `✎`·`🗑`, 폴더 `🗑`·`✎`에 포커스를 두고 다른 곳에서 북마크를 만들어 다시 그린 뒤 확인. 첫 클래스만 쓰게 되돌리면 실패하는 것을 확인). 커밋 971cc63
+
+## ISSUE-006
+
+- 수정: 기록 폴더 안 문서만 고침. `branches/012-feature-folder-window/IMPLEMENTATION.md` 변경 표의 "포커스과"를 "포커스와"로 고치고 다시 읽어 확인했다.

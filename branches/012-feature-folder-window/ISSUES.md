@@ -38,9 +38,18 @@
 
 ## ISSUE-005 (차단) 다시 그린 뒤 포커스가 같은 버튼이 아니라 그 타일의 첫 동작 버튼으로 감
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R3, R7(DESIGN "다시 그릴 때 포커스")
 - 위치: `src/gallery/gallery.ts:155` `const name = active?.classList[0];`과 `:161`의 `querySelector('.'+name)`
 - 기대: DESIGN `:58`대로 같은 타일의 같은 버튼(`✎`→`✎`, `🗑`→`🗑`)으로 돌아간다.
 - 실제: 동작 버튼의 첫 클래스는 모두 `card-action`이라 그 타일의 첫 `.card-action`(카드는 `#`, 폴더는 `✎`)으로 간다. 카드 `✎`·`🗑` → `#`, 폴더 `🗑` → `✎`(바깥 화면과 폴더 창 모두).
 - 근거: 경계 F2·F3·F7·F9. 이 작업이 새로 넣은 동작이고 기록 문서(DESIGN `:58`)와 실제가 다르다. 기존 시험은 `.folder-open` 되돌리기만 확인한다.
+
+## ISSUE-006 (권고) IMPLEMENTATION.md 변경 표의 오타
+
+- 상태: 확인됨
+- 관련 R: 없음
+- 위치: `branches/012-feature-folder-window/IMPLEMENTATION.md` 변경 표 `tests/e2e/folders.spec.ts` 줄
+- 기대: "포커스와"
+- 실제: "포커스과". 내용은 실제 변경과 맞음
+- 근거: 기록 문서 오타
