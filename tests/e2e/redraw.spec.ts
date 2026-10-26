@@ -141,3 +141,32 @@ test('a change while thousands of bookmarks are shown rebuilds one card', async 
   expect(after.filter((mark) => mark === 'new')).toHaveLength(1);
   expect(after[0]).toBe('new');
 });
+
+test('a folder renamed here and turned back elsewhere before the redraw shows Chrome’s name', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { a, music } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const folder = page.locator(`.folder-card[data-folder-id="${music}"]`);
+
+  await folder.hover();
+  await folder.locator('.card-edit').click();
+  await page.locator('.card-rename-input').fill('노래');
+  // Pressing another card's tag button saves the name and opens that card's tag field at once, so
+  // the redraw for the rename waits for the tag field; meanwhile the name goes back in Chrome.
+  const card = page.locator(`.card[data-id="${a}"]`);
+  await card.locator('.card-tags-edit').click();
+  await expect(page.locator('.card-tags-form-input')).toBeFocused();
+  await expect(folder.locator('.folder-name')).toHaveText('노래');
+  await serviceWorker.evaluate(async (id) => {
+    await chrome.bookmarks.update(id, { title: '음악' });
+    await chrome.bookmarks.create({ parentId: '1', title: 'NEW', url: 'https://new.example/' });
+  }, music);
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#cards .card-title', { hasText: 'NEW' })).toHaveCount(1);
+  await expect(folder.locator('.folder-name')).toHaveText('음악');
+});
