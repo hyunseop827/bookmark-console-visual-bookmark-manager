@@ -25,6 +25,29 @@
 
 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(차단)
 
+## A 2차
+
+대상 커밋: a863eac (리뷰: 서브 에이전트)
+
+다시 하는 리뷰: 이전 대상 커밋 ffd4f55, 볼 것: ISSUE-001, ISSUE-002, 더한 요청(새 폴더 이름 입력 창)
+
+- ISSUE-001 고쳐짐: `새 폴더`가 이름 입력 창(`askFolderName`, `#folder-name-dialog`)을 먼저 띄움. 검색 중에 만들면 검색어가 남고 `‘공부’ 폴더를 북마크바에 만들었습니다.`가 1.5초 뒤에도 남음(경계 H), "new folder while searching" 통과 → 확인됨
+- ISSUE-002 고쳐짐: DESIGN.md 설계와 이유에 "이름 없는 폴더" 항목, `docs/DECISIONS.md`에도 적힘, "a folder with a blank name" 통과 → 확인됨
+- R3 거짓: 이름 창의 처음 값·선택, 취소·Esc, 빈·공백 이름 막기, 앞뒤 공백 자르기, Enter, 폴더 창 안, 검색 중 안내는 맞음. "만든 뒤에는 그 폴더 타일에 포커스가 간다"가 잠깐만 참(ISSUE-003)
+- R1·R2·R4(이름 없는 폴더 부분) 참: DESIGN과 맞음
+- R9 참: `npm run check` 통과
+- 사용자가 뺀 확인(모바일 북마크 타일, 관리자가 관리하는 북마크·폴더)은 하지 않고 판정에서 뺌
+
+실행한 확인:
+
+- 다시 읽기: `git log --oneline -8` → HEAD 4dddf23, 그 아래 a863eac. `git diff --stat a863eac 4dddf23` → FIXES.md, ISSUES.md만 바뀜. `grep -n ... gallery.ts`, `sed -n 85,130p`·`580,610p`, `grep -n "입력란을 연다" DESIGN.md` → 코드·문서 확인. `sed -n 1,240p tests/e2e/folders.spec.ts` → 시험 diff 읽음
+- diff: `git diff --stat ffd4f55...a863eac` → 9개 파일, 237줄 더함·25줄 뺌. `git diff ffd4f55...a863eac -- src docs` → 읽음. `git diff --name-status main...a863eac` → 변경 표의 파일이 모두 있음
+- 빌드·시험: `git rev-parse --short HEAD && git status --short && npm run check` → 종료 코드 0, typecheck 통과, vitest 10개 파일 159개 통과, build 뒤 Playwright 55개 통과(1.5분)
+- 경계 값: `npx playwright test -c <scratchpad>/edge/edge.config.ts` → 처음 두 번은 시험을 불러오지 못함(모듈을 못 찾음, ES 모듈 아님), 임시 폴더에 `node_modules` 링크와 `package.json`을 두고 다시 실행. E1 `   앞뒤   ` → `앞뒤` → `["앞뒤"]`(통과). E2 전각 공백 `　　`만 → 만들기 불가·Enter로 안 만듦 → disabled=true, 창 열린 채, `[]`(통과). E3 빈 값으로 Esc 뒤 다시 열기 → `새 폴더` 선택, 만들기 가능, 안 생김 → `["새 폴더",0,4]`, disabled=false, `[]`(통과). E4 한글 조합 중 Enter → 만들지 않음 → 창 열린 채, `[]`(통과). E5 1000자 이름, 이름 `0` → 그대로 만듦 → 길이 [1000, 1], `0` 생성(통과, 포커스는 BODY). F·F2 `0`, 1000자, `공부`, 잇달아 `x`·`y` → 1초 뒤 포커스가 새 타일에 → 모두 BODY(실패). G 포커스 기록 → 새 타일에 머묾 → 67ms에 새 타일, 209ms에 다시 그리기로 빠짐, 이후 BODY(실패). E7 폴더 창에서 취소 → 창 열린 채, 포커스 `folder-new` → 맞음. E7 폴더 창에서 ` 하위 ` Enter → `하위` 생성 → `["하위"]`(통과). H 검색 중 만들기 뒤 1.5초 → 안내와 검색어 `x` 남음 → 맞음. H 폴더 창 안 만들기 → 포커스가 새 타일에 머묾 → 약 100ms에 `폴더 열기: 하위`, 약 1300ms에 BODY(실패). E6(검색 중 이름 편집이 열린 채 새 폴더)은 시험을 잘못 짜 시간 초과, 판정에서 뺌. 사용자가 뺀 확인(모바일 북마크 타일, 관리 북마크)은 하지 않음
+- 실행·검증 명령: 없음
+
+발행한 ISSUE: ISSUE-003(차단), ISSUE-004(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음
