@@ -2,7 +2,7 @@
 
 ## ISSUE-001 (차단) 검색 중의 새 폴더가 타일도 입력란도 보이지 않음
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R3
 - 위치: `src/gallery/gallery.ts`의 `newFolder`(`load()` 뒤 `openEditor`에서 `tileOf`가 null), `src/gallery/index.html`의 `+ 새 폴더` 버튼(검색 중에도 보이고 누를 수 있음)
 - 기대: R3대로 `새 폴더` 타일의 이름 입력란이 열린다. 검색 중의 동작은 요청에도 DESIGN에도 없다.
@@ -11,7 +11,7 @@
 
 ## ISSUE-002 (차단) DESIGN에 없는 이름 없는 폴더 표시
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R1, R2, R4
 - 위치: `src/gallery/render.ts:116`, `src/gallery/gallery.ts:154`, `:393`, `:482`의 `trimBlank(...) || '이름 없는 폴더'`
 - 기대: 쓰는 쪽에 보이는 새 동작이므로 DESIGN.md "설계와 이유"에 적혀 있어야 한다.
