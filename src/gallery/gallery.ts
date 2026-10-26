@@ -13,11 +13,12 @@ import {
   isChangeable,
   opensAsLink,
   topLevel,
-  trimBlank,
   type BookmarkItem,
 } from './bookmarks';
+import { folderLabel, joinFolderIcon, splitFolderIcon, withFolderIcon } from './folder-icon';
+import { startIconPicker } from './icon-picker';
 import { startInlineEdit } from './inline-edit';
-import { createCard, renderCards, renderTiles, setCardTags, type Tile } from './render';
+import { createCard, renderCards, renderTiles, setCardTags, setFolderCardTitle, type Tile } from './render';
 import { startTagEdit } from './tag-editor';
 import { matchesTags, parseQuery } from './tags';
 
@@ -28,7 +29,8 @@ const STATUS_MS = 6000;
 /** Storage usage is checked this long after tags change, once the debounced save has run. */
 const USAGE_CHECK_DELAY_MS = 2500;
 
-type EditKind = 'rename' | 'tags' | 'folder';
+/** `folder`: renaming a folder, `icon`: picking a folder's icon. */
+type EditKind = 'rename' | 'tags' | 'folder' | 'icon';
 type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
 
 const cards = document.getElementById('cards')!;
@@ -174,7 +176,7 @@ function renderFolderWindow(): void {
   const trail = folderTrail(nodesById, folder.id, barId);
   folderPath.replaceChildren(
     ...trail.map((node, index) => {
-      const name = trimBlank(node.title) || '이름 없는 폴더';
+      const name = folderLabel(node.title);
       if (index === trail.length - 1) {
         const current = document.createElement('span');
         current.id = 'folder-window-title';
@@ -359,7 +361,7 @@ function actionFromEvent(event: Event): { id: string; kind: EditKind } | undefin
   const button = (event.target as Element | null)?.closest('.card-action');
   if (!button || button.classList.contains('card-delete')) return undefined;
   const folderId = button.closest<HTMLElement>('.folder-card')?.dataset.folderId;
-  if (folderId !== undefined) return { id: folderId, kind: 'folder' };
+  if (folderId !== undefined) return { id: folderId, kind: button.classList.contains('folder-icon-edit') ? 'icon' : 'folder' };
   const id = button.closest<HTMLElement>('.card')?.dataset.id;
   if (!id) return undefined;
   return { id, kind: button.classList.contains('card-edit') ? 'rename' : 'tags' };
@@ -367,7 +369,7 @@ function actionFromEvent(event: Event): { id: string; kind: EditKind } | undefin
 
 /** The card or folder tile of `id` (a bookmark or folder is shown at most once on the page). */
 function tileOf(id: string, kind: EditKind): HTMLElement | null {
-  const selector = kind === 'folder' ? `.folder-card[data-folder-id="${CSS.escape(id)}"]` : `.card[data-id="${CSS.escape(id)}"]`;
+  const selector = kind === 'folder' || kind === 'icon' ? `.folder-card[data-folder-id="${CSS.escape(id)}"]` : `.card[data-id="${CSS.escape(id)}"]`;
   return document.querySelector<HTMLElement>(selector);
 }
 
@@ -396,10 +398,17 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
   const card = tileOf(id, kind);
   const item = itemsById.get(id);
   const folder = nodesById.get(id);
-  if (!card || (kind === 'folder' ? !folder : !item) || editing) return;
+  const forFolder = kind === 'folder' || kind === 'icon';
+  if (!card || (forFolder ? !folder : !item) || editing) return;
   editing = true;
   editingId = id;
-  const opener = card.querySelector<HTMLElement>(kind === 'tags' ? '.card-tags-edit' : '.card-edit');
+  const openers: Record<EditKind, string> = {
+    rename: '.card-edit',
+    folder: '.card-edit',
+    tags: '.card-tags-edit',
+    icon: '.folder-icon-edit',
+  };
+  const opener = card.querySelector<HTMLElement>(openers[kind]);
   let savedTitle: string | undefined;
 
   editDone = new Promise((resolve) => {
@@ -407,13 +416,12 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
       editing = false;
       editingId = undefined;
       if (error !== undefined) {
-        const what = kind === 'tags' ? '태그를 바꾸지' : '이름을 바꾸지';
+        const what = kind === 'tags' ? '태그를 바꾸지' : kind === 'icon' ? '아이콘을 바꾸지' : '이름을 바꾸지';
         showStatus(`${what} 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
       }
-      if (committed && kind === 'folder' && savedTitle !== undefined) {
-        // Show the new name right away; the onChanged reload may wait for another edit.
-        const name = card.querySelector('.folder-name');
-        if (name) name.textContent = trimBlank(savedTitle) || '이름 없는 폴더';
+      if (committed && forFolder && savedTitle !== undefined) {
+        // Show the new name or icon right away; the onChanged reload may wait for another edit.
+        setFolderCardTitle(card, savedTitle);
         showStatus('');
       } else if (committed && item && savedTitle !== undefined) {
         // Show the new name right away; the onChanged reload may wait for another edit.
@@ -435,12 +443,26 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
     };
 
     if (kind === 'folder') {
+      // The field holds the name alone; the icon stays in front of it.
+      const { icon, name } = splitFolderIcon(folder!.title);
       startInlineEdit(card, {
-        value: folder!.title,
+        value: name,
         label: '폴더 이름',
         className: 'card-rename',
         returnFocusTo: opener,
-        commit: async (title) => {
+        commit: async (newName) => {
+          const title = joinFolderIcon(icon, newName);
+          await chrome.bookmarks.update(id, { title });
+          savedTitle = title;
+        },
+        end,
+      });
+    } else if (kind === 'icon') {
+      startIconPicker(card, {
+        current: splitFolderIcon(folder!.title).icon,
+        returnFocusTo: opener,
+        choose: async (icon) => {
+          const title = withFolderIcon(folder!.title, icon);
           await chrome.bookmarks.update(id, { title });
           savedTitle = title;
         },
@@ -502,7 +524,7 @@ async function deleteFromButton(event: MouseEvent): Promise<void> {
     if (folderId !== undefined) {
       const folder = nodesById.get(folderId);
       if (!folder) return;
-      const name = trimBlank(folder.title) || '이름 없는 폴더';
+      const name = folderLabel(folder.title);
       const inside = countContents(folder, true);
       const parts = [
         inside.bookmarks > 0 ? `북마크 ${inside.bookmarks.toLocaleString('ko-KR')}개` : '',
