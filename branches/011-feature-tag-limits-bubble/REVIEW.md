@@ -1,5 +1,5 @@
 # 011 태그 25자 상한과 말풍선 안내, 넘친 태그 정리
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -44,14 +44,34 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-003(권고)
 
+## A 3차
+
+대상 커밋: 0f8a011 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1~R3, R5, R6 참: f390cac...0f8a011은 시험 파일과 기록 문서만 바꿨고 소스 변경 없음, 전체 시험 통과
+- R4 참: 말풍선이 떠 있는 동안 상자가 커지고 줄 때 위치 맞춤을 e2e가 검증하고 돌연변이 시험에서도 잡음
+- R7 참: `npm run check` 통과
+- ISSUE-003 고쳐짐(예): `tests/e2e/tags.spec.ts:702-713`은 26자 경고를 처음 한 번만 띄우고 칩 8개 붙인 뒤 Backspace 두 번씩 7회로 7개를 지워, 말풍선이 보이는지·상자가 줄었는지·`lowered.y > moved.y`·간격 0 이상 20 미만을 잼. 칩이 늘 때만 `placeBubble()`를 부르는 돌연변이에서 711행 실패(Expected > 145.436…, Received 145.436…)
+
+실행한 확인:
+- 다시 읽기: 작업 트리의 DESIGN.md·IMPLEMENTATION.md·ISSUES.md·FIXES.md(ISSUE-003 수정됨, 커밋 0f8a011, d11f889에서 커밋)
+- diff: `git diff f390cac...0f8a011` → tags.spec.ts 줄어드는 부분 시험 바꿈, FIXES.md(ISSUE-001·002) 추가, ISSUES.md ISSUE-001·002 수정됨, IMPLEMENTATION.md tags.spec.ts 줄 문구. `git diff --name-status f390cac...0f8a011` → A FIXES.md, M IMPLEMENTATION.md·ISSUES.md·tests/e2e/tags.spec.ts
+- 빌드·시험: `npm run build` → `built dist/`, `npm run check` → `tsc --noEmit` 통과, 단위 10 files / 159 tests 통과, e2e 45 passed (1.2m)
+- 경계 값: `sed -i '' '844s/.*/    const grew = next.length > tags.length; tags = next;/; 847s/.*/    if (grew) placeBubble();/' dist/gallery/gallery.js && npx playwright test tests/e2e/tags.spec.ts -g "warning bubble shows above"` → 1 failed(711행), `npm run build` → `built dist/`(되돌림), `npx playwright test tests/e2e/tags.spec.ts -g "warning bubble shows above"` 3회 → 매번 1 passed (1.5s), `git status --short` → 비어 있음. 경고 1회 뒤 칩 8개 붙이고 7개 지움 → 말풍선 보이고 상자 바로 위로 내려옴 → 통과
+- 실행·검증 명령: 볼 것 아님
+- A 확인: `git diff --name-only 0f8a011 HEAD -- . ':!branches/'` → 비어 있음
+
+발행한 ISSUE: 없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 0f8a011
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
