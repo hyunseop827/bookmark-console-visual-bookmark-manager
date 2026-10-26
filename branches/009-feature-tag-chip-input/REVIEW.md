@@ -1,5 +1,5 @@
 # 009 태그 칩 입력과 깜빡임 없는 태그 반영
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -25,14 +25,33 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(권고)
 
+## A 2차
+
+대상 커밋: bcafa0a (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1~R8: 3ca5e7b...bcafa0a에서 소스·시험 코드가 바뀌지 않아(docs 2개와 IMPLEMENTATION.md만) 1차 판정 그대로
+- R9 참: bcafa0a와 기록 폴더 밖 내용이 같은 HEAD(2922fa9)에서 `npm run check` 통과
+- ISSUE-001 고쳐짐: `docs/DECISIONS.md:62-65` "태그 칩 입력 (009)" 절과 `:55` 바뀜 표시가 DESIGN.md R1~R7·구현(`tag-editor.ts:51` `tabIndex = -1`, `:103`·`:119` Escape 포커스)과 맞음, `docs/HANDOFF.md:51`의 `lockCard`(`inline-edit.ts:30`)·`tag-editor.ts` 위치 맞음, 변경 표의 두 docs가 `git diff --name-status main...bcafa0a`에 M
+
+실행한 확인:
+- 다시 읽기: `git rev-parse --short HEAD` → 2922fa9, `git status --short` → 비어 있음, `git diff bcafa0a HEAD --stat` → FIXES.md·ISSUES.md·REVIEW.md만, `grep -n "lockCard" src/gallery/*.ts | head; grep -n "openEditor" src/gallery/gallery.ts | head -3; grep -n "tabIndex\|tabindex\|Escape\|focus()" src/gallery/tag-editor.ts` → 위 근거의 줄, `ls README* CONTRIBUTING* CHANGELOG*` → zsh `no matches found: CONTRIBUTING*`(ISSUE-001과 무관해 다시 하지 않음)
+- diff: `git diff 3ca5e7b...bcafa0a` → IMPLEMENTATION.md, docs/DECISIONS.md, docs/HANDOFF.md만(같은 호출 끝 `echo ===`가 zsh `(eval):1: == not found`로 exit 1, diff 출력은 온전), `git diff --name-status main...bcafa0a` → A 4개(기록 3, tag-editor.ts), M 9개, 변경 표 파일 모두 포함
+- 빌드·시험: `npm run build` → `built dist/`, `npm run check`(두 번) → 두 번 모두 Test Files 10 / Tests 153 통과, Playwright 37 통과
+- 경계 값: 없음(ISSUE-001은 문서 문제)
+- 실행·검증 명령: `sed -n '/실행·검증 명령/,/^## /p' .workflow/PROJECT_CONTEXT.md` → 확인만(볼 것 아님)
+- A 확인: `git diff --name-only bcafa0a HEAD -- . ':!branches/'` → 비어 있음
+
+발행한 ISSUE: 없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: bcafa0a
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
