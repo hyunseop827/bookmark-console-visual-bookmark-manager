@@ -213,13 +213,21 @@ body {
 }
 
 .card-tags-form {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+/* One box that looks like a single field: the chips, then the borderless field right after them. */
+.card-tags-form-field {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  max-height: 100%;
-  overflow-y: auto;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--glow);
+  border-radius: 6px;
   background: rgba(10, 12, 40, 0.85);
+  cursor: text;
 }
 
 .card-tags-form-chips {
@@ -236,6 +244,11 @@ body {
   background: rgba(160, 140, 255, 0.28);
   color: var(--text);
   font-size: 0.8rem;
+}
+
+.card-tags-form-chip--marked {
+  background: rgba(160, 140, 255, 0.6);
+  box-shadow: 0 0 0 1px var(--glow);
 }
 
 .card-tags-form-remove {
@@ -257,8 +270,14 @@ body {
 }
 
 .card-tags-form .card-tags-form-input {
-  flex: 1 0 6em;
-  width: auto;
+  /* An input is about 20 characters wide by default; let it shrink so it stays on the chips' line. */
+  flex: 1 0 4em;
+  width: 0;
+  min-width: 4em;
+  padding: 2px;
+  border: none;
+  outline: none;
+  background: transparent;
 }
 
 .card-rename-input,

@@ -1,11 +1,14 @@
-// Tag editing on a card: the card's tags as "#tag ×" chips followed by a field, laid over the
-// card's text like the rename field. Space, a comma or Enter turns the typed text into a chip,
-// Backspace in the empty field removes the last chip, × removes its chip, and every change is
-// saved at once. There is nothing to cancel: Enter in the empty field, Escape and leaving the
+// Tag editing on a card: one bordered box holding the card's tags as "#tag ×" chips followed by a
+// borderless field, laid over the card's text like the rename field. Space, a comma or Enter turns
+// the typed text into a chip, Backspace in the empty field marks the last chip and a second one
+// removes it, × removes its chip, and every change is saved at once. There is nothing to cancel: Enter in the empty field, Escape and leaving the
 // field all close the editor, keeping any text still in the field as tags.
 import { normalizeTags } from '../storage/metadata-store';
 import { lockCard } from './inline-edit';
 import { parseTagInput, splitTypedTags } from './tags';
+
+/** Keys usually held for a shortcut; pressing them keeps the last chip marked. */
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 
 export interface TagEditOptions {
   /** The card's current tags. */
@@ -22,9 +25,13 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
   const doc = card.ownerDocument;
   let tags = [...options.tags];
   let committed = false;
+  /** The last chip is marked by a first Backspace; a second one removes it. */
+  let marked = false;
 
   const form = doc.createElement('form');
   form.className = 'card-tags-form';
+  const field = doc.createElement('div');
+  field.className = 'card-tags-form-field';
   const list = doc.createElement('ul');
   list.className = 'card-tags-form-chips';
   list.setAttribute('aria-label', '태그');
@@ -35,7 +42,8 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
   input.placeholder = '태그 입력';
   input.autocomplete = 'off';
   input.spellcheck = false;
-  form.append(list, input);
+  field.append(list, input);
+  form.append(field);
 
   const drawChips = () => {
     list.replaceChildren(
@@ -58,7 +66,16 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
     );
   };
 
+  const mark = (on: boolean) => {
+    if (marked === on) return;
+    marked = on;
+    const last = list.lastElementChild;
+    last?.classList.toggle('card-tags-form-chip--marked', on);
+    if (on) last?.setAttribute('aria-current', 'true');
+    else last?.removeAttribute('aria-current');
+  };
   const setTags = (next: string[]) => {
+    mark(false);
     if (next.join('\n') === tags.join('\n')) return;
     tags = next;
     committed = true;
@@ -84,12 +101,16 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
   // While an input method is composing (Korean, Japanese...), a space or comma ends the
   // composition; the text is split once the composition has ended.
   let composing = false;
-  input.addEventListener('compositionstart', () => (composing = true));
+  input.addEventListener('compositionstart', () => {
+    composing = true;
+    mark(false);
+  });
   input.addEventListener('compositionend', () => {
     composing = false;
     takeTyped();
   });
   input.addEventListener('input', (event) => {
+    mark(false);
     if (!composing && !(event as InputEvent).isComposing) takeTyped();
   });
 
@@ -116,12 +137,16 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
   });
   input.addEventListener('keydown', (event) => {
     if (composing || event.isComposing) return;
+    if (event.key === 'Backspace' && input.value === '' && tags.length > 0) {
+      event.preventDefault();
+      if (marked) setTags(tags.slice(0, -1));
+      else mark(true);
+      return;
+    }
+    if (!MODIFIER_KEYS.has(event.key)) mark(false);
     if (event.key === 'Escape') {
       event.preventDefault();
       finish(true);
-    } else if (event.key === 'Backspace' && input.value === '' && tags.length > 0) {
-      event.preventDefault();
-      setTags(tags.slice(0, -1));
     }
   });
   list.addEventListener('click', (event) => {
