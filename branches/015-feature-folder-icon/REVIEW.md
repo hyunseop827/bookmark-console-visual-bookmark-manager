@@ -1,5 +1,5 @@
 # 015 폴더 아이콘 바꾸기
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -27,14 +27,37 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(권고), ISSUE-002(권고), ISSUE-003(권고)
 
+## A 2차
+
+대상 커밋: c9c667b (리뷰: 서브 에이전트)
+
+다시 하는 리뷰: 이전 대상 커밋 1a96035, 볼 것 ISSUE-002·ISSUE-003, R1·R8.
+
+R별 판정:
+- ISSUE-002 고쳐짐: `joinFolderIcon`(`src/gallery/folder-icon.ts:76`)이 `trimBlank(rest) === ''`이면 이모지만 돌려줌. `✎` 저장(`gallery.ts:454`)과 판 저장(`gallery.ts:465`) 모두 이 함수를 지남. DESIGN.md R8·설계와 이유와 맞음.
+- ISSUE-003 고쳐짐: `isEmoji`가 U+FE0E를 가진 글자를 아이콘으로 보지 않음(`folder-icon.ts:51-56`). FE0F·국기·피부색·결합 이모지는 여전히 아이콘. DESIGN.md R1·설계와 이유, DECISIONS 015 절과 맞음.
+- R1 참: 단위 시험과 경계 값이 R1 문장대로.
+- R8 참: e2e `folder-icon.spec.ts:66` 통과, 빈 이름·보이지 않는 글자만인 이름은 이모지만.
+- R10 참: `npm run check` 통과. 나머지 R은 이번 diff로 바뀐 곳 없음, 관련 e2e 통과.
+
+실행한 확인:
+- 다시 읽기: `grep -rn "joinFolderIcon\|withFolderIcon\|export function trimBlank" /Users/hyunseop/Developer/Projects/chrome-extension-project/src` → 호출은 `gallery.ts:454`·`:465`. `sed -n '90,105p;' .../src/gallery/bookmarks.ts`, `sed -n '440,470p' .../src/gallery/gallery.ts` → 읽음. `git -C /Users/hyunseop/Developer/Projects/chrome-extension-project diff --stat c9c667b HEAD` → 기록 폴더 문서 4개뿐(작업 트리 소스 = 대상 커밋)
+- diff: `git -C /Users/hyunseop/Developer/Projects/chrome-extension-project diff 1a96035...c9c667b` → `docs/DECISIONS.md`, `src/gallery/folder-icon.ts`, `tests/unit/folder-icon.test.ts`
+- 빌드·시험: `npm --prefix /Users/hyunseop/Developer/Projects/chrome-extension-project run build` → `built dist/`. `npm --prefix /Users/hyunseop/Developer/Projects/chrome-extension-project run check` → typecheck 통과, Vitest 11개 파일 168개 통과, Playwright 61개 통과
+- 경계 값: `/Users/hyunseop/Developer/Projects/chrome-extension-project/node_modules/.bin/vitest run --root <스크래치패드>` → 스크래치패드에 남은 `pw/edge.spec.mts`가 함께 잡혀 실패(프로젝트와 무관). `/Users/hyunseop/Developer/Projects/chrome-extension-project/node_modules/.bin/vitest run --root /private/tmp/claude-501/-Users-hyunseop-Developer-Projects-chrome-extension-project/982514a7-317b-4299-b407-8aa48da7f5b5/scratchpad --reporter=verbose --silent=false edge.test.ts` → 통과. `🎵︎ 음악`·`❤︎ 사랑`·`#︎⃣ 메모`·`  🎵︎음악`·`🎵︎` → 아이콘 없음(기대와 같음). `#️⃣ 메모`·`❤️ 사랑`·`🇰🇷 한국`·`👍🏽 좋아`·`👨‍👩‍👧 가족`·`🎵️ 음악` → 아이콘(같음). `joinFolderIcon('🎵', …)`: ZWSP·U+3164·U+2800·U+115F·U+FFA0·NBSP·태그 글자·U+FE0F·섞은 것 → `🎵`(같음), `​음악` → `🎵 ​음악`(같음). `withFolderIcon`: `🎵 ​`+📚 → `📚`, `​`+🎵 → `🎵`, `ㅤ`+🎵 → `🎵`, `🎵︎ 음악`+📚 → `📚 🎵︎ 음악`, `🎵︎ 음악`+없음 → 그대로, `🎵 ​`+없음 → `""`(모두 같음)
+- 실행·검증 명령: `sed -n '/## 실행·검증 명령/,/^## [^실]/p' .../.workflow/PROJECT_CONTEXT.md` → 출력 없음(절 제목이 `## 17. 실행·검증 명령`), `grep -n "명령\|npm" .../.workflow/PROJECT_CONTEXT.md` → 절 확인. 볼 것에 들지 않아 맞춰 보지 않음
+- A 확인: `git diff --name-only c9c667b HEAD -- . ':!branches/'` → 출력 없음(0줄)
+
+발행한 ISSUE: 없음(ISSUE-002·ISSUE-003 확인됨)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: c9c667b
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
