@@ -278,14 +278,14 @@ test('warns when the sync space is nearly full and when a save does not fit', as
     const filler: Record<string, string> = {};
     for (let i = 0; i < 12; i += 1) filler[`filler${i}`] = 'x'.repeat(8000);
     // Leave less room than ten long tags take.
-    filler.filler12 = 'x'.repeat(5600);
+    filler.filler12 = 'x'.repeat(5900);
     await chrome.storage.sync.set(filler);
   });
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await expect(page.locator('#storage-warning')).toContainText('태그 저장 공간을 9');
 
-  await setTags(page, 0, Array.from({ length: 10 }, (_, i) => `${i}${'아주긴태그이름'.repeat(7)}`).join(', '));
+  await setTags(page, 0, Array.from({ length: 10 }, (_, i) => `${i}${'가'.repeat(24)}`).join(', '));
   await expect(page.locator('#storage-warning')).toContainText('태그 저장 공간이 가득 차');
   // The tags stay on screen even though they could not be saved.
   expect((await chipTexts(page, 0)).length).toBe(10);
@@ -581,7 +581,10 @@ test('changing tags does not redraw the cards or reload their thumbnails', async
   expect(await allKept()).toBe(true);
 });
 
-test('a bookmark takes up to ten tags: the rest stays in the field and a note shows for a while', async ({
+const LIMIT_NOTE = '태그는 10개까지 붙일 수 있습니다.';
+const LENGTH_NOTE = '태그는 25자까지 붙일 수 있습니다.';
+
+test('a bookmark takes up to ten tags: more are dropped from the field, and a bubble says so', async ({
   context,
   extensionId,
   serviceWorker,
@@ -591,31 +594,34 @@ test('a bookmark takes up to ten tags: the rest stays in the field and a note sh
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const input = await openTags(page, 0);
-  const note = page.locator('.card-tags-form-note');
+  const bubble = page.locator('.card-tags-bubble');
+  const box = page.locator('.card-tags-form-field');
   const nine = Array.from({ length: 9 }, (_, i) => `t${i + 1}`);
 
-  // Pasting eleven: the first ten become chips, the eleventh stays in the field.
+  // Pasting eleven: the first ten become chips, the eleventh is cleared from the field.
   await input.fill(`${nine.join(' ')} t10 t11 `);
   expect(await editorChips(page, 0)).toEqual([...nine, 't10'].map((tag) => `#${tag}`));
-  await expect(input).toHaveValue('t11');
-  await expect(note).toHaveText('태그는 10개까지 붙일 수 있습니다.');
-  await expect(note).toHaveAttribute('role', 'status');
-  await expect(note).toHaveText('', { timeout: 5000 });
+  await expect(input).toHaveValue('');
+  await expect(bubble).toHaveText(LIMIT_NOTE);
+  await expect(bubble).toHaveAttribute('role', 'status');
+  await expect(box).toHaveClass(/card-tags-form-field--warning/);
+  await expect(bubble).toBeHidden({ timeout: 5000 });
+  await expect(box).not.toHaveClass(/card-tags-form-field--warning/);
 
-  // Enter and space keep the text in the field too.
-  await input.press('Enter');
-  await expect(input).toHaveValue('t11');
-  await expect(note).toHaveText('태그는 10개까지 붙일 수 있습니다.');
-  await input.fill('');
-  await input.pressSequentially('t12 ');
-  await expect(input).toHaveValue('t12');
-  expect((await editorChips(page, 0)).length).toBe(10);
+  // Enter, space and comma clear the text too.
+  for (const key of ['Enter', ' ', ',']) {
+    await input.pressSequentially('abc');
+    await input.press(key === ' ' ? 'Space' : key === ',' ? 'Comma' : key);
+    await expect(input).toHaveValue('');
+    await expect(bubble).toHaveText(LIMIT_NOTE);
+    expect((await editorChips(page, 0)).length).toBe(10);
+  }
 
-  // A tag already there is no new tag, so no note.
-  await expect(note).toHaveText('', { timeout: 5000 });
+  // A tag already there is no new tag, so no bubble.
+  await expect(bubble).toBeHidden({ timeout: 5000 });
   await input.fill('T1 ');
   await expect(input).toHaveValue('');
-  await expect(note).toHaveText('');
+  await expect(bubble).toBeHidden();
 
   // After removing one, another fits.
   await input.press('Backspace');
@@ -626,36 +632,107 @@ test('a bookmark takes up to ten tags: the rest stays in the field and a note sh
   // Closing drops what does not fit.
   await input.pressSequentially('넘침');
   await input.press('Escape');
+  await expect(bubble).toHaveCount(0);
   expect((await chipTexts(page, 0)).length).toBe(10);
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual([...nine, '새것']);
 });
 
-test('tags saved over the limit elsewhere are kept, and no more are added until under it', async ({
+test('a tag takes up to 25 characters: a longer word stays in the field as typed, to be fixed', async ({
   context,
   extensionId,
   serviceWorker,
 }) => {
   await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
   await installStore(serviceWorker);
-  const twelve = Array.from({ length: 12 }, (_, i) => `t${i + 1}`);
-  await remoteSet(serviceWorker, 'https://a.example/', twelve);
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  expect((await chipTexts(page, 0)).length).toBe(12);
-
   const input = await openTags(page, 0);
-  expect((await editorChips(page, 0)).length).toBe(12);
-  await input.pressSequentially('더 ');
-  await expect(input).toHaveValue('더');
-  expect((await editorChips(page, 0)).length).toBe(12);
-  await input.fill('');
-  // Removing one leaves 11, still over the limit.
+  const bubble = page.locator('.card-tags-bubble');
+  const long = `#${'가'.repeat(26)}`;
+
+  for (const key of ['Space', 'Comma', 'Enter']) {
+    await input.fill('');
+    await input.pressSequentially(long);
+    await input.press(key);
+    await expect(input).toHaveValue(long);
+    expect(await editorChips(page, 0)).toEqual([]);
+    await expect(bubble).toHaveText(LENGTH_NOTE);
+  }
+
+  // Fixing it (one character less) makes it a chip.
+  await input.press('End');
   await input.press('Backspace');
-  await input.press('Backspace');
-  await input.pressSequentially('더 ');
-  expect((await editorChips(page, 0)).length).toBe(11);
-  await input.press('Escape');
-  await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(twelve.slice(0, 11));
+  await input.press('Enter');
+  expect(await editorChips(page, 0)).toEqual([`#${'가'.repeat(25)}`]);
+  await expect(input).toHaveValue('');
+
+  // Pasted words: the ones that fit become chips, the long one stays.
+  const tooLong = 'x'.repeat(26);
+  await input.fill(`a ${tooLong} b `);
+  expect(await editorChips(page, 0)).toEqual([`#${'가'.repeat(25)}`, '#a', '#b']);
+  await expect(input).toHaveValue(tooLong);
+  await expect(bubble).toHaveText(LENGTH_NOTE);
+
+  // Closing drops it.
+  await page.locator('#search').click();
+  expect(await chipTexts(page, 0)).toEqual([`#${'가'.repeat(25)}`, '#a', '#b']);
+  await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(['가'.repeat(25), 'a', 'b']);
+});
+
+test('the warning bubble shows above the box, inside the card', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const input = await openTags(page, 0);
+  await input.fill(`${'x'.repeat(26)} `);
+  const bubble = page.locator('.card-tags-bubble');
+  await expect(bubble).toBeVisible();
+  const bubbleBox = (await bubble.boundingBox())!;
+  const fieldBox = (await page.locator('.card-tags-form-field').boundingBox())!;
+  const cardBox = (await page.locator('.card').first().boundingBox())!;
+  expect(bubbleBox.y + bubbleBox.height).toBeLessThanOrEqual(fieldBox.y);
+  expect(bubbleBox.y).toBeGreaterThanOrEqual(cardBox.y);
+  // Ten chips make the box tall; the bubble still stays inside the card.
+  await input.fill(`${Array.from({ length: 10 }, (_, i) => `태그${i}`).join(' ')} 넘침 `);
+  await expect(bubble).toHaveText(LIMIT_NOTE);
+  const tall = (await bubble.boundingBox())!;
+  const tallField = (await page.locator('.card-tags-form-field').boundingBox())!;
+  expect(tall.y).toBeGreaterThanOrEqual(cardBox.y);
+  // Above the box, unless the box fills the card (then at the card's top).
+  if (tallField.y >= cardBox.y + tall.height + 6) expect(tall.y + tall.height).toBeLessThanOrEqual(tallField.y);
+  else expect(tall.y).toBeLessThanOrEqual(cardBox.y + 8);
+});
+
+test('tags saved by an older version against the rules are cleaned for every PC', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, [
+    { title: 'A', url: 'https://a.example/' },
+    { title: 'B', url: 'https://b.example/' },
+  ]);
+  await installStore(serviceWorker);
+  const twelve = Array.from({ length: 12 }, (_, i) => `t${i + 1}`);
+  const long = 'z'.repeat(30);
+  // Written straight into storage.sync, as an older version would have.
+  await serviceWorker.evaluate(
+    async ({ twelve, long }) => {
+      const g = globalThis as unknown as StoreGlobals;
+      const keyA = await g.urlKeyModule.urlKey('https://a.example/');
+      const keyB = await g.urlKeyModule.urlKey('https://b.example/');
+      const dict = [...twelve, long, '짧은'];
+      const items = `${keyA}${twelve.map((_, i) => i.toString(36)).join('.')};${keyB}c.d`;
+      await chrome.storage.sync.set({ m: { v: 1, r: 'old', n: 1 }, c0: { r: 'old', s: JSON.stringify({ v: 1, tags: dict, items }) } });
+    },
+    { twelve, long },
+  );
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  expect((await chipTexts(page, 0)).length).toBe(10);
+  expect(await chipTexts(page, 1)).toEqual(['#짧은']);
+  await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(twelve.slice(0, 10));
+  await expect.poll(() => storedTags(serviceWorker, 'https://b.example/')).toEqual(['짧은']);
 });
 
 test('holding Backspace stops at the chips: a repeated press only marks', async ({ context, extensionId, serviceWorker }) => {
@@ -691,7 +768,7 @@ test('a tag longer than the box is cut short with an ellipsis and keeps its × i
   await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  const long = 'w'.repeat(50);
+  const long = 'w'.repeat(25);
   await setTags(page, 0, `${long} b`);
   await openTags(page, 0);
   const box = (await page.locator('.card-tags-form-field').boundingBox())!;

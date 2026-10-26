@@ -2,16 +2,16 @@
 // borderless field, laid over the card's text like the rename field. Space, a comma or Enter turns
 // the typed text into a chip, Backspace in the empty field marks the last chip and a second one
 // removes it, × removes its chip, and every change is saved at once. A bookmark takes up to
-// MAX_TAGS tags from this editor. There is nothing to cancel: Enter in the empty field, Escape and leaving the
-// field all close the editor, keeping any text still in the field as tags.
-import { normalizeTags } from '../storage/metadata-store';
+// MAX_TAGS tags of up to MAX_TAG_LENGTH characters: a longer word stays in the field to be fixed,
+// tags beyond MAX_TAGS are dropped, and a bubble above the box says why. There is nothing to
+// cancel: Enter in the empty field, Escape and leaving the field all close the editor, keeping any
+// text still in the field as tags (when they fit).
+import { MAX_TAG_LENGTH, MAX_TAGS, isTooLong, uniqueTags } from '../storage/metadata-store';
 import { lockCard } from './inline-edit';
-import { parseTagInput, splitTypedTags } from './tags';
+import { splitTypedTags, tagOfWord, tagWords } from './tags';
 
-/** Most tags a bookmark can get from the editor. Tags saved elsewhere are never cut. */
-export const MAX_TAGS = 10;
-/** How long the "up to MAX_TAGS" note stays visible. */
-const NOTE_MS = 3000;
+/** How long a warning bubble stays visible. */
+const WARNING_MS = 3000;
 
 /** Keys usually held for a shortcut; pressing them keeps the last chip marked. */
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
@@ -46,21 +46,37 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
   input.className = 'card-tags-form-input';
   input.setAttribute(
     'aria-label',
-    `태그 추가 (스페이스·쉼표·Enter로 붙임, 빈 칸에서 Backspace를 두 번 누르면 마지막 태그 삭제, ${MAX_TAGS}개까지)`,
+    `태그 추가 (스페이스·쉼표·Enter로 붙임, 빈 칸에서 Backspace를 두 번 누르면 마지막 태그 삭제, ${MAX_TAGS}개·${MAX_TAG_LENGTH}자까지)`,
   );
   input.placeholder = '태그 입력';
   input.autocomplete = 'off';
   input.spellcheck = false;
   field.append(list, input);
-  const note = doc.createElement('p');
-  note.className = 'card-tags-form-note';
-  note.setAttribute('role', 'status');
-  form.append(field, note);
-  let noteTimer: ReturnType<typeof setTimeout> | undefined;
-  const showNote = (message: string) => {
-    note.textContent = message;
-    clearTimeout(noteTimer);
-    noteTimer = setTimeout(() => (note.textContent = ''), NOTE_MS);
+  form.append(field);
+
+  // The bubble sits on the card above the box (outside the form, whose scrolling would clip it).
+  const bubble = doc.createElement('p');
+  bubble.className = 'card-tags-bubble';
+  bubble.setAttribute('role', 'status');
+  bubble.hidden = true;
+  let warningTimer: ReturnType<typeof setTimeout> | undefined;
+  const hideWarning = () => {
+    bubble.hidden = true;
+    bubble.textContent = '';
+    field.classList.remove('card-tags-form-field--warning');
+  };
+  /** Shows `message` in the bubble and turns the box's border red, for WARNING_MS. */
+  const warn = (message: string) => {
+    bubble.textContent = message;
+    bubble.hidden = false;
+    const above = form.offsetHeight + 6;
+    bubble.style.bottom = `${Math.max(0, Math.min(above, card.clientHeight - bubble.offsetHeight - 4))}px`;
+    // Restart the shake when a warning follows another.
+    field.classList.remove('card-tags-form-field--warning');
+    void field.offsetWidth;
+    field.classList.add('card-tags-form-field--warning');
+    clearTimeout(warningTimer);
+    warningTimer = setTimeout(hideWarning, WARNING_MS);
   };
 
   const drawChips = () => {
@@ -102,29 +118,31 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
     options.save(tags);
   };
   /**
-   * Adds tags after the chips, as many as fit under MAX_TAGS (tags already over it stay), and
-   * returns the ones that did not fit.
+   * Adds the tags of typed words after the chips. Words whose tag is longer than MAX_TAG_LENGTH are
+   * returned (as typed) to stay in the field and be fixed; tags beyond MAX_TAGS are dropped. With
+   * `notify`, the bubble says why.
    */
-  const addTags = (added: readonly string[]): string[] => {
-    if (added.length === 0) return [];
-    const combined = normalizeTags([...tags, ...added]);
-    const room = Math.max(MAX_TAGS, tags.length);
-    if (combined.length > room) showNote(`태그는 ${MAX_TAGS}개까지 붙일 수 있습니다.`);
-    setTags(combined.slice(0, room));
-    return combined.slice(room);
+  const addWords = (words: readonly string[], notify: boolean): string[] => {
+    if (words.length === 0) return [];
+    const tooLong = words.filter((word) => isTooLong(tagOfWord(word)));
+    const fitting = words.filter((word) => !isTooLong(tagOfWord(word))).map(tagOfWord);
+    const all = uniqueTags([...tags, ...fitting]);
+    // Chips first: the bubble is placed from the box's new height.
+    setTags(all.slice(0, MAX_TAGS));
+    if (notify && tooLong.length > 0) warn(`태그는 ${MAX_TAG_LENGTH}자까지 붙일 수 있습니다.`);
+    else if (notify && all.length > MAX_TAGS) warn(`태그는 ${MAX_TAGS}개까지 붙일 수 있습니다.`);
+    return tooLong;
   };
-  /** Turns the text before the field's last separator into chips. */
+  /** Turns the words before the field's last separator into chips. */
   const takeTyped = () => {
-    const { tags: typed, rest } = splitTypedTags(input.value);
+    const { words, rest } = splitTypedTags(input.value);
     if (rest === input.value) return;
-    // Text that did not fit stays in the field, so it is clear what was not added.
-    const rejected = addTags(typed);
-    input.value = [...rejected, rest].filter(Boolean).join(' ');
+    input.value = [...addWords(words, true), rest].filter(Boolean).join(' ');
   };
 
   drawChips();
   const unlock = lockCard(card, input);
-  card.append(form);
+  card.append(form, bubble);
   input.focus();
 
   // While an input method is composing (Korean, Japanese...), a space or comma ends the
@@ -147,9 +165,10 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
   const finish = (returnFocus: boolean) => {
     if (finished) return;
     finished = true;
-    clearTimeout(noteTimer);
-    addTags(parseTagInput(input.value));
+    clearTimeout(warningTimer);
+    addWords(tagWords(input.value), false);
     form.remove();
+    bubble.remove();
     unlock();
     if (returnFocus) options.returnFocusTo?.focus();
     options.end({ committed });
@@ -162,7 +181,7 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
       finish(false);
       return;
     }
-    input.value = addTags(parseTagInput(input.value)).join(' ');
+    input.value = addWords(tagWords(input.value), true).join(' ');
   });
   input.addEventListener('keydown', (event) => {
     if (composing || event.isComposing) return;

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QUOTA_BYTES, toItems } from '../../src/storage/codec';
 import {
   MAX_TAG_LENGTH,
+  MAX_TAGS,
   MIN_SAVE_INTERVAL_MS,
   MetadataStore,
   SAVE_DELAY_MS,
@@ -37,9 +38,17 @@ describe('normalizeTags', () => {
     expect(normalizeTags(['\u200b', '\u3164', '\u200b태그\u200b'])).toEqual(['태그']);
   });
 
-  it(`cuts tags to ${MAX_TAG_LENGTH} characters without breaking emoji`, () => {
-    expect(normalizeTags(['가'.repeat(80)])).toEqual(['가'.repeat(MAX_TAG_LENGTH)]);
-    expect([...normalizeTags(['🎵'.repeat(80)])[0]!]).toHaveLength(MAX_TAG_LENGTH);
+  it(`drops tags longer than ${MAX_TAG_LENGTH} characters, counting emoji as one`, () => {
+    expect(normalizeTags(['가'.repeat(MAX_TAG_LENGTH + 1), '나'.repeat(MAX_TAG_LENGTH)])).toEqual(['나'.repeat(MAX_TAG_LENGTH)]);
+    expect(normalizeTags(['🎵'.repeat(MAX_TAG_LENGTH)])).toEqual(['🎵'.repeat(MAX_TAG_LENGTH)]);
+    expect(normalizeTags(['🎵'.repeat(MAX_TAG_LENGTH + 1)])).toEqual([]);
+  });
+
+  it(`keeps the first ${MAX_TAGS} tags`, () => {
+    const tags = Array.from({ length: MAX_TAGS + 3 }, (_, i) => `t${i}`);
+    expect(normalizeTags(tags)).toEqual(tags.slice(0, MAX_TAGS));
+    // Repeats and dropped tags do not count.
+    expect(normalizeTags(['a', 'A', 'x'.repeat(30), ...tags]).length).toBe(MAX_TAGS);
   });
 });
 
@@ -140,7 +149,7 @@ describe('MetadataStore', () => {
     const store = await MetadataStore.open(area);
     const errors: StoreError[] = [];
     store.onError((error) => errors.push(error));
-    store.setTags(A, ['a'.repeat(50), 'b'.repeat(50), 'c'.repeat(50)].concat(Array.from({ length: 40 }, (_, i) => `태그${i}`)));
+    store.setTags(A, Array.from({ length: 10 }, (_, i) => `${i}${'가'.repeat(24)}`));
     await store.flush();
     expect(errors.map((error) => error.type)).toEqual(['quota']);
     expect(area.setCalls).toHaveLength(0);
@@ -301,5 +310,41 @@ describe('MetadataStore', () => {
     area.remoteWrite({ other: 1 });
     await vi.advanceTimersByTimeAsync(0);
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it('cleans tags saved against the current rules by an older version, and saves them', async () => {
+    const area = new FakeSyncArea();
+    const long = 'x'.repeat(MAX_TAG_LENGTH + 1);
+    const many = Array.from({ length: 12 }, (_, i) => `t${i}`);
+    const dict = [long, '짧은', ...many];
+    const items = `${A}0.1;${B}${many.map((_, i) => (i + 2).toString(36)).join('.')};${key(1)}0`;
+    area.remoteWrite(toItems(JSON.stringify({ v: 1, tags: dict, items }), 'old-rev'));
+    const store = await MetadataStore.open(area);
+    expect(store.getTags(A)).toEqual(['짧은']);
+    expect(store.getTags(B)).toEqual(many.slice(0, MAX_TAGS));
+    expect(store.getTags(key(1))).toEqual([]);
+    expect(store.isSaved()).toBe(false);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
+    expect(store.isSaved()).toBe(true);
+    const reopened = await MetadataStore.open(area);
+    expect(reopened.getTags(A)).toEqual(['짧은']);
+    expect(reopened.getTags(B)).toEqual(many.slice(0, MAX_TAGS));
+    expect(reopened.getTags(key(1))).toEqual([]);
+    expect(reopened.isSaved()).toBe(true);
+  });
+
+  it('cleans a remote save from an older version too, keeping local unsaved edits', async () => {
+    const area = new FakeSyncArea();
+    const store = await MetadataStore.open(area);
+    store.setTags(A, ['local']);
+    const long = 'y'.repeat(MAX_TAG_LENGTH + 1);
+    area.remoteWrite(toItems(JSON.stringify({ v: 1, tags: ['remote', long], items: `${A}0;${B}0.1` }), 'remote-rev'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getTags(A)).toEqual(['local']);
+    expect(store.getTags(B)).toEqual(['remote']);
+    await store.flush();
+    const reopened = await MetadataStore.open(area);
+    expect(reopened.getTags(A)).toEqual(['local']);
+    expect(reopened.getTags(B)).toEqual(['remote']);
   });
 });

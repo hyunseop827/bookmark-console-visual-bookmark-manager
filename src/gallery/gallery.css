@@ -7,6 +7,7 @@
   --glass: rgba(255, 255, 255, 0.06);
   --glass-border: rgba(255, 255, 255, 0.14);
   --glow: rgba(160, 140, 255, 0.55);
+  --warning: #ff7a9a;
 }
 
 * {
@@ -279,13 +280,52 @@ body {
   color: var(--text);
 }
 
-.card-tags-form-note {
-  margin: 4px 0 0;
-  font-size: 0.78rem;
-  color: var(--text-dim);
+.card-tags-form-field--warning {
+  border-color: var(--warning);
+  animation: card-tags-shake 300ms ease;
 }
 
-.card-tags-form-note:empty {
+@keyframes card-tags-shake {
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+/* Warning bubble above the tag box; `bottom` is set from the box's height when it shows. */
+.card-tags-bubble {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--warning);
+  border-radius: 8px;
+  background: rgba(40, 12, 30, 0.95);
+  color: var(--text);
+  font-size: 0.8rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.card-tags-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  border-right: 1px solid var(--warning);
+  border-bottom: 1px solid var(--warning);
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.card-tags-bubble[hidden] {
   display: none;
 }
 
@@ -401,5 +441,9 @@ body {
   .card-action,
   .card-image {
     transition: none;
+  }
+
+  .card-tags-form-field--warning {
+    animation: none;
   }
 }
