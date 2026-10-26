@@ -214,19 +214,23 @@ export class MetadataStore {
       if (local) snapshot.tags.set(key, local);
       else snapshot.tags.delete(key);
     }
+    let cleaned = false;
     for (const [key, tags] of snapshot.tags) {
       const kept = normalizeTags(tags);
       if (kept.join('\n') === tags.join('\n')) continue;
       if (kept.length === 0) snapshot.tags.delete(key);
       else snapshot.tags.set(key, kept);
       this.dirty.add(key);
+      cleaned = true;
     }
     this.data = snapshot;
     this.savedRevision = revision;
     this.chunkSlots = slots;
+    const wasReady = this.ready;
     this.ready = true;
     this.emitChange();
-    if (this.dirty.size > 0) this.scheduleSave();
+    // Local edits already have a save scheduled once ready; only a first load or a cleanup adds one.
+    if (this.dirty.size > 0 && (!wasReady || cleaned)) this.scheduleSave();
   }
 
   private async handleChanges(changes: Record<string, chrome.storage.StorageChange>): Promise<void> {

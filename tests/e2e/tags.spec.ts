@@ -692,6 +692,26 @@ test('the warning bubble shows above the box, inside the card', async ({ context
   const cardBox = (await page.locator('.card').first().boundingBox())!;
   expect(bubbleBox.y + bubbleBox.height).toBeLessThanOrEqual(fieldBox.y);
   expect(bubbleBox.y).toBeGreaterThanOrEqual(cardBox.y);
+  // Chips added while it shows grow the box; the bubble moves up with it.
+  await input.fill('a b c d e f g h ');
+  await expect(bubble).toBeVisible();
+  const moved = (await bubble.boundingBox())!;
+  const grown = (await page.locator('.card-tags-form-field').boundingBox())!;
+  expect(grown.height).toBeGreaterThan(fieldBox.height);
+  expect(moved.y + moved.height).toBeLessThanOrEqual(grown.y);
+  await input.press('Backspace');
+  await input.press('Backspace');
+  for (let i = 0; i < 8; i += 1) {
+    await input.press('Backspace');
+    await input.press('Backspace');
+  }
+  // ...and back down when it shrinks.
+  await input.fill(`${'x'.repeat(26)} `);
+  const shrunk = (await page.locator('.card-tags-form-field').boundingBox())!;
+  const lowered = (await bubble.boundingBox())!;
+  expect(shrunk.y - (lowered.y + lowered.height)).toBeLessThan(20);
+  await input.fill('');
+
   // Ten chips make the box tall; the bubble still stays inside the card.
   await input.fill(`${Array.from({ length: 10 }, (_, i) => `태그${i}`).join(' ')} 넘침 `);
   await expect(bubble).toHaveText(LIMIT_NOTE);

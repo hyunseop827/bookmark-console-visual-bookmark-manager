@@ -347,4 +347,15 @@ describe('MetadataStore', () => {
     expect(reopened.getTags(A)).toEqual(['local']);
     expect(reopened.getTags(B)).toEqual(['remote']);
   });
+
+  it('a remote save with nothing to clean does not push back the save of local edits', async () => {
+    const area = new FakeSyncArea();
+    const store = await MetadataStore.open(area);
+    store.setTags(A, ['local']);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS - 200);
+    area.remoteWrite(toItems(JSON.stringify({ v: 1, tags: ['remote'], items: `${B}0` }), 'remote-rev'));
+    await vi.advanceTimersByTimeAsync(250);
+    expect(area.setCalls).toHaveLength(1);
+    expect(store.isSaved()).toBe(true);
+  });
 });

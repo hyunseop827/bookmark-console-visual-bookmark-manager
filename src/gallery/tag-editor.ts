@@ -65,12 +65,17 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
     bubble.textContent = '';
     field.classList.remove('card-tags-form-field--warning');
   };
+  /** Puts the bubble just above the box (which grows upward from the card's bottom), inside the card. */
+  const placeBubble = () => {
+    if (bubble.hidden) return;
+    const above = form.offsetHeight + 6;
+    bubble.style.bottom = `${Math.max(0, Math.min(above, card.clientHeight - bubble.offsetHeight - 4))}px`;
+  };
   /** Shows `message` in the bubble and turns the box's border red, for WARNING_MS. */
   const warn = (message: string) => {
     bubble.textContent = message;
     bubble.hidden = false;
-    const above = form.offsetHeight + 6;
-    bubble.style.bottom = `${Math.max(0, Math.min(above, card.clientHeight - bubble.offsetHeight - 4))}px`;
+    placeBubble();
     // Restart the shake when a warning follows another.
     field.classList.remove('card-tags-form-field--warning');
     void field.offsetWidth;
@@ -115,6 +120,8 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
     tags = next;
     committed = true;
     drawChips();
+    // The box may have grown or shrunk under a bubble still showing.
+    placeBubble();
     options.save(tags);
   };
   /**
