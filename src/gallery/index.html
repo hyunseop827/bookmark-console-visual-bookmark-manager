@@ -45,6 +45,16 @@
         </div>
       </form>
     </dialog>
+    <dialog id="folder-name-dialog" class="confirm-dialog" aria-labelledby="folder-name-label">
+      <form method="dialog">
+        <label id="folder-name-label" class="confirm-message" for="folder-name-input">새 폴더 이름</label>
+        <input id="folder-name-input" class="folder-name-input" type="text" autocomplete="off" spellcheck="false" />
+        <div class="confirm-actions">
+          <button value="cancel" class="confirm-cancel">취소</button>
+          <button id="folder-name-create" value="create" class="confirm-create">만들기</button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="gallery.js"></script>
   </body>
 </html>

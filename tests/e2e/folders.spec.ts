@@ -107,7 +107,7 @@ test('a folder opens in a window over the gallery: subfolders open inside, the p
   await expect(page.locator('#folder-cards .cards-empty')).toHaveText('빈 폴더입니다.');
 });
 
-test('new folder makes a "새 폴더" folder and opens its name field, in the bar or in the open folder', async ({
+test('new folder asks for a name first, then makes it in the bar or in the open folder', async ({
   context,
   extensionId,
   serviceWorker,
@@ -115,24 +115,100 @@ test('new folder makes a "새 폴더" folder and opens its name field, in the ba
   const { music } = await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
+  const dialog = page.locator('#folder-name-dialog');
+  const field = page.locator('#folder-name-input');
+  const create = page.locator('#folder-name-create');
 
+  // Cancel and Escape make nothing.
   await page.locator('#new-folder').click();
-  const field = page.locator('.card-rename-input');
+  await expect(dialog).toBeVisible();
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('새 폴더');
-  await field.fill('공부');
+  await dialog.locator('.confirm-cancel').click();
+  await expect(dialog).toBeHidden();
+  await page.locator('#new-folder').click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect(await bookmarkTitles(serviceWorker, '1')).toEqual(['A', '음악']);
+
+  // The default name is selected, so typing replaces it; a blank name cannot be made.
+  await page.locator('#new-folder').click();
+  await page.keyboard.type('  ');
+  await expect(create).toBeDisabled();
   await field.press('Enter');
-  await expect(folderTile(page, '공부')).toBeVisible();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.type('공부 ');
+  await expect(create).toBeEnabled();
+  await field.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(folderTile(page, '공부').locator('.folder-open')).toBeFocused();
   expect(await bookmarkTitles(serviceWorker, '1')).toEqual(['A', '음악', '공부']);
 
-  // In the folder window; Escape keeps the name and leaves the window open.
+  // In the folder window, the create button makes it in the open folder and the window stays.
   await openFolder(page, '음악');
   await page.locator('#folder-new').click();
-  await expect(page.locator('#folder-cards .card-rename-input')).toBeFocused();
-  await page.keyboard.press('Escape');
+  await create.click();
   await expect(page.locator('#folder-window')).toBeVisible();
   await expect(folderTile(page.locator('#folder-cards'), '새 폴더')).toBeVisible();
   expect(await bookmarkTitles(serviceWorker, music)).toEqual(['힙합 영상', '재즈', '새 폴더']);
+  // Escape in the name dialog closes only the name dialog.
+  await page.locator('#folder-new').click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#folder-window')).toBeVisible();
+});
+
+test('new folder while searching keeps the search and says where the folder went', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#search').fill('x');
+  await page.locator('#new-folder').click();
+  await page.keyboard.type('공부');
+  await page.locator('#folder-name-create').click();
+  await expect(page.locator('#status')).toHaveText('‘공부’ 폴더를 북마크바에 만들었습니다.');
+  await expect(page.locator('#search')).toHaveValue('x');
+  expect(await bookmarkTitles(serviceWorker, '1')).toEqual(['A', '음악', '공부']);
+  await page.locator('#search').fill('');
+  await expect(folderTile(page, '공부')).toBeVisible();
+});
+
+test('a folder with a blank name shows as 이름 없는 폴더, and renaming to blank is allowed', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music } = await seed(serviceWorker);
+  const blank = await serviceWorker.evaluate(async () => {
+    const folder = await chrome.bookmarks.create({ parentId: '1', title: '   ' });
+    await chrome.bookmarks.create({ parentId: folder.id, title: 'B1', url: 'https://b1.example/' });
+    return folder.id;
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+
+  const tile = page.locator(`.folder-card[data-folder-id="${blank}"]`);
+  await expect(tile.locator('.folder-name')).toHaveText('이름 없는 폴더');
+  await expect(tile.locator('.folder-open')).toHaveAttribute('aria-label', '폴더 열기: 이름 없는 폴더');
+  await tile.locator('.folder-open').click();
+  await expect(page.locator('#folder-path')).toHaveText('이름 없는 폴더');
+  await page.keyboard.press('Escape');
+  await tile.hover();
+  await tile.locator('.card-delete').click();
+  await expect(page.locator('#confirm-message')).toHaveText('‘이름 없는 폴더’ 폴더와 안의 북마크 1개를 모두 지울까요?');
+  await page.keyboard.press('Escape');
+
+  const musicTile = folderTile(page, '음악');
+  await musicTile.hover();
+  await musicTile.locator('.card-edit').click();
+  await page.locator('.card-rename-input').fill('');
+  await page.locator('.card-rename-input').press('Enter');
+  await expect(page.locator(`.folder-card[data-folder-id="${music}"] .folder-name`)).toHaveText('이름 없는 폴더');
+  expect(await serviceWorker.evaluate(async (id) => (await chrome.bookmarks.get(id))[0]!.title, music)).toBe('');
 });
 
 test('a folder is renamed in Chrome from its ✎', async ({ context, extensionId, serviceWorker }) => {
@@ -162,8 +238,8 @@ test('deleting asks first: cancel and Escape keep it, delete removes it from Chr
   await card.locator('.card-delete').click();
   await expect(confirm).toBeVisible();
   await expect(page.locator('#confirm-message')).toHaveText('‘A’ 북마크를 지울까요?');
-  await expect(page.locator('.confirm-cancel')).toBeFocused();
-  await page.locator('.confirm-cancel').click();
+  await expect(page.locator('#confirm .confirm-cancel')).toBeFocused();
+  await page.locator('#confirm .confirm-cancel').click();
   await expect(confirm).toBeHidden();
   await card.hover();
   await card.locator('.card-delete').click();
@@ -178,7 +254,7 @@ test('deleting asks first: cancel and Escape keep it, delete removes it from Chr
 
   await card.hover();
   await card.locator('.card-delete').click();
-  await page.locator('.confirm-delete').click();
+  await page.locator('#confirm .confirm-delete').click();
   await expect(page.locator('#cards .card')).toHaveCount(0);
   expect(await serviceWorker.evaluate((id) => chrome.bookmarks.get(id).then(() => true, () => false), a)).toBe(false);
 
@@ -187,14 +263,14 @@ test('deleting asks first: cancel and Escape keep it, delete removes it from Chr
   await empty.hover();
   await empty.locator('.card-delete').click();
   await expect(page.locator('#confirm-message')).toHaveText('‘빈’ 폴더를 지울까요?');
-  await page.locator('.confirm-delete').click();
+  await page.locator('#confirm .confirm-delete').click();
   await expect(folderTile(page, '빈')).toHaveCount(0);
 
   const tile = folderTile(page, '음악');
   await tile.hover();
   await tile.locator('.card-delete').click();
   await expect(page.locator('#confirm-message')).toHaveText('‘음악’ 폴더와 안의 북마크 2개, 폴더 1개를 모두 지울까요?');
-  await page.locator('.confirm-delete').click();
+  await page.locator('#confirm .confirm-delete').click();
   await expect(folderTile(page, '음악')).toHaveCount(0);
   expect(await serviceWorker.evaluate((id) => chrome.bookmarks.get(id).then(() => true, () => false), music)).toBe(false);
   expect(await bookmarkTitles(serviceWorker, '1')).toEqual([]);
@@ -231,7 +307,7 @@ test('bookmarks are deleted, renamed and tagged inside the folder window too', a
   await folderTile(window, '재즈').locator('.folder-open').click();
   await window.locator('.card').first().hover();
   await window.locator('.card').first().locator('.card-delete').click();
-  await page.locator('.confirm-delete').click();
+  await page.locator('#confirm .confirm-delete').click();
   await expect(window.locator('.cards-empty')).toHaveText('빈 폴더입니다.');
   await expect(page.locator('#folder-window')).toBeVisible();
   expect(await bookmarkTitles(serviceWorker, jazz)).toEqual([]);

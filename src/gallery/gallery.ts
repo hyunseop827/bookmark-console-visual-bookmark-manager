@@ -37,6 +37,9 @@ const folderPath = document.getElementById('folder-path')!;
 const folderCards = document.getElementById('folder-cards')!;
 const confirmDialog = document.getElementById('confirm') as HTMLDialogElement;
 const confirmMessage = document.getElementById('confirm-message')!;
+const nameDialog = document.getElementById('folder-name-dialog') as HTMLDialogElement;
+const nameInput = document.getElementById('folder-name-input') as HTMLInputElement;
+const nameCreate = document.getElementById('folder-name-create') as HTMLButtonElement;
 const count = document.getElementById('count')!;
 const status = document.getElementById('status')!;
 const search = document.getElementById('search') as HTMLInputElement;
@@ -507,14 +510,42 @@ function openFromTile(event: MouseEvent): void {
   if (id !== undefined) openFolder(id);
 }
 
-/** Makes a "새 폴더" folder in `parentId`, shows it and opens its name field. */
+/**
+ * Asks for a new folder's name: resolves the trimmed name when create is pressed (or Enter), or
+ * undefined on cancel or Escape. The field starts as "새 폴더", selected, so typing replaces it.
+ */
+function askFolderName(): Promise<string | undefined> {
+  nameInput.value = '새 폴더';
+  nameCreate.disabled = false;
+  nameDialog.returnValue = '';
+  nameDialog.showModal();
+  nameInput.select();
+  return new Promise((resolve) => {
+    nameDialog.addEventListener(
+      'close',
+      () => resolve(nameDialog.returnValue === 'create' ? nameInput.value.trim() : undefined),
+      { once: true },
+    );
+  });
+}
+
+/** Asks for a name, then makes the folder at the end of `parentId` and shows its tile. */
 async function newFolder(parentId: string | undefined): Promise<void> {
   if (parentId === undefined) return;
+  const title = await askFolderName();
+  if (title === undefined) return;
   try {
-    const created = await chrome.bookmarks.create({ parentId, title: '새 폴더' });
+    const created = await chrome.bookmarks.create({ parentId, title });
     await editDone;
     await load();
-    await openEditor({ id: created.id, kind: 'folder' });
+    const tile = tileOf(created.id, 'folder');
+    if (tile) {
+      tile.scrollIntoView({ block: 'nearest' });
+      tile.querySelector<HTMLElement>('.folder-open')?.focus();
+    } else {
+      // Searching hides folder tiles, so say where it went.
+      showStatus(`‘${title}’ 폴더를 북마크바에 만들었습니다.`);
+    }
   } catch (error) {
     showStatus(`폴더를 만들지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -528,6 +559,13 @@ for (const container of [cards, folderCards]) {
   container.addEventListener('auxclick', openWithTabsApi);
 }
 folderPath.addEventListener('click', openFromTile);
+nameInput.addEventListener('input', () => (nameCreate.disabled = nameInput.value.trim() === ''));
+// Enter creates (the form's first button is cancel, so implicit submit would cancel).
+nameInput.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  if (!nameCreate.disabled) nameDialog.close('create');
+});
 document.getElementById('new-folder')!.addEventListener('click', () => void newFolder(barId));
 document.getElementById('folder-new')!.addEventListener('click', () => void newFolder(openFolderId));
 document.getElementById('folder-close')!.addEventListener('click', () => folderWindow.close());
