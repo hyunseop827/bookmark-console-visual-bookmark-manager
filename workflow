@@ -11,6 +11,9 @@ AGENTS='A'
 CLIS='claude'
 FILES='AGENTS.md .workflow/PROJECT_CONTEXT.md .workflow/agents/A.md'
 ENV_VARS='AI_AGENT CLAUDECODE CLAUDE_AGENT_SDK_MCP_NO_PREFIX CLAUDE_AGENT_SDK_VERSION CLAUDE_CODE_ACCOUNT_UUID CLAUDE_CODE_CHILD_SESSION CLAUDE_CODE_DESKTOP_APP_VERSION CLAUDE_CODE_EAGER_FLUSH CLAUDE_CODE_EMIT_TOOL_USE_SUMMARIES CLAUDE_CODE_ENABLE_ASK_USER_QUESTION_TOOL CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_EXECPATH CLAUDE_CODE_HOST_SESSION_ID CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_OAUTH_SCOPES CLAUDE_CODE_ORGANIZATION_UUID CLAUDE_CODE_REPORT_FINDINGS CLAUDE_CODE_SDK_HAS_HOST_AUTH_REFRESH CLAUDE_CODE_SESSION_ATTENDED CLAUDE_CODE_SESSION_ID CLAUDE_CODE_SIMPLE CLAUDE_CODE_SSE_PORT CLAUDE_CODE_STARTUP_FAILURE_RESULTS CLAUDE_CODE_TERMINAL_MCP_TOOLS CLAUDE_CODE_USER_EMAIL CLAUDE_EFFORT CLAUDE_PID CLAUDE_PREVIEW_CLASSIFIER_FLOOR CODEX_APP_TOOLS_PIPE_PATH CODEX_INTERNAL_APP_SERVER_REMOTE_CONTROL_DISABLED CODEX_INTERNAL_ORIGINATOR_OVERRIDE CODEX_SESSION_ID CODEX_TASK_WORKSPACE_VERIFYING_IDENTITY CODEX_THREAD_ID'
+# The agent windows open in the app ./workflow runs in, read once before anything changes the environment:
+# Ghostty sets TERM_PROGRAM=ghostty; anything else (Terminal, tmux, an editor, iTerm2, none) gets Terminal.
+case ${TERM_PROGRAM-} in ghostty) WINDOW_APP=Ghostty ;; *) WINDOW_APP=Terminal ;; esac
 
 load_agent(){
   case $1 in
@@ -53,12 +56,12 @@ in_repo(){
 }
 # The marker anywhere in the file means empty, the same rule as launch.ps1 and the page.
 context_empty(){ grep -Fq -e "$MARKER" .workflow/PROJECT_CONTEXT.md 2>/dev/null; }
-# A Terminal that is not running yet starts with the environment of the open command, and every window
-# it opens later inherits that. Only the basics go along, so the markers of an agent session the user
-# may have started ./workflow from never reach the agent windows.
+# An app that is not running yet (Terminal, when ./workflow runs elsewhere) starts with the environment of
+# the open command, and every window it opens later inherits that. Only the basics go along, so the markers
+# of an agent session the user may have started ./workflow from never reach the agent windows.
 open_terminal(){
   o=$(command -v open) || return 1
-  env -i ${PATH+"PATH=$PATH"} "$o" -a Terminal "$1"
+  env -i ${PATH+"PATH=$PATH"} "$o" -a "$WINDOW_APP" "$1"
 }
 clean_env(){
   unset $ENV_VARS
@@ -81,7 +84,7 @@ ask_yes_no(){
   done
   return 2
 }
-# .workflow/runtime/start/<X>.command, written fresh (no quarantine attribute) for Terminal.
+# .workflow/runtime/start/<X>.command, written fresh (no quarantine attribute) for Terminal or Ghostty.
 write_command(){
   load_agent "$1"; cli_path "$CLI"
   quote "$P"; run=$Q
@@ -89,17 +92,19 @@ write_command(){
   quote "$ID_FLAG"; run="$run $Q"; quote "$ID_TEXT"; run="$run $Q"
   if [ -n "$MODEL" ]; then quote "$MODEL"; run="$run --model $Q"; fi
   quote "$WINDOW_PROMPT"; run="$run $Q"
-  # Terminal starts the window from its own environment, not this one: the PATH the CLI was found
-  # with goes along, so an npm-installed CLI (a script that looks up its interpreter with env) finds it.
+  # Terminal and Ghostty start the window from their own environment, not this one: the PATH the CLI was
+  # found with goes along, so an npm-installed CLI (a script that looks up its interpreter with env) finds it.
   quote "$PATH"; path_line="PATH=$Q; export PATH"
   # Claude Code rewrites the window title unless this is set; with it the window keeps 'Workflow <X>'.
   if [ "$CLI" = claude ]; then title_env='CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1; export CLAUDE_CODE_DISABLE_TERMINAL_TITLE'
   else title_env='# Codex: the window title is set above.'; fi
   f=.workflow/runtime/start/$1.command
   rm -f "$f" || return 1
-  # Terminal types "<file> ; exit" into a login shell, so the window would close with the CLI; the
-  # CLI runs as a child instead (Ctrl+C reaches it, the empty handler keeps this script), and an
-  # interactive shell then takes over in the project folder.
+  # Terminal and Ghostty type the file and "; exit" into a login shell. The CLI runs as a child (Ctrl+C reaches
+  # it, the empty handler keeps this script). Status 0 (/exit, /quit) ends the script, so the window closes the
+  # way the app closes it (Terminal by its profile, Ghostty after a key); any other status prints a fixed notice
+  # and an interactive shell takes over in the project folder. The notice names this file, which starts the
+  # agent again with its ID, model and first instruction (a bare claude or codex there has none of them).
   (umask 077 && printf '%s\n' '#!/bin/sh' \
     "# Workflow Studio: agent $1 window. ./workflow rewrites this file on every run." \
     'case $0 in */*) d=${0%/*} ;; *) d=. ;; esac' \
@@ -114,6 +119,9 @@ write_command(){
     "$title_env" \
     "trap ':' INT" \
     "$run" \
+    's=$?' \
+    'if [ "$s" -eq 0 ]; then exit 0; fi' \
+    "printf '%s\\n' '' \"CLI가 끝났습니다(종료 코드 \$s). 이 담당을 다시 시작하려면 $f 를, 창을 닫으려면 exit 를 입력하세요.\"" \
     'exec "${SHELL:-/bin/sh}" -i' > "$f") || return 1
   chmod 700 "$f"
 }
@@ -122,6 +130,11 @@ case $0 in */*) dir=${0%/*} ;; *) dir=. ;; esac
 cd -P -- "${dir:-/}" || exit 1
 ROOT=$(pwd -P && printf x) || exit 1
 ROOT=${ROOT%?x}
+# Ghostty 1.3.1 types the file it opens into the shell with every non-ASCII byte garbled, so the window finds
+# no file under a folder path with Korean or other non-ASCII text (real check, 2026-10-25): such a folder
+# opens in Terminal instead.
+GHOSTTY_PATH=ok
+if [ "$WINDOW_APP" = Ghostty ] && printf '%s' "$ROOT" | LC_ALL=C grep -q '[^ -~]'; then WINDOW_APP=Terminal GHOSTTY_PATH=non-ascii; fi
 
 MODE=run
 for arg in "$@"; do
@@ -133,7 +146,9 @@ for arg in "$@"; do
 done
 if [ "$MODE" = help ]; then
   say '사용법: ./workflow [--dry-run] [--help]' '' \
-    '  (옵션 없음)  OS·CLI·Git·프로젝트 설명을 확인한 뒤 담당마다 새 Terminal 창을 엽니다.' \
+    '  (옵션 없음)  OS·CLI·Git·프로젝트 설명을 확인한 뒤 담당마다 새 창을 엽니다.' \
+    '               창은 실행한 앱에서 열립니다: Ghostty면 Ghostty, 그 밖의 앱과 tmux 안에서는 Terminal.' \
+    '               폴더 경로에 한글 등 ASCII 밖 글자가 있으면 Ghostty에서도 Terminal로 엽니다.' \
     '  --dry-run    파일을 쓰거나 Git·CLI·창을 실행하지 않고 판단 결과만 key=value 줄로 보여 줍니다.' \
     '  --help       이 도움말을 보여 줍니다.' '' \
     '자세한 안내는 README-workflow.md에 있습니다.'
@@ -176,7 +191,7 @@ if [ -n "$absent" ]; then
   for c in $absent; do
     if [ "$c" = claude ]; then warn 'Claude Code(claude)를 찾지 못했습니다.'; else warn 'Codex(codex)를 찾지 못했습니다.'; fi
   done
-  warn '설치하고 로그인한 뒤 새 Terminal 창에서 다시 ./workflow 를 실행하세요. 창은 열지 않았습니다.'
+  warn '설치하고 로그인한 뒤 새 터미널 창에서 다시 ./workflow 를 실행하세요. 창은 열지 않았습니다.'
   exit 1
 fi
 
@@ -192,7 +207,7 @@ if context_empty; then CONTEXT=empty; else CONTEXT=filled; fi
 SETUP=none
 # One agent: it sets up the project context itself when its window starts.
 if [ "$MODE" = dry ]; then
-  say "git=$GIT" "context=$CONTEXT" "setup=$SETUP"
+  say "git=$GIT" "context=$CONTEXT" "setup=$SETUP" "terminal=$WINDOW_APP"
   for id in $AGENTS; do say "window.$id=.workflow/runtime/start/$id.command"; done
   exit 0
 fi
@@ -228,13 +243,18 @@ else say '- 프로젝트 설명: 작성되어 있습니다.'; fi
 for id in $AGENTS; do
   if ! write_command "$id"; then warn "창 실행 파일을 쓰지 못했습니다: .workflow/runtime/start/$id.command" '창은 열지 않았습니다.'; exit 1; fi
 done
+if [ "$GHOSTTY_PATH" = non-ascii ]; then
+  say '- 창: 폴더 경로에 한글 등 ASCII 밖 글자가 있어 Ghostty 대신 Terminal 창으로 엽니다(Ghostty가 이런 경로의 파일을 실행하지 못합니다).'
+elif [ "$WINDOW_APP" = Ghostty ]; then
+  say '- 창: Ghostty가 담당 창마다 "Allow Ghostty to execute …?"를 물으면 Allow를 누르세요.'
+fi
 opened= failed=
 for id in $AGENTS; do
   f=$ROOT/.workflow/runtime/start/$id.command
   if open_terminal "$f"; then opened="$opened $id"
   else
     failed="$failed $id"; quote "$f"
-    warn "$id 담당 창을 열지 못했습니다. 새 Terminal 창에서 다음 명령을 실행하세요:" "  $Q"
+    warn "$id 담당 창을 열지 못했습니다. 새 터미널 창에서 다음 명령을 실행하세요:" "  $Q"
   fi
 done
 if [ -n "$opened" ]; then
