@@ -7,7 +7,7 @@
 | `src/gallery/render.ts` | 수정 | 타일 서명(`signatureOf`, 카드를 만들 때 `data-signature`), 키로 찾기, `renderTiles`가 서명이 같은 타일을 다시 쓰고(태그 맞춤, 숨김 풂) 필요한 것만 옮기기·지우기, `renderCards`는 `renderTiles`를 씀 | R1~R6 |
 | `src/gallery/gallery.ts` | 수정 | 폴더 이름·아이콘을 그 자리에서 고친 타일의 서명을 지워 다음 다시 그리기에서 크롬 이름으로 새로 만듦 | R3, R6 |
 | `tests/e2e/redraw.spec.ts` | 생성 | 북마크 이름 바꾸기·생성·이동·삭제, 폴더 타일 유지·다시 만들기, 폴더 창, 검색 화면 오가기, 2,000개 중 하나 바꾸기, 여기서 바꾼 폴더 이름이 다시 그리기 전에 되돌려진 경우 | R1~R5 |
-| `docs/DECISIONS.md` | 수정 | 다시 그리기 줄이기(017) 규칙 | — |
+| `docs/DECISIONS.md` | 수정 | 다시 그리기 줄이기(017) 규칙, 그 자리에서 고친 폴더 타일은 다음에 새로 만듦 | — |
 | `docs/HANDOFF.md` | 수정 | 017 이후 상태, 시험 수, 다음 할 일 | — |
 
 ## 설계와 달라진 점

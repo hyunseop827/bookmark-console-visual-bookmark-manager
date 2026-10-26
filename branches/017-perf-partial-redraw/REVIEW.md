@@ -23,6 +23,28 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(권고)
 
+## A 2차
+
+대상 커밋: b5c13a6 (리뷰: 서브 에이전트)
+
+다시 하는 리뷰: 이전 대상 커밋 5f3dd11, 볼 것 ISSUE-001, R3·R6.
+
+R별 판정:
+- ISSUE-001 고쳐짐: `gallery.ts:551`이 `setFolderCardTitle` 바로 뒤에 `delete card.dataset.signature`. `render.ts:232`는 서명이 같을 때만 다시 써서, 서명이 없으면 다음 다시 그리기에서 크롬 제목으로 새로 만든다. 새 시험 `redraw.spec.ts:145` 통과. 이름을 바꾸지 않고 저장하면 `inline-edit.ts:85`가 commit하지 않아 서명을 쓸데없이 지우지 않음.
+- R1·R2·R4·R5 참: `redraw.spec.ts:39`·`:105`·`:125` 통과.
+- R3 참: `redraw.spec.ts:79` 통과. E3 이름을 바꾼 뒤 다시 그리면 서명이 `["folder","🎵 노래",1,1,true]`로 다시 생기고, 그 뒤 안의 북마크 이름만 바꾸면 폴더 타일은 같은 요소. E2 폴더 창 안 하위 폴더도 크롬 이름으로 맞춰짐.
+- R6 참: `npm run check` 통과(타입 검사, 단위 181/181, 브라우저 72/72). 그 자리에서 고친 폴더 타일도 크롬과 같은 이름.
+
+실행한 확인:
+- 다시 읽기: `git -C /Users/hyunseop/Developer/Projects/chrome-extension-project diff --name-status main...b5c13a6` → 변경 표 5개 파일 모두 있음
+- diff: `git -C /Users/hyunseop/Developer/Projects/chrome-extension-project diff 5f3dd11...b5c13a6` → `docs/HANDOFF.md`(브라우저 시험 수 71 → 72), `src/gallery/gallery.ts`(서명 지우기 3줄), `tests/e2e/redraw.spec.ts`(시험 1개)
+- 빌드·시험: `npm --prefix /Users/hyunseop/Developer/Projects/chrome-extension-project run build` → `built dist/`. `npm --prefix /Users/hyunseop/Developer/Projects/chrome-extension-project run check` → tsc 통과, vitest 181 passed, playwright 72 passed (2.8m)
+- 경계 값: `npx --prefix /Users/hyunseop/Developer/Projects/chrome-extension-project playwright test --config /private/tmp/claude-501/-Users-hyunseop-Developer-Projects-chrome-extension-project/982514a7-317b-4299-b407-8aa48da7f5b5/scratchpad/e2e/pw.config.mjs` → 4개 통과. E1 아이콘 🎵→🎮 저장과 동시에 다른 카드 태그 버튼으로 다시 그리기를 미룸, 그 사이 크롬에서 `🎵 음악`으로 되돌리고 새 북마크, Esc → 기대 🎵·`음악` → 🎵·`음악`. E2 폴더 창 하위 폴더 `재즈`→`블루스` 뒤 같은 방식으로 되돌림 → 기대 `재즈` → `재즈`. E3 `노래`로 바꾸고 다시 그린 뒤 안의 북마크 이름 바꿈 → 기대 같은 요소 → `["5","6"]` 같은 요소. E4 `노래`로 바꾸고 미루는 사이 크롬에서 `📚 책` → 기대 `책`·📚 → `책`·📚
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+- 작업 밖 원인: 없음
+
+발행한 ISSUE: ISSUE-003(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음
