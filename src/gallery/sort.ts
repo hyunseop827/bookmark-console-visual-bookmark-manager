@@ -27,9 +27,9 @@ const collator = new Intl.Collator('ko', { numeric: true, sensitivity: 'base' })
 
 /**
  * `entries` in `order`. Chrome's order (`bookmark`) leaves them as they are. The other orders put
- * folders before bookmarks and sort each group: by name (Korean collation, numbers by value), newest
- * first, or by each id's random rank (`shuffleRank`, kept by the caller so a redraw does not
- * reshuffle). Ties keep Chrome's order.
+ * folders before bookmarks and sort each group: by name (Korean collation; runs of digits by their
+ * integer value, so 1.5 comes before 1.10), newest first, or by each id's random rank
+ * (`shuffleRank`, kept by the caller so a redraw does not reshuffle). Ties keep Chrome's order.
  */
 export function sortEntries<T>(
   entries: readonly T[],
