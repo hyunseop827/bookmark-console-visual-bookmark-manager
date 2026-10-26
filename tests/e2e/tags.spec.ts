@@ -25,11 +25,14 @@ async function openTags(page: Page, index: number) {
   return input;
 }
 
-/** Replaces the card's tags: removes every chip with Backspace, types `text`, then closes with Enter. */
+/** Replaces the card's tags: removes every chip with Backspace (twice each), types `text`, then closes with Enter. */
 async function setTags(page: Page, index: number, text: string) {
   const input = await openTags(page, index);
   const chips = page.locator('.card').nth(index).locator('.card-tags-form-chip');
-  for (let left = await chips.count(); left > 0; left -= 1) await input.press('Backspace');
+  for (let left = await chips.count(); left > 0; left -= 1) {
+    await input.press('Backspace');
+    await input.press('Backspace');
+  }
   await expect(chips).toHaveCount(0);
   await input.fill(text);
   // Enter makes a chip of the text left after the last separator, then Enter in the empty field closes.
@@ -274,16 +277,18 @@ test('warns when the sync space is nearly full and when a save does not fit', as
   await serviceWorker.evaluate(async () => {
     const filler: Record<string, string> = {};
     for (let i = 0; i < 12; i += 1) filler[`filler${i}`] = 'x'.repeat(8000);
+    // Leave less room than ten long tags take.
+    filler.filler12 = 'x'.repeat(5600);
     await chrome.storage.sync.set(filler);
   });
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await expect(page.locator('#storage-warning')).toContainText('태그 저장 공간을 9');
 
-  await setTags(page, 0, Array.from({ length: 300 }, (_, i) => `아주긴태그이름${i}`).join(', '));
+  await setTags(page, 0, Array.from({ length: 10 }, (_, i) => `${i}${'아주긴태그이름'.repeat(7)}`).join(', '));
   await expect(page.locator('#storage-warning')).toContainText('태그 저장 공간이 가득 차');
   // The tags stay on screen even though they could not be saved.
-  expect((await chipTexts(page, 0)).length).toBe(300);
+  expect((await chipTexts(page, 0)).length).toBe(10);
 });
 
 test('Escape and Enter in the tag field during input-method composition do not end editing', async ({
@@ -368,7 +373,7 @@ test('space, comma and Enter turn typed text into chips, saved at once', async (
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(['힙합', '재즈', 'Lo-Fi', 'a', 'b', 'c', 'd']);
 });
 
-test('Backspace in the empty field removes the last chip, × removes its chip, both saved at once', async ({
+test('Backspace in the empty field marks the last chip and removes it on a second press, × removes its chip, both saved at once', async ({
   context,
   extensionId,
   serviceWorker,
@@ -380,6 +385,15 @@ test('Backspace in the empty field removes the last chip, × removes its chip, b
   await setTags(page, 0, 'a b c d');
 
   const input = await openTags(page, 0);
+  const marked = page.locator('.card-tags-form-chip--marked');
+  await input.press('Backspace');
+  expect(await editorChips(page, 0)).toEqual(['#a', '#b', '#c', '#d']);
+  await expect(marked).toHaveText(/^#d/);
+  await expect(marked).toHaveAttribute('aria-current', 'true');
+  await input.press('Backspace');
+  expect(await editorChips(page, 0)).toEqual(['#a', '#b', '#c']);
+  await expect(marked).toHaveCount(0);
+  // The next chip needs two presses again.
   await input.press('Backspace');
   expect(await editorChips(page, 0)).toEqual(['#a', '#b', '#c']);
   await input.press('Backspace');
@@ -405,10 +419,91 @@ test('Backspace in the empty field removes the last chip, × removes its chip, b
   await input.press('Backspace');
   await input.press('Backspace');
   expect(await editorChips(page, 0)).toEqual([]);
+  await input.press('Backspace');
+  await expect(marked).toHaveCount(0);
   await input.press('Enter');
   expect(await chipTexts(page, 0)).toEqual([]);
   await expect(page.locator('#tag-bar')).toBeHidden();
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual([]);
+});
+
+test('anything but Backspace unmarks the last chip without removing it', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
+  await installStore(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await setTags(page, 0, 'a b c');
+  const input = await openTags(page, 0);
+  const marked = page.locator('.card-tags-form-chip--marked');
+  const card = page.locator('.card').first();
+
+  // Modifier keys keep the mark; another key clears it.
+  await input.press('Backspace');
+  await expect(marked).toHaveCount(1);
+  await input.press('Shift');
+  await input.press('Meta');
+  await expect(marked).toHaveCount(1);
+  await input.press('ArrowLeft');
+  await expect(marked).toHaveCount(0);
+  await input.press('Backspace');
+  await expect(marked).toHaveCount(1);
+  await input.press('Backspace');
+  expect(await editorChips(page, 0)).toEqual(['#a', '#b']);
+
+  // Typing clears it, and the typed text is kept.
+  await input.press('Backspace');
+  await input.pressSequentially('x');
+  await expect(marked).toHaveCount(0);
+  await input.press('Backspace');
+  await expect(input).toHaveValue('');
+  expect(await editorChips(page, 0)).toEqual(['#a', '#b']);
+  await expect(marked).toHaveCount(0);
+
+  // Starting an input-method composition clears it.
+  await input.press('Backspace');
+  await expect(marked).toHaveCount(1);
+  await input.evaluate((el: HTMLInputElement) => {
+    el.dispatchEvent(new CompositionEvent('compositionstart'));
+    el.dispatchEvent(new CompositionEvent('compositionend'));
+  });
+  await expect(marked).toHaveCount(0);
+
+  // × clears it; the next Backspace only marks.
+  await input.press('Backspace');
+  await card.getByRole('button', { name: '태그 삭제: a' }).click();
+  expect(await editorChips(page, 0)).toEqual(['#b']);
+  await expect(marked).toHaveCount(0);
+  await input.press('Backspace');
+  expect(await editorChips(page, 0)).toEqual(['#b']);
+  await expect(marked).toHaveCount(1);
+
+  // Escape clears it and closes the editor without removing anything.
+  await input.press('Escape');
+  await expect(page.locator('.card-tags-form')).toHaveCount(0);
+  expect(await chipTexts(page, 0)).toEqual(['#b']);
+  await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(['b']);
+});
+
+test('the editor looks like one field: chips inside a bordered box, the borderless field right after the last chip', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await setTags(page, 0, 'a b');
+  const input = await openTags(page, 0);
+  const box = page.locator('.card-tags-form-field');
+  await expect(box.locator('.card-tags-form-input')).toHaveCount(1);
+  await expect(box.locator('.card-tags-form-chip')).toHaveCount(2);
+  expect(await box.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('solid');
+  expect(await input.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('none');
+  const last = (await page.locator('.card-tags-form-chip').last().boundingBox())!;
+  const field = (await input.boundingBox())!;
+  // Same line, to the right of the last chip.
+  expect(field.x).toBeGreaterThanOrEqual(last.x + last.width);
+  expect(Math.abs(field.y + field.height / 2 - (last.y + last.height / 2))).toBeLessThan(4);
 });
 
 test('Escape and pressing outside close the editor, keeping the text still typed as tags', async ({
@@ -484,4 +579,129 @@ test('changing tags does not redraw the cards or reload their thumbnails', async
   await setTags(page, 0, '공부');
   await expect(page.locator('#count')).toHaveText('북마크 3개 중 0개');
   expect(await allKept()).toBe(true);
+});
+
+test('a bookmark takes up to ten tags: the rest stays in the field and a note shows for a while', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
+  await installStore(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const input = await openTags(page, 0);
+  const note = page.locator('.card-tags-form-note');
+  const nine = Array.from({ length: 9 }, (_, i) => `t${i + 1}`);
+
+  // Pasting eleven: the first ten become chips, the eleventh stays in the field.
+  await input.fill(`${nine.join(' ')} t10 t11 `);
+  expect(await editorChips(page, 0)).toEqual([...nine, 't10'].map((tag) => `#${tag}`));
+  await expect(input).toHaveValue('t11');
+  await expect(note).toHaveText('태그는 10개까지 붙일 수 있습니다.');
+  await expect(note).toHaveAttribute('role', 'status');
+  await expect(note).toHaveText('', { timeout: 5000 });
+
+  // Enter and space keep the text in the field too.
+  await input.press('Enter');
+  await expect(input).toHaveValue('t11');
+  await expect(note).toHaveText('태그는 10개까지 붙일 수 있습니다.');
+  await input.fill('');
+  await input.pressSequentially('t12 ');
+  await expect(input).toHaveValue('t12');
+  expect((await editorChips(page, 0)).length).toBe(10);
+
+  // A tag already there is no new tag, so no note.
+  await expect(note).toHaveText('', { timeout: 5000 });
+  await input.fill('T1 ');
+  await expect(input).toHaveValue('');
+  await expect(note).toHaveText('');
+
+  // After removing one, another fits.
+  await input.press('Backspace');
+  await input.press('Backspace');
+  await input.pressSequentially('새것 ');
+  expect(await editorChips(page, 0)).toEqual([...nine, '새것'].map((tag) => `#${tag}`));
+
+  // Closing drops what does not fit.
+  await input.pressSequentially('넘침');
+  await input.press('Escape');
+  expect((await chipTexts(page, 0)).length).toBe(10);
+  await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual([...nine, '새것']);
+});
+
+test('tags saved over the limit elsewhere are kept, and no more are added until under it', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
+  await installStore(serviceWorker);
+  const twelve = Array.from({ length: 12 }, (_, i) => `t${i + 1}`);
+  await remoteSet(serviceWorker, 'https://a.example/', twelve);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  expect((await chipTexts(page, 0)).length).toBe(12);
+
+  const input = await openTags(page, 0);
+  expect((await editorChips(page, 0)).length).toBe(12);
+  await input.pressSequentially('더 ');
+  await expect(input).toHaveValue('더');
+  expect((await editorChips(page, 0)).length).toBe(12);
+  await input.fill('');
+  // Removing one leaves 11, still over the limit.
+  await input.press('Backspace');
+  await input.press('Backspace');
+  await input.pressSequentially('더 ');
+  expect((await editorChips(page, 0)).length).toBe(11);
+  await input.press('Escape');
+  await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(twelve.slice(0, 11));
+});
+
+test('holding Backspace stops at the chips: a repeated press only marks', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await setTags(page, 0, 'a b c');
+  const input = await openTags(page, 0);
+  await expect(input).toHaveAttribute('aria-label', /Backspace를 두 번/);
+  await input.pressSequentially('ab');
+  // Holding the key: one press, then repeats.
+  await input.evaluate((el: HTMLInputElement) => {
+    const key = (repeat: boolean) => {
+      const event = new KeyboardEvent('keydown', { key: 'Backspace', repeat, bubbles: true, cancelable: true });
+      if (el.dispatchEvent(event)) el.value = el.value.slice(0, -1);
+    };
+    key(false);
+    for (let i = 0; i < 5; i += 1) key(true);
+  });
+  await expect(input).toHaveValue('');
+  expect(await editorChips(page, 0)).toEqual(['#a', '#b', '#c']);
+  await expect(page.locator('.card-tags-form-chip--marked')).toHaveCount(1);
+  // Pressing again removes the marked chip.
+  await input.press('Backspace');
+  expect(await editorChips(page, 0)).toEqual(['#a', '#b']);
+});
+
+test('a tag longer than the box is cut short with an ellipsis and keeps its × in the box', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const long = 'w'.repeat(50);
+  await setTags(page, 0, `${long} b`);
+  await openTags(page, 0);
+  const box = (await page.locator('.card-tags-form-field').boundingBox())!;
+  const chip = page.locator('.card-tags-form-chip').first();
+  await expect(chip).toHaveAttribute('title', `#${long}`);
+  const chipBox = (await chip.boundingBox())!;
+  const remove = (await chip.locator('.card-tags-form-remove').boundingBox())!;
+  expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(remove.x + remove.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(await chip.locator('span').evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis');
+  await page.getByRole('button', { name: `태그 삭제: ${long}` }).click();
+  expect(await editorChips(page, 0)).toEqual(['#b']);
 });
