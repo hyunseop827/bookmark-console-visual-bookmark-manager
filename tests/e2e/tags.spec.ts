@@ -699,17 +699,18 @@ test('the warning bubble shows above the box, inside the card', async ({ context
   const grown = (await page.locator('.card-tags-form-field').boundingBox())!;
   expect(grown.height).toBeGreaterThan(fieldBox.height);
   expect(moved.y + moved.height).toBeLessThanOrEqual(grown.y);
-  await input.press('Backspace');
-  await input.press('Backspace');
-  for (let i = 0; i < 8; i += 1) {
+  // ...and back down when it shrinks, without a new warning.
+  for (let i = 0; i < 7; i += 1) {
     await input.press('Backspace');
     await input.press('Backspace');
   }
-  // ...and back down when it shrinks.
-  await input.fill(`${'x'.repeat(26)} `);
+  await expect(bubble).toBeVisible();
   const shrunk = (await page.locator('.card-tags-form-field').boundingBox())!;
   const lowered = (await bubble.boundingBox())!;
+  expect(shrunk.height).toBeLessThan(grown.height);
+  expect(lowered.y).toBeGreaterThan(moved.y);
   expect(shrunk.y - (lowered.y + lowered.height)).toBeLessThan(20);
+  expect(shrunk.y - (lowered.y + lowered.height)).toBeGreaterThanOrEqual(0);
   await input.fill('');
 
   // Ten chips make the box tall; the bubble still stays inside the card.
