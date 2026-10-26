@@ -180,11 +180,21 @@ test('any other emoji can be typed in the picker; anything but one emoji is refu
     await expect(warning).toHaveText('이모지 하나만 넣을 수 있습니다.');
     await expect(picker).toBeVisible();
   }
-  // Typing again hides the warning; Enter in an empty field does nothing.
+  // Presses inside the picker but not on a control (the warning, the gap between two emoji) keep it open.
+  await warning.click();
+  await expect(picker).toBeVisible();
+  const [first, second] = await Promise.all([0, 1].map((i) => picker.locator('.folder-icon-choice').nth(i).boundingBox()));
+  await page.mouse.click((first!.x + first!.width + second!.x) / 2, first!.y + first!.height / 2);
+  await expect(picker).toBeVisible();
+  // Typing again hides the warning; Enter in a field of only blanks or invisible characters does nothing.
   await field.fill('');
   await expect(warning).toBeHidden();
-  await field.press('Enter');
-  await expect(picker).toBeVisible();
+  for (const text of ['', '   ', '​', 'ㅤ ']) {
+    await field.fill(text);
+    await field.press('Enter');
+    await expect(warning).toBeHidden();
+    await expect(picker).toBeVisible();
+  }
   expect(await titleOf(serviceWorker, study)).toBe('공부');
 
   // An emoji in no list (pressed in with the mouse, around blanks) is saved.

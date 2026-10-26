@@ -4,6 +4,7 @@
 // included). Pressing an emoji or 📁 (or Enter or Space on it), or Enter in the field, saves and
 // closes the picker; Escape and leaving the picker close it without a change. The arrow keys, Home
 // and End move between the tabs and between the emoji.
+import { trimBlank } from './bookmarks';
 import { DEFAULT_FOLDER_ICON, ICON_CATEGORIES, typedIcon } from './folder-icon';
 import { lockCard } from './inline-edit';
 
@@ -168,7 +169,7 @@ export function startIconPicker(card: HTMLElement, options: IconPickerOptions): 
   input.addEventListener('input', () => (warning.hidden = true));
   own.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (composing || input.value.trim() === '') return;
+    if (composing || trimBlank(input.value) === '') return;
     const icon = typedIcon(input.value);
     if (icon === undefined) {
       warning.textContent = '이모지 하나만 넣을 수 있습니다.';
@@ -211,6 +212,10 @@ export function startIconPicker(card: HTMLElement, options: IconPickerOptions): 
     const next = moves[event.key]!;
     if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && (next < 0 || next >= cells.length)) return;
     rove(cells, next);
+  });
+  // Presses between the controls (gaps, the warning) would move focus out and close the picker.
+  picker.addEventListener('mousedown', (event) => {
+    if (!(event.target as Element | null)?.closest('button, input')) event.preventDefault();
   });
   picker.addEventListener('focusout', (event) => {
     if (!picker.contains(event.relatedTarget as Node | null)) void finish(null, false);
