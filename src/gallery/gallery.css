@@ -239,11 +239,20 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  max-width: 100%;
+  min-width: 0;
   padding: 1px 2px 1px 8px;
   border-radius: 999px;
   background: rgba(160, 140, 255, 0.28);
   color: var(--text);
   font-size: 0.8rem;
+}
+
+.card-tags-form-chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .card-tags-form-chip--marked {
@@ -252,6 +261,7 @@ body {
 }
 
 .card-tags-form-remove {
+  flex: none;
   width: 18px;
   height: 18px;
   padding: 0;
@@ -267,6 +277,16 @@ body {
 .card-tags-form-remove:hover {
   background: rgba(255, 255, 255, 0.15);
   color: var(--text);
+}
+
+.card-tags-form-note {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.card-tags-form-note:empty {
+  display: none;
 }
 
 .card-tags-form .card-tags-form-input {
