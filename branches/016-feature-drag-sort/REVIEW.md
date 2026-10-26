@@ -1,5 +1,5 @@
 # 016 끌어서 옮기기와 정렬
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -28,14 +28,36 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(권고), ISSUE-002(권고)
 
+## A 2차
+
+대상 커밋: e588d06 (리뷰: 서브 에이전트)
+
+다시 하는 리뷰: 이전 대상 커밋 bfecb1a, 볼 것 ISSUE-001, R7.
+
+R별 판정:
+- ISSUE-001 고쳐짐: DESIGN.md R7, `docs/DECISIONS.md:94`, `sort.ts`의 `sortEntries` 주석이 "숫자 덩어리는 정수 값 순(소수점·부호는 보지 않음)"으로 바뀜. 코드 동작은 그대로(diff는 주석과 문서만). `git grep`으로 옛 문구 "숫자는 값 순"이 남은 곳 없음.
+- R7 참: 고친 문구(정수 값 순, 소수점·부호 무시, 대소문자 무시, 같은 값은 크롬 순서)대로 동작(경계 값).
+- R11 참: `npm run check` 통과. R1~R6·R8~R10은 동작 변경이 없어 다시 판정하지 않음, 전체 시험 통과.
+
+실행한 확인:
+- 다시 읽기: `git -C /Users/hyunseop/Developer/Projects/chrome-extension-project diff --name-status e588d06 HEAD` → 기록 폴더 파일만 다름(작업 트리 코드 = 대상 커밋). `sed -n 1,80p /Users/hyunseop/Developer/Projects/chrome-extension-project/src/gallery/sort.ts`, `sed -n 18,35p /Users/hyunseop/Developer/Projects/chrome-extension-project/tests/unit/sort.test.ts` → 읽음. `git -C /Users/hyunseop/Developer/Projects/chrome-extension-project grep -n -e "값 순" -e "by value" e588d06 -- docs src tests README.md` → DECISIONS.md:94(고친 문구), tests/unit/sort.test.ts:21(시험 이름, ISSUE-003)
+- diff: `git -C /Users/hyunseop/Developer/Projects/chrome-extension-project diff bfecb1a...e588d06` → `docs/DECISIONS.md` 1줄과 `src/gallery/sort.ts` 주석만
+- 빌드·시험: `npm --prefix /Users/hyunseop/Developer/Projects/chrome-extension-project run build` → `built dist/`. `npm --prefix /Users/hyunseop/Developer/Projects/chrome-extension-project run check 2>&1 | tail -30` → e2e 67 passed (2.1m). `npm --prefix /Users/hyunseop/Developer/Projects/chrome-extension-project run check 2>&1 | grep -E "Test Files|Tests |error|passed|failed"` → 단위 12 파일 181개 통과, e2e 67 passed (2.2m)("error"가 든 줄은 통과한 시험 이름 하나)
+- 경계 값: `node --experimental-strip-types /private/tmp/claude-501/-Users-hyunseop-Developer-Projects-chrome-extension-project/982514a7-317b-4299-b407-8aa48da7f5b5/scratchpad/r7.mts` → ["1.10","1.5"] → 1.5, 1.10. ["-1","-5"] → -1, -5. ["10","9","1","0","007","7"] → 0, 1, 007, 7, 9, 10. ["A2","a10","a1"] → a1, A2, a10. ["Video 1.10","Video 1.5","Video 1.9"] → 1.5, 1.9, 1.10. 아주 큰 수 → 2, 99999999999999999999, 100000000000000000000. ["1.5","1.05"] → 같은 값이라 크롬 순서. 모두 기대와 같음. ["","1","b","가"] → "", 1, 가, b(요청·설계가 정하지 않음, 이번 diff가 바꾼 동작 아님)
+- 실행·검증 명령: `grep -n -A15 "실행·검증 명령" /Users/hyunseop/Developer/Projects/chrome-extension-project/.workflow/PROJECT_CONTEXT.md` → 확인(볼 것에 들지 않음)
+- 작업 밖 원인: 없음
+- A 확인: `git diff --name-only e588d06 HEAD -- . ':!branches/'` → 출력 없음(0줄)
+
+발행한 ISSUE: ISSUE-003(권고, 반박해 철회)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: e588d06
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
