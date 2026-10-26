@@ -12,6 +12,8 @@
 | `src/gallery/gallery.css` | 수정 | 편집기 칩·`×`·줄바꿈·스크롤 | R1, R3 |
 | `tests/unit/tags.test.ts` | 수정 | 공백 구분, `-`·`_` 유지, 50자, `splitTypedTags` 시험. `formatTagInput` 시험 삭제 | R2, R6 |
 | `tests/e2e/tags.spec.ts` | 수정 | 시험 보조를 칩 편집기로 바꿈. 칩 만들기·바로 저장·중복·붙여넣기, Backspace·`×`, 닫기와 남은 글자, 조합 중 공백·Backspace, 공백 든 옛 태그, 다시 그리지 않음 시험 더함 | R1~R8 |
+| `docs/DECISIONS.md` | 수정 | 009 태그 칩 입력 동작 절 더함, 007 입력 줄에 바뀜 표시(ISSUE-001) | — |
+| `docs/HANDOFF.md` | 수정 | 편집 규칙 위치에 `lockCard`·`tag-editor.ts` 더함(ISSUE-001) | — |
 
 ## 설계와 달라진 점
 
