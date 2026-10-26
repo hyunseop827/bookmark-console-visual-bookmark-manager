@@ -152,13 +152,14 @@ function render(): void {
 function rememberFocus(): () => void {
   const active = document.activeElement;
   const tile = active?.closest<HTMLElement>('.folder-card, .card');
-  const name = active?.classList[0];
-  if (!tile || !name) return () => {};
+  // Every class, since the action buttons share `card-action` and differ in the next one.
+  const selector = [...(active?.classList ?? [])].map((name) => `.${CSS.escape(name)}`).join('');
+  if (!tile || !selector) return () => {};
   const id = tile.dataset.folderId ?? tile.dataset.id;
   const kind: EditKind = tile.dataset.folderId !== undefined ? 'folder' : 'rename';
   return () => {
     if (id === undefined || document.activeElement !== document.body) return;
-    tileOf(id, kind)?.querySelector<HTMLElement>(`.${CSS.escape(name)}`)?.focus({ preventScroll: true });
+    tileOf(id, kind)?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   };
 }
 

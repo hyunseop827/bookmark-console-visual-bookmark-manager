@@ -362,3 +362,22 @@ test('changes made elsewhere show in the open folder window, which closes if its
   await expect(page.locator('#folder-window')).toBeHidden();
   await expect(folderTile(page, '음악')).toHaveCount(0);
 });
+
+test('a redraw puts focus back on the same button of the same tile', async ({ context, extensionId, serviceWorker }) => {
+  const { a, music } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const buttons = [
+    `.card[data-id="${a}"] .card-edit`,
+    `.card[data-id="${a}"] .card-delete`,
+    `.folder-card[data-folder-id="${music}"] .card-delete`,
+    `.folder-card[data-folder-id="${music}"] .card-edit`,
+  ];
+  for (const [index, selector] of buttons.entries()) {
+    await page.locator(selector).focus();
+    // A change made elsewhere redraws every tile.
+    await serviceWorker.evaluate((n) => chrome.bookmarks.create({ parentId: '1', title: `N${n}`, url: `https://n${n}.example/` }), index);
+    await expect(page.locator('#cards .card-title', { hasText: `N${index}` })).toHaveCount(1);
+    await expect(page.locator(selector)).toBeFocused();
+  }
+});
