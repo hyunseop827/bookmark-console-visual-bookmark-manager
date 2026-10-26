@@ -15,6 +15,7 @@ function addThumbnail(thumb: HTMLElement, src: string, doc: Document): void {
   img.loading = 'lazy';
   img.decoding = 'async';
   img.referrerPolicy = 'no-referrer';
+  img.draggable = false;
   img.addEventListener('load', () => {
     if (img.naturalWidth <= PLACEHOLDER_MAX_WIDTH) img.remove();
     else thumb.classList.add('card-thumb--image');
@@ -46,10 +47,13 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
   const card = doc.createElement('article');
   card.className = 'card';
   card.dataset.id = item.id;
+  // The whole card is dragged (drag.ts), not its link.
+  card.draggable = item.editable;
 
   const link = doc.createElement(isOpenable(item.url) ? 'a' : 'div');
   link.className = 'card-link';
   link.title = item.url;
+  link.draggable = false;
   if (link instanceof HTMLAnchorElement) {
     link.href = item.url;
     link.target = '_blank';
@@ -119,6 +123,7 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   const card = doc.createElement('article');
   card.className = 'folder-card';
   card.dataset.folderId = folder.id;
+  card.draggable = folder.changeable;
 
   const open = doc.createElement('button');
   open.type = 'button';

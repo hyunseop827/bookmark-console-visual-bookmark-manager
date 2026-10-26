@@ -611,6 +611,51 @@ body {
   outline: none;
 }
 
+.gallery-sort {
+  padding: 6px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--glass);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.gallery-sort:hover,
+.gallery-sort:focus-visible {
+  border-color: var(--glow);
+  outline: none;
+}
+
+.gallery-sort option {
+  background: var(--bg-top);
+}
+
+/* Dragging: the dragged tile fades; a bar beside the target shows where it goes, or the target
+   folder lights up when it goes inside. */
+.tile--dragging {
+  opacity: 0.4;
+}
+
+.drop-before {
+  box-shadow: -6px 0 0 -1px var(--glow), 0 0 18px var(--glow);
+}
+
+.drop-after {
+  box-shadow: 6px 0 0 -1px var(--glow), 0 0 18px var(--glow);
+}
+
+.drop-into {
+  border-color: var(--glow);
+  outline: 2px dashed var(--glow);
+  outline-offset: 3px;
+}
+
+.folder-path-step.drop-into {
+  background: rgba(160, 140, 255, 0.28);
+}
+
 /* Folder window: a modal over the dimmed gallery. Padding sits inside, so a press on the dialog
    element itself is a press on the backdrop. */
 .folder-window {

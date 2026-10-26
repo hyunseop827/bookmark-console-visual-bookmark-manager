@@ -1,8 +1,8 @@
 // Gallery page script: shows the bookmark bar's folders and bookmarks as tiles (other folders open
 // in a folder window), all bookmarks while searching by tag, keeps tags in sync through the
 // metadata store, and reloads when bookmarks or tags change in Chrome (including changes synced
-// from other PCs). Folders and bookmarks are Chrome's own: creating, renaming and deleting here
-// changes Chrome's bookmarks.
+// from other PCs). Folders and bookmarks are Chrome's own: creating, renaming, deleting and moving
+// (dragging) here changes Chrome's bookmarks. Sorting only changes the view.
 import { MetadataStore, type StoreError } from '../storage/metadata-store';
 import { urlKey } from '../storage/url-key';
 import {
@@ -15,10 +15,12 @@ import {
   topLevel,
   type BookmarkItem,
 } from './bookmarks';
-import { folderLabel, joinFolderIcon, splitFolderIcon, withFolderIcon } from './folder-icon';
+import { enableDrag, placementAt, type Placement } from './drag';
+import { folderLabel, folderName, joinFolderIcon, splitFolderIcon, withFolderIcon } from './folder-icon';
 import { startIconPicker } from './icon-picker';
 import { startInlineEdit } from './inline-edit';
 import { createCard, renderCards, renderTiles, setCardTags, setFolderCardTitle, type Tile } from './render';
+import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { startTagEdit } from './tag-editor';
 import { matchesTags, parseQuery } from './tags';
 
@@ -28,6 +30,8 @@ const RELOAD_DELAY_MS = 150;
 const STATUS_MS = 6000;
 /** Storage usage is checked this long after tags change, once the debounced save has run. */
 const USAGE_CHECK_DELAY_MS = 2500;
+/** Where this PC keeps the chosen sort order (localStorage of the gallery page). */
+const SORT_KEY = 'gallery.sort';
 
 /** `folder`: renaming a folder, `icon`: picking a folder's icon. */
 type EditKind = 'rename' | 'tags' | 'folder' | 'icon';
@@ -48,10 +52,13 @@ const search = document.getElementById('search') as HTMLInputElement;
 const tagBar = document.getElementById('tag-bar')!;
 const noResults = document.getElementById('no-results')!;
 const storageWarning = document.getElementById('storage-warning')!;
+const sortSelect = document.getElementById('sort') as HTMLSelectElement;
 
 let importing = false;
 /** While a card is being edited, reloads and tag updates wait so the field is not wiped out. */
 let editing = false;
+/** While a tile is dragged, reloads wait too, so the dragged tile is not replaced mid-drag. */
+let dragging = false;
 let reloadPending = false;
 let tagsPending = false;
 /** Settles when the current edit has ended (including its save). */
@@ -68,7 +75,12 @@ const itemsById = new Map<string, BookmarkItem>();
 const nodesById = new Map<string, BookmarkNode>();
 let rootId: string | undefined;
 let barId: string | undefined;
-let outerTiles: Tile[] = [];
+/** The outer view: the bookmark bar's contents, then the other top-level folders. */
+let barTiles: Tile[] = [];
+let otherTiles: Tile[] = [];
+let sortOrder: SortOrder = readSortOrder();
+/** Random rank of each id while shuffled, kept so a redraw does not reshuffle. */
+const shuffleRanks = new Map<string, number>();
 /** Folder shown in the folder window while it is open. */
 let openFolderId: string | undefined;
 /** True while the cards are the search view (every bookmark) rather than the outer view. */
@@ -110,7 +122,8 @@ async function load(): Promise<void> {
   rootId = tree[0]?.id;
   const { bar, others } = topLevel(tree);
   barId = bar?.id;
-  outerTiles = [...tilesOf(bar?.children ?? []), ...tilesOf(others)];
+  barTiles = tilesOf(bar?.children ?? []);
+  otherTiles = tilesOf(others);
   render();
   document.body.dataset.ready = 'true';
 }
@@ -132,6 +145,115 @@ function tilesOf(nodes: readonly BookmarkNode[]): Tile[] {
   });
 }
 
+/** The sort order this PC chose last (bookmark order when none, or when storage is unavailable). */
+function readSortOrder(): SortOrder {
+  try {
+    const saved = localStorage.getItem(SORT_KEY);
+    return isSortOrder(saved) ? saved : 'bookmark';
+  } catch {
+    return 'bookmark';
+  }
+}
+
+function shuffleRank(id: string): number {
+  let rank = shuffleRanks.get(id);
+  if (rank === undefined) {
+    rank = Math.random();
+    shuffleRanks.set(id, rank);
+  }
+  return rank;
+}
+
+function itemKey(item: BookmarkItem): SortKey {
+  return { id: item.id, folder: false, name: displayTitle(item), added: nodesById.get(item.id)?.dateAdded ?? 0 };
+}
+
+function tileKey(tile: Tile): SortKey {
+  if (tile.kind === 'bookmark') return itemKey(tile.item);
+  const { id, title } = tile.folder;
+  return { id, folder: true, name: folderName(title), added: nodesById.get(id)?.dateAdded ?? 0 };
+}
+
+function sorted<T>(entries: readonly T[], keyOf: (entry: T) => SortKey): T[] {
+  return sortEntries(entries, keyOf, sortOrder, shuffleRank);
+}
+
+function changeSort(): void {
+  if (!isSortOrder(sortSelect.value)) return;
+  sortOrder = sortSelect.value;
+  // Choosing to shuffle again deals a new order.
+  if (sortOrder === 'shuffle') shuffleRanks.clear();
+  try {
+    localStorage.setItem(SORT_KEY, sortOrder);
+  } catch {
+    // Without storage, the choice lasts until the page closes.
+  }
+  render();
+}
+
+/** The folder whose tiles fill the view `element` is in: the open folder, or the bookmark bar. */
+function viewParentOf(element: Element): string | undefined {
+  return folderCards.contains(element) ? openFolderId : barId;
+}
+
+/** True when `id` is `ancestorId` or lies somewhere inside it. */
+function isInside(id: string, ancestorId: string): boolean {
+  for (let node = nodesById.get(id); node; node = node.parentId === undefined ? undefined : nodesById.get(node.parentId)) {
+    if (node.id === ancestorId) return true;
+  }
+  return false;
+}
+
+/** Tiles can be dragged in the outer view and the folder window, not while searching or editing. */
+function draggableId(tile: HTMLElement): string | undefined {
+  const id = tile.dataset.folderId ?? tile.dataset.id;
+  const node = id === undefined ? undefined : nodesById.get(id);
+  if (searching || editing || !node || !isChangeable(node, rootId)) return undefined;
+  return id;
+}
+
+/**
+ * Where a drop of `id` on a tile or path step lands. Reordering (before or after a tile) needs
+ * Chrome's order on screen (no other sort) and a tile of the folder the view shows; dropping into
+ * a folder needs a folder that may take it: not the dragged folder or one inside it, not a managed
+ * folder, and not the folder it is already in.
+ */
+function dropPlacement(id: string, target: HTMLElement, event: DragEvent): Placement | undefined {
+  const targetId = target.dataset.folderId ?? target.dataset.id;
+  const node = targetId === undefined ? undefined : nodesById.get(targetId);
+  const dragged = nodesById.get(id);
+  if (!node || !dragged || node.id === id) return undefined;
+  const isFolder = node.url === undefined;
+  const isStep = target.classList.contains('folder-path-step');
+  const canReorder = !isStep && sortOrder === 'bookmark' && node.parentId !== undefined && node.parentId === viewParentOf(target);
+  const placement = isStep ? 'into' : placementAt(event.clientX, target.getBoundingClientRect(), isFolder, canReorder);
+  if (placement === 'into' && (isInside(node.id, id) || node.unmodifiable !== undefined || dragged.parentId === node.id)) {
+    return undefined;
+  }
+  return placement;
+}
+
+/**
+ * Moves `id` in Chrome as the drop says; Chrome's onMoved redraws the tiles. The target's place is
+ * read from Chrome again, since a move just before may not have been redrawn yet.
+ */
+async function dropTile(id: string, target: HTMLElement, placement: Placement): Promise<void> {
+  const targetId = target.dataset.folderId ?? target.dataset.id;
+  if (targetId === undefined) return;
+  try {
+    const [node] = await chrome.bookmarks.get(targetId);
+    if (!node) return;
+    const destination =
+      placement === 'into'
+        ? { parentId: node.id }
+        : { parentId: node.parentId, index: (node.index ?? 0) + (placement === 'after' ? 1 : 0) };
+    await chrome.bookmarks.move(id, destination);
+  } catch (error) {
+    showStatus(`옮기지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+    scheduleReload();
+  }
+}
+
 /**
  * Draws the cards (the search view while there is a query, else the outer view), the open folder
  * window, the tag bar and the search result for the current bookmarks, tags and query.
@@ -139,8 +261,8 @@ function tilesOf(nodes: readonly BookmarkNode[]): Tile[] {
 function render(): void {
   const restoreFocus = rememberFocus();
   searching = parseQuery(search.value).length > 0;
-  if (searching) renderCards(cards, items, tagsOf);
-  else renderTiles(cards, outerTiles, tagsOf, '북마크가 없습니다.');
+  if (searching) renderCards(cards, sorted(items, itemKey), tagsOf);
+  else renderTiles(cards, [...sorted(barTiles, tileKey), ...otherTiles], tagsOf, '북마크가 없습니다.');
   renderFolderWindow();
   renderTagBar();
   applyFilter();
@@ -193,7 +315,7 @@ function renderFolderWindow(): void {
       return step;
     }),
   );
-  renderTiles(folderCards, tilesOf(folder.children ?? []), tagsOf, '빈 폴더입니다.');
+  renderTiles(folderCards, sorted(tilesOf(folder.children ?? []), tileKey), tagsOf, '빈 폴더입니다.');
 }
 
 /** Shows `id` in the folder window, opening it if needed. */
@@ -284,13 +406,13 @@ function applyFilter(): void {
 
 function scheduleReload(): void {
   if (importing) return;
-  if (editing) {
+  if (editing || dragging) {
     reloadPending = true;
     return;
   }
   clearTimeout(reloadTimer);
   reloadTimer = setTimeout(() => {
-    if (editing) reloadPending = true;
+    if (editing || dragging) reloadPending = true;
     else void load();
   }, RELOAD_DELAY_MS);
 }
@@ -603,6 +725,32 @@ for (const container of [cards, folderCards]) {
   container.addEventListener('auxclick', openWithTabsApi);
 }
 folderPath.addEventListener('click', openFromTile);
+const dragOptions = {
+  draggableId,
+  placement: dropPlacement,
+  drop: (id: string, target: HTMLElement, placement: Placement) => void dropTile(id, target, placement),
+  start: () => (dragging = true),
+  end: () => {
+    dragging = false;
+    if (reloadPending && !editing) {
+      reloadPending = false;
+      scheduleReload();
+    }
+  },
+};
+enableDrag(cards, '.card, .folder-card', dragOptions);
+enableDrag(folderCards, '.card, .folder-card', dragOptions);
+enableDrag(folderPath, '.folder-path-step', dragOptions);
+sortSelect.replaceChildren(
+  ...SORT_ORDERS.map(({ value, label }) => {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    return option;
+  }),
+);
+sortSelect.value = sortOrder;
+sortSelect.addEventListener('change', changeSort);
 nameInput.addEventListener('input', () => (nameCreate.disabled = nameInput.value.trim() === ''));
 // Enter creates (the form's first button is cancel, so implicit submit would cancel).
 nameInput.addEventListener('keydown', (event) => {
