@@ -38,7 +38,7 @@
 
 ## ISSUE-005 (차단) 다시 그린 뒤 포커스가 같은 버튼이 아니라 그 타일의 첫 동작 버튼으로 감
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R3, R7(DESIGN "다시 그릴 때 포커스")
 - 위치: `src/gallery/gallery.ts:155` `const name = active?.classList[0];`과 `:161`의 `querySelector('.'+name)`
 - 기대: DESIGN `:58`대로 같은 타일의 같은 버튼(`✎`→`✎`, `🗑`→`🗑`)으로 돌아간다.

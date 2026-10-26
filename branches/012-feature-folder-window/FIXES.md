@@ -15,3 +15,7 @@
 ## ISSUE-004
 
 - 수정: `branches/012-feature-folder-window/DESIGN.md` "편집 중 다시 그리기"의 새 폴더 문장을 "다시 불러와 타일을 그리고 그 타일에 포커스를 준다. 편집 중이 아니므로 그 뒤 변경 알림은 곧 다시 그린다"로 고쳤다. 커밋 52e4f98
+
+## ISSUE-005
+
+- 수정: `src/gallery/gallery.ts`의 `rememberFocus`가 첫 클래스 대신 포커스가 있던 버튼의 모든 클래스로 선택자를 만들어(`.card-action.card-delete` 등) 같은 타일의 같은 버튼에 되돌린다. 시험: `tests/e2e/folders.spec.ts`의 "a redraw puts focus back on the same button of the same tile"(카드 `✎`·`🗑`, 폴더 `🗑`·`✎`에 포커스를 두고 다른 곳에서 북마크를 만들어 다시 그린 뒤 확인. 첫 클래스만 쓰게 되돌리면 실패하는 것을 확인). 커밋 971cc63
