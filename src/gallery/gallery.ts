@@ -135,12 +135,31 @@ function tilesOf(nodes: readonly BookmarkNode[]): Tile[] {
  * window, the tag bar and the search result for the current bookmarks, tags and query.
  */
 function render(): void {
+  const restoreFocus = rememberFocus();
   searching = parseQuery(search.value).length > 0;
   if (searching) renderCards(cards, items, tagsOf);
   else renderTiles(cards, outerTiles, tagsOf, '북마크가 없습니다.');
   renderFolderWindow();
   renderTagBar();
   applyFilter();
+  restoreFocus();
+}
+
+/**
+ * Notes which tile button has focus, and returns a function that puts focus back on the same
+ * button of the redrawn tile, so a redraw (a change made here or elsewhere) does not drop it.
+ */
+function rememberFocus(): () => void {
+  const active = document.activeElement;
+  const tile = active?.closest<HTMLElement>('.folder-card, .card');
+  const name = active?.classList[0];
+  if (!tile || !name) return () => {};
+  const id = tile.dataset.folderId ?? tile.dataset.id;
+  const kind: EditKind = tile.dataset.folderId !== undefined ? 'folder' : 'rename';
+  return () => {
+    if (id === undefined || document.activeElement !== document.body) return;
+    tileOf(id, kind)?.querySelector<HTMLElement>(`.${CSS.escape(name)}`)?.focus({ preventScroll: true });
+  };
 }
 
 /** Draws the open folder's path and tiles; closes the window when the folder is gone. */

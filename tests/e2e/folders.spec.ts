@@ -142,6 +142,9 @@ test('new folder asks for a name first, then makes it in the bar or in the open 
   await field.press('Enter');
   await expect(dialog).toBeHidden();
   await expect(folderTile(page, '공부').locator('.folder-open')).toBeFocused();
+  // Chrome's onCreated redraws the tiles a moment later; focus stays on the new tile.
+  await page.waitForTimeout(1000);
+  await expect(folderTile(page, '공부').locator('.folder-open')).toBeFocused();
   expect(await bookmarkTitles(serviceWorker, '1')).toEqual(['A', '음악', '공부']);
 
   // In the folder window, the create button makes it in the open folder and the window stays.
@@ -151,6 +154,8 @@ test('new folder asks for a name first, then makes it in the bar or in the open 
   await expect(page.locator('#folder-window')).toBeVisible();
   await expect(folderTile(page.locator('#folder-cards'), '새 폴더')).toBeVisible();
   expect(await bookmarkTitles(serviceWorker, music)).toEqual(['힙합 영상', '재즈', '새 폴더']);
+  await page.waitForTimeout(1000);
+  await expect(folderTile(page.locator('#folder-cards'), '새 폴더').locator('.folder-open')).toBeFocused();
   // Escape in the name dialog closes only the name dialog.
   await page.locator('#folder-new').click();
   await page.keyboard.press('Escape');
