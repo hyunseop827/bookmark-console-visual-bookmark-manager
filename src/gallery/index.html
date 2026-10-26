@@ -13,6 +13,7 @@
         <p id="count" class="gallery-count"></p>
         <p id="status" class="gallery-status" role="status" aria-live="polite"></p>
       </div>
+      <button id="new-folder" class="new-folder" type="button">+ 새 폴더</button>
       <input
         id="search"
         class="gallery-search"
@@ -27,6 +28,23 @@
     </header>
     <p id="no-results" class="search-empty" hidden></p>
     <main id="cards" class="cards" aria-live="polite"></main>
+    <dialog id="folder-window" class="folder-window" aria-labelledby="folder-window-title">
+      <header class="folder-window-header">
+        <nav id="folder-path" class="folder-path" aria-label="폴더 경로"></nav>
+        <button id="folder-new" class="new-folder" type="button">+ 새 폴더</button>
+        <button id="folder-close" class="folder-close" type="button" aria-label="폴더 창 닫기">×</button>
+      </header>
+      <div id="folder-cards" class="cards folder-window-cards"></div>
+    </dialog>
+    <dialog id="confirm" class="confirm-dialog" aria-labelledby="confirm-message">
+      <form method="dialog">
+        <p id="confirm-message" class="confirm-message"></p>
+        <div class="confirm-actions">
+          <button value="cancel" class="confirm-cancel" autofocus>취소</button>
+          <button value="delete" class="confirm-delete">지우기</button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="gallery.js"></script>
   </body>
 </html>

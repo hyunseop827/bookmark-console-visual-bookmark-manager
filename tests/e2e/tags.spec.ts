@@ -3,7 +3,8 @@ import { expect, installModule, test } from './fixtures';
 
 async function seed(worker: Worker, items: { title: string; url: string }[]) {
   return worker.evaluate(async (list) => {
-    const folder = await chrome.bookmarks.create({ parentId: '2', title: '태그 시험' });
+    // The bookmark bar is the gallery's outer view.
+    const folder = { id: '1' };
     const ids: string[] = [];
     for (const item of list) ids.push((await chrome.bookmarks.create({ parentId: folder.id, ...item })).id);
     return ids;
@@ -573,9 +574,11 @@ test('changing tags does not redraw the cards or reload their thumbnails', async
   await expect(page.locator('.tag-chip')).toHaveText(['#재즈 1', '#힙합 1']);
   expect(await allKept()).toBe(true);
 
-  // The search result follows the change without a redraw either.
+  // The search result follows the change without a redraw either. (Starting a search switches to
+  // the search view, which is drawn once; mark its cards again.)
   await page.locator('#search').fill('힙합');
   await expect(page.locator('#count')).toHaveText('북마크 3개 중 1개');
+  await mark();
   await setTags(page, 0, '공부');
   await expect(page.locator('#count')).toHaveText('북마크 3개 중 0개');
   expect(await allKept()).toBe(true);

@@ -125,7 +125,8 @@ body {
   padding: 64px 0;
 }
 
-.card {
+.card,
+.folder-card {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -143,7 +144,9 @@ body {
 }
 
 .card:not(.card--disabled):hover,
-.card:not(.card--disabled):focus-within {
+.card:not(.card--disabled):focus-within,
+.folder-card:hover,
+.folder-card:focus-within {
   transform: scale(1.03);
   border-color: var(--glow);
   box-shadow: 0 0 24px var(--glow);
@@ -156,6 +159,29 @@ body {
   color: inherit;
   text-decoration: none;
   outline: none;
+}
+
+/* The folder tile's open button is laid out like a card link. */
+.folder-open {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.folder-thumb {
+  background: linear-gradient(135deg, hsl(var(--hue) 45% 30%), hsl(calc(var(--hue) + 40) 40% 18%));
+}
+
+.folder-icon {
+  font-size: 3rem;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.4));
+}
+
+.folder-card .card-title {
+  font-weight: 600;
 }
 
 .card-action {
@@ -174,13 +200,23 @@ body {
   transition: opacity 120ms ease;
 }
 
+.card .card-delete {
+  right: 88px;
+}
+
+.folder-card .card-delete {
+  right: 48px;
+}
+
 .card-tags-edit {
   right: 48px;
   font-weight: 700;
 }
 
 .card:hover .card-action,
-.card:focus-within .card-action {
+.card:focus-within .card-action,
+.folder-card:hover .card-action,
+.folder-card:focus-within .card-action {
   opacity: 1;
 }
 
@@ -436,8 +472,163 @@ body {
   display: none;
 }
 
+.new-folder {
+  padding: 6px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--glass);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.new-folder:hover,
+.new-folder:focus-visible {
+  border-color: var(--glow);
+  outline: none;
+}
+
+/* Folder window: a modal over the dimmed gallery. Padding sits inside, so a press on the dialog
+   element itself is a press on the backdrop. */
+.folder-window {
+  width: min(1100px, 92vw);
+  max-height: 85vh;
+  padding: 0;
+  border: 1px solid var(--glow);
+  border-radius: 16px;
+  background: rgba(16, 18, 52, 0.94);
+  color: var(--text);
+  box-shadow: 0 0 48px rgba(120, 100, 255, 0.35);
+}
+
+.folder-window[open] {
+  display: flex;
+  flex-direction: column;
+  animation: folder-window-open 160ms ease-out;
+}
+
+.folder-window::backdrop {
+  background: rgba(5, 6, 20, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+@keyframes folder-window-open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.folder-window-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px 8px;
+}
+
+.folder-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  font-size: 1.1rem;
+}
+
+.folder-path > * + *::before {
+  content: '›';
+  margin: 0 6px;
+  color: var(--text-dim);
+}
+
+.folder-path-step {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.folder-path-step:hover,
+.folder-path-step:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+  outline: none;
+}
+
+.folder-path-current {
+  font-weight: 600;
+}
+
+.folder-close {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--glass-border);
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.folder-window-cards {
+  overflow-y: auto;
+  padding: 12px 20px 24px;
+}
+
+.confirm-dialog {
+  width: min(420px, 90vw);
+  padding: 20px 24px;
+  border: 1px solid var(--warning);
+  border-radius: 14px;
+  background: rgba(30, 14, 36, 0.97);
+  color: var(--text);
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(5, 6, 20, 0.5);
+}
+
+.confirm-message {
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirm-actions button {
+  padding: 6px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: var(--glass);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.confirm-actions .confirm-delete {
+  border-color: var(--warning);
+  background: rgba(255, 122, 154, 0.2);
+}
+
+.confirm-actions button:focus-visible {
+  outline: 2px solid var(--glow);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .folder-window[open] {
+    animation: none;
+  }
+
   .card,
+  .folder-card,
   .card-action,
   .card-image {
     transition: none;

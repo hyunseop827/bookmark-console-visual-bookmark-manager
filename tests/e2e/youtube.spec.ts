@@ -21,7 +21,7 @@ test('shows YouTube thumbnails and keeps the fallback art when there is none', a
 
   await serviceWorker.evaluate(
     async (ids) => {
-      const folder = await chrome.bookmarks.create({ parentId: '2', title: '유튜브' });
+      const folder = { id: '1' };
       for (const [title, url] of [
         ['영상', `https://www.youtube.com/watch?v=${ids.REAL}`],
         ['지워진 영상', `https://youtu.be/${ids.REMOVED}`],
@@ -65,7 +65,7 @@ test('loads thumbnails lazily', async ({ context, extensionId, serviceWorker }) 
     return route.fulfill({ contentType: 'image/png', body: solidPng(480, 360) });
   });
   await serviceWorker.evaluate(async () => {
-    const folder = await chrome.bookmarks.create({ parentId: '2', title: '많은 영상' });
+    const folder = { id: '1' };
     await Promise.all(
       Array.from({ length: 300 }, (_, i) =>
         chrome.bookmarks.create({
