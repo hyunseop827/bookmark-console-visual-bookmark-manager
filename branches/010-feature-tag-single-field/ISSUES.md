@@ -2,7 +2,7 @@
 
 ## ISSUE-001 (권고) 입력란 안내가 Backspace 한 번 삭제로 읽힘
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R2
 - 위치: `src/gallery/tag-editor.ts:41`
 - 기대: 두 번 눌러 지우는 동작에 맞는 접근성 안내
@@ -11,7 +11,7 @@
 
 ## ISSUE-002 (권고) Backspace 자동 반복이 칩을 계속 지움
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R2
 - 위치: `src/gallery/tag-editor.ts:140-145`
 - 기대: 누르고 있는 자동 반복(`event.repeat`)은 강조까지만 하거나 무시
@@ -20,7 +20,7 @@
 
 ## ISSUE-003 (권고) 상자보다 긴 태그 칩이 테두리 밖으로 넘침
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R1
 - 위치: `src/gallery/gallery.css`의 `.card-tags-form-chip`
 - 기대: 칩이 상자 안에 들어오고 ×가 보임
