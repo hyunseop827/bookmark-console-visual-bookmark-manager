@@ -1,5 +1,5 @@
 # 015 폴더 아이콘 바꾸기
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -77,14 +77,38 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-004(차단), ISSUE-005(권고), ISSUE-006(권고)
 
+## A 4차
+
+대상 커밋: 9880796 (리뷰: 서브 에이전트)
+
+다시 하는 리뷰: 이전 대상 커밋 b98c9cd, 볼 것 ISSUE-004·ISSUE-005, R6·R11. ISSUE-006은 기록 폴더 문서만 고쳐 A가 다시 읽고 확인됨.
+
+R별 판정:
+- ISSUE-004 고쳐짐: `icon-picker.ts:217-219`가 판 안에서 `button, input` 밖의 mousedown 기본 동작을 막음. 경고 문구·칸 사이·줄 사이·탭 줄 아래·없음과 입력 칸 사이·판 아래 여백 누름 모두 판 열림, 포커스 유지, 이름 그대로. 폴더 창 안도 같음. 판 밖 누름은 닫고, 입력 칸 마우스 포커스·탭·칸 동작은 그대로.
+- ISSUE-005 고쳐짐: submit이 `trimBlank(input.value) === ''`(`icon-picker.ts:172`). 보이지 않는 글자 12종 Enter → 경고 없이 열린 채.
+- R6 참: 판 안 빈 곳 누름은 닫지 않고, 판 밖·Esc는 닫음. 키보드 이동 e2e 통과.
+- R11 참: 빈 칸·보이지 않는 글자만 Enter는 경고 없이 무시, 이모지 앞뒤 보이지 않는 글자는 빼고 저장, 입력 칸 마우스 포커스.
+- R10 참: `npm run check` 통과.
+
+실행한 확인:
+- 다시 읽기: `git -C /Users/hyunseop/Developer/Projects/chrome-extension-project diff --name-status 9880796 HEAD` → 기록 폴더 문서 4개뿐(작업 트리 소스 = 대상 커밋). `grep -n -A8 "export function trimBlank" /Users/hyunseop/Developer/Projects/chrome-extension-project/src/gallery/bookmarks.ts`, `grep -n "BLANK\|INVISIBLE\|TAG_CHAR =" /Users/hyunseop/Developer/Projects/chrome-extension-project/src/gallery/bookmarks.ts` → trimBlank 범위 확인. `sed -n 1,40p /Users/hyunseop/Developer/Projects/chrome-extension-project/tests/e2e/fixtures.ts; grep -n "folder-icon-picker\|folder-icon-tabs\|folder-icon-grid\|folder-icon-own\|folder-icon-warning" -A6 /Users/hyunseop/Developer/Projects/chrome-extension-project/src/gallery/gallery.css` → 읽음. A: `grep -n 'joinFolderIcon' branches/015-feature-folder-icon/DESIGN.md` → 50줄이 함수 이름을 가리킴(ISSUE-006)
+- diff: `git -C /Users/hyunseop/Developer/Projects/chrome-extension-project diff b98c9cd...9880796` → `src/gallery/icon-picker.ts`, `tests/e2e/folder-icon.spec.ts`. `git -C /Users/hyunseop/Developer/Projects/chrome-extension-project diff --name-status main...9880796` → 변경 표 파일 모두 있음
+- 빌드·시험: `npm --prefix /Users/hyunseop/Developer/Projects/chrome-extension-project run build` → `built dist/`. `npm --prefix /Users/hyunseop/Developer/Projects/chrome-extension-project run check` → typecheck 통과, 단위 11 파일 171개, e2e 62개 통과
+- 경계 값: `/Users/hyunseop/Developer/Projects/chrome-extension-project/node_modules/.bin/playwright test --config /private/tmp/claude-501/-Users-hyunseop-Developer-Projects-chrome-extension-project/982514a7-317b-4299-b407-8aa48da7f5b5/scratchpad/edge.config.mjs` → ISSUE-005 시험 통과, ISSUE-004 시험 1개 실패(리뷰 쪽 스크립트가 탭 사이 틈을 노렸으나 실제로 탭 버튼에 맞음, 구현 결함 아님). 같은 명령에 `-g "ISSUE-004"` → 1개 통과. 판 모서리(`ARTICLE.folder-card`)·탭 줄 아래(`DIV.folder-icon-tabs`)·격자 줄 사이(`DIV.folder-icon-grid`)·없음과 입력 칸 사이(`FORM.folder-icon-own`)·판 아래(`DIV.folder-icon-picker`) → 모두 열린 채·포커스 유지(기대와 같음), 이름 `공부`. 입력 칸 포커스 중 칸 사이 누름 → 포커스 유지, 🦖 Enter → `🦖 공부`. 판 밖 (4,4) → 닫힘. 탭 고른 뒤 여백 누르고 피자 → `🍕 공부`. 폴더 창 안 여백·경고 문구 → 판·창 열린 채, `재즈`. 보이지 않는 글자 12종(탭, NBSP, U+3000, BOM, ZWNJ+ZWJ, U+2060, U+3164, U+FFA0, U+2800, U+00AD, LRM, U+FE0F 단독) Enter → 경고 없음·열린 채. 경고 뒤 ZWSP Enter → 경고 없음. `​ㅤ🦖　​` Enter → `🦖 공부`
+- 실행·검증 명령: `grep -n -A20 "실행·검증 명령" /Users/hyunseop/Developer/Projects/chrome-extension-project/.workflow/PROJECT_CONTEXT.md` → 확인(볼 것에 들지 않음)
+- 작업 밖 원인: 없음
+- A 확인: `git diff --name-only 9880796 HEAD -- . ':!branches/'` → 출력 없음(0줄)
+
+발행한 ISSUE: 없음(ISSUE-004·ISSUE-005 확인됨)
+
 ## 최종 확인
 
-대상 커밋: c9c667b
+대상 커밋: 9880796
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
