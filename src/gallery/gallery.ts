@@ -5,8 +5,9 @@ import { MetadataStore, type StoreError } from '../storage/metadata-store';
 import { urlKey } from '../storage/url-key';
 import { flattenBookmarks, opensAsLink, type BookmarkItem } from './bookmarks';
 import { startInlineEdit } from './inline-edit';
-import { createCard, renderCards } from './render';
-import { formatTagInput, matchesTags, parseQuery, parseTagInput } from './tags';
+import { createCard, renderCards, setCardTags } from './render';
+import { startTagEdit } from './tag-editor';
+import { matchesTags, parseQuery } from './tags';
 
 /** Bookmark events often come in bursts (imports, folder moves); reload once per burst. */
 const RELOAD_DELAY_MS = 150;
@@ -26,10 +27,10 @@ const noResults = document.getElementById('no-results')!;
 const storageWarning = document.getElementById('storage-warning')!;
 
 let importing = false;
-/** While a card is being edited, re-renders wait so the field is not wiped out. */
+/** While a card is being edited, reloads and tag updates wait so the field is not wiped out. */
 let editing = false;
 let reloadPending = false;
-let renderPending = false;
+let tagsPending = false;
 /** Settles when the current edit has ended (including its save). */
 let editDone: Promise<void> = Promise.resolve();
 /** Bookmark id of the card being edited. */
@@ -75,6 +76,19 @@ async function load(): Promise<void> {
 /** Draws the cards, the tag bar and the search result for the current items, tags and query. */
 function render(): void {
   renderCards(cards, items, tagsOf);
+  renderTagBar();
+  applyFilter();
+}
+
+/**
+ * Shows changed tags without redrawing the cards: only the chip rows of the cards whose tags
+ * changed are replaced (thumbnails stay loaded), then the tag bar and the search result.
+ */
+function refreshTags(): void {
+  for (const card of cards.querySelectorAll<HTMLElement>('.card')) {
+    const item = itemsById.get(card.dataset.id ?? '');
+    if (item) setCardTags(card, tagsOf(item));
+  }
   renderTagBar();
   applyFilter();
 }
@@ -150,10 +164,10 @@ function scheduleReload(): void {
   }, RELOAD_DELAY_MS);
 }
 
-/** Tags changed (here or on another PC): redraw now, or after the current edit. */
+/** Tags changed (here or on another PC): show them now, or after the current edit. */
 function onTagsChanged(): void {
-  if (editing) renderPending = true;
-  else render();
+  if (editing) tagsPending = true;
+  else refreshTags();
   clearTimeout(usageTimer);
   usageTimer = setTimeout(() => void checkUsage(), USAGE_CHECK_DELAY_MS);
 }
@@ -264,9 +278,9 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
         if (card.isConnected) card.replaceWith(createCard(renamed, tagsOf(renamed)));
         showStatus('');
       }
-      if (renderPending) {
-        renderPending = false;
-        render();
+      if (tagsPending) {
+        tagsPending = false;
+        refreshTags();
       }
       if (reloadPending || error !== undefined) {
         reloadPending = false;
@@ -289,19 +303,10 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
       });
     } else {
       const key = keysByUrl.get(item.url)!;
-      const current = store.getTags(key);
-      startInlineEdit(card, {
-        value: formatTagInput(current),
-        label: '태그 (쉼표로 구분)',
-        className: 'card-tags-form',
-        placeholder: '힙합, lofi',
+      startTagEdit(card, {
+        tags: store.getTags(key),
         returnFocusTo: opener,
-        commit: async (text) => {
-          const next = parseTagInput(text);
-          if (next.join('\n') === current.join('\n')) return;
-          renderPending = true;
-          store.setTags(key, next);
-        },
+        save: (tags) => store.setTags(key, tags),
         end,
       });
     }

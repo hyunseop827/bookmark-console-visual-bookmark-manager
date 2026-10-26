@@ -78,25 +78,37 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
   meta.className = 'card-meta';
   meta.textContent = displayMeta(item);
   body.append(name, meta);
-  if (tags.length > 0) {
-    const list = doc.createElement('ul');
-    list.className = 'card-tags';
-    list.setAttribute('aria-label', '태그');
-    for (const tag of tags) {
-      const chip = doc.createElement('li');
-      chip.className = 'card-tag';
-      chip.textContent = `#${tag}`;
-      list.append(chip);
-    }
-    body.append(list);
-  }
 
   link.append(thumb, body);
   card.append(link);
 
+  setCardTags(card, tags, doc);
   card.append(actionButton(doc, 'card-tags-edit', '#', '태그 편집', title));
   if (item.editable) card.append(actionButton(doc, 'card-edit', '✎', '이름 바꾸기', title));
   return card;
+}
+
+/**
+ * Shows `tags` as "#tag" chips under the card's text (no chip row without tags). Only touches the
+ * chip row, and only when the tags differ from the ones shown, so the rest of the card (its
+ * thumbnail above all) stays as it is.
+ */
+export function setCardTags(card: HTMLElement, tags: readonly string[], doc: Document = document): void {
+  const shown = tags.join('\n');
+  if (card.dataset.tags === shown) return;
+  card.dataset.tags = shown;
+  card.querySelector('.card-tags')?.remove();
+  if (tags.length === 0) return;
+  const list = doc.createElement('ul');
+  list.className = 'card-tags';
+  list.setAttribute('aria-label', '태그');
+  for (const tag of tags) {
+    const chip = doc.createElement('li');
+    chip.className = 'card-tag';
+    chip.textContent = `#${tag}`;
+    list.append(chip);
+  }
+  card.querySelector('.card-body')?.append(list);
 }
 
 export function renderCards(

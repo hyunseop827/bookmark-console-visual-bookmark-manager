@@ -212,6 +212,55 @@ body {
   padding: 8px 10px 10px;
 }
 
+.card-tags-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-height: 100%;
+  overflow-y: auto;
+  background: rgba(10, 12, 40, 0.85);
+}
+
+.card-tags-form-chips {
+  display: contents;
+  list-style: none;
+}
+
+.card-tags-form-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px 1px 8px;
+  border-radius: 999px;
+  background: rgba(160, 140, 255, 0.28);
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.card-tags-form-remove {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.card-tags-form-remove:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: var(--text);
+}
+
+.card-tags-form .card-tags-form-input {
+  flex: 1 0 6em;
+  width: auto;
+}
+
 .card-rename-input,
 .card-tags-form-input {
   width: 100%;
