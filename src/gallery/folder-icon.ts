@@ -48,8 +48,11 @@ const EMOJI_PART = /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u;
 /** ...drawn as emoji: by default or through the emoji variation selector (© and ❤ alone are text). */
 const EMOJI_LOOK = /\p{Emoji_Presentation}|️/u;
 
+/** The text variation selector asks for the character drawn as text (🎵︎), so it is not an icon. */
+const TEXT_LOOK = '︎';
+
 function isEmoji(grapheme: string): boolean {
-  return EMOJI_PART.test(grapheme) && EMOJI_LOOK.test(grapheme);
+  return EMOJI_PART.test(grapheme) && EMOJI_LOOK.test(grapheme) && !grapheme.includes(TEXT_LOOK);
 }
 
 /**
@@ -65,12 +68,12 @@ export function splitFolderIcon(title: string): { icon: string | undefined; name
 
 /**
  * The Chrome name for `name` with `icon` in front, one space between ("🎵 음악", or "🎵" alone for a
- * blank name), or `name` as it is without an icon.
+ * name of only whitespace or invisible characters), or `name` as it is without an icon.
  */
 export function joinFolderIcon(icon: string | undefined, name: string): string {
   if (icon === undefined) return name;
   const rest = name.replace(/^\s+/, '');
-  return rest === '' ? icon : `${icon} ${rest}`;
+  return trimBlank(rest) === '' ? icon : `${icon} ${rest}`;
 }
 
 /** The folder's name with its icon set to `icon` (undefined: removed). */

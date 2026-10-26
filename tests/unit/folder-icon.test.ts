@@ -37,6 +37,8 @@ describe('splitFolderIcon', () => {
     expect(splitFolderIcon('❤ 사랑')).toEqual({ icon: undefined, name: '❤ 사랑' });
     expect(splitFolderIcon('1 첫째')).toEqual({ icon: undefined, name: '1 첫째' });
     expect(splitFolderIcon('# 메모')).toEqual({ icon: undefined, name: '# 메모' });
+    // The text variation selector asks for an emoji drawn as text.
+    expect(splitFolderIcon('🎵︎ 음악')).toEqual({ icon: undefined, name: '🎵︎ 음악' });
     expect(splitFolderIcon('')).toEqual({ icon: undefined, name: '' });
     expect(splitFolderIcon('   ')).toEqual({ icon: undefined, name: '   ' });
   });
@@ -48,6 +50,8 @@ describe('joinFolderIcon and withFolderIcon', () => {
     expect(joinFolderIcon('🎵', '  음악')).toBe('🎵 음악');
     expect(joinFolderIcon('🎵', '')).toBe('🎵');
     expect(joinFolderIcon('🎵', '   ')).toBe('🎵');
+    expect(joinFolderIcon('🎵', '​')).toBe('🎵');
+    expect(joinFolderIcon('🎵', 'ㅤ ')).toBe('🎵');
     expect(joinFolderIcon(undefined, '  음악')).toBe('  음악');
   });
 
