@@ -47,6 +47,7 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
   const card = doc.createElement('article');
   card.className = 'card';
   card.dataset.id = item.id;
+  card.dataset.signature = signatureOf({ kind: 'bookmark', item });
   // The whole card is dragged (drag.ts), not its link.
   card.draggable = item.editable;
 
@@ -123,6 +124,7 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   const card = doc.createElement('article');
   card.className = 'folder-card';
   card.dataset.folderId = folder.id;
+  card.dataset.signature = signatureOf({ kind: 'folder', folder });
   card.draggable = folder.changeable;
 
   const open = doc.createElement('button');
@@ -177,7 +179,33 @@ export function setFolderCardTitle(card: HTMLElement, title: string): void {
 /** One tile of a folder view: a bookmark card or a folder tile. */
 export type Tile = { kind: 'bookmark'; item: BookmarkItem } | { kind: 'folder'; folder: FolderTile };
 
-/** Fills `container` with tiles, or with `emptyText` when there are none. */
+/**
+ * What a tile shows, as one string: a tile whose signature is unchanged is kept as it is (tags are
+ * updated separately, by setCardTags).
+ */
+function signatureOf(tile: Tile): string {
+  if (tile.kind === 'bookmark') {
+    const { title, url, folderPath, editable } = tile.item;
+    return JSON.stringify(['bookmark', title, url, folderPath, editable]);
+  }
+  const { title, counts, changeable } = tile.folder;
+  return JSON.stringify(['folder', title, counts.bookmarks, counts.folders, changeable]);
+}
+
+/** Identifies a tile element across redraws: "b<id>" for a bookmark card, "f<id>" for a folder tile. */
+function keyOfElement(element: Element): string | undefined {
+  if (!(element instanceof HTMLElement)) return undefined;
+  if (element.classList.contains('card') && element.dataset.id !== undefined) return `b${element.dataset.id}`;
+  if (element.classList.contains('folder-card') && element.dataset.folderId !== undefined) return `f${element.dataset.folderId}`;
+  return undefined;
+}
+
+/**
+ * Fills `container` with tiles, or with `emptyText` when there are none. Tiles already shown that
+ * show the same are kept (moved if their place changed, their tags updated, unhidden); only new or
+ * changed ones are built, and tiles no longer listed are removed. So a change to one bookmark
+ * touches one card, and the other cards keep their loaded thumbnails.
+ */
 export function renderTiles(
   container: HTMLElement,
   tiles: readonly Tile[],
@@ -192,11 +220,34 @@ export function renderTiles(
     container.replaceChildren(empty);
     return;
   }
-  const fragment = doc.createDocumentFragment();
-  for (const tile of tiles) {
-    fragment.append(tile.kind === 'bookmark' ? createCard(tile.item, tagsOf(tile.item), doc) : createFolderCard(tile.folder, doc));
+  const shown = new Map<string, HTMLElement>();
+  for (const child of container.children) {
+    const key = keyOfElement(child);
+    if (key !== undefined) shown.set(key, child as HTMLElement);
   }
-  container.replaceChildren(fragment);
+  const wanted = tiles.map((tile) => {
+    const key = tile.kind === 'bookmark' ? `b${tile.item.id}` : `f${tile.folder.id}`;
+    const signature = signatureOf(tile);
+    const kept = shown.get(key);
+    if (kept && kept.dataset.signature === signature) {
+      shown.delete(key);
+      kept.hidden = false;
+      if (tile.kind === 'bookmark') setCardTags(kept, tagsOf(tile.item), doc);
+      return kept;
+    }
+    return tile.kind === 'bookmark' ? createCard(tile.item, tagsOf(tile.item), doc) : createFolderCard(tile.folder, doc);
+  });
+  // Put each wanted tile in its place, moving only those that are not there yet.
+  let next: ChildNode | null = container.firstChild;
+  for (const element of wanted) {
+    if (element === next) next = element.nextSibling;
+    else container.insertBefore(element, next);
+  }
+  while (next) {
+    const after: ChildNode | null = next.nextSibling;
+    next.remove();
+    next = after;
+  }
 }
 
 /**
@@ -222,20 +273,18 @@ export function setCardTags(card: HTMLElement, tags: readonly string[], doc: Doc
   card.querySelector('.card-body')?.append(list);
 }
 
+/** Fills `container` with a card for each bookmark (see renderTiles). */
 export function renderCards(
   container: HTMLElement,
-  items: BookmarkItem[],
+  items: readonly BookmarkItem[],
   tagsOf: (item: BookmarkItem) => readonly string[] = () => [],
   doc: Document = document,
 ): void {
-  if (items.length === 0) {
-    const empty = doc.createElement('p');
-    empty.className = 'cards-empty';
-    empty.textContent = '북마크가 없습니다.';
-    container.replaceChildren(empty);
-    return;
-  }
-  const fragment = doc.createDocumentFragment();
-  for (const item of items) fragment.append(createCard(item, tagsOf(item), doc));
-  container.replaceChildren(fragment);
+  renderTiles(
+    container,
+    items.map((item): Tile => ({ kind: 'bookmark', item })),
+    tagsOf,
+    '북마크가 없습니다.',
+    doc,
+  );
 }

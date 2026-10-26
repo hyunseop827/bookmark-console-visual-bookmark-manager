@@ -546,6 +546,9 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
         // The next edit, which may open before that reload, starts from the saved name too.
         if (folder) folder.title = savedTitle;
         setFolderCardTitle(card, savedTitle);
+        // The tile no longer shows what its signature says, so the next redraw rebuilds it from
+        // Chrome's name, even if that name went back to the old one in the meantime.
+        delete card.dataset.signature;
         showStatus('');
       } else if (committed && item && savedTitle !== undefined) {
         // Show the new name right away; the onChanged reload may wait for another edit.
