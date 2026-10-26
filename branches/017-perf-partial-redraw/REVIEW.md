@@ -1,5 +1,5 @@
 # 017 북마크가 바뀔 때 다시 그리기 줄이기
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -45,14 +45,36 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-003(권고)
 
+## A 3차
+
+대상 커밋: 21af5e2 (리뷰: 서브 에이전트)
+
+다시 하는 리뷰: 이전 대상 커밋 b5c13a6, 볼 것 ISSUE-003, R3.
+
+R별 판정:
+- ISSUE-003 고쳐짐: `docs/DECISIONS.md:101`의 017 절에 그 자리에서 고친 폴더 타일 규칙이 더해짐. 코드(`gallery.ts:544-551`, `committed && forFolder`에서 `setFolderCardTitle` 다음 `delete card.dataset.signature`)와 DESIGN.md 설계와 이유, `IMPLEMENTATION.md:10`과 맞음.
+- R3 참: `redraw.spec.ts:79`·`:145` 통과, 결정 기록이 설계와 맞음.
+- R1·R2·R4·R5·R6 참: 이번 diff는 기록 문서만 바꿈(`src`·`tests`는 대상 커밋과 같음), `npm run check` 전체 통과.
+
+실행한 확인:
+- 다시 읽기: `ls /Users/hyunseop/Developer/Projects/chrome-extension-project/branches/017-perf-partial-redraw/` → DESIGN.md, FIXES.md, IMPLEMENTATION.md, ISSUES.md, REVIEW.md. DESIGN·IMPLEMENTATION·ISSUES·FIXES를 Read 도구로 읽음. `git -C /Users/hyunseop/Developer/Projects/chrome-extension-project diff --stat 21af5e2 HEAD` → branches/017의 FIXES·IMPLEMENTATION·ISSUES·REVIEW만 다름(4개 파일, +34 −2). `grep -n -B8 -A6 "signature" /Users/hyunseop/Developer/Projects/chrome-extension-project/src/gallery/gallery.ts` → 549-551줄 서명 지우기 확인
+- diff: `git -C /Users/hyunseop/Developer/Projects/chrome-extension-project diff b5c13a6...21af5e2` → branches/017 문서와 `docs/DECISIONS.md`(+1줄)만, src·tests 변경 없음
+- 빌드·시험: `npm --prefix /Users/hyunseop/Developer/Projects/chrome-extension-project run check` → exit 0, tsc 통과, Vitest 12개 파일 181개, 빌드(`built dist/`) 뒤 Playwright 72개 통과(2.7분)
+- 경계 값: 없음(문서만 바꿈, 관련 동작은 `redraw.spec.ts:145`로 확인)
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+- 작업 밖 원인: 없음
+- A 확인: `git diff --name-only 21af5e2 HEAD -- . ':!branches/'` → 출력 없음(0줄)
+
+발행한 ISSUE: 없음(ISSUE-003 확인됨)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 21af5e2
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
