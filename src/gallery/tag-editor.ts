@@ -1,0 +1,134 @@
+// Tag editing on a card: the card's tags as "#tag ×" chips followed by a field, laid over the
+// card's text like the rename field. Space, a comma or Enter turns the typed text into a chip,
+// Backspace in the empty field removes the last chip, × removes its chip, and every change is
+// saved at once. There is nothing to cancel: Enter in the empty field, Escape and leaving the
+// field all close the editor, keeping any text still in the field as tags.
+import { normalizeTags } from '../storage/metadata-store';
+import { lockCard } from './inline-edit';
+import { parseTagInput, splitTypedTags } from './tags';
+
+export interface TagEditOptions {
+  /** The card's current tags. */
+  tags: readonly string[];
+  /** Element that gets focus back when the editor is closed with Escape (the button that opened it). */
+  returnFocusTo?: HTMLElement | null;
+  /** Saves the card's tags. Called after each change, only when the tags differ. */
+  save(tags: string[]): void;
+  /** Called once when the editor closes; `committed` is true when any change was saved. */
+  end(result: { committed: boolean }): void;
+}
+
+export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
+  const doc = card.ownerDocument;
+  let tags = [...options.tags];
+  let committed = false;
+
+  const form = doc.createElement('form');
+  form.className = 'card-tags-form';
+  const list = doc.createElement('ul');
+  list.className = 'card-tags-form-chips';
+  list.setAttribute('aria-label', '태그');
+  const input = doc.createElement('input');
+  input.type = 'text';
+  input.className = 'card-tags-form-input';
+  input.setAttribute('aria-label', '태그 추가 (스페이스·쉼표·Enter로 붙임, Backspace로 마지막 태그 삭제)');
+  input.placeholder = '태그 입력';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  form.append(list, input);
+
+  const drawChips = () => {
+    list.replaceChildren(
+      ...tags.map((tag, index) => {
+        const chip = doc.createElement('li');
+        chip.className = 'card-tags-form-chip';
+        const name = doc.createElement('span');
+        name.textContent = `#${tag}`;
+        // Out of the tab order: focusing it would close the editor. Backspace removes tags by keyboard.
+        const remove = doc.createElement('button');
+        remove.type = 'button';
+        remove.className = 'card-tags-form-remove';
+        remove.tabIndex = -1;
+        remove.dataset.index = String(index);
+        remove.setAttribute('aria-label', `태그 삭제: ${tag}`);
+        remove.textContent = '×';
+        chip.append(name, remove);
+        return chip;
+      }),
+    );
+  };
+
+  const setTags = (next: string[]) => {
+    if (next.join('\n') === tags.join('\n')) return;
+    tags = next;
+    committed = true;
+    drawChips();
+    options.save(tags);
+  };
+  const addTags = (added: readonly string[]) => {
+    if (added.length > 0) setTags(normalizeTags([...tags, ...added]));
+  };
+  /** Turns the text before the field's last separator into chips. */
+  const takeTyped = () => {
+    const { tags: typed, rest } = splitTypedTags(input.value);
+    if (rest === input.value) return;
+    input.value = rest;
+    addTags(typed);
+  };
+
+  drawChips();
+  const unlock = lockCard(card, input);
+  card.append(form);
+  input.focus();
+
+  // While an input method is composing (Korean, Japanese...), a space or comma ends the
+  // composition; the text is split once the composition has ended.
+  let composing = false;
+  input.addEventListener('compositionstart', () => (composing = true));
+  input.addEventListener('compositionend', () => {
+    composing = false;
+    takeTyped();
+  });
+  input.addEventListener('input', (event) => {
+    if (!composing && !(event as InputEvent).isComposing) takeTyped();
+  });
+
+  let finished = false;
+  const finish = (returnFocus: boolean) => {
+    if (finished) return;
+    finished = true;
+    addTags(parseTagInput(input.value));
+    form.remove();
+    unlock();
+    if (returnFocus) options.returnFocusTo?.focus();
+    options.end({ committed });
+  };
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (composing) return;
+    if (input.value.trim() === '') {
+      finish(false);
+      return;
+    }
+    addTags(parseTagInput(input.value));
+    input.value = '';
+  });
+  input.addEventListener('keydown', (event) => {
+    if (composing || event.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      finish(true);
+    } else if (event.key === 'Backspace' && input.value === '' && tags.length > 0) {
+      event.preventDefault();
+      setTags(tags.slice(0, -1));
+    }
+  });
+  list.addEventListener('click', (event) => {
+    const index = (event.target as Element | null)?.closest<HTMLElement>('.card-tags-form-remove')?.dataset.index;
+    if (index === undefined) return;
+    setTags(tags.filter((_, i) => i !== Number(index)));
+    input.focus();
+  });
+  input.addEventListener('blur', () => finish(false));
+}

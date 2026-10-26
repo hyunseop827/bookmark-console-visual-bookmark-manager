@@ -1,5 +1,6 @@
-// Inline editing on a card (its name or its tags). The field is laid over the card's text as a
-// sibling of the card link, so typing and clicking in it never follow the link.
+// Inline editing of a card's name, and the card lock it shares with the tag editor. The field is
+// laid over the card's text as a sibling of the card link, so typing and clicking in it never
+// follow the link.
 
 export interface InlineEditOptions {
   /** Starting text, all selected. */
@@ -18,14 +19,39 @@ export interface InlineEditOptions {
 }
 
 /**
+ * Locks `card` while one of its fields is being edited, and returns the function that unlocks it.
+ * Until editing (and saving) ends, the card's buttons are disabled for keyboard and scripts, and
+ * CSS takes them and the link out of hit testing (.card--editing), so presses there land on the
+ * card itself. Those presses must not take focus from the field (that would save and close it,
+ * and a second press of a double click would then reach a button or link again), so their
+ * mousedown is cancelled: pressing anywhere on the card except the field does nothing, other than
+ * what a click handler of the editor itself does.
+ */
+export function lockCard(card: HTMLElement, field: HTMLElement): () => void {
+  const link = card.querySelector<HTMLElement>('.card-link');
+  const actions = [...card.querySelectorAll<HTMLButtonElement>('.card-action')];
+  card.classList.add('card--editing');
+  link?.setAttribute('tabindex', '-1');
+  for (const button of actions) button.disabled = true;
+  const keepFocus = (event: MouseEvent) => {
+    if (event.target !== field) event.preventDefault();
+  };
+  card.addEventListener('mousedown', keepFocus);
+  return () => {
+    card.classList.remove('card--editing');
+    link?.removeAttribute('tabindex');
+    for (const button of actions) button.disabled = false;
+    card.removeEventListener('mousedown', keepFocus);
+  };
+}
+
+/**
  * Opens an inline field on `card`. Enter or leaving the field saves, Escape cancels. While an input
  * method is composing (Korean, Japanese...), Enter and Escape belong to the composition and are
  * ignored here.
  */
 export function startInlineEdit(card: HTMLElement, options: InlineEditOptions): void {
   const doc = card.ownerDocument;
-  const link = card.querySelector<HTMLElement>('.card-link');
-  const actions = [...card.querySelectorAll<HTMLButtonElement>('.card-action')];
 
   const form = doc.createElement('form');
   form.className = options.className;
@@ -39,18 +65,7 @@ export function startInlineEdit(card: HTMLElement, options: InlineEditOptions): 
   input.spellcheck = false;
   form.append(input);
 
-  card.classList.add('card--editing');
-  link?.setAttribute('tabindex', '-1');
-  // Until editing (and saving) ends, the card's buttons are disabled for keyboard and scripts,
-  // and CSS takes them and the link out of hit testing (.card--editing), so presses there land on
-  // the card itself. Those presses must not take focus from the field (that would save and close
-  // it, and a second press of a double click would then reach a button or link again), so their
-  // mousedown is cancelled: pressing anywhere on the card except the field does nothing.
-  for (const button of actions) button.disabled = true;
-  const keepFocus = (event: MouseEvent) => {
-    if (event.target !== input) event.preventDefault();
-  };
-  card.addEventListener('mousedown', keepFocus);
+  const unlock = lockCard(card, input);
   card.append(form);
   input.focus();
   input.select();
@@ -76,10 +91,7 @@ export function startInlineEdit(card: HTMLElement, options: InlineEditOptions): 
       }
     }
     form.remove();
-    card.classList.remove('card--editing');
-    link?.removeAttribute('tabindex');
-    for (const button of actions) button.disabled = false;
-    card.removeEventListener('mousedown', keepFocus);
+    unlock();
     if (!save) options.returnFocusTo?.focus();
     options.end({ committed, ...(error !== undefined && { error }) });
   };
