@@ -421,6 +421,8 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
       }
       if (committed && forFolder && savedTitle !== undefined) {
         // Show the new name or icon right away; the onChanged reload may wait for another edit.
+        // The next edit, which may open before that reload, starts from the saved name too.
+        if (folder) folder.title = savedTitle;
         setFolderCardTitle(card, savedTitle);
         showStatus('');
       } else if (committed && item && savedTitle !== undefined) {

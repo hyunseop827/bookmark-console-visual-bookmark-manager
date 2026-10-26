@@ -214,48 +214,120 @@ body {
   line-height: 1;
 }
 
-/* The icon picker covers the folder tile; it scrolls when the tile is too small for the grid. */
+/* The icon picker covers the folder tile; it scrolls when the tile is too small for it. */
 .folder-icon-picker {
   position: absolute;
   inset: 0;
-  display: grid;
-  grid-template-columns: repeat(var(--columns), 1fr);
-  align-content: center;
-  gap: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   padding: 6px;
   overflow-y: auto;
   background: rgb(16, 16, 48);
 }
 
-.folder-icon-choice {
-  aspect-ratio: 1;
+.folder-icon-tabs {
+  display: flex;
+  gap: 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.folder-icon-tab,
+.folder-icon-choice,
+.folder-icon-none {
   min-width: 0;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
-  font-size: 1.4rem;
   line-height: 1;
   cursor: pointer;
 }
 
-.folder-icon-choice:hover {
-  background: rgba(255, 255, 255, 0.12);
+.folder-icon-tab {
+  flex: 1;
+  height: 26px;
+  font-size: 1rem;
+  opacity: 0.55;
 }
 
-.folder-icon-choice[aria-pressed='true'] {
+.folder-icon-tab[aria-selected='true'] {
+  border-color: var(--glow);
+  background: rgba(160, 140, 255, 0.28);
+  opacity: 1;
+}
+
+.folder-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), 1fr);
+  gap: 2px;
+}
+
+.folder-icon-choice {
+  height: 28px;
+  font-size: 1.3rem;
+}
+
+.folder-icon-tab:hover,
+.folder-icon-choice:hover,
+.folder-icon-none:hover {
+  background: rgba(255, 255, 255, 0.12);
+  opacity: 1;
+}
+
+.folder-icon-choice[aria-pressed='true'],
+.folder-icon-none[aria-pressed='true'] {
   border-color: var(--glow);
   background: rgba(160, 140, 255, 0.28);
 }
 
-.folder-icon-choice:focus-visible {
+.folder-icon-tab:focus-visible,
+.folder-icon-choice:focus-visible,
+.folder-icon-none:focus-visible {
   outline: 2px solid var(--glow);
   outline-offset: -1px;
 }
 
-.folder-icon-choice:disabled {
+.folder-icon-picker :disabled {
   cursor: default;
   opacity: 0.5;
+}
+
+/* The 📁 (no icon) button, then the field for any other emoji. */
+.folder-icon-own {
+  display: flex;
+  gap: 4px;
+}
+
+.folder-icon-none {
+  flex: none;
+  width: 30px;
+  height: 28px;
+  font-size: 1.1rem;
+}
+
+.folder-icon-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.folder-icon-input:focus {
+  border-color: var(--glow);
+  outline: none;
+}
+
+.folder-icon-warning {
+  margin: 0;
+  color: var(--warning);
+  font-size: 0.8rem;
 }
 
 .card-tags-edit {

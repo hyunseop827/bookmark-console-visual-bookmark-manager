@@ -24,8 +24,9 @@ export interface InlineEditOptions {
  * CSS takes them and the link out of hit testing (.card--editing), so presses there land on the
  * card itself. Those presses must not take focus from the field (that would save and close it,
  * and a second press of a double click would then reach a button or link again), so their
- * mousedown is cancelled: pressing anywhere on the card except the field does nothing, other than
- * what a click handler of the editor itself does.
+ * mousedown is cancelled: pressing anywhere on the card except the field (or, for an editor made
+ * of several controls, inside it) does nothing, other than what a click handler of the editor
+ * itself does.
  */
 export function lockCard(card: HTMLElement, field: HTMLElement): () => void {
   const link = card.querySelector<HTMLElement>('.card-link');
@@ -34,7 +35,7 @@ export function lockCard(card: HTMLElement, field: HTMLElement): () => void {
   link?.setAttribute('tabindex', '-1');
   for (const button of actions) button.disabled = true;
   const keepFocus = (event: MouseEvent) => {
-    if (event.target !== field) event.preventDefault();
+    if (!field.contains(event.target as Node | null)) event.preventDefault();
   };
   card.addEventListener('mousedown', keepFocus);
   return () => {

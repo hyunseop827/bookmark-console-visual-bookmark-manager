@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_FOLDER_ICON,
+  ICON_CATEGORIES,
   ICON_CHOICES,
   folderLabel,
   folderName,
   joinFolderIcon,
   splitFolderIcon,
+  typedIcon,
   withFolderIcon,
 } from '../../src/gallery/folder-icon';
 
@@ -81,16 +84,44 @@ describe('folderName and folderLabel', () => {
   });
 });
 
-describe('ICON_CHOICES', () => {
-  it('offers 20 to 30 distinct single emoji that every OS draws as emoji, each read back as an icon', () => {
-    expect(ICON_CHOICES.length).toBeGreaterThanOrEqual(20);
-    expect(ICON_CHOICES.length).toBeLessThanOrEqual(30);
+describe('ICON_CATEGORIES', () => {
+  it('has categories shown by one of their own emoji, each a grid of up to three rows', () => {
+    expect(ICON_CATEGORIES.length).toBeGreaterThanOrEqual(6);
+    for (const { symbol, label, icons } of ICON_CATEGORIES) {
+      expect(icons.map(({ icon }) => icon)).toContain(symbol);
+      expect(label).not.toBe('');
+      expect(icons.length).toBeGreaterThan(0);
+      expect(icons.length).toBeLessThanOrEqual(21);
+    }
+  });
+
+  it('offers distinct single emoji that every OS draws as emoji, each read back as an icon', () => {
+    expect(ICON_CHOICES.length).toBeGreaterThanOrEqual(100);
     expect(new Set(ICON_CHOICES.map(({ icon }) => icon)).size).toBe(ICON_CHOICES.length);
+    expect(new Set(ICON_CHOICES.map(({ label }) => label)).size).toBe(ICON_CHOICES.length);
     for (const { icon, label } of ICON_CHOICES) {
       expect([...icon]).toHaveLength(1);
       expect(icon).toMatch(/^\p{Emoji_Presentation}$/u);
+      expect(icon).not.toBe(DEFAULT_FOLDER_ICON);
       expect(label).not.toBe('');
       expect(splitFolderIcon(`${icon} 이름`)).toEqual({ icon, name: '이름' });
+    }
+  });
+});
+
+describe('typedIcon', () => {
+  it('takes exactly one emoji, without the blanks around it', () => {
+    expect(typedIcon('🦖')).toBe('🦖');
+    expect(typedIcon('  🦖 ')).toBe('🦖');
+    expect(typedIcon('\u200b🦖')).toBe('🦖');
+    expect(typedIcon('🇰🇷')).toBe('🇰🇷');
+    expect(typedIcon('👨‍👩‍👧')).toBe('👨‍👩‍👧');
+    expect(typedIcon('❤️')).toBe('❤️');
+  });
+
+  it('refuses text, several emoji, emoji drawn as text and nothing', () => {
+    for (const text of ['', '   ', 'a', '🎵🎸', '🎵 🎸', '🎵 음악', '❤', '©', '1', '🎵\uFE0E']) {
+      expect(typedIcon(text)).toBeUndefined();
     }
   });
 });
