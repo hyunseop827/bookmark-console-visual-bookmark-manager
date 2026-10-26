@@ -23,7 +23,10 @@ export const SAVE_DELAY_MS = 1000;
 export const MIN_SAVE_INTERVAL_MS = 2000;
 /** Share of the sync quota at which the gallery warns that space is running out. */
 export const NEAR_LIMIT_RATIO = 0.9;
-export const MAX_TAG_LENGTH = 50;
+/** Longest tag, in characters (code points). Longer tags are dropped, not cut. */
+export const MAX_TAG_LENGTH = 25;
+/** Most tags a bookmark keeps; the ones after the first MAX_TAGS are dropped. */
+export const MAX_TAGS = 10;
 
 /** The parts of chrome.storage.sync the store uses (a fake implements it in unit tests). */
 export interface SyncArea {
@@ -51,23 +54,39 @@ export interface Usage {
 }
 
 /**
- * Cleans tags: Unicode NFC form, invisible characters and whitespace trimmed (as for card titles),
- * inner whitespace joined into one space, cut to MAX_TAG_LENGTH characters; empty tags and repeats
- * that differ only in letter case are dropped. Case is compared without the PC's locale, so every
- * PC decides repeats the same way.
+ * Cleans one tag: Unicode NFC form, invisible characters and whitespace trimmed (as for card
+ * titles), inner whitespace joined into one space. Empty when nothing is left.
  */
-export function normalizeTags(tags: readonly string[]): string[] {
+export function cleanTag(raw: string): string {
+  return trimBlank(raw.normalize('NFC')).replace(/\s+/g, ' ');
+}
+
+/** True when a cleaned tag is longer than MAX_TAG_LENGTH characters. */
+export function isTooLong(tag: string): boolean {
+  return [...tag].length > MAX_TAG_LENGTH;
+}
+
+/**
+ * Cleans tags (cleanTag) and drops empty tags, tags longer than MAX_TAG_LENGTH and repeats that
+ * differ only in letter case, keeping the order, without a limit on the count. Case is compared
+ * without the PC's locale, so every PC decides repeats the same way.
+ */
+export function uniqueTags(tags: readonly string[]): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
   for (const raw of tags) {
-    const cleaned = trimBlank(raw.normalize('NFC')).replace(/\s+/g, ' ');
-    const tag = trimBlank([...cleaned].slice(0, MAX_TAG_LENGTH).join(''));
+    const tag = cleanTag(raw);
     const folded = tag.toLowerCase();
-    if (!tag || seen.has(folded)) continue;
+    if (!tag || isTooLong(tag) || seen.has(folded)) continue;
     seen.add(folded);
     result.push(tag);
   }
   return result;
+}
+
+/** The tags a bookmark keeps: uniqueTags, then the first MAX_TAGS of them. */
+export function normalizeTags(tags: readonly string[]): string[] {
+  return uniqueTags(tags).slice(0, MAX_TAGS);
 }
 
 function newRevision(): string {
@@ -184,12 +203,25 @@ export class MetadataStore {
     this.applySnapshot(snapshot, assembled.revision, slots);
   }
 
-  /** Takes a saved snapshot as the new state, keeping local edits that are not saved yet. */
+  /**
+   * Takes a saved snapshot as the new state, keeping local edits that are not saved yet. Tags that
+   * break the current rules (saved by an older version: too long, too many) are cleaned and the
+   * cleaned tags saved, so every PC ends up with them.
+   */
   private applySnapshot(snapshot: Metadata, revision: string | undefined, slots: number): void {
     for (const key of this.dirty) {
       const local = this.data.tags.get(key);
       if (local) snapshot.tags.set(key, local);
       else snapshot.tags.delete(key);
+    }
+    let cleaned = false;
+    for (const [key, tags] of snapshot.tags) {
+      const kept = normalizeTags(tags);
+      if (kept.join('\n') === tags.join('\n')) continue;
+      if (kept.length === 0) snapshot.tags.delete(key);
+      else snapshot.tags.set(key, kept);
+      this.dirty.add(key);
+      cleaned = true;
     }
     this.data = snapshot;
     this.savedRevision = revision;
@@ -197,7 +229,8 @@ export class MetadataStore {
     const wasReady = this.ready;
     this.ready = true;
     this.emitChange();
-    if (!wasReady && this.dirty.size > 0) this.scheduleSave();
+    // Local edits already have a save scheduled once ready; only a first load or a cleanup adds one.
+    if (this.dirty.size > 0 && (!wasReady || cleaned)) this.scheduleSave();
   }
 
   private async handleChanges(changes: Record<string, chrome.storage.StorageChange>): Promise<void> {

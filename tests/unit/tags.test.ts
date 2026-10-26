@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchesTags, parseQuery, parseTagInput, splitTypedTags } from '../../src/gallery/tags';
+import { matchesTags, parseQuery, parseTagInput, splitTypedTags, tagOfWord, tagWords } from '../../src/gallery/tags';
 
 describe('parseTagInput', () => {
   it('splits on whitespace and commas, drops "#", and normalizes', () => {
@@ -21,25 +21,39 @@ describe('parseTagInput', () => {
     expect(parseTagInput(' , ,, # ,\n')).toEqual([]);
   });
 
-  it('cuts tags to 50 characters', () => {
-    expect(parseTagInput('가'.repeat(60))).toEqual(['가'.repeat(50)]);
+  it('drops tags longer than 25 characters and keeps the first 10', () => {
+    expect(parseTagInput(`${'가'.repeat(26)} ${'나'.repeat(25)}`)).toEqual(['나'.repeat(25)]);
+    expect(parseTagInput(Array.from({ length: 12 }, (_, i) => `t${i}`).join(' '))).toHaveLength(10);
   });
 });
 
 describe('splitTypedTags', () => {
-  it('finishes the tags before the last separator and keeps the rest typed', () => {
-    expect(splitTypedTags('힙합 lo')).toEqual({ tags: ['힙합'], rest: 'lo' });
-    expect(splitTypedTags('힙합,')).toEqual({ tags: ['힙합'], rest: '' });
-    expect(splitTypedTags('#a, b c')).toEqual({ tags: ['a', 'b'], rest: 'c' });
+  it('finishes the words before the last separator, as typed, and keeps the rest typed', () => {
+    expect(splitTypedTags('힙합 lo')).toEqual({ words: ['힙합'], rest: 'lo' });
+    expect(splitTypedTags('힙합,')).toEqual({ words: ['힙합'], rest: '' });
+    expect(splitTypedTags('#a, b c')).toEqual({ words: ['#a', 'b'], rest: 'c' });
   });
 
   it('leaves text without a separator as it is', () => {
-    expect(splitTypedTags('힙합')).toEqual({ tags: [], rest: '힙합' });
-    expect(splitTypedTags('')).toEqual({ tags: [], rest: '' });
+    expect(splitTypedTags('힙합')).toEqual({ words: [], rest: '힙합' });
+    expect(splitTypedTags('')).toEqual({ words: [], rest: '' });
   });
 
-  it('finishes nothing when only separators come before the rest', () => {
-    expect(splitTypedTags('  ,x')).toEqual({ tags: [], rest: 'x' });
+  it('finishes nothing when only separators or bare "#" come before the rest', () => {
+    expect(splitTypedTags('  , # ,x')).toEqual({ words: [], rest: 'x' });
+  });
+});
+
+describe('tagWords / tagOfWord', () => {
+  it('keeps words as typed, long ones too, and drops empty ones', () => {
+    const long = 'x'.repeat(30);
+    expect(tagWords(`#a ${long}, ## ,b`)).toEqual(['#a', long, 'b']);
+  });
+
+  it('drops leading "#" and cleans the word', () => {
+    expect(tagOfWord('##힙합')).toBe('힙합');
+    expect(tagOfWord('e\u0301')).toBe('\u00e9');
+    expect(tagOfWord('#')).toBe('');
   });
 });
 

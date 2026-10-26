@@ -1,5 +1,5 @@
 // Tag input parsing and tag search.
-import { normalizeTags } from '../storage/metadata-store';
+import { cleanTag, normalizeTags } from '../storage/metadata-store';
 
 /**
  * Separators between tags typed into the tag field: whitespace (tags are single words, like
@@ -9,19 +9,29 @@ const TAG_SEPARATOR = /[\s,，、]/;
 /** Separators between search terms: whitespace and the same commas. */
 const TERM_SEPARATORS = /[\s,，、]+/;
 
-/** "#힙합, lofi  #재즈" → ["힙합", "lofi", "재즈"]: split, drop leading "#", then normalizeTags. */
+/** The words of text typed into the tag field, as typed: split on separators, empty ones dropped. */
+export function tagWords(text: string): string[] {
+  return text.split(TAG_SEPARATOR).filter((word) => tagOfWord(word) !== '');
+}
+
+/** The tag a typed word stands for: leading "#" dropped, then cleanTag ("" when nothing is left). */
+export function tagOfWord(word: string): string {
+  return cleanTag(word.replace(/^#+/, ''));
+}
+
+/** "#힙합, lofi  #재즈" → ["힙합", "lofi", "재즈"]: tagWords, tagOfWord, then normalizeTags. */
 export function parseTagInput(text: string): string[] {
-  return normalizeTags(text.split(TAG_SEPARATOR).map((part) => part.replace(/^#+/, '')));
+  return normalizeTags(tagWords(text).map(tagOfWord));
 }
 
 /**
- * Splits text typed into the tag field at its last separator: the tags before it are finished,
- * the text after it is still being typed. "힙합 lo" → { tags: ["힙합"], rest: "lo" }.
+ * Splits text typed into the tag field at its last separator: the words before it are finished
+ * (as typed), the text after it is still being typed. "힙합 lo" → { words: ["힙합"], rest: "lo" }.
  */
-export function splitTypedTags(text: string): { tags: string[]; rest: string } {
+export function splitTypedTags(text: string): { words: string[]; rest: string } {
   const parts = text.split(TAG_SEPARATOR);
   const rest = parts.pop() ?? '';
-  return { tags: parseTagInput(parts.join(',')), rest };
+  return { words: tagWords(parts.join(',')), rest };
 }
 
 function fold(text: string): string {
