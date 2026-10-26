@@ -23,6 +23,27 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(권고), ISSUE-002(권고)
 
+## A 2차
+
+대상 커밋: f390cac (리뷰: 서브 에이전트)
+
+R별 판정:
+- R4 참: 칩 변경은 모두 `setTags`를 거치고(`src/gallery/tag-editor.ts:138` addWords, `:198` Backspace 두 번, `:211` ×) `setTags`가 `drawChips()` 뒤 `placeBubble()`(`:122-124`). 경계 값에서 상자 높이가 바뀌어도 간격 14.42px 그대로, 3초 뒤 사라짐
+- R5 참: 저장 예약은 `this.dirty.size > 0 && (!wasReady || cleaned)`일 때만(`src/storage/metadata-store.ts:217-233`). 처음 불러올 때·정리했을 때 저장, 정리할 것 없는 받기는 저장을 미루지 않고 quota 상태에서 다시 시도하지 않음. 정리 동작 그대로
+- R1·R2·R3·R6: 이번 diff에서 바뀐 곳 없음, 기존 e2e 45개 통과
+- R7 참: `npm run check` 종료 코드 0
+- ISSUE-001 고쳐짐(예): `placeBubble`로 빼고 `setTags`에서도 부름, 자체 e2e에서 Backspace로 줄일 때·경고 없이 칩 붙여 늘릴 때·×로 줄일 때 간격 그대로, DESIGN.md·IMPLEMENTATION.md 반영
+- ISSUE-002 고쳐짐(예): 조건 `!wasReady || cleaned`, 이유는 DESIGN.md, 변경은 IMPLEMENTATION.md, 단위 시험 `tests/unit/metadata-store.test.ts:351-360`, quota 상태 자체 시험으로 확인
+
+실행한 확인:
+- 다시 읽기: `ls branches/011-feature-tag-limits-bubble/ && cat .../DESIGN.md .../IMPLEMENTATION.md .../ISSUES.md .../FIXES.md`, `sed -n 40,180p src/gallery/tag-editor.ts`, `grep -n "scheduleSave..." src/storage/metadata-store.ts`, `grep -n "setTags(\|drawChips()" src/gallery/tag-editor.ts`, `sed -n 260,296p src/storage/metadata-store.ts`, `git rev-parse --short HEAD && git status --short` → 662c1dc·깨끗, `git diff --stat f390cac 662c1dc` → 기록 폴더 FIXES.md·ISSUES.md만, `cat playwright.config.*; sed -n 1,80p tests/e2e/tags.spec.ts; sed -n 660,700p tests/e2e/tags.spec.ts`, `cat vitest.config.ts; sed -n 1,80p tests/unit/helpers/fake-sync-area.ts`, `sed -n 1,60p tests/unit/metadata-store.test.ts`, `grep -n "old data|opening old|cleans" -A16 tests/unit/metadata-store.test.ts` → 읽음
+- diff: `git diff 9832bc0...f390cac --stat` → 8개 파일 +92 -9(기록 4개, tag-editor.ts, metadata-store.ts, tags.spec.ts, metadata-store.test.ts), `git diff 9832bc0...f390cac` → 경로 없이 읽음
+- 빌드·시험: `npm run check` → exit=0, typecheck 통과, vitest 10 files / 159 tests passed, playwright 45 passed (1.2m)
+- 경계 값: `npx playwright test --config <scratch>/rr/pw.config.ts`(앞 4번은 config import 오류로 실행 안 됨, import 없는 객체로 바꾼 5번째 1 passed) → 26자로 경고, 칩 8개 상자 82.4px → 간격 14.42px / 경고 없이 Backspace로 1개(상자 33px) → 14.42px, 말풍선 y 145→195 / 경고 없이 "p q r s t u v "로 8개 → 14.42px / × 6번으로 2개 → 14.42px / 3.2초 → hidden true. `npx vitest run --config <scratch>/rr/vt.config.ts`, `... --silent=false --reporter=verbose`, `... -t "first open"`(처음엔 items 인코딩 잘못이라 2·4번 결과 안 씀, 고친 뒤 4 passed) → quota로 로컬 편집 남은 상태에서 정리할 것 없는 받기 → 오류 1번뿐·set 0회·A=['local']·B=['remote'] / 로컬 편집 대기 중 정리 필요한 받기(26자+'ok') → set 1회, 다시 열면 A=['local']·B=['ok']·isSaved true / 로컬 편집 없이 정리할 것 없는 받기 → set 0회 / 처음 열 때 옛 데이터(26자 1개+11개) → set 1회, C=t0..t9. (<scratch> = 세션 scratchpad)
+- 실행·검증 명령: `sed -n '/실행·검증 명령/,/^## [^실]/p' .workflow/PROJECT_CONTEXT.md` → 읽음(볼 것 아님)
+
+발행한 ISSUE: ISSUE-003(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음
