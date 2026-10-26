@@ -48,6 +48,29 @@
 
 발행한 ISSUE: ISSUE-003(차단), ISSUE-004(차단)
 
+## A 3차
+
+대상 커밋: 52e4f98 (리뷰: 서브 에이전트)
+
+다시 하는 리뷰: 이전 대상 커밋 a863eac, 볼 것: ISSUE-003, ISSUE-004
+
+- ISSUE-003 고쳐짐: `src/gallery/gallery.ts:137-163`의 `render`가 다시 그리기 전에 포커스를 기억했다가 되돌림. 경계 F11·F12a·F12b에서 1.5초 뒤에도 새 타일에 포커스, `folders.spec.ts`의 1초 대기 뒤 `toBeFocused` 두 곳 통과 → 확인됨
+- ISSUE-004 고쳐짐: `DESIGN.md:57`이 실제 흐름과 맞음 → 확인됨
+- R3 참: 만든 뒤 포커스가 새 폴더 타일에 가고 1.5초 뒤 다시 그린 다음에도 그대로(바깥 화면 `0`, `x`→`y`, 폴더 창 안 1000자 이름)
+- R7 다시 그리기 자체는 참. DESIGN "다시 그릴 때 포커스"의 "같은 버튼에 되돌린다"는 `✎`·`🗑`에서 거짓(ISSUE-005)
+- R9 참: `npm run check` 종료 코드 0
+- 사용자가 뺀 확인(모바일 북마크 타일, 관리자가 관리하는 북마크·폴더)은 하지 않고 판정에서 뺌
+
+실행한 확인:
+
+- 다시 읽기: `git status --short && git log --oneline -3` → 깨끗함, HEAD 1916b1c, 그 아래 52e4f98. `ls branches/012-feature-folder-window/ && cat .../DESIGN.md .../IMPLEMENTATION.md && cat .../ISSUES.md .../FIXES.md` → 읽음. `grep -n "function tileOf" -A15 src/gallery/gallery.ts && grep -n "className\|classList.add" src/gallery/render.ts | head -50 && grep -n "render()" src/gallery/gallery.ts` → 동작 버튼은 모두 `className = "card-action <종류>"`(`render.ts:29`). `sed -n 20,160p src/gallery/render.ts`, `cat playwright.config.ts tests/e2e/fixtures.ts`, `grep -n ... src/gallery/index.html` → 읽음
+- diff: `git diff a863eac...52e4f98 --stat && git diff a863eac...52e4f98 && sed -n '/실행·검증 명령/,/^## [^실]/p' .workflow/PROJECT_CONTEXT.md` → 7개 파일, 80줄 더함·5줄 뺌, 코드는 `gallery.ts`(+19)와 `folders.spec.ts`(+5)뿐. `git diff --name-status main...52e4f98` → 변경 표의 파일이 모두 있음
+- 빌드·시험: `npm run check` → 종료 코드 0, typecheck 통과, vitest 10개 파일 159개 통과, build 뒤 Playwright 55개 통과(1.6분)
+- 경계 값: `npx playwright test -c edge.config.ts` → 지난 리뷰의 edge2~4.spec.ts까지 함께 실행되어 17개 통과, 1개 실패(지난 리뷰의 E6b, 시험을 잘못 짠 것이라 판정에서 뺌). `npx playwright test -c edge.config.ts edge.spec.ts` → 11개 실행. 기대값은 DESIGN `:58`(같은 타일의 같은 버튼). 북마크 A 버튼에 포커스 두고 다른 곳에서 북마크를 만들어 1.5초: F2 `✎` → `✎` → `#`(틀림), F3 `🗑` → `🗑` → `#`(틀림), F4 `#` → `#` → `#`, F5 카드 링크 → 카드 링크 → 카드 링크. 폴더 `음악`: F6 `✎` → `✎` → `✎`, F7 `🗑` → `🗑` → `✎`(틀림), F8 폴더 열기 → 폴더 열기 → 폴더 열기. F9 폴더 창 안 `재즈`의 `🗑` → `🗑`, 창 열린 채 → `✎`, 창 열린 채(틀림). F10 포커스가 있던 카드 A를 다른 곳에서 지움 → 되돌리지 않음 → BODY. F11 `x`→`y` → `y` 타일 → `폴더 열기: y`. F12a 이름 `0` → `0` 타일 → `폴더 열기: 0`. F12b 폴더 창 안 1000자 → 그 타일, 창 열린 채 → 맞음. 사용자가 뺀 확인은 하지 않음
+- 실행·검증 명령: 없음
+
+발행한 ISSUE: ISSUE-005(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음
