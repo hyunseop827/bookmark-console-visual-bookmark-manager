@@ -1,6 +1,7 @@
 // Builds the card elements. Text is always set with textContent so titles cannot inject markup.
-import { displayHost, displayMeta, displayTitle, isOpenable, trimBlank, type BookmarkItem } from './bookmarks';
+import { displayHost, displayMeta, displayTitle, isOpenable, type BookmarkItem } from './bookmarks';
 import { hueOf, initialOf } from './fallback-art';
+import { DEFAULT_FOLDER_ICON, folderName, splitFolderIcon } from './folder-icon';
 import { PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl } from './youtube';
 
 /**
@@ -110,10 +111,11 @@ export function folderSummary(counts: { bookmarks: number; folders: number }): s
 
 /**
  * A folder tile, laid out like a card: a button that opens the folder window (in the card-link
- * slot, so renaming locks it like a card) and, for folders that may change, rename and delete.
+ * slot, so renaming locks it like a card) and, for folders that may change, rename, icon and
+ * delete. The emoji the folder's name starts with shows as its icon, not in the name.
  */
 export function createFolderCard(folder: FolderTile, doc: Document = document): HTMLElement {
-  const name = trimBlank(folder.title) || '이름 없는 폴더';
+  const name = folderName(folder.title);
   const card = doc.createElement('article');
   card.className = 'folder-card';
   card.dataset.folderId = folder.id;
@@ -128,7 +130,6 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   const icon = doc.createElement('span');
   icon.className = 'folder-icon';
   icon.setAttribute('aria-hidden', 'true');
-  icon.textContent = '📁';
   thumb.append(icon);
   const body = doc.createElement('span');
   body.className = 'card-body';
@@ -144,9 +145,28 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
 
   if (folder.changeable) {
     card.append(actionButton(doc, 'card-edit', '✎', '폴더 이름 바꾸기', name));
+    card.append(actionButton(doc, 'folder-icon-edit', '', '폴더 아이콘 바꾸기', name));
     card.append(actionButton(doc, 'card-delete', '🗑', '폴더 지우기', name));
   }
+  setFolderCardTitle(card, folder.title);
   return card;
+}
+
+/** Shows `title` on a folder tile: its icon (on the tile and its icon button) and its name. */
+export function setFolderCardTitle(card: HTMLElement, title: string): void {
+  const icon = splitFolderIcon(title).icon ?? DEFAULT_FOLDER_ICON;
+  const name = folderName(title);
+  const set = (selector: string, text: string) => {
+    const element = card.querySelector(selector);
+    if (element) element.textContent = text;
+  };
+  set('.folder-icon', icon);
+  set('.folder-icon-edit', icon);
+  set('.folder-name', name);
+  card.querySelector('.folder-open')?.setAttribute('aria-label', `폴더 열기: ${name}`);
+  card.querySelector('.card-edit')?.setAttribute('aria-label', `폴더 이름 바꾸기: ${name}`);
+  card.querySelector('.folder-icon-edit')?.setAttribute('aria-label', `폴더 아이콘 바꾸기: ${name}`);
+  card.querySelector('.card-delete')?.setAttribute('aria-label', `폴더 지우기: ${name}`);
 }
 
 /** One tile of a folder view: a bookmark card or a folder tile. */

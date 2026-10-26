@@ -205,7 +205,57 @@ body {
 }
 
 .folder-card .card-delete {
+  right: 88px;
+}
+
+.folder-icon-edit {
   right: 48px;
+  padding: 0;
+  line-height: 1;
+}
+
+/* The icon picker covers the folder tile; it scrolls when the tile is too small for the grid. */
+.folder-icon-picker {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), 1fr);
+  align-content: center;
+  gap: 2px;
+  padding: 6px;
+  overflow-y: auto;
+  background: rgb(16, 16, 48);
+}
+
+.folder-icon-choice {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.folder-icon-choice:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.folder-icon-choice[aria-pressed='true'] {
+  border-color: var(--glow);
+  background: rgba(160, 140, 255, 0.28);
+}
+
+.folder-icon-choice:focus-visible {
+  outline: 2px solid var(--glow);
+  outline-offset: -1px;
+}
+
+.folder-icon-choice:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 
 .card-tags-edit {
