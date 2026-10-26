@@ -33,6 +33,54 @@ export function flattenBookmarks(tree: chrome.bookmarks.BookmarkTreeNode[]): Boo
   return items;
 }
 
+type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
+
+/** What a folder holds: direct children (`bookmarks`, `folders`) or everything below it. */
+export function countContents(folder: BookmarkNode, deep = false): { bookmarks: number; folders: number } {
+  let bookmarks = 0;
+  let folders = 0;
+  for (const child of folder.children ?? []) {
+    if (child.url !== undefined) {
+      bookmarks += 1;
+      continue;
+    }
+    folders += 1;
+    if (deep) {
+      const inner = countContents(child, true);
+      bookmarks += inner.bookmarks;
+      folders += inner.folders;
+    }
+  }
+  return { bookmarks, folders };
+}
+
+/**
+ * The folders of the gallery's outer view: the bookmark bar (shown opened, as the outer view
+ * itself) and the other top-level folders (Other bookmarks, Mobile bookmarks...) that are not empty.
+ */
+export function topLevel(tree: BookmarkNode[]): { bar: BookmarkNode | undefined; others: BookmarkNode[] } {
+  const [bar, ...rest] = tree[0]?.children ?? [];
+  return { bar, others: rest.filter((node) => (node.children?.length ?? 0) > 0) };
+}
+
+/**
+ * The folders from the outer view down to `id`, outermost first, as the folder window's path shows
+ * them: folders inside the bookmark bar start below it (the bar is the outer view); folders in
+ * another top-level folder start with that folder.
+ */
+export function folderTrail(nodesById: ReadonlyMap<string, BookmarkNode>, id: string, barId: string | undefined): BookmarkNode[] {
+  const trail: BookmarkNode[] = [];
+  for (let node = nodesById.get(id); node && node.parentId !== undefined && node.id !== barId; node = nodesById.get(node.parentId)) {
+    trail.unshift(node);
+  }
+  return trail;
+}
+
+/** True for folders and bookmarks the gallery may rename, move or delete: not top-level, not managed. */
+export function isChangeable(node: BookmarkNode, rootId: string | undefined): boolean {
+  return node.unmodifiable === undefined && node.parentId !== undefined && node.parentId !== rootId;
+}
+
 /**
  * Whitespace and invisible characters: format characters (zero-width space, joiners, BOM...),
  * default-ignorable characters (Hangul fillers such as U+3164, variation selectors...) and the

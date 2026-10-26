@@ -3,7 +3,8 @@ import { expect, test } from './fixtures';
 
 async function seed(worker: Worker, items: { title: string; url: string }[]) {
   return worker.evaluate(async (list) => {
-    const folder = await chrome.bookmarks.create({ parentId: '2', title: '이름 시험' });
+    // The bookmark bar is the gallery's outer view.
+    const folder = { id: '1' };
     const ids: string[] = [];
     for (const item of list) ids.push((await chrome.bookmarks.create({ parentId: folder.id, ...item })).id);
     return { folderId: folder.id, ids };

@@ -1,5 +1,5 @@
 // Builds the card elements. Text is always set with textContent so titles cannot inject markup.
-import { displayHost, displayMeta, displayTitle, isOpenable, type BookmarkItem } from './bookmarks';
+import { displayHost, displayMeta, displayTitle, isOpenable, trimBlank, type BookmarkItem } from './bookmarks';
 import { hueOf, initialOf } from './fallback-art';
 import { PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl } from './youtube';
 
@@ -84,8 +84,94 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
 
   setCardTags(card, tags, doc);
   card.append(actionButton(doc, 'card-tags-edit', '#', '태그 편집', title));
-  if (item.editable) card.append(actionButton(doc, 'card-edit', '✎', '이름 바꾸기', title));
+  if (item.editable) {
+    card.append(actionButton(doc, 'card-edit', '✎', '이름 바꾸기', title));
+    card.append(actionButton(doc, 'card-delete', '🗑', '지우기', title));
+  }
   return card;
+}
+
+/** A folder in a list of tiles: its contents in Chrome's order (`changeable`: may be renamed and deleted). */
+export interface FolderTile {
+  id: string;
+  title: string;
+  counts: { bookmarks: number; folders: number };
+  changeable: boolean;
+}
+
+/** "북마크 3 · 폴더 1", or "비어 있음". */
+export function folderSummary(counts: { bookmarks: number; folders: number }): string {
+  const parts = [
+    counts.bookmarks > 0 ? `북마크 ${counts.bookmarks.toLocaleString('ko-KR')}` : '',
+    counts.folders > 0 ? `폴더 ${counts.folders.toLocaleString('ko-KR')}` : '',
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : '비어 있음';
+}
+
+/**
+ * A folder tile, laid out like a card: a button that opens the folder window (in the card-link
+ * slot, so renaming locks it like a card) and, for folders that may change, rename and delete.
+ */
+export function createFolderCard(folder: FolderTile, doc: Document = document): HTMLElement {
+  const name = trimBlank(folder.title) || '이름 없는 폴더';
+  const card = doc.createElement('article');
+  card.className = 'folder-card';
+  card.dataset.folderId = folder.id;
+
+  const open = doc.createElement('button');
+  open.type = 'button';
+  open.className = 'card-link folder-open';
+  open.setAttribute('aria-label', `폴더 열기: ${name}`);
+  const thumb = doc.createElement('div');
+  thumb.className = 'card-thumb folder-thumb';
+  thumb.style.setProperty('--hue', String(hueOf(name)));
+  const icon = doc.createElement('span');
+  icon.className = 'folder-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = '📁';
+  thumb.append(icon);
+  const body = doc.createElement('span');
+  body.className = 'card-body';
+  const title = doc.createElement('span');
+  title.className = 'card-title folder-name';
+  title.textContent = name;
+  const meta = doc.createElement('span');
+  meta.className = 'card-meta';
+  meta.textContent = folderSummary(folder.counts);
+  body.append(title, meta);
+  open.append(thumb, body);
+  card.append(open);
+
+  if (folder.changeable) {
+    card.append(actionButton(doc, 'card-edit', '✎', '폴더 이름 바꾸기', name));
+    card.append(actionButton(doc, 'card-delete', '🗑', '폴더 지우기', name));
+  }
+  return card;
+}
+
+/** One tile of a folder view: a bookmark card or a folder tile. */
+export type Tile = { kind: 'bookmark'; item: BookmarkItem } | { kind: 'folder'; folder: FolderTile };
+
+/** Fills `container` with tiles, or with `emptyText` when there are none. */
+export function renderTiles(
+  container: HTMLElement,
+  tiles: readonly Tile[],
+  tagsOf: (item: BookmarkItem) => readonly string[],
+  emptyText: string,
+  doc: Document = document,
+): void {
+  if (tiles.length === 0) {
+    const empty = doc.createElement('p');
+    empty.className = 'cards-empty';
+    empty.textContent = emptyText;
+    container.replaceChildren(empty);
+    return;
+  }
+  const fragment = doc.createDocumentFragment();
+  for (const tile of tiles) {
+    fragment.append(tile.kind === 'bookmark' ? createCard(tile.item, tagsOf(tile.item), doc) : createFolderCard(tile.folder, doc));
+  }
+  container.replaceChildren(fragment);
 }
 
 /**

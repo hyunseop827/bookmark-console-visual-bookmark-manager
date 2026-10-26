@@ -1,11 +1,23 @@
-// Gallery page script: loads every bookmark and shows it as a card, keeps tags in sync through the
-// metadata store, filters cards by tag, and reloads when bookmarks or tags change in Chrome
-// (including changes synced from other PCs).
+// Gallery page script: shows the bookmark bar's folders and bookmarks as tiles (other folders open
+// in a folder window), all bookmarks while searching by tag, keeps tags in sync through the
+// metadata store, and reloads when bookmarks or tags change in Chrome (including changes synced
+// from other PCs). Folders and bookmarks are Chrome's own: creating, renaming and deleting here
+// changes Chrome's bookmarks.
 import { MetadataStore, type StoreError } from '../storage/metadata-store';
 import { urlKey } from '../storage/url-key';
-import { flattenBookmarks, opensAsLink, type BookmarkItem } from './bookmarks';
+import {
+  countContents,
+  displayTitle,
+  flattenBookmarks,
+  folderTrail,
+  isChangeable,
+  opensAsLink,
+  topLevel,
+  trimBlank,
+  type BookmarkItem,
+} from './bookmarks';
 import { startInlineEdit } from './inline-edit';
-import { createCard, renderCards, setCardTags } from './render';
+import { createCard, renderCards, renderTiles, setCardTags, type Tile } from './render';
 import { startTagEdit } from './tag-editor';
 import { matchesTags, parseQuery } from './tags';
 
@@ -16,9 +28,18 @@ const STATUS_MS = 6000;
 /** Storage usage is checked this long after tags change, once the debounced save has run. */
 const USAGE_CHECK_DELAY_MS = 2500;
 
-type EditKind = 'rename' | 'tags';
+type EditKind = 'rename' | 'tags' | 'folder';
+type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
 
 const cards = document.getElementById('cards')!;
+const folderWindow = document.getElementById('folder-window') as HTMLDialogElement;
+const folderPath = document.getElementById('folder-path')!;
+const folderCards = document.getElementById('folder-cards')!;
+const confirmDialog = document.getElementById('confirm') as HTMLDialogElement;
+const confirmMessage = document.getElementById('confirm-message')!;
+const nameDialog = document.getElementById('folder-name-dialog') as HTMLDialogElement;
+const nameInput = document.getElementById('folder-name-input') as HTMLInputElement;
+const nameCreate = document.getElementById('folder-name-create') as HTMLButtonElement;
 const count = document.getElementById('count')!;
 const status = document.getElementById('status')!;
 const search = document.getElementById('search') as HTMLInputElement;
@@ -41,6 +62,15 @@ let statusTimer: ReturnType<typeof setTimeout> | undefined;
 let usageTimer: ReturnType<typeof setTimeout> | undefined;
 let items: BookmarkItem[] = [];
 const itemsById = new Map<string, BookmarkItem>();
+/** Every bookmark and folder of the last load, by id. */
+const nodesById = new Map<string, BookmarkNode>();
+let rootId: string | undefined;
+let barId: string | undefined;
+let outerTiles: Tile[] = [];
+/** Folder shown in the folder window while it is open. */
+let openFolderId: string | undefined;
+/** True while the cards are the search view (every bookmark) rather than the outer view. */
+let searching = false;
 /** Metadata key of each bookmark URL (see url-key.ts), computed once per URL. */
 const keysByUrl = new Map<string, string>();
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -69,15 +99,107 @@ async function load(): Promise<void> {
   items = loaded;
   itemsById.clear();
   for (const item of items) itemsById.set(item.id, item);
+  nodesById.clear();
+  const index = (node: BookmarkNode) => {
+    nodesById.set(node.id, node);
+    for (const child of node.children ?? []) index(child);
+  };
+  for (const node of tree) index(node);
+  rootId = tree[0]?.id;
+  const { bar, others } = topLevel(tree);
+  barId = bar?.id;
+  outerTiles = [...tilesOf(bar?.children ?? []), ...tilesOf(others)];
   render();
   document.body.dataset.ready = 'true';
 }
 
-/** Draws the cards, the tag bar and the search result for the current items, tags and query. */
+/** Tiles for bookmark tree nodes, in their order. */
+function tilesOf(nodes: readonly BookmarkNode[]): Tile[] {
+  return nodes.flatMap((node): Tile[] => {
+    if (node.url !== undefined) {
+      const item = itemsById.get(node.id);
+      return item ? [{ kind: 'bookmark', item }] : [];
+    }
+    const folder = {
+      id: node.id,
+      title: node.title,
+      counts: countContents(node),
+      changeable: isChangeable(node, rootId),
+    };
+    return [{ kind: 'folder', folder }];
+  });
+}
+
+/**
+ * Draws the cards (the search view while there is a query, else the outer view), the open folder
+ * window, the tag bar and the search result for the current bookmarks, tags and query.
+ */
 function render(): void {
-  renderCards(cards, items, tagsOf);
+  const restoreFocus = rememberFocus();
+  searching = parseQuery(search.value).length > 0;
+  if (searching) renderCards(cards, items, tagsOf);
+  else renderTiles(cards, outerTiles, tagsOf, '북마크가 없습니다.');
+  renderFolderWindow();
   renderTagBar();
   applyFilter();
+  restoreFocus();
+}
+
+/**
+ * Notes which tile button has focus, and returns a function that puts focus back on the same
+ * button of the redrawn tile, so a redraw (a change made here or elsewhere) does not drop it.
+ */
+function rememberFocus(): () => void {
+  const active = document.activeElement;
+  const tile = active?.closest<HTMLElement>('.folder-card, .card');
+  // Every class, since the action buttons share `card-action` and differ in the next one.
+  const selector = [...(active?.classList ?? [])].map((name) => `.${CSS.escape(name)}`).join('');
+  if (!tile || !selector) return () => {};
+  const id = tile.dataset.folderId ?? tile.dataset.id;
+  const kind: EditKind = tile.dataset.folderId !== undefined ? 'folder' : 'rename';
+  return () => {
+    if (id === undefined || document.activeElement !== document.body) return;
+    tileOf(id, kind)?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+  };
+}
+
+/** Draws the open folder's path and tiles; closes the window when the folder is gone. */
+function renderFolderWindow(): void {
+  if (openFolderId === undefined) return;
+  const folder = nodesById.get(openFolderId);
+  if (!folder || folder.url !== undefined) {
+    folderWindow.close();
+    return;
+  }
+  const trail = folderTrail(nodesById, folder.id, barId);
+  folderPath.replaceChildren(
+    ...trail.map((node, index) => {
+      const name = trimBlank(node.title) || '이름 없는 폴더';
+      if (index === trail.length - 1) {
+        const current = document.createElement('span');
+        current.id = 'folder-window-title';
+        current.className = 'folder-path-current';
+        current.setAttribute('aria-current', 'page');
+        current.textContent = name;
+        return current;
+      }
+      const step = document.createElement('button');
+      step.type = 'button';
+      step.className = 'folder-path-step';
+      step.dataset.folderId = node.id;
+      step.textContent = name;
+      return step;
+    }),
+  );
+  renderTiles(folderCards, tilesOf(folder.children ?? []), tagsOf, '빈 폴더입니다.');
+}
+
+/** Shows `id` in the folder window, opening it if needed. */
+function openFolder(id: string): void {
+  openFolderId = id;
+  renderFolderWindow();
+  if (!folderWindow.open) folderWindow.showModal();
+  folderCards.scrollTop = 0;
 }
 
 /**
@@ -85,7 +207,7 @@ function render(): void {
  * changed are replaced (thumbnails stay loaded), then the tag bar and the search result.
  */
 function refreshTags(): void {
-  for (const card of cards.querySelectorAll<HTMLElement>('.card')) {
+  for (const card of document.querySelectorAll<HTMLElement>('.card')) {
     const item = itemsById.get(card.dataset.id ?? '');
     if (item) setCardTags(card, tagsOf(item));
   }
@@ -131,11 +253,18 @@ function renderTagBar(): void {
   );
 }
 
-/** Shows only the cards whose tags match the search query, and updates the count. */
+/**
+ * Shows only the cards whose tags match the search query, and updates the count. Starting or
+ * clearing a search switches between the outer view and the search view (every bookmark).
+ */
 function applyFilter(): void {
   const terms = parseQuery(search.value);
+  if ((terms.length > 0) !== searching) {
+    render();
+    return;
+  }
   let shown = 0;
-  for (const card of cards.querySelectorAll<HTMLElement>('.card')) {
+  for (const card of searching ? cards.querySelectorAll<HTMLElement>('.card') : []) {
     const item = itemsById.get(card.dataset.id ?? '');
     const visible = item !== undefined && matchesTags(tagsOf(item), terms);
     card.hidden = !visible;
@@ -225,11 +354,21 @@ function onStoreError(error: StoreError): void {
   showStorageWarnings();
 }
 
+/** The edit a card or folder button starts (deleting is not an edit: see deleteFromButton). */
 function actionFromEvent(event: Event): { id: string; kind: EditKind } | undefined {
   const button = (event.target as Element | null)?.closest('.card-action');
-  const id = button?.closest<HTMLElement>('.card')?.dataset.id;
-  if (!button || !id) return undefined;
+  if (!button || button.classList.contains('card-delete')) return undefined;
+  const folderId = button.closest<HTMLElement>('.folder-card')?.dataset.folderId;
+  if (folderId !== undefined) return { id: folderId, kind: 'folder' };
+  const id = button.closest<HTMLElement>('.card')?.dataset.id;
+  if (!id) return undefined;
   return { id, kind: button.classList.contains('card-edit') ? 'rename' : 'tags' };
+}
+
+/** The card or folder tile of `id` (a bookmark or folder is shown at most once on the page). */
+function tileOf(id: string, kind: EditKind): HTMLElement | null {
+  const selector = kind === 'folder' ? `.folder-card[data-folder-id="${CSS.escape(id)}"]` : `.card[data-id="${CSS.escape(id)}"]`;
+  return document.querySelector<HTMLElement>(selector);
 }
 
 /**
@@ -254,12 +393,13 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
   if (requested !== action) return;
   requested = undefined;
   const { id, kind } = action;
-  const card = cards.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(id)}"]`);
+  const card = tileOf(id, kind);
   const item = itemsById.get(id);
-  if (!card || !item || editing) return;
+  const folder = nodesById.get(id);
+  if (!card || (kind === 'folder' ? !folder : !item) || editing) return;
   editing = true;
   editingId = id;
-  const opener = card.querySelector<HTMLElement>(kind === 'rename' ? '.card-edit' : '.card-tags-edit');
+  const opener = card.querySelector<HTMLElement>(kind === 'tags' ? '.card-tags-edit' : '.card-edit');
   let savedTitle: string | undefined;
 
   editDone = new Promise((resolve) => {
@@ -267,10 +407,15 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
       editing = false;
       editingId = undefined;
       if (error !== undefined) {
-        const what = kind === 'rename' ? '이름을 바꾸지' : '태그를 바꾸지';
+        const what = kind === 'tags' ? '태그를 바꾸지' : '이름을 바꾸지';
         showStatus(`${what} 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
       }
-      if (committed && savedTitle !== undefined) {
+      if (committed && kind === 'folder' && savedTitle !== undefined) {
+        // Show the new name right away; the onChanged reload may wait for another edit.
+        const name = card.querySelector('.folder-name');
+        if (name) name.textContent = trimBlank(savedTitle) || '이름 없는 폴더';
+        showStatus('');
+      } else if (committed && item && savedTitle !== undefined) {
         // Show the new name right away; the onChanged reload may wait for another edit.
         const renamed = { ...item, title: savedTitle };
         itemsById.set(id, renamed);
@@ -289,7 +434,19 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
       resolve();
     };
 
-    if (kind === 'rename') {
+    if (kind === 'folder') {
+      startInlineEdit(card, {
+        value: folder!.title,
+        label: '폴더 이름',
+        className: 'card-rename',
+        returnFocusTo: opener,
+        commit: async (title) => {
+          await chrome.bookmarks.update(id, { title });
+          savedTitle = title;
+        },
+        end,
+      });
+    } else if (kind === 'rename' && item) {
       startInlineEdit(card, {
         value: item.title,
         label: '북마크 이름',
@@ -301,7 +458,7 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
         },
         end,
       });
-    } else {
+    } else if (item) {
       const key = keysByUrl.get(item.url)!;
       startTagEdit(card, {
         tags: store.getTags(key),
@@ -321,9 +478,125 @@ function filterByChip(event: MouseEvent): void {
   applyFilter();
 }
 
-cards.addEventListener('click', editFromButton);
-cards.addEventListener('click', openWithTabsApi);
-cards.addEventListener('auxclick', openWithTabsApi);
+/**
+ * Asks before deleting: resolves true only when the delete button is pressed. Focus starts on
+ * cancel, and Escape cancels.
+ */
+function confirmDelete(message: string): Promise<boolean> {
+  confirmMessage.textContent = message;
+  confirmDialog.returnValue = '';
+  confirmDialog.showModal();
+  return new Promise((resolve) => {
+    confirmDialog.addEventListener('close', () => resolve(confirmDialog.returnValue === 'delete'), { once: true });
+  });
+}
+
+/** Deletes the bookmark or folder whose 🗑 was pressed, after asking. */
+async function deleteFromButton(event: MouseEvent): Promise<void> {
+  const button = (event.target as Element | null)?.closest('.card-delete');
+  if (!button) return;
+  const folderId = button.closest<HTMLElement>('.folder-card')?.dataset.folderId;
+  const id = folderId ?? button.closest<HTMLElement>('.card')?.dataset.id;
+  if (id === undefined || id === editingId) return;
+  try {
+    if (folderId !== undefined) {
+      const folder = nodesById.get(folderId);
+      if (!folder) return;
+      const name = trimBlank(folder.title) || '이름 없는 폴더';
+      const inside = countContents(folder, true);
+      const parts = [
+        inside.bookmarks > 0 ? `북마크 ${inside.bookmarks.toLocaleString('ko-KR')}개` : '',
+        inside.folders > 0 ? `폴더 ${inside.folders.toLocaleString('ko-KR')}개` : '',
+      ].filter(Boolean);
+      const message = parts.length > 0 ? `‘${name}’ 폴더와 안의 ${parts.join(', ')}를 모두 지울까요?` : `‘${name}’ 폴더를 지울까요?`;
+      if (!(await confirmDelete(message))) return;
+      await chrome.bookmarks.removeTree(folderId);
+    } else {
+      const item = itemsById.get(id);
+      if (!item) return;
+      if (!(await confirmDelete(`‘${displayTitle(item)}’ 북마크를 지울까요?`))) return;
+      await chrome.bookmarks.remove(id);
+    }
+  } catch (error) {
+    showStatus(`지우지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+    scheduleReload();
+  }
+}
+
+/** Opens the folder whose tile (or path step) was pressed in the folder window. */
+function openFromTile(event: MouseEvent): void {
+  const target = (event.target as Element | null)?.closest<HTMLElement>('.folder-open, .folder-path-step');
+  const id = target?.closest<HTMLElement>('[data-folder-id]')?.dataset.folderId;
+  if (id !== undefined) openFolder(id);
+}
+
+/**
+ * Asks for a new folder's name: resolves the trimmed name when create is pressed (or Enter), or
+ * undefined on cancel or Escape. The field starts as "새 폴더", selected, so typing replaces it.
+ */
+function askFolderName(): Promise<string | undefined> {
+  nameInput.value = '새 폴더';
+  nameCreate.disabled = false;
+  nameDialog.returnValue = '';
+  nameDialog.showModal();
+  nameInput.select();
+  return new Promise((resolve) => {
+    nameDialog.addEventListener(
+      'close',
+      () => resolve(nameDialog.returnValue === 'create' ? nameInput.value.trim() : undefined),
+      { once: true },
+    );
+  });
+}
+
+/** Asks for a name, then makes the folder at the end of `parentId` and shows its tile. */
+async function newFolder(parentId: string | undefined): Promise<void> {
+  if (parentId === undefined) return;
+  const title = await askFolderName();
+  if (title === undefined) return;
+  try {
+    const created = await chrome.bookmarks.create({ parentId, title });
+    await editDone;
+    await load();
+    const tile = tileOf(created.id, 'folder');
+    if (tile) {
+      tile.scrollIntoView({ block: 'nearest' });
+      tile.querySelector<HTMLElement>('.folder-open')?.focus();
+    } else {
+      // Searching hides folder tiles, so say where it went.
+      showStatus(`‘${title}’ 폴더를 북마크바에 만들었습니다.`);
+    }
+  } catch (error) {
+    showStatus(`폴더를 만들지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+for (const container of [cards, folderCards]) {
+  container.addEventListener('click', editFromButton);
+  container.addEventListener('click', (event) => void deleteFromButton(event));
+  container.addEventListener('click', openFromTile);
+  container.addEventListener('click', openWithTabsApi);
+  container.addEventListener('auxclick', openWithTabsApi);
+}
+folderPath.addEventListener('click', openFromTile);
+nameInput.addEventListener('input', () => (nameCreate.disabled = nameInput.value.trim() === ''));
+// Enter creates (the form's first button is cancel, so implicit submit would cancel).
+nameInput.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  if (!nameCreate.disabled) nameDialog.close('create');
+});
+document.getElementById('new-folder')!.addEventListener('click', () => void newFolder(barId));
+document.getElementById('folder-new')!.addEventListener('click', () => void newFolder(openFolderId));
+document.getElementById('folder-close')!.addEventListener('click', () => folderWindow.close());
+// A press on the dimmed backdrop lands on the dialog element itself.
+folderWindow.addEventListener('click', (event) => {
+  if (event.target === folderWindow) folderWindow.close();
+});
+folderWindow.addEventListener('close', () => {
+  openFolderId = undefined;
+  folderCards.replaceChildren();
+});
 search.addEventListener('input', applyFilter);
 tagBar.addEventListener('click', filterByChip);
 

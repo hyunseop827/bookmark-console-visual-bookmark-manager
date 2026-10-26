@@ -1,20 +1,21 @@
 import type { Worker } from '@playwright/test';
 import { expect, test } from './fixtures';
 
-/** Creates a folder with bookmarks under "Other bookmarks" and returns their ids. */
+/**
+ * Adds bookmarks to the bookmark bar (the gallery's outer view) and returns their ids and the
+ * bar's title (Chrome names it in the browser's language).
+ */
 async function seed(worker: Worker, items: { title: string; url: string }[]) {
   return worker.evaluate(async (list) => {
-    const [root] = await chrome.bookmarks.getTree();
-    const other = root!.children!.find((node) => node.id === '2') ?? root!.children![1]!;
-    const folder = await chrome.bookmarks.create({ parentId: other.id, title: '시험 폴더' });
+    const [bar] = await chrome.bookmarks.get('1');
     const ids: string[] = [];
-    for (const item of list) ids.push((await chrome.bookmarks.create({ parentId: folder.id, ...item })).id);
-    return { folderId: folder.id, ids };
+    for (const item of list) ids.push((await chrome.bookmarks.create({ parentId: '1', ...item })).id);
+    return { folderId: '1', barTitle: bar!.title, ids };
   }, items);
 }
 
 test('shows every bookmark as a card with title, host and folder', async ({ context, extensionId, serviceWorker }) => {
-  await seed(serviceWorker, [
+  const { barTitle } = await seed(serviceWorker, [
     { title: '힙합 플레이리스트', url: 'https://www.youtube.com/watch?v=abc' },
     { title: '', url: 'https://github.com/' },
     { title: '<img src=x onerror=alert(1)>', url: 'https://xss.example/' },
@@ -32,7 +33,7 @@ test('shows every bookmark as a card with title, host and folder', async ({ cont
   const first = cards.nth(0);
   await expect(first.locator('.card-title')).toHaveText('힙합 플레이리스트');
   await expect(first.locator('.card-meta')).toContainText('youtube.com');
-  await expect(first.locator('.card-meta')).toContainText('시험 폴더');
+  await expect(first.locator('.card-meta')).toContainText(barTitle);
   await expect(first.locator('.card-initial')).toHaveText('힙');
   await expect(first.locator('.card-link')).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abc');
   await expect(first.locator('.card-link')).toHaveAttribute('target', '_blank');
@@ -47,7 +48,7 @@ test('shows every bookmark as a card with title, host and folder', async ({ cont
 });
 
 test('opens browser-internal URLs that a plain link cannot open', async ({ context, extensionId, serviceWorker }) => {
-  await seed(serviceWorker, [
+  const { barTitle } = await seed(serviceWorker, [
     { title: '설정', url: 'chrome://settings/' },
     { title: '데이터', url: 'data:text/html,hi' },
     { title: '파일', url: 'file:///tmp/' },
@@ -56,7 +57,7 @@ test('opens browser-internal URLs that a plain link cannot open', async ({ conte
   await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
   await expect(page.locator('.card')).toHaveCount(3);
   // file: URLs have no host, so the meta line is only the folder path, without a separator.
-  await expect(page.locator('.card').nth(2).locator('.card-meta')).toHaveText(/^[^·]+ \/ 시험 폴더$/);
+  await expect(page.locator('.card').nth(2).locator('.card-meta')).toHaveText(barTitle);
 
   for (const [index, url] of ['chrome://settings/', 'data:text/html,hi', 'file:///tmp/'].entries()) {
     const opened = context.waitForEvent('page');
@@ -90,13 +91,15 @@ test('updates when bookmarks change while the gallery is open', async ({ context
   await expect(page.locator('.card')).toHaveCount(2);
   await expect(page.locator('.card-title').first()).toHaveText('바뀐 이름');
 
-  await serviceWorker.evaluate((id) => chrome.bookmarks.removeTree(id), folderId);
+  await serviceWorker.evaluate(async () => {
+    for (const node of await chrome.bookmarks.getChildren('1')) await chrome.bookmarks.removeTree(node.id);
+  });
   await expect(page.locator('.cards-empty')).toBeVisible();
 });
 
 test('renders thousands of bookmarks', async ({ context, extensionId, serviceWorker }) => {
   await serviceWorker.evaluate(async () => {
-    const folder = await chrome.bookmarks.create({ parentId: '2', title: '많음' });
+    const folder = { id: '1' };
     await Promise.all(
       Array.from({ length: 3000 }, (_, i) =>
         chrome.bookmarks.create({ parentId: folder.id, title: `항목 ${i}`, url: `https://site${i}.example/` }),
