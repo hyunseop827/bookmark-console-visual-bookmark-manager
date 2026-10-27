@@ -15,10 +15,38 @@ export function setExtraThumbnail(find: (url: string) => string | undefined): vo
 }
 
 /**
- * Adds the thumbnail image over the fallback art. The art stays underneath, so a slow, missing
- * or placeholder image simply leaves it visible.
+ * Finds the thumbnails the user chose for a link, most preferred first (this PC's photo, then the
+ * synced address); set by the gallery, none by default.
  */
-function addThumbnail(thumb: HTMLElement, src: string, doc: Document): void {
+let customThumbnails: (url: string) => string[] = () => [];
+
+export function setCustomThumbnail(find: (url: string) => string[]): void {
+  customThumbnails = find;
+}
+
+/** A thumbnail to try. A YouTube image may be the small placeholder for a removed video. */
+interface ThumbnailSource {
+  src: string;
+  youtube: boolean;
+}
+
+/** The thumbnails to try for `url`, in order: chosen ones, the YouTube video, the playlist. */
+function thumbnailSources(url: string): ThumbnailSource[] {
+  const youtube = [youtubeThumbnailUrl(url), extraThumbnail(url)].filter((src) => src !== undefined);
+  return [
+    ...customThumbnails(url).map((src) => ({ src, youtube: false })),
+    ...youtube.map((src) => ({ src, youtube: true })),
+  ];
+}
+
+/**
+ * Adds the first of `sources` as the thumbnail image over the fallback art; when it fails (or is
+ * YouTube's placeholder) it is removed and the next one is tried. The art stays underneath, so a
+ * slow or missing image simply leaves it visible.
+ */
+function addThumbnail(thumb: HTMLElement, sources: readonly ThumbnailSource[], doc: Document): void {
+  const [source, ...rest] = sources;
+  if (!source) return;
   const img = doc.createElement('img');
   img.className = 'card-image';
   img.alt = '';
@@ -26,12 +54,16 @@ function addThumbnail(thumb: HTMLElement, src: string, doc: Document): void {
   img.decoding = 'async';
   img.referrerPolicy = 'no-referrer';
   img.draggable = false;
+  const next = () => {
+    img.remove();
+    addThumbnail(thumb, rest, doc);
+  };
   img.addEventListener('load', () => {
-    if (img.naturalWidth <= PLACEHOLDER_MAX_WIDTH) img.remove();
+    if (source.youtube && img.naturalWidth <= PLACEHOLDER_MAX_WIDTH) next();
     else thumb.classList.add('card-thumb--image');
   });
-  img.addEventListener('error', () => img.remove());
-  img.src = src;
+  img.addEventListener('error', next);
+  img.src = source.src;
   thumb.append(img);
 }
 
@@ -82,8 +114,7 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
   initial.setAttribute('aria-hidden', 'true');
   initial.textContent = initialOf(title);
   thumb.append(initial);
-  const thumbnailUrl = youtubeThumbnailUrl(item.url) ?? extraThumbnail(item.url);
-  if (thumbnailUrl) addThumbnail(thumb, thumbnailUrl, doc);
+  addThumbnail(thumb, thumbnailSources(item.url), doc);
 
   const body = doc.createElement('div');
   body.className = 'card-body';
@@ -99,6 +130,8 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
   card.append(link);
 
   setCardTags(card, tags, doc);
+  // Thumbnails live in the extension's storage, so every bookmark has this button, like tags.
+  card.append(actionButton(doc, 'card-thumb-edit', '🖼', '썸네일 바꾸기', title));
   card.append(actionButton(doc, 'card-tags-edit', '#', '태그 편집', title));
   if (item.editable) {
     card.append(actionButton(doc, 'card-edit', '✎', '이름 바꾸기', title));
@@ -107,11 +140,11 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
   return card;
 }
 
-/** Adds `src` as the thumbnail of a card shown already, unless it has one. */
+/** Adds YouTube image `src` as the thumbnail of a card shown already, unless it has one. */
 export function setCardThumbnail(card: HTMLElement, src: string): void {
   const thumb = card.querySelector<HTMLElement>('.card-thumb');
   if (!thumb || thumb.querySelector('.card-image')) return;
-  addThumbnail(thumb, src, card.ownerDocument);
+  addThumbnail(thumb, [{ src, youtube: true }], card.ownerDocument);
 }
 
 /** A folder in a list of tiles: its contents in Chrome's order (`changeable`: may be renamed and deleted). */

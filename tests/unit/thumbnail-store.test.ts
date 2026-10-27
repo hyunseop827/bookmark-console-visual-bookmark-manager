@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { QUOTA_BYTES } from '../../src/storage/codec';
+import { MAX_THUMBNAIL_URL_LENGTH, ThumbnailQuotaError, ThumbnailStore, normalizeThumbnailUrl, type ThumbnailArea } from '../../src/storage/thumbnail-store';
+
+function fakeArea(initial: Record<string, unknown> = {}, used = 0) {
+  const data: Record<string, unknown> = { ...initial };
+  let listener: ((changes: Record<string, chrome.storage.StorageChange>) => void) | undefined;
+  const writes: string[] = [];
+  const bytes = (keys?: string | string[] | null) =>
+    (keys == null ? Object.keys(data) : [keys].flat())
+      .filter((key) => key in data)
+      .reduce((sum, key) => sum + key.length + JSON.stringify(data[key]).length, keys == null ? used : 0);
+  const area: ThumbnailArea = {
+    get: async () => ({ ...data }),
+    set: async (items) => {
+      writes.push(...Object.keys(items));
+      const changes = Object.fromEntries(Object.entries(items).map(([key, value]) => [key, { oldValue: data[key], newValue: value }]));
+      Object.assign(data, items);
+      listener?.(changes);
+    },
+    remove: async (key) => {
+      writes.push(`-${key}`);
+      const changes = { [key]: { oldValue: data[key] } };
+      delete data[key];
+      listener?.(changes);
+    },
+    getBytesInUse: async (keys) => bytes(keys),
+    onChanged: { addListener: (callback) => void (listener = callback) },
+  };
+  return { area, data, writes, change: (changes: Record<string, chrome.storage.StorageChange>) => listener?.(changes) };
+}
+
+describe('normalizeThumbnailUrl', () => {
+  it('keeps http and https addresses, trimmed and normalized', () => {
+    expect(normalizeThumbnailUrl('  https://img.example/a b.png ')).toEqual({ ok: true, url: 'https://img.example/a%20b.png' });
+    expect(normalizeThumbnailUrl('HTTP://IMG.example')).toEqual({ ok: true, url: 'http://img.example/' });
+  });
+
+  it('refuses empty values, other schemes, relative addresses and text', () => {
+    expect(normalizeThumbnailUrl('   ')).toEqual({ ok: false, message: '이미지 주소를 넣어 주세요.' });
+    for (const value of ['ftp://img.example/a.png', 'javascript:alert(1)', 'data:image/png;base64,AAAA', '/a.png', 'img.example/a.png', '그림']) {
+      expect(normalizeThumbnailUrl(value)).toEqual({ ok: false, message: 'http:// 또는 https:// 이미지 주소를 넣어 주세요.' });
+    }
+  });
+
+  it('takes up to 1,000 characters', () => {
+    const base = 'https://img.example/';
+    expect(normalizeThumbnailUrl(base + 'a'.repeat(MAX_THUMBNAIL_URL_LENGTH - base.length)).ok).toBe(true);
+    expect(normalizeThumbnailUrl(base + 'a'.repeat(MAX_THUMBNAIL_URL_LENGTH - base.length + 1))).toEqual({
+      ok: false,
+      message: '주소가 너무 깁니다(1,000자까지).',
+    });
+  });
+});
+
+describe('ThumbnailStore', () => {
+  it('reads th.* items, ignoring the tag document and other values', async () => {
+    const { area } = fakeArea({ 'th.AAAAAAAA': 'https://a.example/', 'th.BBBBBBBB': 3, m: { v: 1 }, c0: { s: '' } });
+    const store = await ThumbnailStore.open(area);
+    expect(store.get('AAAAAAAA')).toBe('https://a.example/');
+    expect(store.get('BBBBBBBB')).toBeUndefined();
+  });
+
+  it('writes a change at once as its own item, removes it with undefined, and tells listeners once', async () => {
+    const { area, data, writes } = fakeArea();
+    const store = await ThumbnailStore.open(area);
+    const heard: string[][] = [];
+    store.onChange((keys) => heard.push(keys));
+    await store.set('AAAAAAAA', 'https://a.example/');
+    expect(data).toEqual({ 'th.AAAAAAAA': 'https://a.example/' });
+    await store.set('AAAAAAAA', 'https://a.example/');
+    await store.set('AAAAAAAA', undefined);
+    expect(data).toEqual({});
+    expect(writes).toEqual(['th.AAAAAAAA', '-th.AAAAAAAA']);
+    expect(heard).toEqual([['AAAAAAAA'], ['AAAAAAAA']]);
+  });
+
+  it('takes changes from another PC', async () => {
+    const { area, change } = fakeArea({ 'th.AAAAAAAA': 'https://old.example/' });
+    const store = await ThumbnailStore.open(area);
+    const heard: string[][] = [];
+    store.onChange((keys) => heard.push(keys));
+    change({
+      'th.AAAAAAAA': { oldValue: 'https://old.example/' },
+      'th.BBBBBBBB': { newValue: 'https://b.example/' },
+      c0: { newValue: { r: 'x', s: '' } },
+    });
+    expect(store.get('AAAAAAAA')).toBeUndefined();
+    expect(store.get('BBBBBBBB')).toBe('https://b.example/');
+    expect(heard).toEqual([['AAAAAAAA', 'BBBBBBBB']]);
+  });
+
+  it('refuses an address that does not fit in the sync quota, keeping the old one', async () => {
+    const { area, data } = fakeArea({ 'th.AAAAAAAA': 'https://a.example/' }, QUOTA_BYTES - 40);
+    const store = await ThumbnailStore.open(area);
+    await expect(store.set('AAAAAAAA', 'https://a-much-longer-address.example/image.png')).rejects.toBeInstanceOf(ThumbnailQuotaError);
+    expect(store.get('AAAAAAAA')).toBe('https://a.example/');
+    expect(data['th.AAAAAAAA']).toBe('https://a.example/');
+  });
+
+  it('keeps the old address when the write fails', async () => {
+    const { area } = fakeArea({ 'th.AAAAAAAA': 'https://a.example/' });
+    const store = await ThumbnailStore.open(area);
+    area.set = async () => {
+      throw new Error('MAX_WRITE_OPERATIONS_PER_MINUTE');
+    };
+    await expect(store.set('AAAAAAAA', 'https://b.example/')).rejects.toThrow('MAX_WRITE_OPERATIONS_PER_MINUTE');
+    expect(store.get('AAAAAAAA')).toBe('https://a.example/');
+  });
+});

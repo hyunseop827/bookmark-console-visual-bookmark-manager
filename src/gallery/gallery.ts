@@ -4,6 +4,7 @@
 // from other PCs). Folders and bookmarks are Chrome's own: creating, renaming, deleting and moving
 // (dragging) here changes Chrome's bookmarks. Sorting only changes the view.
 import { MetadataStore, type StoreError } from '../storage/metadata-store';
+import { ThumbnailStore } from '../storage/thumbnail-store';
 import { urlKey } from '../storage/url-key';
 import {
   countContents,
@@ -19,6 +20,7 @@ import { enableDrag, gapPlacement, placementAt, type Placement } from './drag';
 import { folderLabel, folderName, joinFolderIcon, splitFolderIcon, withFolderIcon } from './folder-icon';
 import { startIconPicker } from './icon-picker';
 import { startInlineEdit } from './inline-edit';
+import { PhotoStore, preparePhoto } from './photo-store';
 import { PlaylistThumbnails } from './playlist-thumbnails';
 import {
   createCard,
@@ -26,12 +28,14 @@ import {
   renderTiles,
   setCardTags,
   setCardThumbnail,
+  setCustomThumbnail,
   setExtraThumbnail,
   setFolderCardTitle,
   type Tile,
 } from './render';
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { startTagEdit } from './tag-editor';
+import { startThumbnailEditor } from './thumbnail-editor';
 import { matchesTags, parseQuery } from './tags';
 import { playlistOnlyId } from './youtube';
 
@@ -46,8 +50,8 @@ const SORT_KEY = 'gallery.sort';
 /** Shown when a tile is dropped before or after another of its folder while the view is sorted. */
 const SORTED_REORDER_MESSAGE = '순서는 ‘북마크 순서’ 정렬에서만 바꿀 수 있습니다.';
 
-/** `folder`: renaming a folder, `icon`: picking a folder's icon. */
-type EditKind = 'rename' | 'tags' | 'folder' | 'icon';
+/** `folder`: renaming a folder, `icon`: picking a folder's icon, `thumb`: a bookmark's thumbnail. */
+type EditKind = 'rename' | 'tags' | 'folder' | 'icon' | 'thumb';
 type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
 
 const cards = document.getElementById('cards')!;
@@ -116,6 +120,16 @@ try {
 setExtraThumbnail((url) => {
   const id = playlistOnlyId(url);
   return id === undefined ? undefined : (playlistThumbnails.get(id) ?? undefined);
+});
+const thumbnailStore = await ThumbnailStore.open();
+const photos = await PhotoStore.open();
+/** URL keys whose chosen thumbnail changed elsewhere while a card was edited; shown once it ends. */
+const thumbnailsPending = new Set<string>();
+// Chosen thumbnails come first: this PC's photo, then the synced address.
+setCustomThumbnail((url) => {
+  const key = keysByUrl.get(url);
+  if (key === undefined) return [];
+  return [photos.get(key), thumbnailStore.get(key)].filter((src) => src !== undefined);
 });
 
 function tagsOf(item: BookmarkItem): string[] {
@@ -569,6 +583,30 @@ function onStoreError(error: StoreError): void {
   showStorageWarnings();
 }
 
+/**
+ * Rebuilds the cards of the bookmarks whose URL key is in `keys`, so they show the thumbnail chosen
+ * now (cards keep their tags, whether the search hides them, and the focused button).
+ */
+function refreshThumbnails(keys: Iterable<string>): void {
+  const changed = new Set(keys);
+  const restoreFocus = rememberFocus();
+  for (const card of document.querySelectorAll<HTMLElement>('.card')) {
+    const item = itemsById.get(card.dataset.id ?? '');
+    const key = item ? keysByUrl.get(item.url) : undefined;
+    if (!item || key === undefined || !changed.has(key)) continue;
+    const rebuilt = createCard(item, tagsOf(item));
+    rebuilt.hidden = card.hidden;
+    card.replaceWith(rebuilt);
+  }
+  restoreFocus();
+}
+
+/** Thumbnails chosen on another PC (or here): shown now, or after the current edit. */
+function onThumbnailsChanged(keys: string[]): void {
+  if (editing) for (const key of keys) thumbnailsPending.add(key);
+  else refreshThumbnails(keys);
+}
+
 /** The edit a card or folder button starts (deleting is not an edit: see deleteFromButton). */
 function actionFromEvent(event: Event): { id: string; kind: EditKind } | undefined {
   const button = (event.target as Element | null)?.closest('.card-action');
@@ -577,6 +615,7 @@ function actionFromEvent(event: Event): { id: string; kind: EditKind } | undefin
   if (folderId !== undefined) return { id: folderId, kind: button.classList.contains('folder-icon-edit') ? 'icon' : 'folder' };
   const id = button.closest<HTMLElement>('.card')?.dataset.id;
   if (!id) return undefined;
+  if (button.classList.contains('card-thumb-edit')) return { id, kind: 'thumb' };
   return { id, kind: button.classList.contains('card-edit') ? 'rename' : 'tags' };
 }
 
@@ -620,6 +659,7 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
     folder: '.card-edit',
     tags: '.card-tags-edit',
     icon: '.folder-icon-edit',
+    thumb: '.card-thumb-edit',
   };
   const opener = card.querySelector<HTMLElement>(openers[kind]);
   let savedTitle: string | undefined;
@@ -629,7 +669,14 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
       editing = false;
       editingId = undefined;
       if (error !== undefined) {
-        const what = kind === 'tags' ? '태그를 바꾸지' : kind === 'icon' ? '아이콘을 바꾸지' : '이름을 바꾸지';
+        const whats: Record<EditKind, string> = {
+          rename: '이름을 바꾸지',
+          folder: '이름을 바꾸지',
+          tags: '태그를 바꾸지',
+          icon: '아이콘을 바꾸지',
+          thumb: '썸네일을 바꾸지',
+        };
+        const what = whats[kind];
         showStatus(`${what} 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
       }
       if (committed && forFolder && savedTitle !== undefined) {
@@ -652,6 +699,15 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
       if (tagsPending) {
         tagsPending = false;
         refreshTags();
+      }
+      if (committed && kind === 'thumb' && item) {
+        const key = keysByUrl.get(item.url);
+        if (key !== undefined) thumbnailsPending.add(key);
+        showStatus('');
+      }
+      if (thumbnailsPending.size > 0) {
+        refreshThumbnails(thumbnailsPending);
+        thumbnailsPending.clear();
       }
       if (reloadPending || error !== undefined) {
         reloadPending = false;
@@ -695,6 +751,24 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
         commit: async (title) => {
           await chrome.bookmarks.update(item.id, { title });
           savedTitle = title;
+        },
+        end,
+      });
+    } else if (kind === 'thumb' && item) {
+      const key = keysByUrl.get(item.url)!;
+      startThumbnailEditor(card, {
+        currentUrl: thumbnailStore.get(key),
+        hasCustom: thumbnailStore.get(key) !== undefined || photos.get(key) !== undefined,
+        returnFocusTo: opener,
+        setUrl: async (url) => {
+          await thumbnailStore.set(key, url);
+          // This PC's photo would hide the address just chosen.
+          await photos.delete(key);
+        },
+        setPhoto: async (file) => photos.put(key, await preparePhoto(file)),
+        reset: async () => {
+          await photos.delete(key);
+          await thumbnailStore.set(key, undefined);
         },
         end,
       });
@@ -867,6 +941,7 @@ search.addEventListener('input', applyFilter);
 tagBar.addEventListener('click', filterByChip);
 
 store.onChange(onTagsChanged);
+thumbnailStore.onChange(onThumbnailsChanged);
 store.onError(onStoreError);
 // Save pending tag edits before the tab goes away or into the background.
 document.addEventListener('visibilitychange', () => {
