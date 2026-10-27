@@ -94,7 +94,17 @@ describe('findPreviewImage', () => {
   });
 
   it('reads a broken page of a megabyte quickly', () => {
-    const pages = ['<meta '.repeat(180_000), '<meta content="'.repeat(70_000), '<title>'.repeat(150_000), '<!--'.repeat(250_000), '<a b=c '.repeat(150_000)];
+    const pages = [
+      '<meta '.repeat(180_000),
+      '<meta content="'.repeat(70_000),
+      '<title>'.repeat(150_000),
+      '<!--'.repeat(250_000),
+      '<a b=c '.repeat(150_000),
+      // Many comments closed one way only: the other end is never there.
+      '<!-- c -->'.repeat(100_000),
+      '<!-- c --!>'.repeat(90_000),
+      '<a b="c">'.repeat(110_000) + '<a d="',
+    ];
     for (const html of pages) {
       const started = performance.now();
       expect(findPreviewImage(html, PAGE)).toBeUndefined();

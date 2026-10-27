@@ -79,10 +79,20 @@ interface StartTag {
  */
 function* startTags(html: string): Generator<StartTag> {
   const length = html.length;
+  /**
+   * Where each text was found last (the end of the page when it is not there). Searches only move
+   * forward, so a later search from before that place finds the same one: no stretch of the page
+   * is searched twice for the same text, even for text that is never there.
+   */
+  const lastFound = new Map<string, number>();
   /** Index of `text` from `from`, or the end of the page. */
   const find = (text: string, from: number) => {
+    const known = lastFound.get(text);
+    if (known !== undefined && known >= from) return known;
     const index = html.indexOf(text, from);
-    return index < 0 ? length : index;
+    const found = index < 0 ? length : index;
+    lastFound.set(text, found);
+    return found;
   };
   let i = 0;
   while (i < length) {
