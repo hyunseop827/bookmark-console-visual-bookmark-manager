@@ -233,6 +233,16 @@ test('an uploaded photo is shrunk, kept on this PC, preferred to the address, an
   await expect(card(page, 'A').locator('img.card-image')).toHaveAttribute('src', SMALL);
   expect(await photoKeys(page)).toEqual([]);
 
+  // A photo hides the address: applying the same address again removes the photo, so it shows.
+  editor = await openEditor(page, 'A');
+  await editor.locator('.card-thumb-file').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: solidPng(300, 200) });
+  await expect(card(page, 'A').locator('img.card-image')).toHaveAttribute('src', /^blob:/);
+  editor = await openEditor(page, 'A');
+  await expect(editor.locator('.card-thumb-url')).toHaveValue(SMALL);
+  await editor.locator('.card-thumb-url').press('Enter');
+  await expect(card(page, 'A').locator('img.card-image')).toHaveAttribute('src', SMALL);
+  expect(await photoKeys(page)).toEqual([]);
+
   // Back to automatic removes a photo too.
   editor = await openEditor(page, 'B');
   await editor.locator('.card-thumb-file').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: solidPng(300, 200) });

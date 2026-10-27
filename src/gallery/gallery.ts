@@ -758,7 +758,7 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
       const key = keysByUrl.get(item.url)!;
       startThumbnailEditor(card, {
         currentUrl: thumbnailStore.get(key),
-        hasCustom: thumbnailStore.get(key) !== undefined || photos.get(key) !== undefined,
+        hasPhoto: photos.get(key) !== undefined,
         returnFocusTo: opener,
         setUrl: async (url) => {
           await thumbnailStore.set(key, url);

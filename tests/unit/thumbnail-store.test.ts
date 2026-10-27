@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { QUOTA_BYTES } from '../../src/storage/codec';
-import { MAX_THUMBNAIL_URL_LENGTH, ThumbnailQuotaError, ThumbnailStore, normalizeThumbnailUrl, type ThumbnailArea } from '../../src/storage/thumbnail-store';
+import { MAX_ITEMS } from '../../src/storage/codec';
+import { MAX_THUMBNAIL_URL_LENGTH, TAG_ITEMS_RESERVED, ThumbnailQuotaError, ThumbnailStore, normalizeThumbnailUrl, type ThumbnailArea } from '../../src/storage/thumbnail-store';
 
 function fakeArea(initial: Record<string, unknown> = {}, used = 0) {
   const data: Record<string, unknown> = { ...initial };
@@ -50,6 +51,16 @@ describe('normalizeThumbnailUrl', () => {
       ok: false,
       message: '주소가 너무 깁니다(1,000자까지).',
     });
+  });
+
+  it('counts the normalized address: letters outside ASCII take their percent-encoded length', () => {
+    const base = 'https://img.example/';
+    // Each 가 becomes %EA%B0%80 (9 characters).
+    const fits = Math.floor((MAX_THUMBNAIL_URL_LENGTH - base.length) / 9);
+    const ok = normalizeThumbnailUrl(base + '가'.repeat(fits));
+    expect(ok.ok && ok.url.length).toBe(base.length + fits * 9);
+    expect(normalizeThumbnailUrl(base + '가'.repeat(fits + 1))).toEqual({ ok: false, message: '주소가 너무 깁니다(1,000자까지).' });
+    expect(normalizeThumbnailUrl(base + '가'.repeat(980))).toEqual({ ok: false, message: '주소가 너무 깁니다(1,000자까지).' });
   });
 });
 
@@ -106,5 +117,22 @@ describe('ThumbnailStore', () => {
     };
     await expect(store.set('AAAAAAAA', 'https://b.example/')).rejects.toThrow('MAX_WRITE_OPERATIONS_PER_MINUTE');
     expect(store.get('AAAAAAAA')).toBe('https://a.example/');
+  });
+
+  it('refuses an item larger than storage.sync takes per item', async () => {
+    const { area } = fakeArea();
+    const store = await ThumbnailStore.open(area);
+    await expect(store.set('AAAAAAAA', `https://img.example/${'a'.repeat(9000)}`)).rejects.toBeInstanceOf(ThumbnailQuotaError);
+  });
+
+  it('keeps items free for the tag document: a new address is refused near the item limit, a changed one is not', async () => {
+    const filler = Object.fromEntries(Array.from({ length: MAX_ITEMS - TAG_ITEMS_RESERVED - 1 }, (_, i) => [`th.${String(i).padStart(8, '0')}`, 'u']));
+    const { area } = fakeArea(filler);
+    const store = await ThumbnailStore.open(area);
+    await store.set('NEWKEY01', 'https://a.example/');
+    await expect(store.set('NEWKEY02', 'https://b.example/')).rejects.toBeInstanceOf(ThumbnailQuotaError);
+    await store.set('NEWKEY01', 'https://c.example/');
+    expect(store.get('NEWKEY01')).toBe('https://c.example/');
+    expect(store.get('NEWKEY02')).toBeUndefined();
   });
 });

@@ -3,10 +3,18 @@
 // (codec.ts: "m", "c0"...): older versions that do not know these items ignore them and keep
 // reading and saving tags. Addresses are set one at a time by hand, so each change is written at
 // once (one write), after checking that it fits in the sync quota.
-import { QUOTA_BYTES, itemBytes } from './codec';
+import { MAX_ITEMS, QUOTA_BYTES, QUOTA_BYTES_PER_ITEM, itemBytes } from './codec';
 
-/** Longest thumbnail address kept, in characters. */
+/**
+ * Longest thumbnail address kept, in characters of its normalized form (what is stored: letters
+ * outside ASCII are percent-encoded, so one typed character may take nine).
+ */
 export const MAX_THUMBNAIL_URL_LENGTH = 1000;
+/**
+ * Items of storage.sync kept free for the tag document (codec.ts: the manifest and up to 13
+ * chunks fill the 100 KB quota), so addresses never take the items tags need.
+ */
+export const TAG_ITEMS_RESERVED = 16;
 const KEY_PREFIX = 'th.';
 
 /** The parts of chrome.storage.sync used (a fake implements it in unit tests). */
@@ -23,15 +31,18 @@ export interface ThumbnailArea {
 export type ThumbnailUrlResult = { ok: true; url: string } | { ok: false; message: string };
 
 /**
- * Checks a typed thumbnail address: trimmed, an http: or https: URL of at most
- * MAX_THUMBNAIL_URL_LENGTH characters. The address kept is its normalized form.
+ * Checks a typed thumbnail address: trimmed, an http: or https: URL whose normalized form (the
+ * address kept) has at most MAX_THUMBNAIL_URL_LENGTH characters.
  */
 export function normalizeThumbnailUrl(raw: string): ThumbnailUrlResult {
   const value = raw.trim();
   if (value === '') return { ok: false, message: '이미지 주소를 넣어 주세요.' };
-  if ([...value].length > MAX_THUMBNAIL_URL_LENGTH) {
-    return { ok: false, message: `주소가 너무 깁니다(${MAX_THUMBNAIL_URL_LENGTH.toLocaleString('ko-KR')}자까지).` };
-  }
+  const tooLong: ThumbnailUrlResult = {
+    ok: false,
+    message: `주소가 너무 깁니다(${MAX_THUMBNAIL_URL_LENGTH.toLocaleString('ko-KR')}자까지).`,
+  };
+  // Typed text this long cannot get shorter by normalizing; this also spares parsing huge pastes.
+  if ([...value].length > MAX_THUMBNAIL_URL_LENGTH) return tooLong;
   let parsed: URL;
   try {
     parsed = new URL(value);
@@ -41,10 +52,11 @@ export function normalizeThumbnailUrl(raw: string): ThumbnailUrlResult {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return { ok: false, message: 'http:// 또는 https:// 이미지 주소를 넣어 주세요.' };
   }
+  if (parsed.href.length > MAX_THUMBNAIL_URL_LENGTH) return tooLong;
   return { ok: true, url: parsed.href };
 }
 
-/** Thrown by set() when the address does not fit in what is left of the sync quota. */
+/** Thrown by set() when the address does not fit in what is left of the sync quota (bytes or items). */
 export class ThumbnailQuotaError extends Error {
   constructor() {
     super('썸네일 주소를 저장할 공간이 없습니다.');
@@ -82,7 +94,12 @@ export class ThumbnailStore {
     const item = KEY_PREFIX + key;
     if (url !== undefined) {
       const otherBytes = (await this.area.getBytesInUse(null)) - (await this.area.getBytesInUse(item));
-      if (otherBytes + itemBytes(item, url) > QUOTA_BYTES) throw new ThumbnailQuotaError();
+      const bytes = itemBytes(item, url);
+      if (bytes > QUOTA_BYTES_PER_ITEM || otherBytes + bytes > QUOTA_BYTES) throw new ThumbnailQuotaError();
+      if (previous === undefined) {
+        const items = Object.keys(await this.area.get(null)).length;
+        if (items + 1 > MAX_ITEMS - TAG_ITEMS_RESERVED) throw new ThumbnailQuotaError();
+      }
     }
     // Known before the write, so its onChanged echo (which may come first) is not a change.
     this.remember(key, url);

@@ -10,8 +10,8 @@ import { normalizeThumbnailUrl } from '../storage/thumbnail-store';
 export interface ThumbnailEditorOptions {
   /** The address chosen now (synced), if any. */
   currentUrl: string | undefined;
-  /** True when this PC has a photo for the card, or an address is chosen: 자동으로 has something to undo. */
-  hasCustom: boolean;
+  /** True when this PC has a photo for the card. */
+  hasPhoto: boolean;
   /** Element that gets focus back when the editor closes after a press (the button that opened it). */
   returnFocusTo?: HTMLElement | null;
   /** Saves a checked image address. */
@@ -65,7 +65,7 @@ export function startThumbnailEditor(card: HTMLElement, options: ThumbnailEditor
   reset.type = 'button';
   reset.className = 'card-thumb-reset';
   reset.textContent = '자동으로';
-  reset.disabled = !options.hasCustom;
+  reset.disabled = !options.hasPhoto && options.currentUrl === undefined;
   actions.append(upload, file, reset);
 
   const note = doc.createElement('p');
@@ -89,7 +89,7 @@ export function startThumbnailEditor(card: HTMLElement, options: ThumbnailEditor
   const controls = () => editor.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input');
   /** Disables the controls while `work` runs; returns its error, if any. */
   let busy = false;
-  let resetAllowed = options.hasCustom;
+  let resetAllowed = !reset.disabled;
   const run = async (work: () => Promise<void>): Promise<unknown> => {
     busy = true;
     for (const control of controls()) control.disabled = true;
@@ -138,7 +138,8 @@ export function startThumbnailEditor(card: HTMLElement, options: ThumbnailEditor
       warn(checked.message);
       return;
     }
-    if (checked.url === options.currentUrl) {
+    // The same address again: nothing to write, unless a photo hides it (applying removes the photo).
+    if (checked.url === options.currentUrl && !options.hasPhoto) {
       finish({ committed: false }, true);
       return;
     }
