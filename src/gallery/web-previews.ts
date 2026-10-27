@@ -90,7 +90,10 @@ function* startTags(html: string): Generator<StartTag> {
     if (i > length) return;
     const next = html[i];
     if (html.startsWith('!--', i)) {
-      i = Math.min(length, find('-->', i + 3) + 3);
+      // "<!-->" and "<!--->" are empty comments that end right there.
+      if (html.startsWith('>', i + 3)) i += 4;
+      else if (html.startsWith('->', i + 3)) i += 5;
+      else i = Math.min(length, find('-->', i + 3) + 3);
       continue;
     }
     if (next === '!' || next === '?' || next === '/') {

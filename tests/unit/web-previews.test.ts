@@ -74,6 +74,14 @@ describe('findPreviewImage', () => {
     );
   });
 
+  it('ends the empty comments "<!-->" and "<!--->" right there', () => {
+    for (const comment of ['<!-->', '<!--->']) {
+      expect(findPreviewImage(`${comment}<meta property="og:image" content="/img.png">`, PAGE)).toBe('https://site.example/img.png');
+    }
+    expect(findPreviewImage('<!---- x --><meta property="og:image" content="/after.png">', PAGE)).toBe('https://site.example/after.png');
+    expect(findPreviewImage('<!-- -> <meta property="og:image" content="/in.png"> -->', PAGE)).toBeUndefined();
+  });
+
   it('keeps quotes inside an unquoted value as part of it', () => {
     expect(findPreviewImage("<meta property=og:image content=/it's.png><meta name=x content='y'>", PAGE)).toBe("https://site.example/it's.png");
   });
