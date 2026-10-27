@@ -61,6 +61,32 @@ describe('findPreviewImage', () => {
     expect(findPreviewImage('<title>x</title><meta property="og:image" content="/after.png">', PAGE)).toBe('https://site.example/after.png');
   });
 
+  it('reads "<" inside attribute values as text, and tells custom elements from text elements', () => {
+    for (const text of ['How to use <title> well', 'a <script> b', 'x <!-- y', '<textarea>']) {
+      expect(findPreviewImage(`<meta property="og:description" content="${text}"><meta property="og:image" content="/img.png">`, PAGE)).toBe(
+        'https://site.example/img.png',
+      );
+    }
+    expect(findPreviewImage('<title-x>a</title-x><meta property="og:image" content="/td.png">', PAGE)).toBe('https://site.example/td.png');
+    expect(findPreviewImage('<TITLE>x</Title ><meta property="og:image" content="/u.png">', PAGE)).toBe('https://site.example/u.png');
+    expect(findPreviewImage('<script>let s = "</scr" + "ipt>";</script><meta property="og:image" content="/ok.png">', PAGE)).toBe(
+      'https://site.example/ok.png',
+    );
+  });
+
+  it('keeps quotes inside an unquoted value as part of it', () => {
+    expect(findPreviewImage("<meta property=og:image content=/it's.png><meta name=x content='y'>", PAGE)).toBe("https://site.example/it's.png");
+  });
+
+  it('reads a broken page of a megabyte quickly', () => {
+    const pages = ['<meta '.repeat(180_000), '<meta content="'.repeat(70_000), '<title>'.repeat(150_000), '<!--'.repeat(250_000), '<a b=c '.repeat(150_000)];
+    for (const html of pages) {
+      const started = performance.now();
+      expect(findPreviewImage(html, PAGE)).toBeUndefined();
+      expect(performance.now() - started).toBeLessThan(1000);
+    }
+  });
+
   it('ignores tags in comments, scripts and styles, and pages without one', () => {
     expect(findPreviewImage('<!-- <meta property="og:image" content="/c.png"> -->', PAGE)).toBeUndefined();
     expect(findPreviewImage('<script>document.write(\'<meta property="og:image" content="/s.png">\')</script>', PAGE)).toBeUndefined();

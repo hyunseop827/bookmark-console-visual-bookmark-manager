@@ -56,42 +56,113 @@ function decodeEntities(text: string): string {
   });
 }
 
-/** The attributes of one start tag's text (names in lower case, values with entities decoded). */
-function attributesOf(tag: string): Map<string, string> {
-  const attributes = new Map<string, string>();
-  const pattern = /([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
-  // Skip the tag name.
-  pattern.lastIndex = tag.search(/\s|$/);
-  for (let match = pattern.exec(tag); match; match = pattern.exec(tag)) {
-    const name = match[1]!.toLowerCase();
-    if (!attributes.has(name)) attributes.set(name, decodeEntities(match[2] ?? match[3] ?? match[4] ?? ''));
-  }
-  return attributes;
+/** Elements whose content is text, not markup, up to their end tag (or the end of the page). */
+const TEXT_ELEMENTS = new Set(['script', 'style', 'title', 'textarea']);
+
+function isSpace(char: string | undefined): boolean {
+  return char === ' ' || char === '\t' || char === '\n' || char === '\r' || char === '\f';
+}
+
+interface StartTag {
+  /** In lower case. */
+  name: string;
+  /** Names in lower case (the first of repeated ones kept), values with character references decoded. */
+  attributes: Map<string, string>;
 }
 
 /**
- * Text that is not markup, as an HTML parser sees it: comments, and the contents of scripts,
- * styles, titles and text areas, each up to its end or, when it is not closed, the end of the page.
+ * The start tags of `html`, read in one pass the way an HTML parser splits it up (simplified):
+ * comments, declarations (<!...>, <?...>), end tags and the contents of TEXT_ELEMENTS are skipped,
+ * and an attribute value runs to its closing quote, or, unquoted, to a space or ">". What is
+ * left open (a comment, a quote, a title...) runs to the end of the page. Each character is read a
+ * bounded number of times, so long or broken pages take time in proportion to their length.
  */
-const NOT_MARKUP = /<!--[\s\S]*?(?:-->|$)|<(script|style|title|textarea)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
-/** A <meta> or <link> start tag; a quoted attribute value may hold ">". */
-const PREVIEW_TAG = /<(?:meta|link)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+function* startTags(html: string): Generator<StartTag> {
+  const length = html.length;
+  /** Index of `text` from `from`, or the end of the page. */
+  const find = (text: string, from: number) => {
+    const index = html.indexOf(text, from);
+    return index < 0 ? length : index;
+  };
+  let i = 0;
+  while (i < length) {
+    i = find('<', i) + 1;
+    if (i > length) return;
+    const next = html[i];
+    if (html.startsWith('!--', i)) {
+      i = Math.min(length, find('-->', i + 3) + 3);
+      continue;
+    }
+    if (next === '!' || next === '?' || next === '/') {
+      i = Math.min(length, find('>', i) + 1);
+      continue;
+    }
+    if (next === undefined || !/[a-z]/i.test(next)) continue;
+
+    let end = i;
+    while (end < length && !isSpace(html[end]) && html[end] !== '/' && html[end] !== '>') end += 1;
+    const name = html.slice(i, end).toLowerCase();
+    const attributes = new Map<string, string>();
+    i = end;
+    while (i < length) {
+      const char = html[i]!;
+      if (char === '>') {
+        i += 1;
+        break;
+      }
+      if (isSpace(char) || char === '/') {
+        i += 1;
+        continue;
+      }
+      // An attribute name runs to a space, "/", ">" or "=" (but takes a leading "=" as a letter).
+      end = i + 1;
+      while (end < length && !isSpace(html[end]) && html[end] !== '/' && html[end] !== '>' && html[end] !== '=') end += 1;
+      const attribute = html.slice(i, end).toLowerCase();
+      i = end;
+      while (isSpace(html[i])) i += 1;
+      let value = '';
+      if (html[i] === '=') {
+        i += 1;
+        while (isSpace(html[i])) i += 1;
+        const quote = html[i];
+        if (quote === '"' || quote === "'") {
+          end = find(quote, i + 1);
+          value = html.slice(i + 1, end);
+          i = Math.min(length, end + 1);
+        } else {
+          end = i;
+          while (end < length && !isSpace(html[end]) && html[end] !== '>') end += 1;
+          value = html.slice(i, end);
+          i = end;
+        }
+      }
+      if (!attributes.has(attribute)) attributes.set(attribute, decodeEntities(value));
+    }
+    yield { name, attributes };
+
+    if (TEXT_ELEMENTS.has(name)) {
+      // Its content is text: go on from its end tag (skipped as an end tag on the next round).
+      const close = new RegExp(`</${name}(?=[\\t\\n\\f\\r />]|$)`, 'gi');
+      close.lastIndex = i;
+      i = close.exec(html)?.index ?? length;
+    }
+  }
+}
 
 /**
  * The image `html` names for itself, as an absolute http(s) address resolved against `pageUrl`, or
- * undefined. Text that is not markup (NOT_MARKUP) is skipped, so tags written in it are not taken.
+ * undefined. Only real <meta> and <link> tags count (startTags), not text that looks like them.
  */
 export function findPreviewImage(html: string, pageUrl: string): string | undefined {
-  const text = html.replace(NOT_MARKUP, ' ');
   const found = new Map<string, string>();
-  for (const [tag] of text.matchAll(PREVIEW_TAG)) {
-    const attributes = attributesOf(tag);
-    if (/^<link/i.test(tag)) {
+  for (const { name: tag, attributes } of startTags(html)) {
+    if (tag === 'link') {
       const rel = (attributes.get('rel') ?? '').toLowerCase().split(/\s+/);
       const href = attributes.get('href');
       if (rel.includes('image_src') && href && !found.has('image_src')) found.set('image_src', href);
       continue;
     }
+    if (tag !== 'meta') continue;
     const name = (attributes.get('property') ?? attributes.get('name') ?? '').toLowerCase();
     const content = attributes.get('content');
     if (META_NAMES.includes(name) && content && !found.has(name)) found.set(name, content);
