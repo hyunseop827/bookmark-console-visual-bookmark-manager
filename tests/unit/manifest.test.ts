@@ -16,8 +16,9 @@ describe('manifest', () => {
     expect(manifest.commands).toEqual({ _execute_action: { description: '북마크 갤러리 열기' } });
   });
 
-  it('requests only the bookmarks and storage permissions and no host permissions', () => {
-    expect(manifest.permissions).toEqual(['bookmarks', 'storage']);
+  it('requests only the bookmarks, storage and unlimitedStorage permissions and no host permissions', () => {
+    // unlimitedStorage (020, thumbnail photos) adds no install warning.
+    expect(manifest.permissions).toEqual(['bookmarks', 'storage', 'unlimitedStorage']);
     expect(manifest).not.toHaveProperty('host_permissions');
     expect(manifest).not.toHaveProperty('optional_host_permissions');
   });

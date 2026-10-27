@@ -1,0 +1,122 @@
+// Photos uploaded as thumbnails. They stay on this PC (storage.sync is far too small for images):
+// IndexedDB "bookmark-gallery", store "photos", one Blob per URL key (url-key.ts), kept from being
+// cleared by the unlimitedStorage permission. Photos are shrunk before they are stored.
+
+/** Largest photo file taken, in bytes. */
+export const MAX_PHOTO_BYTES = 20 * 1024 * 1024;
+/** A stored photo fits in this box (it is not enlarged). */
+export const PHOTO_MAX_WIDTH = 1280;
+export const PHOTO_MAX_HEIGHT = 720;
+const PHOTO_TYPE = 'image/webp';
+const PHOTO_QUALITY = 0.85;
+
+const DB_NAME = 'bookmark-gallery';
+const DB_VERSION = 1;
+const STORE = 'photos';
+
+/** Thrown for a file that cannot be a thumbnail; its message is shown to the user. */
+export class PhotoError extends Error {}
+
+/** The size of a `width` × `height` image shrunk to fit in `maxWidth` × `maxHeight`, keeping its ratio. */
+export function fitWithin(width: number, height: number, maxWidth = PHOTO_MAX_WIDTH, maxHeight = PHOTO_MAX_HEIGHT): { width: number; height: number } {
+  const scale = Math.min(1, maxWidth / width, maxHeight / height);
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/** Checks what can be told without reading the file: its type and size. Throws PhotoError. */
+export function checkPhotoFile(file: { type: string; size: number }): void {
+  if (!file.type.startsWith('image/')) throw new PhotoError('이미지 파일만 올릴 수 있습니다.');
+  if (file.size > MAX_PHOTO_BYTES) throw new PhotoError('20MB 이하 사진만 올릴 수 있습니다.');
+}
+
+/** The photo to store for `file`: checked, decoded, shrunk to fit PHOTO_MAX_WIDTH × PHOTO_MAX_HEIGHT, as WebP. */
+export async function preparePhoto(file: File): Promise<Blob> {
+  checkPhotoFile(file);
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new PhotoError('이미지를 읽을 수 없습니다.');
+  }
+  try {
+    const { width, height } = fitWithin(bitmap.width, bitmap.height);
+    const canvas = new OffscreenCanvas(width, height);
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, width, height);
+    return await canvas.convertToBlob({ type: PHOTO_TYPE, quality: PHOTO_QUALITY });
+  } finally {
+    bitmap.close();
+  }
+}
+
+function requestResult<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+/** This PC's thumbnail photos, by URL key, each also shown through an object URL. */
+export class PhotoStore {
+  private readonly urls = new Map<string, string>();
+
+  private constructor(private readonly db: IDBDatabase | undefined) {}
+
+  /** Opens the database and reads every photo; without IndexedDB, a store that cannot keep photos. */
+  static async open(): Promise<PhotoStore> {
+    let db: IDBDatabase | undefined;
+    try {
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+      db = await requestResult(request);
+    } catch {
+      return new PhotoStore(undefined);
+    }
+    const store = new PhotoStore(db);
+    const transaction = db.transaction(STORE, 'readonly');
+    const [keys, blobs] = await Promise.all([
+      requestResult(transaction.objectStore(STORE).getAllKeys()),
+      requestResult(transaction.objectStore(STORE).getAll()),
+    ]);
+    keys.forEach((key, index) => {
+      const blob = blobs[index];
+      if (typeof key === 'string' && blob instanceof Blob) store.urls.set(key, URL.createObjectURL(blob));
+    });
+    return store;
+  }
+
+  /** The object URL of the photo of `key`, if this PC has one. */
+  get(key: string): string | undefined {
+    return this.urls.get(key);
+  }
+
+  /** Stores `blob` as the photo of `key`. */
+  async put(key: string, blob: Blob): Promise<void> {
+    await this.write((store) => store.put(blob, key));
+    this.release(key);
+    this.urls.set(key, URL.createObjectURL(blob));
+  }
+
+  /** Removes the photo of `key`, if any. */
+  async delete(key: string): Promise<void> {
+    if (!this.urls.has(key)) return;
+    await this.write((store) => store.delete(key));
+    this.release(key);
+  }
+
+  private async write(change: (store: IDBObjectStore) => IDBRequest): Promise<void> {
+    if (!this.db) throw new Error('IndexedDB를 쓸 수 없습니다.');
+    const transaction = this.db.transaction(STORE, 'readwrite');
+    change(transaction.objectStore(STORE));
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  }
+
+  private release(key: string): void {
+    const url = this.urls.get(key);
+    if (url !== undefined) URL.revokeObjectURL(url);
+    this.urls.delete(key);
+  }
+}
