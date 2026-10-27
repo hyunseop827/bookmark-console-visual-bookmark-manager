@@ -82,6 +82,13 @@ describe('findPreviewImage', () => {
     expect(findPreviewImage('<!-- -> <meta property="og:image" content="/in.png"> -->', PAGE)).toBeUndefined();
   });
 
+  it('ends a comment at "--!>" too, whichever end comes first', () => {
+    expect(findPreviewImage('<!-- x --!><meta property="og:image" content="/img.png">', PAGE)).toBe('https://site.example/img.png');
+    expect(findPreviewImage('<!-- --!> <meta property="og:image" content="/a.png"> -->', PAGE)).toBe('https://site.example/a.png');
+    expect(findPreviewImage('<!-- --> <meta property="og:image" content="/b.png"> --!>', PAGE)).toBe('https://site.example/b.png');
+    expect(findPreviewImage('<!-- -!> <meta property="og:image" content="/in.png"> -->', PAGE)).toBeUndefined();
+  });
+
   it('keeps quotes inside an unquoted value as part of it', () => {
     expect(findPreviewImage("<meta property=og:image content=/it's.png><meta name=x content='y'>", PAGE)).toBe("https://site.example/it's.png");
   });
