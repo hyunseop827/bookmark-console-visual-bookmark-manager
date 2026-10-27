@@ -96,6 +96,13 @@ test('a folder opens in a window over the gallery: subfolders open inside, the p
   await openFolder(page, '음악');
   await page.mouse.click(4, 4);
   await expect(dialog).toBeHidden();
+  // Escape in the search field clears the search only.
+  await openFolder(page, '음악');
+  await page.locator('#search').fill('x');
+  await page.locator('#search').press('Escape');
+  await expect(page.locator('#search')).toHaveValue('');
+  await expect(dialog).toBeVisible();
+  await page.locator('#folder-close').click();
 
   // Another top-level folder starts its path with its own name.
   await openFolder(page, otherTitle);

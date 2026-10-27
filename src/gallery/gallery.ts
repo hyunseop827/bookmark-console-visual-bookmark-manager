@@ -221,7 +221,8 @@ function draggableId(tile: HTMLElement): string | undefined {
  * Where a drop of `id` on a tile, path step or tile list lands. Before or after a tile needs a tile
  * of the folder the view shows; beside a tile (`onTile` false) there is no into. A path step or a
  * tile list takes the drop into its folder. Dropping into a folder needs a folder that may take it:
- * not the dragged folder or one inside it, not a managed folder, and not the folder it is already in.
+ * not the dragged folder or one inside it, not a managed folder, and not the folder it is already in;
+ * so does dropping beside a tile, whose folder it goes into.
  */
 function dropPlacement(id: string, target: HTMLElement, event: DragEvent, onTile: boolean): Placement | undefined {
   const targetId = target.dataset.folderId ?? target.dataset.id;
@@ -241,6 +242,8 @@ function dropPlacement(id: string, target: HTMLElement, event: DragEvent, onTile
   if (placement === 'into' && (isInside(node.id, id) || node.unmodifiable !== undefined || dragged.parentId === node.id)) {
     return undefined;
   }
+  // Beside a tile of the dragged folder itself or of one inside it (the panel showing it) is into itself too.
+  if (placement !== 'into' && node.parentId !== undefined && isInside(node.parentId, id)) return undefined;
   return placement;
 }
 
@@ -355,10 +358,14 @@ function openFolder(id: string): void {
   folderCards.scrollTop = 0;
 }
 
-/** Escape closes the panel, unless an editor, picker or dialog took it, or an input method is composing. */
+/**
+ * Escape closes the panel, unless an editor, picker or dialog took it, an input method is composing,
+ * or it was pressed in a field (Escape in the search field clears the search only).
+ */
 function closePanelOnEscape(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !folderWindow.open) return;
   if (editing || confirmDialog.open || nameDialog.open) return;
+  if ((event.target as Element | null)?.closest('input, textarea, select')) return;
   folderWindow.close();
 }
 

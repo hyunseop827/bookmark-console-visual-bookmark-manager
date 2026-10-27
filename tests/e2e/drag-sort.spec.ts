@@ -333,6 +333,35 @@ test('a drop in the gap between tiles lands beside the nearest one, and the plac
   await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['M1', '재즈', 'C']);
 });
 
+test('a folder cannot be dropped beside the tiles of its own panel or of a folder inside it', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music, m1, jazz, j1 } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await openGallery(page, extensionId);
+  await tile(page, music).locator('.folder-open').click();
+  const panel = page.locator('#folder-cards');
+
+  // Beside M1, in the panel showing 음악 itself: no mark, and nothing happens.
+  const boxM1 = (await tile(panel, m1).boundingBox())!;
+  await dragToPoint(page, tile(page.locator('#cards'), music), boxM1.x + boxM1.width * 0.2, boxM1.y + boxM1.height / 2, async () => {
+    await expect(page.locator('.drop-before, .drop-after, .drop-into')).toHaveCount(0);
+  });
+  // In the gap beside J1, in the panel showing 재즈 (inside 음악).
+  await tile(panel, jazz).locator('.folder-open').click();
+  const boxJ1 = (await tile(panel, j1).boundingBox())!;
+  await dragToPoint(page, tile(page.locator('#cards'), music), boxJ1.x + boxJ1.width + 8, boxJ1.y + boxJ1.height / 2, async () => {
+    await expect(page.locator('.drop-before, .drop-after, .drop-into')).toHaveCount(0);
+  });
+  await page.waitForTimeout(500);
+  await expect(page.locator('#status')).toHaveText('');
+  expect(await childTitles(serviceWorker, '1')).toEqual(['A', 'B', 'C', '음악', '공부']);
+  expect(await childTitles(serviceWorker, music)).toEqual(['M1', '재즈']);
+});
+
 test('dragging near the bottom edge scrolls the gallery and the panel', async ({ context, extensionId, serviceWorker }) => {
   const { a, music } = await seed(serviceWorker);
   await serviceWorker.evaluate(async (folderId) => {
