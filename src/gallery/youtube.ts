@@ -70,12 +70,12 @@ export function playlistOembedUrl(playlistId: string): string {
   return `https://www.youtube.com/oembed?url=${encodeURIComponent(playlist)}&format=json`;
 }
 
-/** True for an https image on YouTube's image hosts (ytimg.com and its subdomains), the only thumbnails used. */
+/** True for an https image on YouTube's image hosts (the subdomains of ytimg.com), the only thumbnails used. */
 export function isYouTubeImageUrl(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   try {
     const { protocol, hostname } = new URL(value);
-    return protocol === 'https:' && (hostname === 'ytimg.com' || hostname.endsWith('.ytimg.com'));
+    return protocol === 'https:' && hostname.endsWith('.ytimg.com');
   } catch {
     return false;
   }

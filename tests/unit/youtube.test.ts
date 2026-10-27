@@ -98,7 +98,7 @@ describe('playlistOembedUrl', () => {
 });
 
 describe('isYouTubeImageUrl', () => {
-  it('accepts https images on ytimg.com and its subdomains', () => {
+  it('accepts https images on the subdomains of ytimg.com', () => {
     expect(isYouTubeImageUrl('https://i.ytimg.com/vi/abc/hqdefault.jpg')).toBe(true);
     expect(isYouTubeImageUrl('https://i9.ytimg.com/s_p/abc/mqdefault.jpg')).toBe(true);
   });
@@ -108,6 +108,7 @@ describe('isYouTubeImageUrl', () => {
     expect(isYouTubeImageUrl('https://evil.example/a.jpg')).toBe(false);
     expect(isYouTubeImageUrl('https://ytimg.com.evil.example/a.jpg')).toBe(false);
     expect(isYouTubeImageUrl('https://notytimg.com/a.jpg')).toBe(false);
+    expect(isYouTubeImageUrl('https://ytimg.com/a.jpg')).toBe(false);
     expect(isYouTubeImageUrl('')).toBe(false);
     expect(isYouTubeImageUrl('not a url')).toBe(false);
     expect(isYouTubeImageUrl(undefined)).toBe(false);

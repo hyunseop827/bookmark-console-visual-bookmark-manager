@@ -1,7 +1,7 @@
 // Thumbnails of YouTube playlists, asked from YouTube's oEmbed endpoint (it allows extension pages
 // by CORS, so no host permission is needed) and cached per PC in chrome.storage.local, by playlist
-// id: found thumbnails for 30 days, none found for a day. A failed request (offline) is not cached,
-// so the next load asks again.
+// id: found thumbnails for 30 days, none found for a day. A failed request (offline, or cut off
+// while reading the answer) is not cached, so the next load asks again.
 import { isYouTubeImageUrl, playlistOembedUrl } from './youtube';
 
 export const FOUND_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -22,10 +22,11 @@ export interface LocalArea {
   set(items: Record<string, unknown>): Promise<void>;
 }
 
+/** A stored entry, its thumbnail checked again like a fresh answer. */
 function isEntry(value: unknown): value is Entry {
   if (typeof value !== 'object' || value === null) return false;
   const { u, t } = value as Record<string, unknown>;
-  return (u === null || typeof u === 'string') && typeof t === 'number';
+  return (u === null || isYouTubeImageUrl(u)) && typeof t === 'number';
 }
 
 export class PlaylistThumbnails {
@@ -48,12 +49,16 @@ export class PlaylistThumbnails {
     }
   }
 
-  /** The cached thumbnail of `id`: its URL, null when it has none, undefined when unknown or expired. */
+  /**
+   * The cached thumbnail of `id`: its URL, null when it has none, undefined when unknown or expired.
+   * An entry stored "later" than now (the clock was set back) counts as expired.
+   */
   get(id: string): string | null | undefined {
     const entry = this.entries.get(id);
     if (!entry) return undefined;
     const ttl = entry.u === null ? MISSING_TTL_MS : FOUND_TTL_MS;
-    return this.now() - entry.t < ttl ? entry.u : undefined;
+    const age = this.now() - entry.t;
+    return age >= 0 && age < ttl ? entry.u : undefined;
   }
 
   /**
@@ -82,8 +87,9 @@ export class PlaylistThumbnails {
           const body: unknown = await response.json();
           const url = typeof body === 'object' && body !== null ? (body as Record<string, unknown>).thumbnail_url : undefined;
           if (isYouTubeImageUrl(url)) found = url;
-        } catch {
-          // Not JSON: no thumbnail.
+        } catch (error) {
+          // Not JSON: no thumbnail. Anything else (the answer cut off) is a failed request.
+          if (!(error instanceof SyntaxError)) throw error;
         }
       }
     } catch {

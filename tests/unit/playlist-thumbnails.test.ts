@@ -103,10 +103,37 @@ describe('PlaylistThumbnails', () => {
     expect(most).toBe(MAX_REQUESTS);
   });
 
-  it('ignores stored values that are not its entries', async () => {
-    const thumbnails = new PlaylistThumbnails(fakeArea({ 'ytpl:PLbad': 'x', 'ytpl:PLhalf': { u: IMAGE }, other: { u: IMAGE, t: 0 } }), async () => json({}), () => 0);
+  it('ignores stored values that are not its entries, or whose thumbnail is not a YouTube image', async () => {
+    const thumbnails = new PlaylistThumbnails(
+      fakeArea({
+        'ytpl:PLbad': 'x',
+        'ytpl:PLhalf': { u: IMAGE },
+        'ytpl:PLevil': { u: 'https://evil.example/a.jpg', t: 0 },
+        'ytpl:PLok': { u: IMAGE, t: 0 },
+        other: { u: IMAGE, t: 0 },
+      }),
+      async () => json({}),
+      () => 0,
+    );
     await thumbnails.load();
     expect(thumbnails.get('PLbad')).toBeUndefined();
     expect(thumbnails.get('PLhalf')).toBeUndefined();
+    expect(thumbnails.get('PLevil')).toBeUndefined();
+    expect(thumbnails.get('PLok')).toBe(IMAGE);
+  });
+
+  it('counts an entry stored after now (clock set back) as expired', async () => {
+    const thumbnails = new PlaylistThumbnails(fakeArea({ 'ytpl:PLa': { u: IMAGE, t: 5000 } }), async () => json({}), () => 1000);
+    await thumbnails.load();
+    expect(thumbnails.get('PLa')).toBeUndefined();
+  });
+
+  it('does not cache an answer cut off while it is read, but caches one that is not JSON', async () => {
+    const area = fakeArea();
+    const cutOff = { ok: true, json: async () => Promise.reject(new TypeError('network error')) } as unknown as Response;
+    const thumbnails = new PlaylistThumbnails(area, async (url) => (url.includes('PLcut') ? cutOff : new Response('<html>')), () => 0);
+    expect(await thumbnails.request('PLcut')).toBeUndefined();
+    expect(await thumbnails.request('PLhtml')).toBeNull();
+    expect(Object.keys(area.data)).toEqual(['ytpl:PLhtml']);
   });
 });

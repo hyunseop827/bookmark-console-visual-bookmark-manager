@@ -110,8 +110,8 @@ MVP를 진행하면서 사용자가 "추천안대로" 하라고 맡긴 결정과
 
 ### 유튜브 재생목록 썸네일 (019)
 - 영상 ID 없이 재생목록(`list=`)만 있는 유튜브 링크는 oEmbed(`https://www.youtube.com/oembed?url=https://www.youtube.com/playlist?list=<ID>&format=json`)의 `thumbnail_url`을 썸네일로 씀. 묻는 주소는 ID로만 만들어 링크 형태(`m.`·`music.`·추적 매개변수)와 상관없이 같음. 영상 ID가 있는 링크(`list=`가 붙어도)는 004대로 영상 썸네일.
-- `thumbnail_url`은 `https:`이고 `ytimg.com`·`*.ytimg.com`일 때만 씀. 그 밖·HTTP 오류·JSON 아님은 "썸네일 없음".
-- `storage.local`에 재생목록 ID별(`ytpl:<ID>` = `{ u: URL 또는 null, t: 저장 시각 }`)로 캐시: 찾음 30일, 없음 1일. 네트워크 오류는 캐시하지 않고 다음 불러오기에 다시 물음. PC 간 동기화하지 않음(각 PC에서 다시 받음, §7.1).
+- `thumbnail_url`은 `https:`이고 호스트가 `*.ytimg.com`(`i.ytimg.com` 등)일 때만 씀(캐시에서 읽을 때도 다시 검사). 그 밖·HTTP 오류·JSON 아님은 "썸네일 없음".
+- `storage.local`에 재생목록 ID별(`ytpl:<ID>` = `{ u: URL 또는 null, t: 저장 시각 }`)로 캐시: 찾음 30일, 없음 1일. 네트워크 오류(응답을 읽다 끊김 포함)는 캐시하지 않고 다음 불러오기에 다시 물음. 저장 시각이 미래인 캐시는 만료로 봄. PC 간 동기화하지 않음(각 PC에서 다시 받음, §7.1).
 - 같은 재생목록은 한 요청을 함께 기다리고, 동시 요청은 4개까지. 받으면 그 재생목록의 카드(바깥·패널·검색)에 바로 붙이고, 이후 새로 만드는 카드는 캐시에서 바로 붙임.
 
 ## 4. 리뷰에서 반박해 철회한 것
