@@ -31,13 +31,15 @@ import {
   setCustomThumbnail,
   setExtraThumbnail,
   setFolderCardTitle,
+  setWebPreview,
   type Tile,
 } from './render';
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { startTagEdit } from './tag-editor';
 import { startThumbnailEditor } from './thumbnail-editor';
 import { matchesTags, parseQuery } from './tags';
-import { playlistOnlyId } from './youtube';
+import { PREVIEW_ORIGINS, WebPreviews } from './web-previews';
+import { parseYouTubeUrl, playlistOnlyId } from './youtube';
 
 /** Bookmark events often come in bursts (imports, folder moves); reload once per burst. */
 const RELOAD_DELAY_MS = 150;
@@ -121,6 +123,19 @@ setExtraThumbnail((url) => {
   const id = playlistOnlyId(url);
   return id === undefined ? undefined : (playlistThumbnails.get(id) ?? undefined);
 });
+const webPreviews = new WebPreviews(chrome.storage.local);
+try {
+  await webPreviews.load();
+} catch {
+  // Without the cache, pages are asked again.
+}
+const previewButton = document.getElementById('web-previews') as HTMLButtonElement;
+/** True while the user granted access to websites: web previews are fetched and shown. */
+let previewsOn = await previewsGranted();
+setWebPreview((url) => {
+  const key = keysByUrl.get(url);
+  return !previewsOn || key === undefined ? undefined : (webPreviews.get(key) ?? undefined);
+});
 const thumbnailStore = await ThumbnailStore.open();
 const photos = await PhotoStore.open();
 /** URL keys whose chosen thumbnail changed elsewhere while a card was edited; shown once it ends. */
@@ -167,6 +182,7 @@ async function load(): Promise<void> {
   render();
   document.body.dataset.ready = 'true';
   requestPlaylistThumbnails();
+  requestWebPreviews();
 }
 
 /**
@@ -583,6 +599,87 @@ function onStoreError(error: StoreError): void {
   showStorageWarnings();
 }
 
+async function previewsGranted(): Promise<boolean> {
+  try {
+    return await chrome.permissions.contains({ origins: PREVIEW_ORIGINS });
+  } catch {
+    return false;
+  }
+}
+
+function showPreviewState(): void {
+  previewButton.hidden = false;
+  previewButton.textContent = previewsOn ? '웹 미리보기 끄기' : '웹 미리보기 켜기';
+  previewButton.setAttribute('aria-pressed', String(previewsOn));
+}
+
+/**
+ * True for bookmarks a web preview is fetched for: web pages that are not YouTube links (they have
+ * their own thumbnails) and have no thumbnail chosen on this PC.
+ */
+function wantsPreview(item: BookmarkItem): boolean {
+  let protocol: string;
+  try {
+    protocol = new URL(item.url).protocol;
+  } catch {
+    return false;
+  }
+  const key = keysByUrl.get(item.url);
+  if ((protocol !== 'http:' && protocol !== 'https:') || parseYouTubeUrl(item.url) || key === undefined) return false;
+  return photos.get(key) === undefined && thumbnailStore.get(key) === undefined;
+}
+
+/** While previews are on and the browser is online, fetches the ones not cached and shows each one found. */
+function requestWebPreviews(): void {
+  if (!previewsOn || !navigator.onLine) return;
+  const asked = new Set<string>();
+  for (const item of items) {
+    const key = keysByUrl.get(item.url);
+    if (key === undefined || asked.has(key) || !wantsPreview(item) || webPreviews.get(key) !== undefined) continue;
+    asked.add(key);
+    void webPreviews.request(key, item.url).then((src) => {
+      if (!src || !previewsOn) return;
+      for (const card of document.querySelectorAll<HTMLElement>('.card')) {
+        const shown = itemsById.get(card.dataset.id ?? '');
+        if (shown && keysByUrl.get(shown.url) === key) setCardThumbnail(card, src, false);
+      }
+    });
+  }
+}
+
+/** Turns web previews on or off as the permission now is: cards are rebuilt with or without them. */
+function setPreviewsOn(on: boolean): void {
+  if (previewsOn === on) return;
+  previewsOn = on;
+  showPreviewState();
+  onThumbnailsChanged([...new Set(items.map((item) => keysByUrl.get(item.url)).filter((key) => key !== undefined))]);
+  requestWebPreviews();
+}
+
+/**
+ * The preview button asks for access to websites (in the click itself, as Chrome requires) or
+ * gives it back.
+ */
+function togglePreviews(): void {
+  const done = (on: boolean | undefined, refused?: string) => {
+    if (on !== undefined) setPreviewsOn(on);
+    if (refused) showStatus(refused);
+  };
+  const failed = (error: unknown) => showStatus(`웹 미리보기를 바꾸지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+  if (previewsOn) {
+    chrome.permissions.remove({ origins: PREVIEW_ORIGINS }).then((removed) => done(removed ? false : undefined), failed);
+  } else {
+    chrome.permissions
+      .request({ origins: PREVIEW_ORIGINS })
+      .then((granted) => done(granted ? true : undefined, granted ? undefined : '웹 미리보기 권한을 받지 못했습니다.'), failed);
+  }
+}
+
+/** The permission changed elsewhere (chrome://extensions...): follow it. */
+async function syncPreviewPermission(): Promise<void> {
+  setPreviewsOn(await previewsGranted());
+}
+
 /**
  * Rebuilds the cards of the bookmarks whose URL key is in `keys`, so they show the thumbnail chosen
  * now (cards keep their tags, whether the search hides them, and the focused button).
@@ -942,6 +1039,10 @@ tagBar.addEventListener('click', filterByChip);
 
 store.onChange(onTagsChanged);
 thumbnailStore.onChange(onThumbnailsChanged);
+showPreviewState();
+previewButton.addEventListener('click', togglePreviews);
+chrome.permissions.onAdded.addListener(() => void syncPreviewPermission());
+chrome.permissions.onRemoved.addListener(() => void syncPreviewPermission());
 store.onError(onStoreError);
 // Save pending tag edits before the tab goes away or into the background.
 document.addEventListener('visibilitychange', () => {

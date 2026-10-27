@@ -16,10 +16,13 @@ describe('manifest', () => {
     expect(manifest.commands).toEqual({ _execute_action: { description: '북마크 갤러리 열기' } });
   });
 
-  it('requests only the bookmarks, storage and unlimitedStorage permissions and no host permissions', () => {
+  it('requests only the bookmarks, storage and unlimitedStorage permissions and no host permissions at install', () => {
     // unlimitedStorage (020, thumbnail photos) adds no install warning.
     expect(manifest.permissions).toEqual(['bookmarks', 'storage', 'unlimitedStorage']);
     expect(manifest).not.toHaveProperty('host_permissions');
-    expect(manifest).not.toHaveProperty('optional_host_permissions');
+  });
+
+  it('asks for websites only as an optional permission, for web previews (021)', () => {
+    expect(manifest.optional_host_permissions).toEqual(['http://*/*', 'https://*/*']);
   });
 });

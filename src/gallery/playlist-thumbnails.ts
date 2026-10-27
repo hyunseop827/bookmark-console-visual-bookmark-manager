@@ -2,6 +2,7 @@
 // by CORS, so no host permission is needed) and cached per PC in chrome.storage.local, by playlist
 // id: found thumbnails for 30 days, none found for a day. A failed request (offline, or cut off
 // while reading the answer) is not cached, so the next load asks again.
+import { RequestLimiter } from './request-limiter';
 import { isYouTubeImageUrl, playlistOembedUrl } from './youtube';
 
 export const FOUND_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -32,8 +33,7 @@ function isEntry(value: unknown): value is Entry {
 export class PlaylistThumbnails {
   private readonly entries = new Map<string, Entry>();
   private readonly pending = new Map<string, Promise<string | null | undefined>>();
-  private running = 0;
-  private readonly waiting: (() => void)[] = [];
+  private readonly limiter = new RequestLimiter(MAX_REQUESTS);
 
   constructor(
     private readonly area: LocalArea,
@@ -77,25 +77,23 @@ export class PlaylistThumbnails {
   }
 
   private async fetchThumbnail(id: string): Promise<string | null | undefined> {
-    await this.turn();
     let found: string | null;
     try {
-      const response = await this.fetcher(playlistOembedUrl(id));
-      found = null;
-      if (response.ok) {
+      found = await this.limiter.run(async () => {
+        const response = await this.fetcher(playlistOembedUrl(id));
+        if (!response.ok) return null;
         try {
           const body: unknown = await response.json();
           const url = typeof body === 'object' && body !== null ? (body as Record<string, unknown>).thumbnail_url : undefined;
-          if (isYouTubeImageUrl(url)) found = url;
+          return isYouTubeImageUrl(url) ? url : null;
         } catch (error) {
           // Not JSON: no thumbnail. Anything else (the answer cut off) is a failed request.
-          if (!(error instanceof SyntaxError)) throw error;
+          if (error instanceof SyntaxError) return null;
+          throw error;
         }
-      }
+      });
     } catch {
       return undefined;
-    } finally {
-      this.done();
     }
     const entry = { u: found, t: this.now() };
     this.entries.set(id, entry);
@@ -105,21 +103,5 @@ export class PlaylistThumbnails {
       // Kept in memory for this page; asked again next time.
     }
     return found;
-  }
-
-  /** Waits until fewer than MAX_REQUESTS requests run. */
-  private turn(): Promise<void> {
-    if (this.running < MAX_REQUESTS) {
-      this.running += 1;
-      return Promise.resolve();
-    }
-    return new Promise((resolve) => this.waiting.push(resolve));
-  }
-
-  /** Ends a request: the next waiting one takes its place. */
-  private done(): void {
-    const next = this.waiting.shift();
-    if (next) next();
-    else this.running -= 1;
   }
 }
