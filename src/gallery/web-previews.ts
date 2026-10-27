@@ -70,13 +70,21 @@ function attributesOf(tag: string): Map<string, string> {
 }
 
 /**
+ * Text that is not markup, as an HTML parser sees it: comments, and the contents of scripts,
+ * styles, titles and text areas, each up to its end or, when it is not closed, the end of the page.
+ */
+const NOT_MARKUP = /<!--[\s\S]*?(?:-->|$)|<(script|style|title|textarea)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
+/** A <meta> or <link> start tag; a quoted attribute value may hold ">". */
+const PREVIEW_TAG = /<(?:meta|link)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+
+/**
  * The image `html` names for itself, as an absolute http(s) address resolved against `pageUrl`, or
- * undefined. Comments, scripts and styles are skipped, so text in them is not taken for a tag.
+ * undefined. Text that is not markup (NOT_MARKUP) is skipped, so tags written in it are not taken.
  */
 export function findPreviewImage(html: string, pageUrl: string): string | undefined {
-  const text = html.replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>/gi, ' ');
+  const text = html.replace(NOT_MARKUP, ' ');
   const found = new Map<string, string>();
-  for (const [tag] of text.matchAll(/<(meta|link)\b[^>]*>/gi)) {
+  for (const [tag] of text.matchAll(PREVIEW_TAG)) {
     const attributes = attributesOf(tag);
     if (/^<link/i.test(tag)) {
       const rel = (attributes.get('rel') ?? '').toLowerCase().split(/\s+/);

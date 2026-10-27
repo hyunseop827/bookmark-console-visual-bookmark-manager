@@ -658,20 +658,21 @@ function setPreviewsOn(on: boolean): void {
 
 /**
  * The preview button asks for access to websites (in the click itself, as Chrome requires) or
- * gives it back.
+ * gives it back. A refusal, or access Chrome would not give back, is said in the status line; so is
+ * an error of the call, and previews stay as they were.
  */
 function togglePreviews(): void {
-  const done = (on: boolean | undefined, refused?: string) => {
-    if (on !== undefined) setPreviewsOn(on);
-    if (refused) showStatus(refused);
-  };
   const failed = (error: unknown) => showStatus(`웹 미리보기를 바꾸지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
   if (previewsOn) {
-    chrome.permissions.remove({ origins: PREVIEW_ORIGINS }).then((removed) => done(removed ? false : undefined), failed);
+    chrome.permissions.remove({ origins: PREVIEW_ORIGINS }).then((removed) => {
+      if (removed) setPreviewsOn(false);
+      else showStatus('웹 미리보기 권한을 돌려주지 못했습니다.');
+    }, failed);
   } else {
-    chrome.permissions
-      .request({ origins: PREVIEW_ORIGINS })
-      .then((granted) => done(granted ? true : undefined, granted ? undefined : '웹 미리보기 권한을 받지 못했습니다.'), failed);
+    chrome.permissions.request({ origins: PREVIEW_ORIGINS }).then((granted) => {
+      if (granted) setPreviewsOn(true);
+      else showStatus('웹 미리보기 권한을 받지 못했습니다.');
+    }, failed);
   }
 }
 

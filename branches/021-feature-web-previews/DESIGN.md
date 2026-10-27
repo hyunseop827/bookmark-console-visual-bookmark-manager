@@ -19,13 +19,14 @@
 - R1: 머리글에 `웹 미리보기 켜기` 버튼이 있다. 누르면 그 클릭 안에서 `chrome.permissions.request({ origins: ['http://*/*', 'https://*/*'] })`를 부른다.
   - 허락하면 버튼이 `웹 미리보기 끄기`로 바뀌고 미리보기를 가져오기 시작한다.
   - 거절하면 상태 줄에 `웹 미리보기 권한을 받지 못했습니다.`를 보이고 꺼진 채로 둔다.
+  - 권한 호출 자체가 오류(reject)이면 상태 줄에 `웹 미리보기를 바꾸지 못했습니다: <오류>`를 보이고 상태를 바꾸지 않는다(켜기·끄기 모두).
   - 확장을 설치할 때는 이 권한을 요청하지 않는다(manifest의 `optional_host_permissions`).
 - R2: 켜져 있으면 미리보기를 가져오는 대상은 `http:`·`https:` 북마크 중 셋을 뺀 것이다. 빼는 것은 유튜브 링크(영상·재생목록), 이 PC에 사진이나 지정 주소(020)가 있는 것, 이미 캐시가 있는 것이다. 페이지를 받아 대표 이미지를 찾고, 찾으면 그 카드(같은 페이지의 카드 모두)에 보인다.
   - 페이지를 받을 때 쿠키를 보내지 않는다(`credentials: 'omit'`).
   - 대표 이미지는 차례대로 `og:image:secure_url`, `og:image`, `og:image:url`, `twitter:image`, `twitter:image:src`, `<link rel="image_src">` 중 처음 것이다.
   - 상대 주소는 최종 페이지 주소 기준으로 푼다. `http:`·`https:` 이미지 주소만 쓴다.
 - R3: 페이지가 HTML(`text/html`, `application/xhtml+xml`)이 아니면 미리보기가 없는 것으로 본다. HTTP 오류도 같다. 본문은 앞 1MB까지만 읽는다. 10초가 넘으면 그만둔다.
-- R4: 결과는 `chrome.storage.local`에 URL 키별로 캐시한다(`og:<URL 키>` = `{ u: 이미지 주소 또는 null, t: 저장 시각 }`). 유효 기간은 다음과 같다.
+- R4: 결과는 `chrome.storage.local`에 URL 키별로 캐시한다(`og:<URL 키>` = `{ u: 이미지 주소 또는 null, t: 저장 시각, e: 요청 실패일 때만 1 }`). 유효 기간은 다음과 같다.
   - 찾음: 30일
   - 없음(HTML 아님·HTTP 오류·대표 이미지 없음): 7일
   - 네트워크 오류·10초 초과: 1일
@@ -34,7 +35,7 @@
   - 브라우저가 오프라인(`navigator.onLine`이 거짓)이면 새로 가져오지 않는다.
 - R5: 같은 URL 키는 한 번에 한 요청만 보내고, 동시 요청은 4개까지다.
 - R6: 썸네일 우선순위는 이 PC의 사진 > 지정 주소 > 유튜브 영상 > 재생목록 > 웹 미리보기 > 대체 아트다. 웹 미리보기 이미지를 불러오지 못하면 대체 아트를 둔다.
-- R7: `웹 미리보기 끄기`를 누르면 `chrome.permissions.remove`로 권한을 돌려준다. 그러면 새로 가져오지 않고, 이미 보이던 웹 미리보기도 카드에서 내린다(캐시는 남긴다).
+- R7: `웹 미리보기 끄기`를 누르면 `chrome.permissions.remove`로 권한을 돌려준다. 그러면 새로 가져오지 않고, 이미 보이던 웹 미리보기도 카드에서 내린다(캐시는 남긴다). 크롬이 권한을 돌려받지 않으면(`false`) 켜진 채로 두고 `웹 미리보기 권한을 돌려주지 못했습니다.`를 보인다.
   - `chrome://extensions` 등 다른 곳에서 권한을 거두거나 주면, 버튼과 카드가 그 상태를 따른다(`permissions.onAdded`/`onRemoved`).
 - R8: manifest에는 `optional_host_permissions: ["http://*/*", "https://*/*"]`만 더한다. `host_permissions`는 없어서 설치 경고가 늘지 않는다.
 - R9: 빌드·전체 시험이 통과한다.
@@ -52,7 +53,11 @@
 ### 가져오기와 캐시 (R2~R5)
 
 - 새 모듈 `src/gallery/web-previews.ts`:
-  - `findPreviewImage(html, pageUrl)`: `DOMParser`로 HTML을 읽고(스크립트는 실행되지 않음) 위 순서로 대표 이미지를 찾는다. 단위 시험은 HTML 문자열로 한다.
+  - `findPreviewImage(html, pageUrl)`: HTML 글에서 `<meta>`·`<link>` 시작 태그와 속성을 읽어 위 순서로 대표 이미지를 찾는다. 스크립트는 실행하지 않는다. 단위 시험은 HTML 문자열로 한다.
+    - `DOMParser`는 쓰지 않는다. 단위 시험 환경(Node)에 DOM이 없고, 시험 도구를 새로 들이지 않기 위해서다.
+    - HTML 파서처럼 태그가 아닌 글은 건너뛴다: 주석, `<script>`·`<style>`·`<title>`·`<textarea>` 안, 닫히지 않았으면 페이지 끝까지(ISSUE-004).
+    - 따옴표로 묶은 속성 값 안의 `>`는 태그 끝이 아니다(ISSUE-001).
+    - 속성 이름은 대소문자를 가리지 않고, 값의 문자 참조(`&amp;`, `&#x61;` 등)는 푼다.
   - `WebPreviews`: 019의 `PlaylistThumbnails`와 같은 틀이다(저장소·`fetch`·시각 주입, `load`/`get`/`request`). 다른 점은 둘이다.
     - 실패 결과도 1일 캐시한다. 죽은 사이트를 열 때마다 다시 두드리지 않기 위해서다.
     - 키는 URL 키이고 요청은 북마크 URL로 한다.
@@ -68,7 +73,7 @@
 ## 영향 범위
 
 - 새 파일: `src/gallery/web-previews.ts`, `src/gallery/request-limiter.ts`, `tests/unit/web-previews.test.ts`, `tests/e2e/web-previews.spec.ts`
-- 수정: `src/manifest.json`, `src/gallery/playlist-thumbnails.ts`(제한기만 꺼냄, 동작 같음), `src/gallery/render.ts`, `src/gallery/gallery.ts`, `src/gallery/index.html`(버튼), `src/gallery/gallery.css`, `tests/unit/manifest.test.ts`
+- 수정: `src/manifest.json`, `src/gallery/playlist-thumbnails.ts`(제한기만 꺼냄, 동작 같음), `src/gallery/render.ts`, `src/gallery/gallery.ts`, `src/gallery/index.html`(버튼, 모양은 `.new-folder`를 그대로 씀), `tests/unit/manifest.test.ts`
 - 문서: `docs/DECISIONS.md`, `docs/HANDOFF.md`, `.workflow/PROJECT_CONTEXT.md`(§8 권한 정리, 상태 줄)
 
 ## R별 검증 방법

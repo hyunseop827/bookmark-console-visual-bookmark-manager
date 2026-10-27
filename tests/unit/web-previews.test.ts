@@ -48,6 +48,19 @@ describe('findPreviewImage', () => {
     expect(findPreviewImage('<meta property="og:image" content="">', PAGE)).toBeUndefined();
   });
 
+  it('keeps ">" inside a quoted value as part of it', () => {
+    expect(findPreviewImage('<meta property="og:image" content="https://a.example/x.png?a>b">', PAGE)).toBe('https://a.example/x.png?a%3Eb');
+    expect(findPreviewImage("<meta content='/y.png?q=>' property='og:image'>", PAGE)).toBe('https://site.example/y.png?q=%3E');
+  });
+
+  it('skips text that is not markup: titles, text areas, and comments or scripts left open to the end', () => {
+    expect(findPreviewImage('<title><meta property="og:image" content="/t.png"></title>', PAGE)).toBeUndefined();
+    expect(findPreviewImage('<textarea><meta property="og:image" content="/ta.png"></textarea>', PAGE)).toBeUndefined();
+    expect(findPreviewImage('<!-- open <meta property="og:image" content="/c.png">', PAGE)).toBeUndefined();
+    expect(findPreviewImage('<script>let a = 1; <meta property="og:image" content="/s.png">', PAGE)).toBeUndefined();
+    expect(findPreviewImage('<title>x</title><meta property="og:image" content="/after.png">', PAGE)).toBe('https://site.example/after.png');
+  });
+
   it('ignores tags in comments, scripts and styles, and pages without one', () => {
     expect(findPreviewImage('<!-- <meta property="og:image" content="/c.png"> -->', PAGE)).toBeUndefined();
     expect(findPreviewImage('<script>document.write(\'<meta property="og:image" content="/s.png">\')</script>', PAGE)).toBeUndefined();

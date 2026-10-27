@@ -173,3 +173,32 @@ test('while the browser is offline, no page is fetched', async ({ context, exten
   expect(asked).toEqual([]);
   await context.setOffline(false);
 });
+
+test('a permission call that fails, or access Chrome keeps, is said and changes nothing', async ({ context, extensionId, serviceWorker }) => {
+  await serveSites(context);
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await fakePermissions(page);
+  await page.addInitScript(() => {
+    Object.assign(chrome.permissions, {
+      request: async () => Promise.reject(new Error('Prompt failed')),
+      remove: async () => false,
+    });
+  });
+  await openGallery(page, extensionId);
+  const button = page.locator('#web-previews');
+
+  await button.click();
+  await expect(page.locator('#status')).toHaveText('웹 미리보기를 바꾸지 못했습니다: Prompt failed');
+  await expect(button).toHaveText('웹 미리보기 켜기');
+
+  await page.evaluate(() => localStorage.setItem('test.granted', '1'));
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(button).toHaveText('웹 미리보기 끄기');
+  await expect(card(page, 'A').locator('img.card-image')).toHaveAttribute('src', IMAGE);
+  await button.click();
+  await expect(page.locator('#status')).toHaveText('웹 미리보기 권한을 돌려주지 못했습니다.');
+  await expect(button).toHaveText('웹 미리보기 끄기');
+  await expect(card(page, 'A').locator('img.card-image')).toHaveAttribute('src', IMAGE);
+});
