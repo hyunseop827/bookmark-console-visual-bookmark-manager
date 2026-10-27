@@ -5,6 +5,16 @@ import { DEFAULT_FOLDER_ICON, folderName, splitFolderIcon } from './folder-icon'
 import { PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl } from './youtube';
 
 /**
+ * Finds a thumbnail for links whose URL holds none (YouTube playlists), from what the gallery has
+ * cached; set by the gallery, none by default.
+ */
+let extraThumbnail: (url: string) => string | undefined = () => undefined;
+
+export function setExtraThumbnail(find: (url: string) => string | undefined): void {
+  extraThumbnail = find;
+}
+
+/**
  * Adds the thumbnail image over the fallback art. The art stays underneath, so a slow, missing
  * or placeholder image simply leaves it visible.
  */
@@ -72,7 +82,7 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
   initial.setAttribute('aria-hidden', 'true');
   initial.textContent = initialOf(title);
   thumb.append(initial);
-  const thumbnailUrl = youtubeThumbnailUrl(item.url);
+  const thumbnailUrl = youtubeThumbnailUrl(item.url) ?? extraThumbnail(item.url);
   if (thumbnailUrl) addThumbnail(thumb, thumbnailUrl, doc);
 
   const body = doc.createElement('div');
@@ -95,6 +105,13 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
     card.append(actionButton(doc, 'card-delete', '🗑', '지우기', title));
   }
   return card;
+}
+
+/** Adds `src` as the thumbnail of a card shown already, unless it has one. */
+export function setCardThumbnail(card: HTMLElement, src: string): void {
+  const thumb = card.querySelector<HTMLElement>('.card-thumb');
+  if (!thumb || thumb.querySelector('.card-image')) return;
+  addThumbnail(thumb, src, card.ownerDocument);
 }
 
 /** A folder in a list of tiles: its contents in Chrome's order (`changeable`: may be renamed and deleted). */

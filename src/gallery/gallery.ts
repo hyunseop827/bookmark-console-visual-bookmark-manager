@@ -19,10 +19,21 @@ import { enableDrag, gapPlacement, placementAt, type Placement } from './drag';
 import { folderLabel, folderName, joinFolderIcon, splitFolderIcon, withFolderIcon } from './folder-icon';
 import { startIconPicker } from './icon-picker';
 import { startInlineEdit } from './inline-edit';
-import { createCard, renderCards, renderTiles, setCardTags, setFolderCardTitle, type Tile } from './render';
+import { PlaylistThumbnails } from './playlist-thumbnails';
+import {
+  createCard,
+  renderCards,
+  renderTiles,
+  setCardTags,
+  setCardThumbnail,
+  setExtraThumbnail,
+  setFolderCardTitle,
+  type Tile,
+} from './render';
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { startTagEdit } from './tag-editor';
 import { matchesTags, parseQuery } from './tags';
+import { playlistOnlyId } from './youtube';
 
 /** Bookmark events often come in bursts (imports, folder moves); reload once per burst. */
 const RELOAD_DELAY_MS = 150;
@@ -96,6 +107,16 @@ let loadSeq = 0;
 const storageProblems = new Map<'unreadable' | 'quota' | 'nearLimit', string>();
 
 const store = await MetadataStore.open();
+const playlistThumbnails = new PlaylistThumbnails(chrome.storage.local);
+try {
+  await playlistThumbnails.load();
+} catch {
+  // Without the cache, playlists are asked again.
+}
+setExtraThumbnail((url) => {
+  const id = playlistOnlyId(url);
+  return id === undefined ? undefined : (playlistThumbnails.get(id) ?? undefined);
+});
 
 function tagsOf(item: BookmarkItem): string[] {
   const key = keysByUrl.get(item.url);
@@ -131,6 +152,25 @@ async function load(): Promise<void> {
   otherTiles = tilesOf(others);
   render();
   document.body.dataset.ready = 'true';
+  requestPlaylistThumbnails();
+}
+
+/**
+ * Asks for the thumbnails of the playlists not cached yet, and shows each one found on the cards
+ * of that playlist (wherever they are shown).
+ */
+function requestPlaylistThumbnails(): void {
+  const ids = new Set(items.map((item) => playlistOnlyId(item.url)).filter((id) => id !== undefined));
+  for (const id of ids) {
+    if (playlistThumbnails.get(id) !== undefined) continue;
+    void playlistThumbnails.request(id).then((url) => {
+      if (!url) return;
+      for (const card of document.querySelectorAll<HTMLElement>('.card')) {
+        const item = itemsById.get(card.dataset.id ?? '');
+        if (item && playlistOnlyId(item.url) === id) setCardThumbnail(card, url);
+      }
+    });
+  }
 }
 
 /** Tiles for bookmark tree nodes, in their order. */

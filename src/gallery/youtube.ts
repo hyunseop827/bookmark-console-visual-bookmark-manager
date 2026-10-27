@@ -1,5 +1,6 @@
 // Recognizes YouTube links so their cards can show the video thumbnail. The thumbnail is a plain
-// image from i.ytimg.com, so no permission is needed.
+// image from i.ytimg.com, so no permission is needed. Playlist links have no thumbnail of their own
+// in the URL; YouTube's oEmbed endpoint gives one (see playlist-thumbnails.ts).
 
 export interface YouTubeRef {
   videoId?: string;
@@ -52,6 +53,32 @@ export function parseYouTubeUrl(url: string): YouTubeRef | null {
 export function youtubeThumbnailUrl(url: string): string | undefined {
   const videoId = parseYouTubeUrl(url)?.videoId;
   return videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : undefined;
+}
+
+/** The playlist id of a YouTube link that has a playlist but no video, else undefined. */
+export function playlistOnlyId(url: string): string | undefined {
+  const ref = parseYouTubeUrl(url);
+  return ref && !ref.videoId ? ref.playlistId : undefined;
+}
+
+/**
+ * The oEmbed request for a playlist. The URL asked about is built from the id alone, so every form
+ * of the link (m., music., tracking parameters...) asks the same and sends nothing else.
+ */
+export function playlistOembedUrl(playlistId: string): string {
+  const playlist = `https://www.youtube.com/playlist?list=${encodeURIComponent(playlistId)}`;
+  return `https://www.youtube.com/oembed?url=${encodeURIComponent(playlist)}&format=json`;
+}
+
+/** True for an https image on YouTube's image hosts (the subdomains of ytimg.com), the only thumbnails used. */
+export function isYouTubeImageUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    const { protocol, hostname } = new URL(value);
+    return protocol === 'https:' && hostname.endsWith('.ytimg.com');
+  } catch {
+    return false;
+  }
 }
 
 /**
