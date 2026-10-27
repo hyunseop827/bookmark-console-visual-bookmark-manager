@@ -1,0 +1,311 @@
+// Web previews: the image a page names for itself (og:image, twitter:image...), fetched by the
+// gallery straight from the bookmarked site once the user grants access to websites (optional host
+// permissions), without cookies. Results are cached per PC in chrome.storage.local by URL key:
+// an image for 30 days, none for 7 days, a failed request (offline, timeout) for a day so dead
+// sites are not asked on every visit.
+import { RequestLimiter } from './request-limiter';
+
+export const FOUND_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const MISSING_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const FAILED_TTL_MS = 24 * 60 * 60 * 1000;
+export const MAX_REQUESTS = 4;
+/** Only the start of a page is read: the image is named in its head. */
+export const MAX_PAGE_BYTES = 1024 * 1024;
+export const TIMEOUT_MS = 10_000;
+/** The origins the user grants to turn web previews on. */
+export const PREVIEW_ORIGINS = ['http://*/*', 'https://*/*'];
+const KEY_PREFIX = 'og:';
+
+/** Meta tags naming the page's image, most preferred first, then <link rel="image_src">. */
+const META_NAMES = ['og:image:secure_url', 'og:image', 'og:image:url', 'twitter:image', 'twitter:image:src'];
+const HTML_TYPES = ['text/html', 'application/xhtml+xml'];
+
+/** A cached answer: the image or null, when it was stored (ms since 1970), and 1 when the request failed. */
+interface Entry {
+  u: string | null;
+  t: number;
+  e?: 1;
+}
+
+/** The parts of chrome.storage.local used (a fake implements it in unit tests). */
+export interface LocalArea {
+  get(keys: null): Promise<Record<string, unknown>>;
+  set(items: Record<string, unknown>): Promise<void>;
+}
+
+/** True for an http: or https: address, the only images used. */
+export function isWebImageUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
+
+function decodeEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
+    if (name[0] === '#') {
+      const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    }
+    return ENTITIES[name.toLowerCase()] ?? whole;
+  });
+}
+
+/** Elements whose content is text, not markup, up to their end tag (or the end of the page). */
+const TEXT_ELEMENTS = new Set(['script', 'style', 'title', 'textarea']);
+
+function isSpace(char: string | undefined): boolean {
+  return char === ' ' || char === '\t' || char === '\n' || char === '\r' || char === '\f';
+}
+
+interface StartTag {
+  /** In lower case. */
+  name: string;
+  /** Names in lower case (the first of repeated ones kept), values with character references decoded. */
+  attributes: Map<string, string>;
+}
+
+/**
+ * The start tags of `html`, read in one pass the way an HTML parser splits it up (simplified):
+ * comments, declarations (<!...>, <?...>), end tags and the contents of TEXT_ELEMENTS are skipped,
+ * and an attribute value runs to its closing quote, or, unquoted, to a space or ">". What is
+ * left open (a comment, a quote, a title...) runs to the end of the page. Each character is read a
+ * bounded number of times, so long or broken pages take time in proportion to their length.
+ */
+function* startTags(html: string): Generator<StartTag> {
+  const length = html.length;
+  /**
+   * Where each text was found last (the end of the page when it is not there). Searches only move
+   * forward, so a later search from before that place finds the same one: no stretch of the page
+   * is searched twice for the same text, even for text that is never there.
+   */
+  const lastFound = new Map<string, number>();
+  /** Index of `text` from `from`, or the end of the page. */
+  const find = (text: string, from: number) => {
+    const known = lastFound.get(text);
+    if (known !== undefined && known >= from) return known;
+    const index = html.indexOf(text, from);
+    const found = index < 0 ? length : index;
+    lastFound.set(text, found);
+    return found;
+  };
+  let i = 0;
+  while (i < length) {
+    i = find('<', i) + 1;
+    if (i > length) return;
+    const next = html[i];
+    if (html.startsWith('!--', i)) {
+      // "<!-->" and "<!--->" are empty comments that end right there; others end at the first
+      // "-->" or "--!>" (a parse error HTML parsers accept).
+      if (html.startsWith('>', i + 3)) i += 4;
+      else if (html.startsWith('->', i + 3)) i += 5;
+      else i = Math.min(length, find('-->', i + 3) + 3, find('--!>', i + 3) + 4);
+      continue;
+    }
+    if (next === '!' || next === '?' || next === '/') {
+      i = Math.min(length, find('>', i) + 1);
+      continue;
+    }
+    if (next === undefined || !/[a-z]/i.test(next)) continue;
+
+    let end = i;
+    while (end < length && !isSpace(html[end]) && html[end] !== '/' && html[end] !== '>') end += 1;
+    const name = html.slice(i, end).toLowerCase();
+    const attributes = new Map<string, string>();
+    i = end;
+    while (i < length) {
+      const char = html[i]!;
+      if (char === '>') {
+        i += 1;
+        break;
+      }
+      if (isSpace(char) || char === '/') {
+        i += 1;
+        continue;
+      }
+      // An attribute name runs to a space, "/", ">" or "=" (but takes a leading "=" as a letter).
+      end = i + 1;
+      while (end < length && !isSpace(html[end]) && html[end] !== '/' && html[end] !== '>' && html[end] !== '=') end += 1;
+      const attribute = html.slice(i, end).toLowerCase();
+      i = end;
+      while (isSpace(html[i])) i += 1;
+      let value = '';
+      if (html[i] === '=') {
+        i += 1;
+        while (isSpace(html[i])) i += 1;
+        const quote = html[i];
+        if (quote === '"' || quote === "'") {
+          end = find(quote, i + 1);
+          value = html.slice(i + 1, end);
+          i = Math.min(length, end + 1);
+        } else {
+          end = i;
+          while (end < length && !isSpace(html[end]) && html[end] !== '>') end += 1;
+          value = html.slice(i, end);
+          i = end;
+        }
+      }
+      if (!attributes.has(attribute)) attributes.set(attribute, decodeEntities(value));
+    }
+    yield { name, attributes };
+
+    if (TEXT_ELEMENTS.has(name)) {
+      // Its content is text: go on from its end tag (skipped as an end tag on the next round).
+      const close = new RegExp(`</${name}(?=[\\t\\n\\f\\r />]|$)`, 'gi');
+      close.lastIndex = i;
+      i = close.exec(html)?.index ?? length;
+    }
+  }
+}
+
+/**
+ * The image `html` names for itself, as an absolute http(s) address resolved against `pageUrl`, or
+ * undefined. Only real <meta> and <link> tags count (startTags), not text that looks like them.
+ */
+export function findPreviewImage(html: string, pageUrl: string): string | undefined {
+  const found = new Map<string, string>();
+  for (const { name: tag, attributes } of startTags(html)) {
+    if (tag === 'link') {
+      const rel = (attributes.get('rel') ?? '').toLowerCase().split(/\s+/);
+      const href = attributes.get('href');
+      if (rel.includes('image_src') && href && !found.has('image_src')) found.set('image_src', href);
+      continue;
+    }
+    if (tag !== 'meta') continue;
+    const name = (attributes.get('property') ?? attributes.get('name') ?? '').toLowerCase();
+    const content = attributes.get('content');
+    if (META_NAMES.includes(name) && content && !found.has(name)) found.set(name, content);
+  }
+  for (const name of [...META_NAMES, 'image_src']) {
+    const value = found.get(name)?.trim();
+    if (!value) continue;
+    try {
+      const url = new URL(value, pageUrl).href;
+      if (isWebImageUrl(url)) return url;
+    } catch {
+      // Not an address: try the next one.
+    }
+  }
+  return undefined;
+}
+
+/** Reads at most `limit` bytes of `response`'s body as text, in the charset its type names (else UTF-8). */
+async function readStart(response: Response, limit: number): Promise<string> {
+  const charset = /charset\s*=\s*"?([^";\s]+)/i.exec(response.headers.get('content-type') ?? '')?.[1];
+  let decoder: TextDecoder;
+  try {
+    decoder = new TextDecoder(charset ?? 'utf-8');
+  } catch {
+    decoder = new TextDecoder('utf-8');
+  }
+  const reader = response.body?.getReader();
+  if (!reader) return '';
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (size < limit) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    size += value.length;
+  }
+  void reader.cancel().catch(() => {});
+  const bytes = new Uint8Array(Math.min(size, limit));
+  let offset = 0;
+  for (const chunk of chunks) {
+    const part = chunk.subarray(0, bytes.length - offset);
+    bytes.set(part, offset);
+    offset += part.length;
+    if (offset >= bytes.length) break;
+  }
+  return decoder.decode(bytes);
+}
+
+function isEntry(value: unknown): value is Entry {
+  if (typeof value !== 'object' || value === null) return false;
+  const { u, t, e } = value as Record<string, unknown>;
+  return (u === null || isWebImageUrl(u)) && typeof t === 'number' && (e === undefined || (e === 1 && u === null));
+}
+
+export class WebPreviews {
+  private readonly entries = new Map<string, Entry>();
+  private readonly pending = new Map<string, Promise<string | null>>();
+  private readonly limiter = new RequestLimiter(MAX_REQUESTS);
+
+  constructor(
+    private readonly area: LocalArea,
+    private readonly fetcher: (url: string, init: RequestInit) => Promise<Response> = (url, init) => fetch(url, init),
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  /** Reads the cache from storage (entries that are not well formed are ignored). */
+  async load(): Promise<void> {
+    const stored = await this.area.get(null);
+    for (const [key, value] of Object.entries(stored)) {
+      if (key.startsWith(KEY_PREFIX) && isEntry(value)) this.entries.set(key.slice(KEY_PREFIX.length), value);
+    }
+  }
+
+  /**
+   * The cached preview of URL key `key`: its image, null when it has none (or the request failed),
+   * undefined when unknown or expired (also when stored "later" than now: the clock was set back).
+   */
+  get(key: string): string | null | undefined {
+    const entry = this.entries.get(key);
+    if (!entry) return undefined;
+    const ttl = entry.u !== null ? FOUND_TTL_MS : entry.e ? FAILED_TTL_MS : MISSING_TTL_MS;
+    const age = this.now() - entry.t;
+    return age >= 0 && age < ttl ? entry.u : undefined;
+  }
+
+  /** The preview of `pageUrl` (URL key `key`), fetched when not cached. Requests for the same key share one. */
+  request(key: string, pageUrl: string): Promise<string | null> {
+    const cached = this.get(key);
+    if (cached !== undefined) return Promise.resolve(cached);
+    let pending = this.pending.get(key);
+    if (!pending) {
+      pending = this.fetchPreview(key, pageUrl).finally(() => this.pending.delete(key));
+      this.pending.set(key, pending);
+    }
+    return pending;
+  }
+
+  private async fetchPreview(key: string, pageUrl: string): Promise<string | null> {
+    let entry: Entry;
+    try {
+      const found = await this.limiter.run(() => this.lookUp(pageUrl));
+      entry = { u: found, t: this.now() };
+    } catch {
+      entry = { u: null, t: this.now(), e: 1 };
+    }
+    this.entries.set(key, entry);
+    try {
+      await this.area.set({ [KEY_PREFIX + key]: entry });
+    } catch {
+      // Kept in memory for this page.
+    }
+    return entry.u;
+  }
+
+  /** The image of the page, or null when it has none; throws when the page could not be fetched. */
+  private async lookUp(pageUrl: string): Promise<string | null> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+      const response = await this.fetcher(pageUrl, { credentials: 'omit', redirect: 'follow', signal: controller.signal });
+      const type = (response.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+      if (!response.ok || !HTML_TYPES.includes(type)) {
+        void response.body?.cancel().catch(() => {});
+        return null;
+      }
+      const html = await readStart(response, MAX_PAGE_BYTES);
+      return findPreviewImage(html, response.url || pageUrl) ?? null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}

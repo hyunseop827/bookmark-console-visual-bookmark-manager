@@ -1,0 +1,276 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FAILED_TTL_MS,
+  FOUND_TTL_MS,
+  MAX_PAGE_BYTES,
+  MAX_REQUESTS,
+  MISSING_TTL_MS,
+  WebPreviews,
+  findPreviewImage,
+  isWebImageUrl,
+  type LocalArea,
+} from '../../src/gallery/web-previews';
+
+const PAGE = 'https://site.example/articles/1';
+
+describe('findPreviewImage', () => {
+  it('takes og:image:secure_url, og:image, og:image:url, twitter:image, twitter:image:src, then image_src, in that order', () => {
+    const tags = [
+      '<link rel="image_src" href="/link.png">',
+      '<meta name="twitter:image:src" content="/tsrc.png">',
+      '<meta name="twitter:image" content="/twitter.png">',
+      '<meta property="og:image:url" content="/ogurl.png">',
+      '<meta property="og:image" content="/og.png">',
+      '<meta property="og:image:secure_url" content="/secure.png">',
+    ];
+    const expected = ['/secure.png', '/og.png', '/ogurl.png', '/twitter.png', '/tsrc.png', '/link.png'];
+    for (let count = tags.length; count >= 1; count -= 1) {
+      const html = `<html><head>${tags.slice(0, count).join('')}</head></html>`;
+      expect(findPreviewImage(html, PAGE)).toBe(new URL(expected[tags.length - count]!, PAGE).href);
+    }
+  });
+
+  it('reads attributes in any order, quoting or case, decodes entities, and resolves against the page', () => {
+    expect(findPreviewImage(`<META CONTENT='a.png?x=1&amp;y=2' PROPERTY=og:image>`, PAGE)).toBe('https://site.example/articles/a.png?x=1&y=2');
+    expect(findPreviewImage('<meta content=//cdn.example/b.jpg name="twitter:image"/>', PAGE)).toBe('https://cdn.example/b.jpg');
+    expect(findPreviewImage('<link href="c.png" rel="Shortcut image_src">', PAGE)).toBe('https://site.example/articles/c.png');
+    expect(findPreviewImage('<meta property="og:image" content="  https://x.example/&#x61;.png ">', PAGE)).toBe('https://x.example/a.png');
+  });
+
+  it('takes the first of repeated tags and skips ones that are not http(s) images', () => {
+    expect(findPreviewImage('<meta property="og:image" content="/1.png"><meta property="og:image" content="/2.png">', PAGE)).toBe(
+      'https://site.example/1.png',
+    );
+    expect(findPreviewImage('<meta property="og:image" content="javascript:alert(1)"><meta name="twitter:image" content="/t.png">', PAGE)).toBe(
+      'https://site.example/t.png',
+    );
+    expect(findPreviewImage('<meta property="og:image" content="data:image/png;base64,AAAA">', PAGE)).toBeUndefined();
+    expect(findPreviewImage('<meta property="og:image" content="">', PAGE)).toBeUndefined();
+  });
+
+  it('keeps ">" inside a quoted value as part of it', () => {
+    expect(findPreviewImage('<meta property="og:image" content="https://a.example/x.png?a>b">', PAGE)).toBe('https://a.example/x.png?a%3Eb');
+    expect(findPreviewImage("<meta content='/y.png?q=>' property='og:image'>", PAGE)).toBe('https://site.example/y.png?q=%3E');
+  });
+
+  it('skips text that is not markup: titles, text areas, and comments or scripts left open to the end', () => {
+    expect(findPreviewImage('<title><meta property="og:image" content="/t.png"></title>', PAGE)).toBeUndefined();
+    expect(findPreviewImage('<textarea><meta property="og:image" content="/ta.png"></textarea>', PAGE)).toBeUndefined();
+    expect(findPreviewImage('<!-- open <meta property="og:image" content="/c.png">', PAGE)).toBeUndefined();
+    expect(findPreviewImage('<script>let a = 1; <meta property="og:image" content="/s.png">', PAGE)).toBeUndefined();
+    expect(findPreviewImage('<title>x</title><meta property="og:image" content="/after.png">', PAGE)).toBe('https://site.example/after.png');
+  });
+
+  it('reads "<" inside attribute values as text, and tells custom elements from text elements', () => {
+    for (const text of ['How to use <title> well', 'a <script> b', 'x <!-- y', '<textarea>']) {
+      expect(findPreviewImage(`<meta property="og:description" content="${text}"><meta property="og:image" content="/img.png">`, PAGE)).toBe(
+        'https://site.example/img.png',
+      );
+    }
+    expect(findPreviewImage('<title-x>a</title-x><meta property="og:image" content="/td.png">', PAGE)).toBe('https://site.example/td.png');
+    expect(findPreviewImage('<TITLE>x</Title ><meta property="og:image" content="/u.png">', PAGE)).toBe('https://site.example/u.png');
+    expect(findPreviewImage('<script>let s = "</scr" + "ipt>";</script><meta property="og:image" content="/ok.png">', PAGE)).toBe(
+      'https://site.example/ok.png',
+    );
+  });
+
+  it('ends the empty comments "<!-->" and "<!--->" right there', () => {
+    for (const comment of ['<!-->', '<!--->']) {
+      expect(findPreviewImage(`${comment}<meta property="og:image" content="/img.png">`, PAGE)).toBe('https://site.example/img.png');
+    }
+    expect(findPreviewImage('<!---- x --><meta property="og:image" content="/after.png">', PAGE)).toBe('https://site.example/after.png');
+    expect(findPreviewImage('<!-- -> <meta property="og:image" content="/in.png"> -->', PAGE)).toBeUndefined();
+  });
+
+  it('ends a comment at "--!>" too, whichever end comes first', () => {
+    expect(findPreviewImage('<!-- x --!><meta property="og:image" content="/img.png">', PAGE)).toBe('https://site.example/img.png');
+    expect(findPreviewImage('<!-- --!> <meta property="og:image" content="/a.png"> -->', PAGE)).toBe('https://site.example/a.png');
+    expect(findPreviewImage('<!-- --> <meta property="og:image" content="/b.png"> --!>', PAGE)).toBe('https://site.example/b.png');
+    expect(findPreviewImage('<!-- -!> <meta property="og:image" content="/in.png"> -->', PAGE)).toBeUndefined();
+  });
+
+  it('keeps quotes inside an unquoted value as part of it', () => {
+    expect(findPreviewImage("<meta property=og:image content=/it's.png><meta name=x content='y'>", PAGE)).toBe("https://site.example/it's.png");
+  });
+
+  it('reads a broken page of a megabyte quickly', () => {
+    const pages = [
+      '<meta '.repeat(180_000),
+      '<meta content="'.repeat(70_000),
+      '<title>'.repeat(150_000),
+      '<!--'.repeat(250_000),
+      '<a b=c '.repeat(150_000),
+      // Many comments closed one way only: the other end is never there.
+      '<!-- c -->'.repeat(100_000),
+      '<!-- c --!>'.repeat(90_000),
+      '<a b="c">'.repeat(110_000) + '<a d="',
+    ];
+    for (const html of pages) {
+      const started = performance.now();
+      expect(findPreviewImage(html, PAGE)).toBeUndefined();
+      expect(performance.now() - started).toBeLessThan(1000);
+    }
+  });
+
+  it('ignores tags in comments, scripts and styles, and pages without one', () => {
+    expect(findPreviewImage('<!-- <meta property="og:image" content="/c.png"> -->', PAGE)).toBeUndefined();
+    expect(findPreviewImage('<script>document.write(\'<meta property="og:image" content="/s.png">\')</script>', PAGE)).toBeUndefined();
+    expect(findPreviewImage('<style>/* <meta property="og:image" content="/y.png"> */</style>', PAGE)).toBeUndefined();
+    expect(findPreviewImage('<html><head><title>x</title></head></html>', PAGE)).toBeUndefined();
+    expect(findPreviewImage('', PAGE)).toBeUndefined();
+  });
+});
+
+describe('isWebImageUrl', () => {
+  it('accepts http and https addresses only', () => {
+    expect(isWebImageUrl('https://a.example/a.png')).toBe(true);
+    expect(isWebImageUrl('http://a.example/a.png')).toBe(true);
+    for (const value of ['data:image/png;base64,AA', 'javascript:x', 'ftp://a.example/a.png', '/a.png', '', null, 3]) {
+      expect(isWebImageUrl(value)).toBe(false);
+    }
+  });
+});
+
+function fakeArea(initial: Record<string, unknown> = {}): LocalArea & { data: Record<string, unknown> } {
+  const data = { ...initial };
+  return { data, get: async () => ({ ...data }), set: async (items) => void Object.assign(data, items) };
+}
+
+function page(html: string, init: ResponseInit & { url?: string } = {}): Response {
+  const response = new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, ...init });
+  if (init.url) Object.defineProperty(response, 'url', { value: init.url });
+  return response;
+}
+
+describe('WebPreviews', () => {
+  it('fetches the page without cookies, finds its image against the final address, and caches it', async () => {
+    const area = fakeArea();
+    const asked: [string, RequestInit][] = [];
+    const previews = new WebPreviews(
+      area,
+      async (url, init) => {
+        asked.push([url, init]);
+        return page('<meta property="og:image" content="img.png">', { url: 'https://moved.example/dir/page' });
+      },
+      () => 1000,
+    );
+    expect(await previews.request('KEY00001', PAGE)).toBe('https://moved.example/dir/img.png');
+    expect(asked).toHaveLength(1);
+    expect(asked[0]![0]).toBe(PAGE);
+    expect(asked[0]![1]).toMatchObject({ credentials: 'omit', redirect: 'follow' });
+    expect(area.data).toEqual({ 'og:KEY00001': { u: 'https://moved.example/dir/img.png', t: 1000 } });
+
+    const again = new WebPreviews(area, async () => {
+      throw new Error('not asked');
+    }, () => 2000);
+    await again.load();
+    expect(again.get('KEY00001')).toBe('https://moved.example/dir/img.png');
+  });
+
+  it('counts pages that are not HTML, HTTP errors and pages without an image as none, for 7 days', async () => {
+    let now = 0;
+    const answers: Record<string, () => Response> = {
+      json: () => page('{"og:image":"x"}', { headers: { 'content-type': 'application/json' } }),
+      error: () => page('<meta property="og:image" content="/a.png">', { status: 404 }),
+      plain: () => page('<html></html>'),
+      xhtml: () => page('<meta property="og:image" content="/x.png"/>', { headers: { 'content-type': 'application/xhtml+xml' } }),
+    };
+    const area = fakeArea();
+    const previews = new WebPreviews(area, async (url) => answers[new URL(url).pathname.slice(1)]!(), () => now);
+    expect(await previews.request('K-json00', 'https://s.example/json')).toBeNull();
+    expect(await previews.request('K-error0', 'https://s.example/error')).toBeNull();
+    expect(await previews.request('K-plain0', 'https://s.example/plain')).toBeNull();
+    expect(await previews.request('K-xhtml0', 'https://s.example/xhtml')).toBe('https://s.example/x.png');
+    expect(area.data['og:K-json00']).toEqual({ u: null, t: 0 });
+    now = MISSING_TTL_MS - 1;
+    expect(previews.get('K-error0')).toBeNull();
+    now = MISSING_TTL_MS;
+    expect(previews.get('K-error0')).toBeUndefined();
+    expect(previews.get('K-xhtml0')).toBe('https://s.example/x.png');
+    now = FOUND_TTL_MS;
+    expect(previews.get('K-xhtml0')).toBeUndefined();
+  });
+
+  it('counts a failed request as none for a day', async () => {
+    let now = 0;
+    const area = fakeArea();
+    const previews = new WebPreviews(area, async () => Promise.reject(new TypeError('Failed to fetch')), () => now);
+    expect(await previews.request('KEY00001', PAGE)).toBeNull();
+    expect(area.data['og:KEY00001']).toEqual({ u: null, t: 0, e: 1 });
+    now = FAILED_TTL_MS - 1;
+    expect(previews.get('KEY00001')).toBeNull();
+    now = FAILED_TTL_MS;
+    expect(previews.get('KEY00001')).toBeUndefined();
+  });
+
+  it('gives up after 10 seconds', async () => {
+    const realSetTimeout = globalThis.setTimeout;
+    // Time out at once.
+    globalThis.setTimeout = ((callback: () => void) => realSetTimeout(callback, 0)) as typeof setTimeout;
+    try {
+      const previews = new WebPreviews(fakeArea(), (_url, init) =>
+        new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))),
+      );
+      expect(await previews.request('KEY00001', PAGE)).toBeNull();
+    } finally {
+      globalThis.setTimeout = realSetTimeout;
+    }
+  });
+
+  it('reads only the first megabyte of a page', async () => {
+    let pulled = 0;
+    const filler = new Uint8Array(64 * 1024).fill(0x20);
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += filler.length;
+        if (pulled > MAX_PAGE_BYTES * 4) controller.close();
+        else controller.enqueue(pulled > MAX_PAGE_BYTES ? new TextEncoder().encode('<meta property="og:image" content="/late.png">') : filler);
+      },
+    });
+    const previews = new WebPreviews(fakeArea(), async () => new Response(body, { headers: { 'content-type': 'text/html' } }));
+    expect(await previews.request('KEY00001', PAGE)).toBeNull();
+    expect(pulled).toBeLessThanOrEqual(MAX_PAGE_BYTES + filler.length * 2);
+  });
+
+  it('decodes the page in the charset its type names', async () => {
+    const latin1 = new Uint8Array([...new TextEncoder().encode('<meta property="og:image" content="/caf'), 0xe9, ...new TextEncoder().encode('.png">')]);
+    const previews = new WebPreviews(fakeArea(), async () => new Response(latin1, { headers: { 'content-type': 'text/html; charset=ISO-8859-1' } }));
+    expect(await previews.request('KEY00001', PAGE)).toBe('https://site.example/caf%C3%A9.png');
+  });
+
+  it('shares one request per key and runs at most four at once', async () => {
+    let running = 0;
+    let most = 0;
+    let calls = 0;
+    const previews = new WebPreviews(fakeArea(), async () => {
+      calls += 1;
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running -= 1;
+      return page('<meta property="og:image" content="/a.png">');
+    });
+    await Promise.all([previews.request('SAMEKEY0', PAGE), previews.request('SAMEKEY0', PAGE)]);
+    expect(calls).toBe(1);
+    await Promise.all(Array.from({ length: 10 }, (_, i) => previews.request(`KEY0000${i}`, PAGE)));
+    expect(calls).toBe(11);
+    expect(most).toBe(MAX_REQUESTS);
+  });
+
+  it('ignores stored entries that are malformed, not web images, or stored in the future', async () => {
+    const previews = new WebPreviews(
+      fakeArea({
+        'og:BAD00001': 'x',
+        'og:BAD00002': { u: 'javascript:alert(1)', t: 0 },
+        'og:BAD00003': { u: 'https://a.example/a.png', t: 0, e: 1 },
+        'og:FUTURE01': { u: 'https://a.example/a.png', t: 5000 },
+        'og:GOOD0001': { u: 'https://a.example/a.png', t: 0 },
+      }),
+      async () => page(''),
+      () => 1000,
+    );
+    await previews.load();
+    for (const key of ['BAD00001', 'BAD00002', 'BAD00003', 'FUTURE01']) expect(previews.get(key)).toBeUndefined();
+    expect(previews.get('GOOD0001')).toBe('https://a.example/a.png');
+  });
+});

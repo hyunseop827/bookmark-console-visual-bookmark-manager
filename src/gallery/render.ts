@@ -24,18 +24,27 @@ export function setCustomThumbnail(find: (url: string) => string[]): void {
   customThumbnails = find;
 }
 
+/** Finds the web preview (021) of a link, while web previews are on; set by the gallery, none by default. */
+let webPreview: (url: string) => string | undefined = () => undefined;
+
+export function setWebPreview(find: (url: string) => string | undefined): void {
+  webPreview = find;
+}
+
 /** A thumbnail to try. A YouTube image may be the small placeholder for a removed video. */
 interface ThumbnailSource {
   src: string;
   youtube: boolean;
 }
 
-/** The thumbnails to try for `url`, in order: chosen ones, the YouTube video, the playlist. */
+/** The thumbnails to try for `url`, in order: chosen ones, the YouTube video, the playlist, the web preview. */
 function thumbnailSources(url: string): ThumbnailSource[] {
   const youtube = [youtubeThumbnailUrl(url), extraThumbnail(url)].filter((src) => src !== undefined);
+  const preview = webPreview(url);
   return [
     ...customThumbnails(url).map((src) => ({ src, youtube: false })),
     ...youtube.map((src) => ({ src, youtube: true })),
+    ...(preview === undefined ? [] : [{ src: preview, youtube: false }]),
   ];
 }
 
@@ -140,11 +149,14 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
   return card;
 }
 
-/** Adds YouTube image `src` as the thumbnail of a card shown already, unless it has one. */
-export function setCardThumbnail(card: HTMLElement, src: string): void {
+/**
+ * Adds `src` as the thumbnail of a card shown already, unless it has one. `youtube`: a YouTube
+ * image, whose small placeholder for a removed video is not shown.
+ */
+export function setCardThumbnail(card: HTMLElement, src: string, youtube = true): void {
   const thumb = card.querySelector<HTMLElement>('.card-thumb');
   if (!thumb || thumb.querySelector('.card-image')) return;
-  addThumbnail(thumb, [{ src, youtube: true }], card.ownerDocument);
+  addThumbnail(thumb, [{ src, youtube }], card.ownerDocument);
 }
 
 /** A folder in a list of tiles: its contents in Chrome's order (`changeable`: may be renamed and deleted). */
