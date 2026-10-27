@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseYouTubeUrl, youtubeThumbnailUrl } from '../../src/gallery/youtube';
+import { isYouTubeImageUrl, parseYouTubeUrl, playlistOembedUrl, playlistOnlyId, youtubeThumbnailUrl } from '../../src/gallery/youtube';
 
 const ID = 'dQw4w9WgXcQ';
 
@@ -71,5 +71,46 @@ describe('youtubeThumbnailUrl', () => {
   it('returns undefined for playlist-only and non-YouTube links', () => {
     expect(youtubeThumbnailUrl('https://www.youtube.com/playlist?list=PLabc123')).toBeUndefined();
     expect(youtubeThumbnailUrl('https://example.com/')).toBeUndefined();
+  });
+});
+
+describe('playlistOnlyId', () => {
+  it('is the playlist of a link without a video', () => {
+    expect(playlistOnlyId('https://www.youtube.com/playlist?list=PLabc123')).toBe('PLabc123');
+    expect(playlistOnlyId('https://music.youtube.com/playlist?list=OLAK5uy_x&si=track')).toBe('OLAK5uy_x');
+    expect(playlistOnlyId('https://m.youtube.com/watch?list=PLabc123')).toBe('PLabc123');
+  });
+
+  it('is undefined for video links (even with a playlist), and for other links', () => {
+    expect(playlistOnlyId('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabc123')).toBeUndefined();
+    expect(playlistOnlyId('https://youtu.be/dQw4w9WgXcQ?list=PLabc123')).toBeUndefined();
+    expect(playlistOnlyId('https://www.youtube.com/playlist')).toBeUndefined();
+    expect(playlistOnlyId('https://example.com/playlist?list=PLabc123')).toBeUndefined();
+  });
+});
+
+describe('playlistOembedUrl', () => {
+  it('asks about the plain playlist URL built from the id', () => {
+    expect(playlistOembedUrl('PLabc123')).toBe(
+      'https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fplaylist%3Flist%3DPLabc123&format=json',
+    );
+  });
+});
+
+describe('isYouTubeImageUrl', () => {
+  it('accepts https images on ytimg.com and its subdomains', () => {
+    expect(isYouTubeImageUrl('https://i.ytimg.com/vi/abc/hqdefault.jpg')).toBe(true);
+    expect(isYouTubeImageUrl('https://i9.ytimg.com/s_p/abc/mqdefault.jpg')).toBe(true);
+  });
+
+  it('refuses other schemes, hosts and values', () => {
+    expect(isYouTubeImageUrl('http://i.ytimg.com/vi/abc/hqdefault.jpg')).toBe(false);
+    expect(isYouTubeImageUrl('https://evil.example/a.jpg')).toBe(false);
+    expect(isYouTubeImageUrl('https://ytimg.com.evil.example/a.jpg')).toBe(false);
+    expect(isYouTubeImageUrl('https://notytimg.com/a.jpg')).toBe(false);
+    expect(isYouTubeImageUrl('')).toBe(false);
+    expect(isYouTubeImageUrl('not a url')).toBe(false);
+    expect(isYouTubeImageUrl(undefined)).toBe(false);
+    expect(isYouTubeImageUrl(42)).toBe(false);
   });
 });
