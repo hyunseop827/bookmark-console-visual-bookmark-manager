@@ -381,3 +381,47 @@ test('a redraw puts focus back on the same button of the same tile', async ({ co
     await expect(page.locator(selector)).toBeFocused();
   }
 });
+
+test('a folder with many bookmarks shows every card at full height, text rows included', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(async () => {
+    const folder = await chrome.bookmarks.create({ parentId: '1', title: '많음' });
+    for (let i = 0; i < 30; i++) await chrome.bookmarks.create({ parentId: folder.id, title: `곡 ${i}`, url: `https://song${i}.example/` });
+  });
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await openGallery(page, extensionId);
+  await openFolder(page, '많음');
+  await expect(page.locator('#folder-cards .card')).toHaveCount(30);
+
+  /**
+   * Titles of the cards shown in the list (off-screen cards skip layout: content-visibility), each
+   * with whether its text rows end below the card (cut off). Measured once cards scrolled into view
+   * have been laid out.
+   */
+  const shownCards = () =>
+    page.locator('#folder-cards').evaluate(async (list) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const view = list.getBoundingClientRect();
+      return [...list.querySelectorAll('.card')]
+        .filter((card) => {
+          const box = card.getBoundingClientRect();
+          return box.bottom > view.top && box.top < view.bottom;
+        })
+        .map((card) => {
+          const cut = card.querySelector('.card-body')!.getBoundingClientRect().bottom > card.getBoundingClientRect().bottom + 1;
+          return `${card.querySelector('.card-title')!.textContent}${cut ? ' (cut)' : ''}`;
+        });
+    });
+  const top = await shownCards();
+  expect(top.length).toBeGreaterThan(0);
+  expect(top.filter((title) => title.endsWith('(cut)'))).toEqual([]);
+  // Also at the end of the list (again once the cards on the way grew to their real height).
+  const toEnd = () => page.locator('#folder-cards').evaluate((list) => (list.scrollTop = list.scrollHeight));
+  await toEnd();
+  await shownCards();
+  await toEnd();
+  const end = await shownCards();
+  expect(end).toContain('곡 29');
+  expect(end.filter((title) => title.endsWith('(cut)'))).toEqual([]);
+  expect(await page.locator('#folder-cards').evaluate((list) => list.scrollHeight > list.clientHeight)).toBe(true);
+});

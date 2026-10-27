@@ -1,5 +1,5 @@
 // Gallery page script: shows the bookmark bar's folders and bookmarks as tiles (other folders open
-// in a folder window), all bookmarks while searching by tag, keeps tags in sync through the
+// in a folder panel beside them), all bookmarks while searching by tag, keeps tags in sync through the
 // metadata store, and reloads when bookmarks or tags change in Chrome (including changes synced
 // from other PCs). Folders and bookmarks are Chrome's own: creating, renaming, deleting and moving
 // (dragging) here changes Chrome's bookmarks. Sorting only changes the view.
@@ -15,7 +15,7 @@ import {
   topLevel,
   type BookmarkItem,
 } from './bookmarks';
-import { enableDrag, placementAt, type Placement } from './drag';
+import { enableDrag, gapPlacement, placementAt, type Placement } from './drag';
 import { folderLabel, folderName, joinFolderIcon, splitFolderIcon, withFolderIcon } from './folder-icon';
 import { startIconPicker } from './icon-picker';
 import { startInlineEdit } from './inline-edit';
@@ -32,6 +32,8 @@ const STATUS_MS = 6000;
 const USAGE_CHECK_DELAY_MS = 2500;
 /** Where this PC keeps the chosen sort order (localStorage of the gallery page). */
 const SORT_KEY = 'gallery.sort';
+/** Shown when a tile is dropped before or after another of its folder while the view is sorted. */
+const SORTED_REORDER_MESSAGE = '순서는 ‘북마크 순서’ 정렬에서만 바꿀 수 있습니다.';
 
 /** `folder`: renaming a folder, `icon`: picking a folder's icon. */
 type EditKind = 'rename' | 'tags' | 'folder' | 'icon';
@@ -122,6 +124,9 @@ async function load(): Promise<void> {
   rootId = tree[0]?.id;
   const { bar, others } = topLevel(tree);
   barId = bar?.id;
+  // The outer list takes drops into the bookmark bar (drag.ts).
+  if (barId === undefined) delete cards.dataset.folderId;
+  else cards.dataset.folderId = barId;
   barTiles = tilesOf(bar?.children ?? []);
   otherTiles = tilesOf(others);
   render();
@@ -213,20 +218,26 @@ function draggableId(tile: HTMLElement): string | undefined {
 }
 
 /**
- * Where a drop of `id` on a tile or path step lands. Reordering (before or after a tile) needs
- * Chrome's order on screen (no other sort) and a tile of the folder the view shows; dropping into
- * a folder needs a folder that may take it: not the dragged folder or one inside it, not a managed
- * folder, and not the folder it is already in.
+ * Where a drop of `id` on a tile, path step or tile list lands. Before or after a tile needs a tile
+ * of the folder the view shows; beside a tile (`onTile` false) there is no into. A path step or a
+ * tile list takes the drop into its folder. Dropping into a folder needs a folder that may take it:
+ * not the dragged folder or one inside it, not a managed folder, and not the folder it is already in.
  */
-function dropPlacement(id: string, target: HTMLElement, event: DragEvent): Placement | undefined {
+function dropPlacement(id: string, target: HTMLElement, event: DragEvent, onTile: boolean): Placement | undefined {
   const targetId = target.dataset.folderId ?? target.dataset.id;
   const node = targetId === undefined ? undefined : nodesById.get(targetId);
   const dragged = nodesById.get(id);
   if (!node || !dragged || node.id === id) return undefined;
   const isFolder = node.url === undefined;
   const isStep = target.classList.contains('folder-path-step');
-  const canReorder = !isStep && sortOrder === 'bookmark' && node.parentId !== undefined && node.parentId === viewParentOf(target);
-  const placement = isStep ? 'into' : placementAt(event.clientX, target.getBoundingClientRect(), isFolder, canReorder);
+  const isList = target === cards || target === folderCards;
+  const canReorder = !isStep && !isList && node.parentId !== undefined && node.parentId === viewParentOf(target);
+  const rect = target.getBoundingClientRect();
+  let placement: Placement | undefined;
+  if (isStep || isList) placement = 'into';
+  else if (!onTile) placement = canReorder ? gapPlacement(event.clientX, rect) : undefined;
+  // While sorted, a folder tile takes the drop into it anywhere, as in 016.
+  else placement = placementAt(event.clientX, rect, isFolder, canReorder && (sortOrder === 'bookmark' || !isFolder));
   if (placement === 'into' && (isInside(node.id, id) || node.unmodifiable !== undefined || dragged.parentId === node.id)) {
     return undefined;
   }
@@ -234,19 +245,29 @@ function dropPlacement(id: string, target: HTMLElement, event: DragEvent): Place
 }
 
 /**
- * Moves `id` in Chrome as the drop says; Chrome's onMoved redraws the tiles. The target's place is
- * read from Chrome again, since a move just before may not have been redrawn yet.
+ * Moves `id` in Chrome as the drop says; Chrome's onMoved redraws the tiles. The places are read
+ * from Chrome again, since a move just before may not have been redrawn yet. While the view is
+ * sorted, its order is not Chrome's: a drop beside a tile of another folder moves it to the end of
+ * that folder, and one beside a tile of its own folder only says so.
  */
 async function dropTile(id: string, target: HTMLElement, placement: Placement): Promise<void> {
   const targetId = target.dataset.folderId ?? target.dataset.id;
   if (targetId === undefined) return;
   try {
-    const [node] = await chrome.bookmarks.get(targetId);
-    if (!node) return;
-    const destination =
-      placement === 'into'
-        ? { parentId: node.id }
-        : { parentId: node.parentId, index: (node.index ?? 0) + (placement === 'after' ? 1 : 0) };
+    const [[node], [dragged]] = await Promise.all([chrome.bookmarks.get(targetId), chrome.bookmarks.get(id)]);
+    if (!node || !dragged) return;
+    let destination: { parentId?: string; index?: number };
+    if (placement === 'into') {
+      destination = { parentId: node.id };
+    } else if (sortOrder !== 'bookmark') {
+      if (dragged.parentId === node.parentId) {
+        showStatus(SORTED_REORDER_MESSAGE);
+        return;
+      }
+      destination = { parentId: node.parentId };
+    } else {
+      destination = { parentId: node.parentId, index: (node.index ?? 0) + (placement === 'after' ? 1 : 0) };
+    }
     await chrome.bookmarks.move(id, destination);
   } catch (error) {
     showStatus(`옮기지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
@@ -295,6 +316,8 @@ function renderFolderWindow(): void {
     folderWindow.close();
     return;
   }
+  // The panel's list takes drops into the open folder (drag.ts).
+  folderCards.dataset.folderId = folder.id;
   const trail = folderTrail(nodesById, folder.id, barId);
   folderPath.replaceChildren(
     ...trail.map((node, index) => {
@@ -318,12 +341,33 @@ function renderFolderWindow(): void {
   renderTiles(folderCards, sorted(tilesOf(folder.children ?? []), tileKey), tagsOf, '빈 폴더입니다.');
 }
 
-/** Shows `id` in the folder window, opening it if needed. */
+/**
+ * Shows `id` in the folder panel, opening it if needed. The panel is not modal, so the gallery
+ * beside it stays usable: tiles can be dragged between the two.
+ */
 function openFolder(id: string): void {
   openFolderId = id;
   renderFolderWindow();
-  if (!folderWindow.open) folderWindow.showModal();
+  if (!folderWindow.open) {
+    folderWindow.show();
+    document.body.classList.add('folder-panel-open');
+  }
   folderCards.scrollTop = 0;
+}
+
+/** Escape closes the panel, unless an editor, picker or dialog took it, or an input method is composing. */
+function closePanelOnEscape(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !folderWindow.open) return;
+  if (editing || confirmDialog.open || nameDialog.open) return;
+  folderWindow.close();
+}
+
+/** A press on an empty part of the gallery (not a tile, control or dialog) closes the panel. */
+function closePanelOnEmptyPress(event: MouseEvent): void {
+  const target = event.target as Element | null;
+  if (!folderWindow.open || editing || !target || folderWindow.contains(target)) return;
+  if (target.closest('button, a, input, select, textarea, label, .card, .folder-card, .tag-bar, dialog')) return;
+  folderWindow.close();
 }
 
 /**
@@ -741,8 +785,8 @@ const dragOptions = {
     }
   },
 };
-enableDrag(cards, '.card, .folder-card', dragOptions);
-enableDrag(folderCards, '.card, .folder-card', dragOptions);
+enableDrag(cards, '.card, .folder-card', dragOptions, true);
+enableDrag(folderCards, '.card, .folder-card', dragOptions, true);
 enableDrag(folderPath, '.folder-path-step', dragOptions);
 sortSelect.replaceChildren(
   ...SORT_ORDERS.map(({ value, label }) => {
@@ -764,13 +808,13 @@ nameInput.addEventListener('keydown', (event) => {
 document.getElementById('new-folder')!.addEventListener('click', () => void newFolder(barId));
 document.getElementById('folder-new')!.addEventListener('click', () => void newFolder(openFolderId));
 document.getElementById('folder-close')!.addEventListener('click', () => folderWindow.close());
-// A press on the dimmed backdrop lands on the dialog element itself.
-folderWindow.addEventListener('click', (event) => {
-  if (event.target === folderWindow) folderWindow.close();
-});
+document.addEventListener('keydown', closePanelOnEscape);
+document.addEventListener('click', closePanelOnEmptyPress);
 folderWindow.addEventListener('close', () => {
   openFolderId = undefined;
+  delete folderCards.dataset.folderId;
   folderCards.replaceChildren();
+  document.body.classList.remove('folder-panel-open');
 });
 search.addEventListener('input', applyFilter);
 tagBar.addEventListener('click', filterByChip);

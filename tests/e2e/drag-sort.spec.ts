@@ -211,15 +211,152 @@ test('sorting by name, recent or shuffle changes the view only, and is remembere
 });
 
 test('while sorted, tiles cannot be reordered, but can still go into a folder', async ({ context, extensionId, serviceWorker }) => {
-  const { a, b, music } = await seed(serviceWorker);
+  const { a, b, m1, music } = await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await page.locator('#sort').selectOption('name');
 
+  // Beside a tile of its own folder: not moved, and said why.
   await drag(tile(page, a), tile(page, b), 0.8);
-  await page.waitForTimeout(500);
+  await expect(page.locator('#status')).toHaveText('순서는 ‘북마크 순서’ 정렬에서만 바꿀 수 있습니다.');
   expect(await childTitles(serviceWorker, '1')).toEqual(['A', 'B', 'C', '음악', '공부']);
   // Anywhere on a folder, even its edge, moves it inside.
   await drag(tile(page, a), tile(page, music), 0.1);
   await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['M1', '재즈', 'A']);
+  // Beside a tile of another folder (panel to gallery): to the end of that folder.
+  await tile(page, music).locator('.folder-open').click();
+  await drag(tile(page.locator('#folder-cards'), m1), tile(page.locator('#cards'), b), 0.2);
+  await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['B', 'C', '음악', '공부', 'M1']);
+  expect(await childTitles(serviceWorker, music)).toEqual(['재즈', 'A']);
+});
+
+/** Presses on `source`, moves to (`x`, `y`) in steps, runs `during`, then lets go there. */
+async function dragToPoint(page: Page, source: Locator, x: number, y: number, during: () => Promise<void> = async () => {}) {
+  const box = (await source.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 8 });
+  await during();
+  await page.mouse.up();
+}
+
+test('the folder opens as a panel beside the gallery, which stays visible and usable', async ({ context, extensionId, serviceWorker }) => {
+  const { music, study } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openGallery(page, extensionId);
+  await tile(page, music).locator('.folder-open').click();
+
+  const panel = page.locator('#folder-window');
+  await expect(panel).toBeVisible();
+  expect(await panel.evaluate((dialog) => dialog.matches(':modal'))).toBe(false);
+  // Measured once it has slid in.
+  await panel.evaluate((dialog) => Promise.all(dialog.getAnimations().map((animation) => animation.finished)));
+  const panelBox = (await panel.boundingBox())!;
+  expect(Math.round(panelBox.x + panelBox.width)).toBe(1280);
+  expect(panelBox.height).toBe(800);
+  // The gallery is laid out left of the panel, not under it.
+  const listBox = (await page.locator('#cards').boundingBox())!;
+  expect(listBox.x + listBox.width).toBeLessThanOrEqual(panelBox.x + 1);
+  // Its tiles still work: another folder tile switches the panel to that folder.
+  await tile(page, study).locator('.folder-open').click();
+  await expect(page.locator('#folder-path .folder-path-current')).toHaveText('공부');
+});
+
+test('tiles move out of the panel into the gallery, and from the gallery into the panel', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { a, b, c, music, m1, jazz, study } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await openGallery(page, extensionId);
+  await tile(page, music).locator('.folder-open').click();
+  const panel = page.locator('#folder-cards');
+  const outer = page.locator('#cards');
+
+  // Out: a bookmark before A, a subfolder after B, then a bookmark into a folder of the gallery.
+  await drag(tile(panel, m1), tile(outer, a), 0.2);
+  await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['M1', 'A', 'B', 'C', '음악', '공부']);
+  await expect.poll(() => titlesIn(page, '#folder-cards')).toEqual(['재즈']);
+  await drag(tile(panel, jazz), tile(outer, b), 0.8);
+  await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['M1', 'A', 'B', '재즈', 'C', '음악', '공부']);
+  await expect(panel.locator('.cards-empty')).toHaveText('빈 폴더입니다.');
+
+  // In: onto the empty folder's list, then before a tile of the panel.
+  await drag(tile(outer, c), panel, 0.5);
+  await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['C']);
+  await expect.poll(() => titlesIn(page, '#folder-cards')).toEqual(['C']);
+  await drag(tile(outer, a), tile(panel, c), 0.2);
+  await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['A', 'C']);
+  await expect.poll(() => titlesIn(page, '#folder-cards')).toEqual(['A', 'C']);
+
+  // Out onto a folder of the gallery (its middle), and onto the gallery below its last row (the bar's end).
+  await drag(tile(panel, a), tile(outer, study), 0.5);
+  await expect.poll(() => childTitles(serviceWorker, study)).toEqual(['A']);
+  await expect.poll(() => titlesIn(page, '#folder-cards')).toEqual(['C']);
+  // The gallery's list fills the page below the header, so there is empty space below its last row.
+  const listBox = (await outer.boundingBox())!;
+  const lastBox = (await outer.locator('.card, .folder-card').last().boundingBox())!;
+  expect(listBox.y + listBox.height).toBeGreaterThan(lastBox.y + lastBox.height + 100);
+  await dragToPoint(page, tile(panel, c), listBox.x + 60, lastBox.y + lastBox.height + 60);
+  await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['M1', 'B', '재즈', '음악', '공부', 'C']);
+});
+
+test('a drop in the gap between tiles lands beside the nearest one, and the place shows while dragging', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { a, b, c, music } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await openGallery(page, extensionId);
+
+  // In the gap just right of B (nearer B than C): after B.
+  const boxB = (await tile(page, b).boundingBox())!;
+  const boxC = (await tile(page, c).boundingBox())!;
+  const gapX = boxB.x + boxB.width + (boxC.x - boxB.x - boxB.width) / 3;
+  await dragToPoint(page, tile(page, a), gapX, boxB.y + boxB.height / 2, async () => {
+    await expect(tile(page, b)).toHaveClass(/drop-after/);
+    await expect(page.locator('.drop-into')).toHaveCount(0);
+  });
+  await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['B', 'A', 'C', '음악', '공부']);
+
+  // Dragging over the panel's empty space marks the whole list.
+  await tile(page, music).locator('.folder-open').click();
+  const panelBox = (await page.locator('#folder-cards').boundingBox())!;
+  await dragToPoint(page, tile(page, c), panelBox.x + panelBox.width / 2, panelBox.y + panelBox.height - 20, async () => {
+    await expect(page.locator('#folder-cards')).toHaveClass(/drop-into/);
+  });
+  await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['M1', '재즈', 'C']);
+});
+
+test('dragging near the bottom edge scrolls the gallery and the panel', async ({ context, extensionId, serviceWorker }) => {
+  const { a, music } = await seed(serviceWorker);
+  await serviceWorker.evaluate(async (folderId) => {
+    for (let i = 0; i < 30; i++) {
+      await chrome.bookmarks.create({ parentId: '1', title: `N${i}`, url: `https://n${i}.example/` });
+      await chrome.bookmarks.create({ parentId: folderId, title: `P${i}`, url: `https://p${i}.example/` });
+    }
+  }, music);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1200, height: 700 });
+  await openGallery(page, extensionId);
+  /** Keeps the dragged pointer resting near (`x`, `y`): each small move is a dragover. */
+  const rest = async (x: number, y: number) => {
+    for (let i = 0; i < 12; i++) await page.mouse.move(x + (i % 2), y);
+  };
+
+  await dragToPoint(page, tile(page, a), 300, 690, () => rest(300, 690));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await tile(page, music).locator('.folder-open').click();
+  const panelBox = (await page.locator('#folder-cards').boundingBox())!;
+  const bottom = panelBox.y + panelBox.height - 5;
+  await dragToPoint(page, page.locator('#folder-cards .card').first(), panelBox.x + 100, bottom, () => rest(panelBox.x + 100, bottom));
+  expect(await page.locator('#folder-cards').evaluate((list) => list.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
