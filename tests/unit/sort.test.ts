@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placementAt } from '../../src/gallery/drag';
+import { EDGE_ZONE, edgeStep, gapPlacement, nearestIndex, placementAt } from '../../src/gallery/drag';
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey } from '../../src/gallery/sort';
 
 /** Chrome's order: folder 나, bookmark b10, folder 가, bookmark b2, bookmark B1. */
@@ -74,5 +74,55 @@ describe('placementAt', () => {
     expect(placementAt(101, rect, true, false)).toBe('into');
     expect(placementAt(299, rect, true, false)).toBe('into');
     expect(placementAt(150, rect, false, false)).toBeUndefined();
+  });
+});
+
+describe('gapPlacement', () => {
+  const rect = { left: 100, width: 200 };
+
+  it('is before left of the middle and after from the middle on, also outside the tile', () => {
+    expect(gapPlacement(80, rect)).toBe('before');
+    expect(gapPlacement(199, rect)).toBe('before');
+    expect(gapPlacement(200, rect)).toBe('after');
+    expect(gapPlacement(320, rect)).toBe('after');
+  });
+});
+
+describe('nearestIndex', () => {
+  // Two tiles in a row with a 20px gap, and one in the next row.
+  const rects = [
+    { left: 0, top: 0, width: 100, height: 100 },
+    { left: 120, top: 0, width: 100, height: 100 },
+    { left: 0, top: 120, width: 100, height: 100 },
+  ];
+
+  it('is the tile under the point', () => {
+    expect(nearestIndex(rects, 50, 50)).toBe(0);
+    expect(nearestIndex(rects, 150, 50)).toBe(1);
+    expect(nearestIndex(rects, 50, 150)).toBe(2);
+  });
+
+  it('is the closest tile for a point in a gap or beyond the tiles', () => {
+    expect(nearestIndex(rects, 105, 50)).toBe(0);
+    expect(nearestIndex(rects, 116, 50)).toBe(1);
+    expect(nearestIndex(rects, 50, 115)).toBe(2);
+    expect(nearestIndex(rects, 400, 40)).toBe(1);
+    expect(nearestIndex(rects, -30, 300)).toBe(2);
+  });
+
+  it('takes the first of equally near tiles, and is -1 without tiles', () => {
+    expect(nearestIndex(rects, 110, 50)).toBe(0);
+    expect(nearestIndex([], 0, 0)).toBe(-1);
+  });
+});
+
+describe('edgeStep', () => {
+  it('scrolls nothing outside the edge zone, and faster closer to the edge', () => {
+    expect(edgeStep(EDGE_ZONE)).toBe(0);
+    expect(edgeStep(500)).toBe(0);
+    expect(edgeStep(EDGE_ZONE - 1)).toBe(1);
+    expect(edgeStep(30)).toBe(12);
+    expect(edgeStep(0)).toBe(24);
+    expect(edgeStep(-10)).toBe(24);
   });
 });

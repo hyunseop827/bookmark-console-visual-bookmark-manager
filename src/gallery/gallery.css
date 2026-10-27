@@ -8,13 +8,18 @@
   --glass-border: rgba(255, 255, 255, 0.14);
   --glow: rgba(160, 140, 255, 0.55);
   --warning: #ff7a9a;
+  /* Width of the folder panel; the gallery beside it keeps this much room on the right. */
+  --panel-width: clamp(300px, 42vw, 640px);
 }
 
 * {
   box-sizing: border-box;
 }
 
+/* A column, so the outer tile list fills the page below the header and its empty space takes drops. */
 body {
+  display: flex;
+  flex-direction: column;
   margin: 0;
   min-height: 100vh;
   font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
@@ -113,8 +118,23 @@ body {
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  /* Rows keep their content's height: in the panel, whose list has a set height, auto rows would
+     shrink to fit and squash the cards (their text rows cut off). */
+  grid-auto-rows: max-content;
+  align-content: start;
   gap: 20px;
   padding: 16px 32px 48px;
+}
+
+#cards {
+  flex: 1;
+}
+
+/* With the folder panel open, the gallery is laid out in the room left of it. */
+.folder-panel-open .gallery-header,
+.folder-panel-open #cards,
+.folder-panel-open .search-empty {
+  margin-right: var(--panel-width);
 }
 
 .cards-empty,
@@ -652,18 +672,30 @@ body {
   outline-offset: 3px;
 }
 
+.cards.drop-into {
+  outline-offset: -6px;
+  border-radius: 16px;
+}
+
 .folder-path-step.drop-into {
   background: rgba(160, 140, 255, 0.28);
 }
 
-/* Folder window: a modal over the dimmed gallery. Padding sits inside, so a press on the dialog
-   element itself is a press on the backdrop. */
+/* Folder panel: a non-modal dialog on the right edge, beside the gallery (which keeps room for it,
+   above), so tiles can be dragged between the two. */
 .folder-window {
-  width: min(1100px, 92vw);
-  max-height: 85vh;
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 10;
+  width: var(--panel-width);
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
   padding: 0;
-  border: 1px solid var(--glow);
-  border-radius: 16px;
+  border: none;
+  border-left: 1px solid var(--glow);
+  border-radius: 16px 0 0 16px;
   background: rgba(16, 18, 52, 0.94);
   color: var(--text);
   box-shadow: 0 0 48px rgba(120, 100, 255, 0.35);
@@ -675,15 +707,10 @@ body {
   animation: folder-window-open 160ms ease-out;
 }
 
-.folder-window::backdrop {
-  background: rgba(5, 6, 20, 0.55);
-  backdrop-filter: blur(3px);
-}
-
 @keyframes folder-window-open {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: translateX(24px);
   }
 }
 
@@ -741,6 +768,7 @@ body {
 }
 
 .folder-window-cards {
+  flex: 1;
   overflow-y: auto;
   padding: 12px 20px 24px;
 }
