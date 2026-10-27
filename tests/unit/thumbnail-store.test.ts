@@ -62,6 +62,15 @@ describe('normalizeThumbnailUrl', () => {
     expect(normalizeThumbnailUrl(base + '가'.repeat(fits + 1))).toEqual({ ok: false, message: '주소가 너무 깁니다(1,000자까지).' });
     expect(normalizeThumbnailUrl(base + '가'.repeat(980))).toEqual({ ok: false, message: '주소가 너무 깁니다(1,000자까지).' });
   });
+
+  it('takes typed addresses longer than 1,000 characters that normalize to 1,000 or fewer', () => {
+    const port = normalizeThumbnailUrl(`https://img.example:443/${'a'.repeat(1001 - 'https://img.example:443/'.length)}`);
+    expect(port.ok && port.url.length).toBe(997);
+    const dots = normalizeThumbnailUrl(`https://img.example/${'./'.repeat(540)}a.png`);
+    expect(dots).toEqual({ ok: true, url: 'https://img.example/a.png' });
+    // Text far too long to be an address is refused without parsing it.
+    expect(normalizeThumbnailUrl(`https://img.example/${'./'.repeat(20_000)}`)).toEqual({ ok: false, message: '주소가 너무 깁니다(1,000자까지).' });
+  });
 });
 
 describe('ThumbnailStore', () => {

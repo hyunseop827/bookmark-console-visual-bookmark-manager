@@ -11,6 +11,11 @@ import { MAX_ITEMS, QUOTA_BYTES, QUOTA_BYTES_PER_ITEM, itemBytes } from './codec
  */
 export const MAX_THUMBNAIL_URL_LENGTH = 1000;
 /**
+ * Typed text longer than this is refused before it is parsed (a pasted page, not an address). It
+ * is far above MAX_THUMBNAIL_URL_LENGTH, since normalizing can shorten an address (":443", "./").
+ */
+export const MAX_TYPED_URL_LENGTH = 20_000;
+/**
  * Items of storage.sync kept free for the tag document (codec.ts: the manifest and up to 13
  * chunks fill the 100 KB quota), so addresses never take the items tags need.
  */
@@ -41,8 +46,7 @@ export function normalizeThumbnailUrl(raw: string): ThumbnailUrlResult {
     ok: false,
     message: `주소가 너무 깁니다(${MAX_THUMBNAIL_URL_LENGTH.toLocaleString('ko-KR')}자까지).`,
   };
-  // Typed text this long cannot get shorter by normalizing; this also spares parsing huge pastes.
-  if ([...value].length > MAX_THUMBNAIL_URL_LENGTH) return tooLong;
+  if (value.length > MAX_TYPED_URL_LENGTH) return tooLong;
   let parsed: URL;
   try {
     parsed = new URL(value);
