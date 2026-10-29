@@ -131,7 +131,7 @@ describe('isPublicWebUrl', () => {
   });
 
   it('refuses hosts on the local network: single names and local name endings', () => {
-    for (const host of ['localhost', 'LOCALHOST.', 'intranet', 'a.localhost', 'printer.local', 'db.internal', 'nas.lan', 'r.home.arpa', 'wiki.intranet']) {
+    for (const host of ['localhost', 'LOCALHOST.', 'localhost..', 'printer.local..', 'intranet', 'a.localhost', 'printer.local', 'db.internal', 'nas.lan', 'r.home.arpa', 'wiki.intranet']) {
       expect(isPublicWebUrl(`http://${host}/`)).toBe(false);
     }
     for (const host of ['example.com', 'example.com.', 'local.example', 'my-lan.example', 'a.localhost.example']) {
@@ -152,10 +152,10 @@ describe('isPublicWebUrl', () => {
   });
 
   it('takes global unicast IPv6 (2000::/3) only', () => {
-    for (const host of ['[::1]', '[::]', '[fc00::1]', '[fd12::1]', '[fe80::1]', '[::ffff:127.0.0.1]', '[::ffff:8.8.8.8]', '[ff02::1]', '[4000::1]']) {
+    for (const host of ['[::1]', '[::]', '[fc00::1]', '[fd12::1]', '[fe80::1]', '[::ffff:127.0.0.1]', '[::ffff:8.8.8.8]', '[ff02::1]', '[4000::1]', '[20::1]', '[2::1]', '[3ff::1]', '[1fff::1]']) {
       expect(isPublicWebUrl(`http://${host}/`)).toBe(false);
     }
-    for (const host of ['[2001:db8::1]', '[2606:4700::1111]', '[3fff::1]']) expect(isPublicWebUrl(`http://${host}/`)).toBe(true);
+    for (const host of ['[2001:db8::1]', '[2606:4700::1111]', '[3fff::1]', '[2000::]']) expect(isPublicWebUrl(`http://${host}/`)).toBe(true);
   });
 });
 

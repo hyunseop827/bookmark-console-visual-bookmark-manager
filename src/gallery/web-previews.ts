@@ -72,8 +72,8 @@ export function isPublicWebUrl(value: unknown): value is string {
     return false;
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
-  const host = url.hostname.toLowerCase().replace(/\.$/, '');
-  if (host.startsWith('[')) return /^\[[23][0-9a-f]{0,3}:/.test(host); // IPv6: global unicast 2000::/3 only
+  const host = url.hostname.toLowerCase().replace(/\.+$/, '');
+  if (host.startsWith('[')) return /^\[[23][0-9a-f]{3}:/.test(host); // IPv6: global unicast 2000::/3 only
   const ipv4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
   if (ipv4) return isPublicIpv4(ipv4.slice(1).map(Number));
   return host.includes('.') && !LOCAL_SUFFIXES.some((suffix) => host.endsWith(suffix));
