@@ -1395,8 +1395,14 @@ body {
 }
 
 [data-view='list'] .card-tags {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   margin: 0;
+}
+
+/* Room at the end of the row for the buttons, so they never cover the tags. */
+[data-view='list'] .card-link {
+  padding-right: 148px;
 }
 
 /* The buttons sit at the end of the row, in its middle. */
@@ -1442,7 +1448,9 @@ body {
     padding: 4px 16px 2px;
   }
 
-  .cards {
+  /* Every grid view (data-view, more specific than .cards alone) narrows to the same width. */
+  .cards,
+  [data-view] .cards {
     --tile-min: 160px;
     padding: 12px 4px 48px;
   }

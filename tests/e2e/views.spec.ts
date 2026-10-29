@@ -86,3 +86,33 @@ test('in the list, a tile dragged over the lower half of a row goes after it, ov
   await drag('D', 'B', 0.2);
   await expect.poll(titles).toEqual(['D', 'B', 'C', 'A']);
 });
+
+test('a narrow window narrows every tile size alike, and in the list the buttons leave the tags uncovered', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 600, height: 800 });
+  await openGallery(page, extensionId);
+  const minimum = () => page.locator('#cards').evaluate((cards) => getComputedStyle(cards).getPropertyValue('--tile-min').trim());
+  for (const view of ['small', 'medium', 'large']) {
+    await page.locator('#view').selectOption(view);
+    expect(await minimum()).toBe('160px');
+  }
+
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.locator('#view').selectOption('list');
+  const first = page.locator('#cards .card').first();
+  await first.hover();
+  await first.locator('.card-tags-edit').click();
+  await page.keyboard.type('하나 둘 셋 넷 다섯 ');
+  await page.keyboard.press('Enter');
+  await first.hover();
+  const [tags, buttons] = await Promise.all([
+    first.locator('.card-tags').boundingBox(),
+    first.locator('.card-actions').boundingBox(),
+  ]);
+  expect(tags!.x + tags!.width).toBeLessThanOrEqual(buttons!.x);
+});
