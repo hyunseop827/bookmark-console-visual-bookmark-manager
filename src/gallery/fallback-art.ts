@@ -28,3 +28,14 @@ export function hueOf(key: string): number {
   }
   return (hash >>> 0) % 360;
 }
+
+/**
+ * Hues the art is drawn in: blues, violets, pinks and teals, leaving out the oranges, yellows and
+ * olives that turn muddy (brown) in the dark theme.
+ */
+export const ART_HUES = [200, 215, 228, 242, 256, 270, 285, 300, 318, 334, 182, 166] as const;
+
+/** The art hue for `key`: one of ART_HUES, picked by hueOf, so the same site keeps its color. */
+export function artHueOf(key: string): number {
+  return ART_HUES[hueOf(key) % ART_HUES.length]!;
+}

@@ -32,6 +32,8 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
+      // Tiles come in with a short animation; tests measure and press them where they end up.
+      reducedMotion: 'reduce',
       args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
     });
     await use(context);

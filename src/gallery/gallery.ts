@@ -481,18 +481,34 @@ function isChipActive(tag: string, terms: readonly string[]): boolean {
   return tagTerms.length > 0 && tagTerms.length === terms.length && tagTerms.every((term, i) => term === terms[i]);
 }
 
+/**
+ * The tag bar, a row of categories under the header: "전체" (every bookmark, pressed while not
+ * searching), then a chip per tag with its number of uses.
+ */
 function renderTagBar(): void {
   const terms = parseQuery(search.value);
   const all = tagCounts();
   tagBar.hidden = all.length === 0;
+  const everything = document.createElement('button');
+  everything.type = 'button';
+  everything.className = 'tag-all';
+  everything.textContent = '전체';
+  everything.setAttribute('aria-pressed', String(terms.length === 0));
   tagBar.replaceChildren(
+    everything,
     ...all.map(({ tag, count: uses }) => {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'tag-chip';
       chip.dataset.tag = tag;
       chip.setAttribute('aria-pressed', String(isChipActive(tag, terms)));
-      chip.textContent = `#${tag} ${uses}`;
+      const name = document.createElement('span');
+      name.className = 'tag-chip-name';
+      name.textContent = `#${tag}`;
+      const number = document.createElement('span');
+      number.className = 'tag-chip-count';
+      number.textContent = String(uses);
+      chip.append(name, ' ', number);
       return chip;
     }),
   );
@@ -523,6 +539,7 @@ function applyFilter(): void {
   for (const chip of tagBar.querySelectorAll<HTMLElement>('.tag-chip')) {
     chip.setAttribute('aria-pressed', String(isChipActive(chip.dataset.tag ?? '', terms)));
   }
+  tagBar.querySelector('.tag-all')?.setAttribute('aria-pressed', String(terms.length === 0));
 }
 
 function scheduleReload(): void {
@@ -877,6 +894,11 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
 }
 
 function filterByChip(event: MouseEvent): void {
+  if ((event.target as Element | null)?.closest('.tag-all')) {
+    search.value = '';
+    applyFilter();
+    return;
+  }
   const chip = (event.target as Element | null)?.closest<HTMLElement>('.tag-chip');
   const tag = chip?.dataset.tag;
   if (tag === undefined) return;

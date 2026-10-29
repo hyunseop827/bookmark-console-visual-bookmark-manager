@@ -225,6 +225,8 @@ test('while sorted, tiles cannot be reordered, but can still go into a folder', 
   await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['M1', '재즈', 'A']);
   // Beside a tile of another folder (panel to gallery): to the end of that folder.
   await tile(page, music).locator('.folder-open').click();
+  // The panel lists A once the move above has been redrawn (M1 shifts then); drag after that.
+  await expect(tile(page.locator('#folder-cards'), a)).toBeVisible();
   await drag(tile(page.locator('#folder-cards'), m1), tile(page.locator('#cards'), b), 0.2);
   await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['B', 'C', '음악', '공부', 'M1']);
   expect(await childTitles(serviceWorker, music)).toEqual(['재즈', 'A']);

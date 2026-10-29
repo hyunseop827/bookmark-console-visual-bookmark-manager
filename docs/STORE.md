@@ -6,7 +6,7 @@
 
 1. 개발자 등록(1회, $5)을 마칩니다.
 2. `docs/PRIVACY.md`의 `<연락처 이메일>`을 채우고, 누구나 열 수 있는 주소에 올립니다(저장소가 비공개이므로 예: GitHub Gist, Notion 공개 페이지, 저장소 공개 뒤 파일 링크).
-3. `npm run package` → `release/bookmark-tile-gallery-<버전>.zip`, `npm run screenshots` → `release/screenshot-1.png`(1280×800).
+3. `npm run package` → `release/bookmark-tile-gallery-<버전>.zip`, `npm run screenshots` → `release/screenshot-1.png`(다크), `release/screenshot-2.png`(라이트), 1280×800.
 4. 대시보드에서 새 항목 → zip 업로드 → 아래 "스토어 등록정보", "개인정보 보호", "배포" 탭을 채웁니다. 스토어 아이콘은 `src/icons/icon-128.png`를 씁니다.
 5. 검토 제출. 버전을 올릴 때는 `src/manifest.json`의 `version`을 올린 뒤 3부터 다시 합니다.
 

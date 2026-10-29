@@ -3,37 +3,46 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>북마크 갤러리</title>
     <link rel="stylesheet" href="gallery.css" />
   </head>
   <body>
+    <div class="backdrop" aria-hidden="true"></div>
     <header class="gallery-header">
-      <div class="gallery-title">
-        <h1>북마크 갤러리</h1>
-        <p id="count" class="gallery-count"></p>
-        <p id="status" class="gallery-status" role="status" aria-live="polite"></p>
+      <div class="gallery-bar">
+        <div class="gallery-title">
+          <img class="gallery-logo" src="../icons/icon-48.png" alt="" width="32" height="32" />
+          <h1>북마크 갤러리</h1>
+          <p id="count" class="gallery-count"></p>
+        </div>
+        <label class="gallery-search-box">
+          <input
+            id="search"
+            class="gallery-search"
+            type="search"
+            placeholder="태그 검색 (예: 힙합)"
+            aria-label="태그 검색"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </label>
+        <div class="gallery-tools">
+          <button id="new-folder" class="new-folder tool-button" type="button">새 폴더</button>
+          <button
+            id="web-previews"
+            class="new-folder tool-button tool-previews"
+            type="button"
+            title="북마크한 사이트에서 대표 이미지를 직접 가져옵니다. 모든 사이트 접근 권한을 요청합니다."
+            aria-pressed="false"
+            hidden
+          >
+            웹 미리보기 켜기
+          </button>
+          <span class="select-box"><select id="sort" class="gallery-sort" aria-label="정렬"></select></span>
+        </div>
       </div>
-      <button id="new-folder" class="new-folder" type="button">+ 새 폴더</button>
-      <button
-        id="web-previews"
-        class="new-folder"
-        type="button"
-        title="북마크한 사이트에서 대표 이미지를 직접 가져옵니다. 모든 사이트 접근 권한을 요청합니다."
-        aria-pressed="false"
-        hidden
-      >
-        웹 미리보기 켜기
-      </button>
-      <select id="sort" class="gallery-sort" aria-label="정렬"></select>
-      <input
-        id="search"
-        class="gallery-search"
-        type="search"
-        placeholder="태그 검색 (예: 힙합)"
-        aria-label="태그 검색"
-        autocomplete="off"
-        spellcheck="false"
-      />
+      <p id="status" class="gallery-status" role="status" aria-live="polite"></p>
       <p id="storage-warning" class="gallery-warning" role="alert" hidden></p>
       <nav id="tag-bar" class="tag-bar" aria-label="태그 목록" hidden></nav>
     </header>
@@ -42,8 +51,8 @@
     <dialog id="folder-window" class="folder-window" aria-labelledby="folder-window-title">
       <header class="folder-window-header">
         <nav id="folder-path" class="folder-path" aria-label="폴더 경로"></nav>
-        <button id="folder-new" class="new-folder" type="button">+ 새 폴더</button>
-        <button id="folder-close" class="folder-close" type="button" aria-label="폴더 창 닫기">×</button>
+        <button id="folder-new" class="new-folder tool-button" type="button">새 폴더</button>
+        <button id="folder-close" class="folder-close" type="button" aria-label="폴더 창 닫기"></button>
       </header>
       <div id="folder-cards" class="cards folder-window-cards" data-drag-scroll></div>
     </dialog>

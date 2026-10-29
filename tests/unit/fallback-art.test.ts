@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hueOf, initialOf } from '../../src/gallery/fallback-art';
+import { ART_HUES, artHueOf, hueOf, initialOf } from '../../src/gallery/fallback-art';
 
 describe('initialOf', () => {
   it('returns the first character upper-cased', () => {
@@ -42,5 +42,21 @@ describe('hueOf', () => {
 
   it('usually differs between sites', () => {
     expect(hueOf('youtube.com')).not.toBe(hueOf('github.com'));
+  });
+});
+
+describe('artHueOf', () => {
+  it('picks one of the art hues, the same for the same key, never a muddy yellow or olive', () => {
+    const keys = ['youtube.com', 'github.com', 'naver.com', 'a', '', '한국어.kr', 'x'.repeat(500)];
+    for (const key of keys) {
+      expect(ART_HUES).toContain(artHueOf(key));
+      expect(artHueOf(key)).toBe(artHueOf(key));
+      expect(artHueOf(key) >= 40 && artHueOf(key) <= 150).toBe(false);
+    }
+  });
+
+  it('spreads keys over several hues', () => {
+    const hues = new Set(Array.from({ length: 200 }, (_, i) => artHueOf(`site${i}.example`)));
+    expect(hues.size).toBe(ART_HUES.length);
   });
 });
