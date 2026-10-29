@@ -49,6 +49,17 @@ describe('release build and package', () => {
     expect(files(release)).toEqual(expect.arrayContaining(['manifest.json', 'icons/icon-128.png', 'gallery/index.html']));
   });
 
+  it('refuses to build into the project, a folder holding it, or src/, deleting nothing', () => {
+    for (const out of ['--out=', '--out=.', '--out=..', '--out=src', '--out=src/gallery']) {
+      expect(() => execFileSync('node', ['scripts/build.mjs', out], { stdio: 'pipe' })).toThrow(/refusing to build/);
+    }
+    expect(files('src')).toEqual(expect.arrayContaining(['manifest.json', 'gallery/gallery.ts']));
+  });
+
+  it('stops on an unknown option', () => {
+    expect(() => execFileSync('node', ['scripts/build.mjs', '--relase'], { stdio: 'pipe' })).toThrow(/ERR_PARSE_ARGS_UNKNOWN_OPTION/);
+  });
+
   it('packs every file of the build, except maps, at the root of the zip, the same every time', () => {
     const build = path.join(temp, 'dev-for-zip');
     execFileSync('node', ['scripts/build.mjs', '--out', build]);

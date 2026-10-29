@@ -1,7 +1,8 @@
 // Builds the unpacked extension into dist/.
 // TypeScript entry points are bundled with esbuild; every other file under src/ is copied as is.
 // --release leaves out source maps (the package for the Chrome Web Store, npm run package);
-// --out <dir> builds into another folder (used by tests).
+// --out <dir> builds into another folder (used by tests), relative to the project. Unknown options
+// are an error.
 import { build } from 'esbuild';
 import { cp, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -12,6 +13,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = path.join(root, 'src');
 const { values: options } = parseArgs({ options: { release: { type: 'boolean', default: false }, out: { type: 'string' } } });
 const dist = path.resolve(root, options.out ?? 'dist');
+// The output folder is deleted first, so never let it be the project, a folder holding it, or src/.
+const inside = (folder, parent) => !path.relative(parent, folder).startsWith('..') && !path.isAbsolute(path.relative(parent, folder));
+if (options.out === '' || inside(root, dist) || inside(dist, src)) {
+  console.error(`refusing to build into ${dist}: it would delete the project or its sources`);
+  process.exit(1);
+}
 
 const entryPoints = ['background.ts', 'gallery/gallery.ts'];
 

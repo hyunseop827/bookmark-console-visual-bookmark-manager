@@ -1,7 +1,8 @@
 // Packs dist/ into release/bookmark-tile-gallery-<version>.zip for the Chrome Web Store
 // (npm run package builds with --release first, so there are no source maps). A small zip writer
 // (deflate, CRC-32, central directory) keeps the project free of new dependencies; entries are
-// sorted by path and dated 1980-01-01, so the same files make the same zip.
+// sorted by path and dated 1980-01-01, so the same files make the same zip. --from <dir> and
+// --out <file> (relative to the project) pack another build (used by tests); unknown options are an error.
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
