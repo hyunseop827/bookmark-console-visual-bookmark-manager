@@ -1103,10 +1103,23 @@ body {
   outline: none;
 }
 
-/* Dragging: the dragged tile fades; a bar beside the target shows where it goes, or the target
-   folder lights up when it goes inside. */
-.tile--dragging {
-  opacity: 0.4;
+/* Dragging: the dragged tile turns into an empty slot (it moves to where the drop will go, the
+   other tiles making room, drag.ts); a bar beside a target shows where it goes when the slot cannot
+   move, and a folder lights up when the drop goes inside. */
+.tile--dragging > * {
+  visibility: hidden;
+}
+
+.tile--dragging::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  left: 12px;
+  aspect-ratio: 16 / 9;
+  border: 2px dashed var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
 }
 
 .drop-before {
@@ -1129,28 +1142,6 @@ body {
 
 .folder-path-step.drop-into {
   background: var(--accent-soft);
-}
-
-/* A folder the pointer rests on while dragging glows in pulses until it springs open (drag.ts). */
-.folder-card.drop-spring .card-thumb {
-  animation: spring-pulse 325ms ease-in-out 2;
-}
-
-.folder-path-step.drop-spring {
-  animation: spring-step 325ms ease-in-out 2;
-}
-
-@keyframes spring-pulse {
-  50% {
-    box-shadow: 0 0 0 4px var(--ring), 0 0 16px 4px var(--ring-glow);
-  }
-}
-
-@keyframes spring-step {
-  50% {
-    background: var(--accent);
-    color: var(--accent-text);
-  }
 }
 
 /* Folder panel: a non-modal dialog on the right edge, beside the gallery (which keeps room for it,
@@ -1366,9 +1357,7 @@ body {
   .card,
   .folder-card,
   .folder-window[open],
-  .card-tags-form-field--warning,
-  .folder-card.drop-spring .card-thumb,
-  .folder-path-step.drop-spring {
+  .card-tags-form-field--warning {
     animation: none;
   }
 

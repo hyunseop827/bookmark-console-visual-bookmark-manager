@@ -1012,13 +1012,9 @@ const dragOptions = {
   placement: dropPlacement,
   drop: (id: string, target: HTMLElement, placement: Placement) => void dropTile(id, target, placement),
   start: () => (dragging = true),
-  // Resting on a folder while dragging shows it in the panel, to drop the tile in its place there.
-  spring: (target: HTMLElement) => {
-    const id = target.dataset.folderId;
-    if (id !== undefined && id !== openFolderId) openFolder(id);
-  },
-  // The folder the panel shows already does not spring (nor glow) again.
-  springable: (target: HTMLElement) => target.dataset.folderId !== undefined && !(folderWindow.open && target.dataset.folderId === openFolderId),
+  // In Chrome's order, tiles make room for the dragged one as it moves (drag.ts).
+  live: () => sortOrder === 'bookmark' && !searching,
+  redraw: () => render(),
   end: () => {
     dragging = false;
     if (reloadPending && !editing) {
