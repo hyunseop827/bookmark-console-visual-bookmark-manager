@@ -1,5 +1,5 @@
 # 022 보안 점검 반영
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -20,14 +20,33 @@
   - 실행·검증 명령: §17이 package.json scripts(build, typecheck, test, test:e2e, check)와 맞음.
 - 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(권고)
 
+## A 2차
+
+- 대상 커밋: 35ef292 (리뷰: 서브 에이전트)
+- R별 판정(다시 하는 리뷰: 이전 대상 1941951, ISSUE-001·002)
+  - ISSUE-001 고쳐짐(예): web-previews.ts:76 `^\[[23][0-9a-f]{3}:`. `[20::1]`·`[2::1]`·`[3ff::1]`·`[20:0:0:0:0:0:0:1]` 거짓, `[2000::1]`·`[3fff:ffff::1]`·`[2001::]` 참. 시험과 DESIGN.md 맞음.
+  - ISSUE-002 고쳐짐(예): web-previews.ts:75 `/\.+$/`. `localhost..`·`localhost...`·`a.local...`·`intranet...`·`127.0.0.1..` 거짓.
+  - R1 참: 내부망 이름·IPv6 경계 값이 설계대로.
+  - R3 참: 이미지 후보·캐시 검사도 같은 `isPublicWebUrl`.
+  - R7 참: `npm run check` 통과.
+  - R2·R4·R5·R6: 이번 diff에서 바뀌지 않아 범위 밖(단위 시험 통과).
+- 실행한 확인
+  - 다시 읽기: 없음
+  - diff: `git diff 1941951...35ef292` → DESIGN.md 두 줄, web-previews.ts:75-76, 시험 경계 값 추가. `git diff --name-status main...35ef292` → 변경 표 파일 모두 있음. `git diff 35ef292 HEAD --stat` → 기록 폴더 문서 3개만 다름.
+  - 빌드·시험: `npm run build` → `built dist/`. `npm run check` → 타입 오류 없음, 16 files·243 tests passed, 브라우저 85 passed (2.7m).
+  - 경계 값: `npx esbuild src/gallery/web-previews.ts --bundle --format=esm --platform=node --outfile=<scratchpad>/wp.mjs --log-level=error` 뒤 `node <scratchpad>/b.mjs`. `[2000::1]` → true → true, `[3fff:ffff::1]` → true → true, `[1fff:ffff::1]` → false → false, `[4000::1]` → false → false, `[0:0:0:0:0:0:0:1]` → false → false, `[0002::1]` → false → false, `[2001::]` → true → true, `[2001:db8::127.0.0.1]` → true → true, `[2::]` → false → false, `[::2000:1]` → false → false, `[20:0:0:0:0:0:0:1]` → false → false, `localhost...` → false → false, `.localhost.` → false → false, `a.local...` → false → false, `127.0.0.1..` → false → false, `10.0.0.1.` → false → false, `8.8.8.8..` → true → true, `intranet...` → false → false. 정하지 않은 입력: `[02001::1]` → 해석 오류 false, `example.com..` → true, `...` → false, `.` → false, `a..b` → true(설계 규칙과 맞음).
+  - 실행·검증 명령: 볼 것에 들지 않음(`npm run build`·`npm run check`는 그대로 동작).
+  - A 확인: `git diff --name-only 35ef292 HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: 없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 35ef292
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
