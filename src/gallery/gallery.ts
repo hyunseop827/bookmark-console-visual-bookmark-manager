@@ -38,7 +38,7 @@ import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } f
 import { startTagEdit } from './tag-editor';
 import { startThumbnailEditor } from './thumbnail-editor';
 import { matchesTags, parseQuery } from './tags';
-import { PREVIEW_ORIGINS, WebPreviews } from './web-previews';
+import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
 import { parseYouTubeUrl, playlistOnlyId } from './youtube';
 
 /** Bookmark events often come in bursts (imports, folder moves); reload once per burst. */
@@ -614,18 +614,12 @@ function showPreviewState(): void {
 }
 
 /**
- * True for bookmarks a web preview is fetched for: web pages that are not YouTube links (they have
- * their own thumbnails) and have no thumbnail chosen on this PC.
+ * True for bookmarks a web preview is fetched for: public web pages (isPublicWebUrl) that are not
+ * YouTube links (they have their own thumbnails) and have no thumbnail chosen on this PC.
  */
 function wantsPreview(item: BookmarkItem): boolean {
-  let protocol: string;
-  try {
-    protocol = new URL(item.url).protocol;
-  } catch {
-    return false;
-  }
   const key = keysByUrl.get(item.url);
-  if ((protocol !== 'http:' && protocol !== 'https:') || parseYouTubeUrl(item.url) || key === undefined) return false;
+  if (!isPublicWebUrl(item.url) || parseYouTubeUrl(item.url) || key === undefined) return false;
   return photos.get(key) === undefined && thumbnailStore.get(key) === undefined;
 }
 

@@ -33,15 +33,50 @@ export interface LocalArea {
   set(items: Record<string, unknown>): Promise<void>;
 }
 
-/** True for an http: or https: address, the only images used. */
-export function isWebImageUrl(value: unknown): value is string {
+/** Name endings of hosts on the local network (besides names without a dot). */
+const LOCAL_SUFFIXES = ['.localhost', '.local', '.internal', '.lan', '.home.arpa', '.intranet'];
+/** IPv4 ranges that are not on the public internet, as [first octets, prefix length]. */
+const PRIVATE_IPV4: [number[], number][] = [
+  [[0], 8],
+  [[10], 8],
+  [[100, 64], 10],
+  [[127], 8],
+  [[169, 254], 16],
+  [[172, 16], 12],
+  [[192, 0, 0], 24],
+  [[192, 168], 16],
+  [[198, 18], 15],
+  [[224], 3],
+];
+
+function isPublicIpv4(octets: number[]): boolean {
+  const address = ((octets[0]! << 24) | (octets[1]! << 16) | (octets[2]! << 8) | octets[3]!) >>> 0;
+  return !PRIVATE_IPV4.some(([start, bits]) => {
+    const base = ((start[0] ?? 0) << 24 | (start[1] ?? 0) << 16 | (start[2] ?? 0) << 8) >>> 0;
+    return (address ^ base) >>> (32 - bits) === 0;
+  });
+}
+
+/**
+ * True for an http: or https: address on the public internet: the only pages fetched and images
+ * used for previews. Hosts on the local network (single names, local name endings, private,
+ * loopback, link-local and reserved IPs) are not, so the gallery sends no request to routers or
+ * other devices at home or at work. A public name that resolves to a local IP cannot be told here.
+ */
+export function isPublicWebUrl(value: unknown): value is string {
   if (typeof value !== 'string') return false;
+  let url: URL;
   try {
-    const { protocol } = new URL(value);
-    return protocol === 'http:' || protocol === 'https:';
+    url = new URL(value);
   } catch {
     return false;
   }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  if (host.startsWith('[')) return /^\[[23][0-9a-f]{0,3}:/.test(host); // IPv6: global unicast 2000::/3 only
+  const ipv4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
+  if (ipv4) return isPublicIpv4(ipv4.slice(1).map(Number));
+  return host.includes('.') && !LOCAL_SUFFIXES.some((suffix) => host.endsWith(suffix));
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
@@ -164,8 +199,8 @@ function* startTags(html: string): Generator<StartTag> {
 }
 
 /**
- * The image `html` names for itself, as an absolute http(s) address resolved against `pageUrl`, or
- * undefined. Only real <meta> and <link> tags count (startTags), not text that looks like them.
+ * The image `html` names for itself, as an absolute public http(s) address (isPublicWebUrl)
+ * resolved against `pageUrl`, or undefined. Only real <meta> and <link> tags count (startTags), not text that looks like them.
  */
 export function findPreviewImage(html: string, pageUrl: string): string | undefined {
   const found = new Map<string, string>();
@@ -186,7 +221,7 @@ export function findPreviewImage(html: string, pageUrl: string): string | undefi
     if (!value) continue;
     try {
       const url = new URL(value, pageUrl).href;
-      if (isWebImageUrl(url)) return url;
+      if (isPublicWebUrl(url)) return url;
     } catch {
       // Not an address: try the next one.
     }
@@ -228,7 +263,7 @@ async function readStart(response: Response, limit: number): Promise<string> {
 function isEntry(value: unknown): value is Entry {
   if (typeof value !== 'object' || value === null) return false;
   const { u, t, e } = value as Record<string, unknown>;
-  return (u === null || isWebImageUrl(u)) && typeof t === 'number' && (e === undefined || (e === 1 && u === null));
+  return (u === null || isPublicWebUrl(u)) && typeof t === 'number' && (e === undefined || (e === 1 && u === null));
 }
 
 export class WebPreviews {
@@ -294,16 +329,24 @@ export class WebPreviews {
   /** The image of the page, or null when it has none; throws when the page could not be fetched. */
   private async lookUp(pageUrl: string): Promise<string | null> {
     const controller = new AbortController();
+    if (!isPublicWebUrl(pageUrl)) return null;
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
-      const response = await this.fetcher(pageUrl, { credentials: 'omit', redirect: 'follow', signal: controller.signal });
+      const response = await this.fetcher(pageUrl, {
+        credentials: 'omit',
+        redirect: 'follow',
+        referrerPolicy: 'no-referrer',
+        signal: controller.signal,
+      });
+      const finalUrl = response.url || pageUrl;
       const type = (response.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
-      if (!response.ok || !HTML_TYPES.includes(type)) {
+      // A page that redirected onto the local network is not read.
+      if (!response.ok || !HTML_TYPES.includes(type) || !isPublicWebUrl(finalUrl)) {
         void response.body?.cancel().catch(() => {});
         return null;
       }
       const html = await readStart(response, MAX_PAGE_BYTES);
-      return findPreviewImage(html, response.url || pageUrl) ?? null;
+      return findPreviewImage(html, finalUrl) ?? null;
     } finally {
       clearTimeout(timer);
     }

@@ -128,7 +128,11 @@ export function displayMeta(item: Pick<BookmarkItem, 'url' | 'folderPath'>): str
 
 /** Bookmarklets (javascript: URLs) cannot run from an extension page, so they get no link. */
 export function isOpenable(url: string): boolean {
-  return !/^\s*javascript:/i.test(url);
+  try {
+    return new URL(url).protocol !== 'javascript:';
+  } catch {
+    return !/^\s*javascript:/i.test(url);
+  }
 }
 
 /**
