@@ -159,3 +159,22 @@ test('without storage, a chosen theme lasts for the page, even when the system c
   expect(await background()).toBe('rgb(6, 9, 20)');
   await expect(page.locator('#theme')).toHaveValue('dark');
 });
+
+test('when the choice cannot be saved (storage full), it still lasts for the page', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker, 1);
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openGallery(page, extensionId);
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.locator('#theme').selectOption('dark');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForTimeout(200);
+  expect(await background()).toBe('rgb(6, 9, 20)');
+  await expect(page.locator('#theme')).toHaveValue('dark');
+});

@@ -19,17 +19,18 @@ export function isThemeChoice(value: unknown): value is ThemeChoice {
 }
 
 /**
- * The choice this PC made last: 시스템 when none, or when what is kept is not a choice. When
- * storage is unavailable, the choice made on this page (kept on <html data-theme-choice>, which
- * the head script and the gallery script share), else 시스템.
+ * The choice that shows: the one made on this page (kept on <html data-theme-choice>, which the
+ * head script and the gallery script share, so it lasts for the page even when it could not be
+ * saved), else the one this PC kept; 시스템 when there is none, or what is kept is not a choice.
  */
 export function readTheme(): ThemeChoice {
+  const chosen = document.documentElement.dataset.themeChoice;
+  if (isThemeChoice(chosen)) return chosen;
   try {
     const saved = localStorage.getItem(THEME_KEY);
     return isThemeChoice(saved) ? saved : 'system';
   } catch {
-    const chosen = document.documentElement.dataset.themeChoice;
-    return isThemeChoice(chosen) ? chosen : 'system';
+    return 'system';
   }
 }
 
@@ -39,7 +40,7 @@ export function saveTheme(choice: ThemeChoice): void {
   try {
     localStorage.setItem(THEME_KEY, choice);
   } catch {
-    // Without storage, the choice lasts until the page closes (readTheme).
+    // Without storage, the choice lasts until the page closes (readTheme reads it from <html>).
   }
   applyTheme(choice);
 }
@@ -64,7 +65,10 @@ export function startTheme(): void {
   applyTheme();
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme());
   window.addEventListener('storage', (event) => {
-    // A null key: another tab cleared the storage.
-    if (event.key === THEME_KEY || event.key === null) applyTheme();
+    // A null key: another tab cleared the storage. What another tab kept now wins over the
+    // choice made here.
+    if (event.key !== THEME_KEY && event.key !== null) return;
+    delete document.documentElement.dataset.themeChoice;
+    applyTheme();
   });
 }
