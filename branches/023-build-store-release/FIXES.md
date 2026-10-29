@@ -23,3 +23,9 @@
 
 ## ISSUE-007
 - 수정: docs/STORE.md 짧은 설명을 "개발자 서버 없이 내 브라우저와 크롬 동기화에만 저장합니다."로. 커밋 a072310.
+
+## ISSUE-008
+- 수정: scripts/build.mjs `within`이 `..` 자체나 `..${sep}`로 시작할 때만 밖으로 봄(`..review`는 안). 시험 "takes a folder inside the temporary folder whose name starts with '..'". DESIGN.md 스크립트 옵션 항목. 커밋 302165b.
+
+## ISSUE-009
+- 수정: 실제 경로가 프로젝트 안이거나 프로젝트를 품으면(대소문자 무시) 임시 폴더 안이어도 거부. 시험 "refuses the project even when the temporary folder holds it"(TMPDIR=프로젝트 상위에서 `src`, `.`, 상위 폴더). 시험 수 251로 HANDOFF·변경 표 고침. 커밋 302165b.

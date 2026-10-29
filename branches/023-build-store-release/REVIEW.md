@@ -42,6 +42,22 @@
   - 실행·검증 명령: 볼 것에 들지 않음.
 - 발행한 ISSUE: ISSUE-001 다시 열림, ISSUE-006(권고), ISSUE-007(권고)
 
+## A 3차
+
+- 대상 커밋: a072310 (리뷰: 서브 에이전트)
+- R별 판정(다시 하는 리뷰: 이전 대상 a3e37cb, ISSUE-001·006·007)
+  - ISSUE-001 고쳐짐(예): `tempFolder`(scripts/build.mjs:17-35)가 실제 경로 기준 `os.tmpdir()` 안쪽만 받음. src·SRC·Src/gallery·.·..·/·빈 값·임시 폴더 자체·밖으로 가는 링크 모두 지우기 전에 거부.
+  - ISSUE-006 고쳐짐(예): HANDOFF.md:18·IMPLEMENTATION.md:20이 249, `npm test` 249 passed.
+  - ISSUE-007 고쳐짐(예): STORE.md:21 "개발자 서버 없이 내 브라우저와 크롬 동기화에만 저장합니다."(78자), PRIVACY와 맞음.
+  - R3 참(경계 값 ISSUE-008 따로), R6 참, R8 참(단위 249, e2e 85). 그 밖의 R은 범위 밖.
+- 실행한 확인
+  - 다시 읽기: 없음
+  - diff: `git diff a3e37cb...a072310 --stat`, `git diff a3e37cb...a072310` → 9개 파일. `git rev-parse --short HEAD` → 2ec6f11. `git diff a072310 HEAD --stat` → 기록 폴더 3개만.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check` → exit 0, e2e 85 passed (3.1m). `npm test 2>&1 | grep -E "Test Files|Tests "` → 17 files, 249 passed.
+  - 경계 값: 실제 빌드 경계 실행은 auto mode가 막아, `tempFolder` 원문을 떼어 낸 판정 스크립트(scratchpad/guard.mjs)로 계산(T = os.tmpdir()). `""`·`.`·`..`·`src`·`SRC`·`Src/gallery`·`dist`·`dist2`·`/`·src 절대 경로·scratchpad dummy·`T`·`T/`·`T/review023/..`·`T/review023/link`·`T/review023/link/sub` → 거부 → 거부. `T/review023/x/..` → 받음 → 받음. `T/review023/a/b` → 받음 → 받음. 대문자 T + `/review023/c` → 받음 → 받음. 프로젝트 기준 상대 경로로 T 안 → 받음 → 받음. `T/..review` → 받음 → 거부(ISSUE-008). `TMPDIR=/Users/hyunseop/Developer node guard.mjs "src" "."` → 둘 다 받음(ISSUE-009). `node -p 'require("path").relative("/a/T","/a/T/..x")'` → `..x`.
+  - 실행·검증 명령: 볼 것에 들지 않음.
+- 발행한 ISSUE: ISSUE-008(차단), ISSUE-009(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음
