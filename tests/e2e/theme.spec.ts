@@ -19,10 +19,55 @@ test('follows the system theme: light and dark colors, no setting of its own', a
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
   await page.emulateMedia({ colorScheme: 'light' });
-  expect(await background()).toBe('rgb(237, 241, 248)');
+  await expect.poll(background).toBe('rgb(237, 241, 248)');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('light');
   await page.emulateMedia({ colorScheme: 'dark' });
-  expect(await background()).toBe('rgb(6, 9, 20)');
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('light dark');
+  await expect.poll(background).toBe('rgb(6, 9, 20)');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
+});
+
+test('the theme menu picks 시스템, 라이트 or 다크, remembered on this PC and set before the page draws', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, 1);
+  const page = await context.newPage();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openGallery(page, extensionId);
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const menu = page.locator('#theme');
+  await expect(menu.locator('option')).toHaveText(['시스템 테마', '라이트', '다크']);
+  await expect(menu).toHaveValue('system');
+
+  // 다크 while the system is light, 라이트 while it is dark.
+  await menu.selectOption('dark');
+  await expect.poll(background).toBe('rgb(6, 9, 20)');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await menu.selectOption('light');
+  await expect.poll(background).toBe('rgb(237, 241, 248)');
+  // A forced theme ignores the system changing.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(background).toBe('rgb(237, 241, 248)');
+
+  // Remembered, and on the page before its script draws anything.
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(menu).toHaveValue('light');
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      (window as unknown as { themeAtLoad?: string }).themeAtLoad = document.documentElement.dataset.theme;
+    });
+  });
+  await page.reload();
+  expect(await page.evaluate(() => (window as unknown as { themeAtLoad?: string }).themeAtLoad)).toBe('light');
+
+  // Back to 시스템: follows it again (dark now).
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await menu.selectOption('system');
+  await expect.poll(background).toBe('rgb(6, 9, 20)');
 });
 
 test('tiles come in once: showing them again after a filter does not replay it', async ({ context, extensionId, serviceWorker }) => {

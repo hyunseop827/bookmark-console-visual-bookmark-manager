@@ -1,8 +1,9 @@
-/* Two themes, light and dark, following the system (Chrome's appearance setting). Every color is a
-   token here; the rest of the sheet uses only the tokens (the icon and ribbon masks are drawn in
+/* Two themes, light and dark: <html data-theme> (theme.ts: the user's choice, or the system's,
+   that is Chrome's appearance setting). Every color is a token here; the rest of the sheet uses
+   only the tokens (the icon and ribbon masks are drawn in
    black, but a mask only gives shape: their color is the token they are filled with). */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #edf1f8;
   --bg-glow-a: rgba(110, 155, 255, 0.38);
   --bg-glow-b: rgba(185, 150, 255, 0.3);
@@ -49,41 +50,40 @@
   --panel-width: clamp(300px, 42vw, 640px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #060914;
-    --bg-glow-a: rgba(36, 86, 220, 0.42);
-    --bg-glow-b: rgba(118, 58, 200, 0.32);
-    --wave: rgba(150, 190, 255, 0.24);
-    --header-bg: rgba(6, 9, 20, 0.6);
-    --text: #eef1ff;
-    --text-dim: #9aa3c4;
-    --text-faint: #69718f;
-    --surface: rgba(255, 255, 255, 0.06);
-    --surface-strong: #121731;
-    --surface-hover: rgba(255, 255, 255, 0.12);
-    --line: rgba(255, 255, 255, 0.09);
-    --line-strong: rgba(255, 255, 255, 0.18);
-    --accent: #5d9cff;
-    --accent-soft: rgba(93, 156, 255, 0.18);
-    --accent-text: #061024;
-    --ring: #ffffff;
-    --ring-glow: rgba(120, 175, 255, 0.6);
-    --shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.55);
-    --shadow-lift: 0 8px 14px -6px rgba(0, 0, 0, 0.7);
-    --shadow-panel: 0 18px 44px rgba(0, 0, 0, 0.6);
-    --overlay: rgba(10, 13, 30, 0.78);
-    --field: rgba(6, 9, 22, 0.92);
-    --warning: #ff6f8e;
-    --warning-soft: rgba(255, 111, 142, 0.15);
-    --backdrop: rgba(2, 3, 10, 0.6);
-    --art-s: 36%;
-    --art-l1: 30%;
-    --art-l2: 15%;
-    --art-ink: rgba(255, 255, 255, 0.92);
-    --plate: linear-gradient(150deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.05));
-    --plate-line: rgba(255, 255, 255, 0.22);
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #060914;
+  --bg-glow-a: rgba(36, 86, 220, 0.42);
+  --bg-glow-b: rgba(118, 58, 200, 0.32);
+  --wave: rgba(150, 190, 255, 0.24);
+  --header-bg: rgba(6, 9, 20, 0.6);
+  --text: #eef1ff;
+  --text-dim: #9aa3c4;
+  --text-faint: #69718f;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-strong: #121731;
+  --surface-hover: rgba(255, 255, 255, 0.12);
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --accent: #5d9cff;
+  --accent-soft: rgba(93, 156, 255, 0.18);
+  --accent-text: #061024;
+  --ring: #ffffff;
+  --ring-glow: rgba(120, 175, 255, 0.6);
+  --shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.55);
+  --shadow-lift: 0 8px 14px -6px rgba(0, 0, 0, 0.7);
+  --shadow-panel: 0 18px 44px rgba(0, 0, 0, 0.6);
+  --overlay: rgba(10, 13, 30, 0.78);
+  --field: rgba(6, 9, 22, 0.92);
+  --warning: #ff6f8e;
+  --warning-soft: rgba(255, 111, 142, 0.15);
+  --backdrop: rgba(2, 3, 10, 0.6);
+  --art-s: 36%;
+  --art-l1: 30%;
+  --art-l2: 15%;
+  --art-ink: rgba(255, 255, 255, 0.92);
+  --plate: linear-gradient(150deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.05));
+  --plate-line: rgba(255, 255, 255, 0.22);
 }
 
 * {

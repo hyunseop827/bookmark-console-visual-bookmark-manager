@@ -42,7 +42,7 @@ describe('release build and package', () => {
   it('keeps source maps in the default build and leaves them out with --release', () => {
     const dev = path.join(temp, 'dev');
     execFileSync('node', ['scripts/build.mjs', '--out', dev]);
-    expect(files(dev).filter((file) => file.endsWith('.map'))).toEqual(['background.js.map', 'gallery/gallery.js.map']);
+    expect(files(dev).filter((file) => file.endsWith('.map'))).toEqual(['background.js.map', 'gallery/gallery.js.map', 'gallery/theme-boot.js.map']);
     const release = path.join(temp, 'release');
     execFileSync('node', ['scripts/build.mjs', '--release', '--out', release]);
     expect(files(release).some((file) => file.endsWith('.map'))).toBe(false);
