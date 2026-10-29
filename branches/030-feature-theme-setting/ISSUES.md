@@ -29,7 +29,7 @@
 - 근거: 이제 설정이 있음.
 
 ## ISSUE-005 (차단) 쓰기만 실패하면 고른 테마가 시스템 변화에 풀림
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R3, R2
 - 위치: src/gallery/theme.ts `readTheme`(getItem 성공 시 `data-theme-choice`를 보지 않음), `saveTheme` catch
 - 기대·실제: 다크를 고른 뒤 시스템이 바뀌어도 다크여야 하나 메뉴 dark, 화면 light.
