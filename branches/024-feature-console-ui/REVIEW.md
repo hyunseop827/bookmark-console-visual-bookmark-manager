@@ -1,5 +1,5 @@
 # 024 콘솔풍 UI와 라이트 다크 테마
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -62,14 +62,31 @@
   - 실행·검증 명령: 볼 것에 들지 않음.
 - 발행한 ISSUE: ISSUE-008(권고), ISSUE-009(권고)
 
+## A 4차
+
+- 대상 커밋: 13a3d99 (리뷰: 서브 에이전트)
+- R별 판정(다시 하는 리뷰: 이전 대상 ed98996, ISSUE-008·009)
+  - ISSUE-008 고쳐짐(예): `springable`이 거짓(패널이 열려 있고 그 폴더)이면 `drop-spring` 없음(drag.ts dragover, gallery.ts:1021), 시험 drag-sort.spec.ts:440-444, DESIGN·IMPLEMENTATION 반영.
+  - ISSUE-009 고쳐짐(예): DECISIONS.md:140 "25번째부터 같음", render.ts:113 `Math.min(entrance, 24)`(0부터 셈)와 맞음.
+  - R11 참: 이미 열린 폴더 위 빛남·기다림 없음, 다른 폴더·패널 하위·경로 단계는 빛난 뒤 열림.
+  - R7 참(문서), R10 참.
+- 실행한 확인
+  - 다시 읽기: 없음
+  - diff: `git diff --stat ed98996...13a3d99` → 9개 파일 +62 −11. `git diff --name-status main...13a3d99` → 26개, 변경 표 파일 모두 있음. `git diff ed98996...13a3d99`. `git diff --name-status 13a3d99 89997ff` → 기록 폴더 3개만.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check` → exit 0, 브라우저 91 passed (3.2m). `npm run typecheck` → 오류 없음. `npm test` → 17 files, 253 passed.
+  - 경계 값: scratchpad/spring.mjs(headless, reduced motion). 닫힌 패널에서 A를 바깥 음악에 900ms → 열림(음악) → 열림. 열린 뒤 바깥 음악에 머묾 → drop-into만·패널 그대로 → 100ms·1000ms 모두 "folder-card drop-into". B 갔다 음악 → 빛남 없음 → 그대로. 패널 재즈 → 빛난 뒤 재즈 → 그대로. 경로 단계 음악 → 빛난 뒤 음악 → 그대로. 패널 음악일 때 바깥 공부 → 공부 → 공부. 패널 공부일 때 바깥 음악 → 음악 → 음악. Escape 뒤 `.drop-spring` → 0 → 0. 패널 닫고 B를 음악에 → 빛난 뒤 열림 → 열림. `git grep -n "24번째\|25번째" 13a3d99 -- docs src branches` → DECISIONS는 25번째, 24번째는 기록 폴더 과거 서술뿐.
+  - 실행·검증 명령: 볼 것에 들지 않음.
+  - A 확인: `git diff --name-only 13a3d99 HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: 없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 13a3d99
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
