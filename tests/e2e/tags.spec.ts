@@ -151,6 +151,9 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
 
   const visibleTitles = () => page.locator('.card:not([hidden]) .card-title').allTextContents();
   const search = page.locator('#search');
+  // Searching tags only: the 태그 scope.
+  await page.locator('.search-mode[data-mode="tags"]').click();
+  await expect(search).toHaveAttribute('placeholder', '태그 검색 (예: 힙합)');
 
   await search.fill('힙합');
   expect(await visibleTitles()).toEqual(['A', 'C']);
@@ -818,4 +821,59 @@ test('a tag longer than the box is cut short with an ellipsis and keeps its × i
   expect(await chip.locator('span').evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis');
   await page.getByRole('button', { name: `태그 삭제: ${long}` }).click();
   expect(await editorChips(page, 0)).toEqual(['#b']);
+});
+
+test('the 전체 scope finds titles, addresses, folders and tags; chips switch to 태그; the scope is remembered', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await serviceWorker.evaluate(async () => {
+    const folder = await chrome.bookmarks.create({ parentId: '1', title: '요리' });
+    await chrome.bookmarks.create({ parentId: '1', title: 'Lo-fi 작업 음악', url: 'https://music.example/lofi' });
+    await chrome.bookmarks.create({ parentId: '1', title: '날씨', url: 'https://weather.example/seoul' });
+    await chrome.bookmarks.create({ parentId: folder.id, title: '김치찌개', url: 'https://recipe.example/kimchi' });
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await setTags(page, 1, '서울');
+  const visibleTitles = () => page.locator('.card:not([hidden]) .card-title').allTextContents();
+  const search = page.locator('#search');
+  const scope = (mode: string) => page.locator(`.search-mode[data-mode="${mode}"]`);
+
+  // 전체 is the default.
+  await expect(scope('all')).toHaveAttribute('aria-checked', 'true');
+  await expect(search).toHaveAttribute('placeholder', '제목·주소·태그 검색');
+  await search.fill('작업');
+  expect(await visibleTitles()).toEqual(['Lo-fi 작업 음악']);
+  await search.fill('seoul');
+  expect(await visibleTitles()).toEqual(['날씨']);
+  await search.fill('요리');
+  expect(await visibleTitles()).toEqual(['김치찌개']);
+  await search.fill('서울');
+  expect(await visibleTitles()).toEqual(['날씨']);
+  // "#" looks in tags only.
+  await search.fill('#작업');
+  expect(await visibleTitles()).toEqual([]);
+  await expect(page.locator('#no-results')).toHaveText('‘#작업’에 맞는 북마크가 없습니다.');
+  // The same text in 태그 finds nothing.
+  await search.fill('작업');
+  await scope('tags').click();
+  expect(await visibleTitles()).toEqual([]);
+  await expect(page.locator('#no-results')).toHaveText('‘작업’ 태그가 붙은 북마크가 없습니다.');
+  await scope('all').click();
+  expect(await visibleTitles()).toEqual(['Lo-fi 작업 음악']);
+
+  // A tag chip searches in tags, switching the scope.
+  await search.fill('');
+  await page.locator('.tag-chip', { hasText: '#서울' }).click();
+  await expect(scope('tags')).toHaveAttribute('aria-checked', 'true');
+  await expect(search).toHaveValue('서울');
+  expect(await visibleTitles()).toEqual(['날씨']);
+
+  // Remembered on this PC.
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(scope('tags')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#search')).toHaveAttribute('placeholder', '태그 검색 (예: 힙합)');
 });

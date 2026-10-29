@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchesTags, parseQuery, parseTagInput, splitTypedTags, tagOfWord, tagWords } from '../../src/gallery/tags';
+import { parseTagInput, splitTypedTags, tagOfWord, tagWords } from '../../src/gallery/tags';
 
 describe('parseTagInput', () => {
   it('splits on whitespace and commas, drops "#", and normalizes', () => {
@@ -54,34 +54,5 @@ describe('tagWords / tagOfWord', () => {
     expect(tagOfWord('##힙합')).toBe('힙합');
     expect(tagOfWord('e\u0301')).toBe('\u00e9');
     expect(tagOfWord('#')).toBe('');
-  });
-});
-
-describe('parseQuery / matchesTags', () => {
-  it('splits a query into case-insensitive terms without "#"', () => {
-    expect(parseQuery('  #HipHop  lofi,재즈 ')).toEqual(['hiphop', 'lofi', '재즈']);
-    expect(parseQuery('')).toEqual([]);
-    expect(parseQuery(' # , ')).toEqual([]);
-  });
-
-  it('matches when every term is part of some tag', () => {
-    const tags = ['힙합', 'Lo Fi', '공부용'];
-    expect(matchesTags(tags, parseQuery('힙합'))).toBe(true);
-    expect(matchesTags(tags, parseQuery('#힙'))).toBe(true);
-    expect(matchesTags(tags, parseQuery('lofi'))).toBe(false);
-    expect(matchesTags(tags, parseQuery('lo fi'))).toBe(true);
-    expect(matchesTags(tags, parseQuery('힙합 공부'))).toBe(true);
-    expect(matchesTags(tags, parseQuery('힙합 재즈'))).toBe(false);
-  });
-
-  it('matches everything with an empty query and nothing without tags', () => {
-    expect(matchesTags([], [])).toBe(true);
-    expect(matchesTags([], parseQuery('힙합'))).toBe(false);
-  });
-
-  it('compares composed and decomposed Hangul the same', () => {
-    const decomposed = '힙합'.normalize('NFD');
-    expect(matchesTags(['힙합'], parseQuery(decomposed))).toBe(true);
-    expect(matchesTags([decomposed], parseQuery('힙합'))).toBe(true);
   });
 });

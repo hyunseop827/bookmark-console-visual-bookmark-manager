@@ -16,17 +16,21 @@
           <h1>북마크 갤러리</h1>
           <p id="count" class="gallery-count"></p>
         </div>
-        <label class="gallery-search-box">
+        <div class="gallery-search-box">
           <input
             id="search"
             class="gallery-search"
             type="search"
-            placeholder="태그 검색 (예: 힙합)"
-            aria-label="태그 검색"
+            placeholder="제목·주소·태그 검색"
+            aria-label="검색"
             autocomplete="off"
             spellcheck="false"
           />
-        </label>
+          <span id="search-modes" class="search-modes" role="radiogroup" aria-label="검색 범위">
+            <button class="search-mode" type="button" role="radio" data-mode="all" aria-checked="true">전체</button>
+            <button class="search-mode" type="button" role="radio" data-mode="tags" aria-checked="false">태그</button>
+          </span>
+        </div>
         <div class="gallery-tools">
           <button id="new-folder" class="new-folder tool-button" type="button">새 폴더</button>
           <button
