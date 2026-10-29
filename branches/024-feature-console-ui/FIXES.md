@@ -20,3 +20,9 @@
 
 ## ISSUE-007
 - 수정: body `overflow-x: clip`(gallery.css). 떠오른 타일이 좁은 창 가장자리를 넘어도 가로 스크롤이 생기지 않음. 시험 theme.spec.ts 좁은 창 시험을 360·320px, 움직임 켜고 타일을 올린 상태까지로. 커밋 ed98996.
+
+## ISSUE-008
+- 수정: src/gallery/drag.ts에 `springable` 옵션, 거짓인 대상은 기다리지도 빛나지도 않음. src/gallery/gallery.ts는 패널에 이미 열린 폴더를 거짓으로. 시험 drag-sort.spec.ts 첫 스프링 시험 끝에 열린 폴더 위에서 drop-into만 있고 drop-spring 없음. DESIGN.md 설계와 이유에 적음. 커밋 13a3d99.
+
+## ISSUE-009
+- 수정: docs/DECISIONS.md "25번째부터 같음". 커밋 13a3d99.

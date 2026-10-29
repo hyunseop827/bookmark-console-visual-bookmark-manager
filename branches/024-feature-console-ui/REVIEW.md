@@ -43,6 +43,25 @@
   - 실행·검증 명령: 볼 것에 들지 않음.
 - 발행한 ISSUE: ISSUE-006(차단), ISSUE-007(권고)
 
+## A 3차
+
+- 대상 커밋: ed98996 (리뷰: 서브 에이전트)
+- R별 판정(다시 하는 리뷰: 이전 대상 4f8c79b, ISSUE-006·007, 더한 요청 R11)
+  - ISSUE-006 고쳐짐(예): 검색 왕복 뒤 폴더 타일 포함 애니메이션 0, 패널 다시 열어도 0.
+  - ISSUE-007 고쳐짐(예): 320px scrollWidth 320, 타일 올린 상태 시험 통과, 300·280px 넘침 없음.
+  - R5 참: body `overflow-x: clip`, 320·300·280px 패널 열림 상태도 창 폭, 스크롤 뒤 머리글 top 0.
+  - R7 참: `cameIn`으로 다시 만든 타일 바로 `tile--shown`, 새 북마크만 tile-in 1.
+  - R10 참: `npm run check` 통과(단위 253, 브라우저 91).
+  - R11 참: 500ms 빛남만·800ms 열림, 벗어났다 돌아오면 다시 셈, 가장자리 안 열림, 정렬 중 가장자리 열림, 자기 하위 폴더 안 열림, 폴더 타일 끌어도 열림, 패널 하위·경로 단계, Escape(기다리는 중 정리·열린 뒤 패널 유지), 같은 폴더 다시 안 엶. 이미 열린 폴더 위 빛남은 ISSUE-008.
+  - 기록 문서: 변경 표 파일 모두 diff에 있음, HANDOFF 시험 수 맞음.
+- 실행한 확인
+  - 다시 읽기: 없음
+  - diff: `git diff --name-status main...ed98996`, `git diff --stat 4f8c79b...ed98996`(13개), `git diff 4f8c79b...ed98996 -- . ':!branches'`, `git diff 4f8c79b...ed98996 -- branches`, `git diff --stat ed98996 HEAD -- . ':!branches'` → 출력 없음.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check` → exit 0, 브라우저 91 passed (3.1m). `npm run typecheck` → 오류 없음. `npm test` → 17 files, 253 passed. `npx playwright test --config <scratchpad>/pw/pw.config.ts` → 임시 경계 시험 10 passed, `... i6.spec` → 1 passed.
+  - 경계 값: 음악 가운데 500ms → 안 열림·빛남 → 닫힘·drop-spring 1. 800ms → 열림 → 열림. 400ms·C·400ms → 안 열림 → 닫힘, 이어 800ms 열림. 바깥 음악을 패널 재즈에 1000ms(자기 하위) → 안 열림 → 그대로. 이름 정렬 가장자리 1000ms → 열림 → 열림. 기다리는 중 Escape → 정리 → 닫힘·drop-spring 0·tile--dragging 0. 열린 뒤 Escape → 패널 유지·트리 그대로 → 그대로. 공부를 음악에 머문 뒤 M1 오른쪽 → 음악 안 → ["M1","공부","재즈"]. 패널 J1을 바깥 공부에 → 공부 열림 → 열림·J1 공부 안. 이미 열린 음악에 1000ms → 다시 안 엶 → 안 엶, 300ms에 빛남(ISSUE-008). 패널 다시 열기·검색 왕복 → tile-in 0 → 0. 새 북마크 → 1 → 1. 320/300/280px 패널 열림 → 창 폭 이하 → 320/300/280.
+  - 실행·검증 명령: 볼 것에 들지 않음.
+- 발행한 ISSUE: ISSUE-008(권고), ISSUE-009(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음

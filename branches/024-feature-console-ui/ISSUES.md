@@ -36,15 +36,29 @@
 - 근거: 병합 뒤에야 맞는 문장.
 
 ## ISSUE-006 (차단) 검색을 풀면 폴더 타일이 등장을 다시 재생
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R7
 - 위치: src/gallery/gallery.ts:357-359, src/gallery/render.ts `markEntrance`
 - 기대·실제: 한 번 나타난 타일은 다시 나타나지 않아야 하나, 검색 화면에는 폴더 타일이 없어 검색을 풀면 새로 만들어져 재생(폴더 2 → 애니메이션 2).
 - 근거: theme.spec.ts는 폴더 없이 카드만 시험.
 
 ## ISSUE-007 (권고) 320px 폭에서 가로 1px 넘침
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R5
 - 위치: src/gallery/gallery.css 머리글·도구 줄
 - 기대·실제: 정하지 않은 폭. 320px → scrollWidth 321.
 - 근거: 실행 결과.
+
+## ISSUE-008 (권고) 이미 패널에 열린 폴더 위에서도 빛남
+- 상태: 수정됨
+- 관련 R: R11
+- 위치: src/gallery/drag.ts `armSpring`, src/gallery/gallery.ts `spring`
+- 기대·실제: 다시 열지 않는 폴더면 기다림 표시도 없어야 하나 650ms 빛나고 아무 일 없음.
+- 근거: 빛남은 "곧 열린다"는 표시.
+
+## ISSUE-009 (권고) DECISIONS에 "24번째부터"가 남음
+- 상태: 수정됨
+- 관련 R: R7
+- 위치: docs/DECISIONS.md:140
+- 기대·실제: "25번째부터 같은 지연"이어야 하나 "24번째부터 같음".
+- 근거: DESIGN R7(ISSUE-003).
