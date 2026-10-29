@@ -1,0 +1,24 @@
+# 023 스토어 출시 준비 — 구현
+
+## 변경 표
+
+| 경로 | 생성·수정·삭제 | 내용 | R |
+| --- | --- | --- | --- |
+| scripts/icons.mjs | 생성 | 2×2 타일 아이콘을 `node:zlib`로 PNG로 그려 `src/icons/`에 씀(128px은 여백 12) | R1 |
+| src/icons/icon-16.png, icon-32.png, icon-48.png, icon-128.png | 생성 | 위 스크립트 결과(RGBA) | R1 |
+| src/manifest.json | 수정 | `icons`, `action.default_icon` 추가 | R2 |
+| scripts/build.mjs | 수정 | `--release`(source map 끔), `--out <dir>` | R3 |
+| scripts/package.mjs | 생성 | `dist/`(`.map` 제외)를 정렬·고정 시각 zip으로 `release/bookmark-tile-gallery-<version>.zip`에. `--from`, `--out` | R4 |
+| scripts/screenshots.mjs | 생성 | headless Chromium에 `dist/`를 올리고 예시 북마크·폴더를 넣어 1280×800 `release/screenshot-1.png` | R5 |
+| docs/PRIVACY.md | 생성 | 개인정보처리방침(한국어·영어) | R6 |
+| docs/STORE.md | 생성 | 제출 순서, 등록 문안, 단일 목적, 권한 사유, 데이터 사용 답 | R6 |
+| package.json | 수정 | scripts `icons`, `package`, `screenshots`(의존성 변경 없음) | R1, R4, R5 |
+| .gitignore | 수정 | `release/` | R7 |
+| .workflow/PROJECT_CONTEXT.md | 수정 | §17 새 명령과 빌드 결과물 `release/`, 상태 줄·업데이트 날짜 | R7 |
+| tests/unit/manifest.test.ts | 수정 | 아이콘 경로와 파일 존재 | R2 |
+| tests/unit/release.test.ts | 생성 | 기본/`--release` 빌드의 `.map` 차이, zip 내용이 빌드와 같고 `.map` 없음·같은 입력이면 같은 zip, 아이콘 PNG 크기·형식 | R1, R3, R4 |
+| docs/HANDOFF.md | 수정 | 023 상태, 시험 수 247, 남은 출시 일 | R8 |
+
+## 설계와 달라진 점
+
+- `scripts/package.mjs`에도 시험용 `--from`·`--out`을 더함(설계의 R별 검증 방법에서 임시 폴더로 시험하려고).

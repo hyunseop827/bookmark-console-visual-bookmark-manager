@@ -1,0 +1,74 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { inflateRawSync } from 'node:zlib';
+import { afterAll, describe, expect, it } from 'vitest';
+
+const temp = mkdtempSync(path.join(os.tmpdir(), 'release-test-'));
+afterAll(() => rmSync(temp, { recursive: true, force: true }));
+
+function files(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
+    .sort();
+}
+
+/** The entries of a zip, read from its central directory: name to contents. */
+function unzip(zip: Buffer): Map<string, Buffer> {
+  const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const count = zip.readUInt16LE(end + 10);
+  let at = zip.readUInt32LE(end + 16);
+  const entries = new Map<string, Buffer>();
+  for (let i = 0; i < count; i += 1) {
+    expect(zip.readUInt32LE(at)).toBe(0x02014b50);
+    const method = zip.readUInt16LE(at + 10);
+    const packedSize = zip.readUInt32LE(at + 20);
+    const nameLength = zip.readUInt16LE(at + 28);
+    const extraLength = zip.readUInt16LE(at + 30);
+    const commentLength = zip.readUInt16LE(at + 32);
+    const offset = zip.readUInt32LE(at + 42);
+    const name = zip.toString('utf8', at + 46, at + 46 + nameLength);
+    const start = offset + 30 + zip.readUInt16LE(offset + 26) + zip.readUInt16LE(offset + 28);
+    const packed = zip.subarray(start, start + packedSize);
+    entries.set(name, method === 8 ? inflateRawSync(packed) : packed);
+    at += 46 + nameLength + extraLength + commentLength;
+  }
+  return entries;
+}
+
+describe('release build and package', () => {
+  it('keeps source maps in the default build and leaves them out with --release', () => {
+    const dev = path.join(temp, 'dev');
+    execFileSync('node', ['scripts/build.mjs', '--out', dev]);
+    expect(files(dev).filter((file) => file.endsWith('.map'))).toEqual(['background.js.map', 'gallery/gallery.js.map']);
+    const release = path.join(temp, 'release');
+    execFileSync('node', ['scripts/build.mjs', '--release', '--out', release]);
+    expect(files(release).some((file) => file.endsWith('.map'))).toBe(false);
+    expect(files(release)).toEqual(expect.arrayContaining(['manifest.json', 'icons/icon-128.png', 'gallery/index.html']));
+  });
+
+  it('packs every file of the build, except maps, at the root of the zip, the same every time', () => {
+    const build = path.join(temp, 'dev-for-zip');
+    execFileSync('node', ['scripts/build.mjs', '--out', build]);
+    const zip = path.join(temp, 'a.zip');
+    execFileSync('node', ['scripts/package.mjs', '--from', build, '--out', zip]);
+    const entries = unzip(readFileSync(zip));
+    const expected = files(build).filter((file) => !file.endsWith('.map'));
+    expect([...entries.keys()]).toEqual(expected);
+    for (const file of expected) expect(entries.get(file)!.equals(readFileSync(path.join(build, file)))).toBe(true);
+    const again = path.join(temp, 'b.zip');
+    execFileSync('node', ['scripts/package.mjs', '--from', build, '--out', again]);
+    expect(readFileSync(again).equals(readFileSync(zip))).toBe(true);
+  });
+
+  it('draws 8-bit RGBA PNG icons of their named size', () => {
+    for (const size of [16, 32, 48, 128]) {
+      const png = readFileSync(path.join('src', 'icons', `icon-${size}.png`));
+      expect(png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(true);
+      expect(png.toString('ascii', 12, 16)).toBe('IHDR');
+      expect([png.readUInt32BE(16), png.readUInt32BE(20), png[24], png[25]]).toEqual([size, size, 8, 6]);
+    }
+  });
+});

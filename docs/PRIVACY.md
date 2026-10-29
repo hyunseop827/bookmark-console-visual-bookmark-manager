@@ -1,0 +1,61 @@
+# 개인정보처리방침 — Bookmark Tile Gallery
+
+시행일: 2026-10-29
+
+Bookmark Tile Gallery(이하 "확장")는 크롬 북마크를 썸네일 타일로 보여 주는 크롬 확장 프로그램입니다. 확장은 개발자가 운영하는 서버가 없으며, 사용자의 데이터를 개발자나 제3자에게 보내거나 팔지 않습니다. 분석·광고·추적 코드도 없습니다.
+
+## 다루는 데이터와 저장 위치
+
+| 데이터 | 저장 위치 | 설명 |
+| --- | --- | --- |
+| 북마크(제목, 주소, 폴더) | 크롬 북마크 | 갤러리에 보이고, 사용자가 이름 바꾸기·폴더 만들기·옮기기·지우기를 할 때만 바꿉니다. 크롬의 북마크 동기화를 따릅니다. |
+| 태그, 직접 지정한 썸네일 이미지 주소 | `chrome.storage.sync` | 사용자의 구글 계정으로 크롬이 동기화합니다. |
+| 웹 미리보기·유튜브 재생목록 썸네일 주소 캐시 | `chrome.storage.local` | 이 PC에만 있습니다. |
+| 사용자가 고른 썸네일 사진 | 확장의 IndexedDB | 이 PC에만 있고 동기화하지 않습니다. 줄인 사본만 저장합니다. |
+| 정렬 방식 | 확장 페이지의 localStorage | 이 PC에만 있습니다. |
+
+## 네트워크 요청
+
+확장이 보내는 요청은 아래 경우뿐이며, 모두 사용자의 브라우저에서 해당 사이트로 바로 갑니다.
+
+- **유튜브 썸네일:** 유튜브 영상 북마크의 썸네일을 `i.ytimg.com`에서, 재생목록 북마크의 썸네일 주소를 `www.youtube.com/oembed`에서 받습니다. 이때 해당 영상·재생목록 ID가 유튜브에 전달됩니다.
+- **웹 미리보기(선택):** 사용자가 `웹 미리보기 켜기`를 눌러 사이트 접근 권한을 허락했을 때만, 북마크한 웹 페이지를 쿠키 없이 받아 대표 이미지(`og:image` 등) 주소를 찾고 그 이미지를 보여 줍니다. 내부망 주소는 요청하지 않습니다. `끄기`를 누르면 권한을 돌려주고 요청을 멈춥니다.
+- **직접 지정한 이미지 주소:** 사용자가 넣은 이미지 주소의 이미지를 불러옵니다.
+
+이미지 요청에는 리퍼러를 보내지 않습니다.
+
+## 문의
+
+<연락처 이메일>
+
+---
+
+# Privacy Policy — Bookmark Tile Gallery
+
+Effective: 2026-10-29
+
+Bookmark Tile Gallery ("the extension") shows your Chrome bookmarks as thumbnail tiles. The developer runs no server, and the extension does not send or sell your data to the developer or any third party. It contains no analytics, advertising or tracking code.
+
+## Data handled and where it is kept
+
+| Data | Where | Notes |
+| --- | --- | --- |
+| Bookmarks (titles, URLs, folders) | Chrome bookmarks | Shown in the gallery; changed only when you rename, create folders, move or delete. Synced by Chrome's own bookmark sync. |
+| Tags, thumbnail image URLs you set | `chrome.storage.sync` | Synced by Chrome through your Google account. |
+| Cached web preview and YouTube playlist thumbnail URLs | `chrome.storage.local` | This computer only. |
+| Thumbnail photos you choose | The extension's IndexedDB | This computer only, not synced; a reduced copy is stored. |
+| Sort order | The extension page's localStorage | This computer only. |
+
+## Network requests
+
+The extension makes only these requests, straight from your browser to the site concerned:
+
+- **YouTube thumbnails:** thumbnails of YouTube video bookmarks from `i.ytimg.com`, and the thumbnail address of playlist bookmarks from `www.youtube.com/oembed`. YouTube receives the video or playlist ID.
+- **Web previews (optional):** only after you press "turn web previews on" and grant access to websites, the extension fetches your bookmarked web pages without cookies to find the image they name (`og:image` and the like) and shows it. Addresses on the local network are not requested. Turning previews off returns the permission and stops the requests.
+- **Image URLs you set:** the image at an address you enter is loaded.
+
+Image requests are sent without a referrer.
+
+## Contact
+
+<contact email>
