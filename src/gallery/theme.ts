@@ -18,22 +18,28 @@ export function isThemeChoice(value: unknown): value is ThemeChoice {
   return THEME_CHOICES.some((choice) => choice.value === value);
 }
 
-/** The choice this PC made last (시스템 when none, or when storage is unavailable). */
+/**
+ * The choice this PC made last: 시스템 when none, or when what is kept is not a choice. When
+ * storage is unavailable, the choice made on this page (kept on <html data-theme-choice>, which
+ * the head script and the gallery script share), else 시스템.
+ */
 export function readTheme(): ThemeChoice {
   try {
     const saved = localStorage.getItem(THEME_KEY);
     return isThemeChoice(saved) ? saved : 'system';
   } catch {
-    return 'system';
+    const chosen = document.documentElement.dataset.themeChoice;
+    return isThemeChoice(chosen) ? chosen : 'system';
   }
 }
 
 /** Keeps `choice` on this PC (for this page only, when storage is unavailable) and shows it. */
 export function saveTheme(choice: ThemeChoice): void {
+  document.documentElement.dataset.themeChoice = choice;
   try {
     localStorage.setItem(THEME_KEY, choice);
   } catch {
-    // Without storage, the choice lasts until the page closes.
+    // Without storage, the choice lasts until the page closes (readTheme).
   }
   applyTheme(choice);
 }
@@ -58,6 +64,7 @@ export function startTheme(): void {
   applyTheme();
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme());
   window.addEventListener('storage', (event) => {
-    if (event.key === THEME_KEY) applyTheme();
+    // A null key: another tab cleared the storage.
+    if (event.key === THEME_KEY || event.key === null) applyTheme();
   });
 }
