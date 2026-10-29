@@ -19,6 +19,23 @@
   - 실행·검증 명령: §17이 package.json scripts와 맞음.
 - 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(권고), ISSUE-003(권고), ISSUE-004(권고)
 
+## A 2차
+
+- 대상 커밋: fbcdbfd (리뷰: 서브 에이전트)
+- R별 판정(다시 하는 리뷰: 이전 대상 fa67429, ISSUE-001~004)
+  - ISSUE-001 고쳐짐(예): `data-theme-choice`에 두고 catch에서 읽음, E1·E2·새 e2e 통과. 쓰기만 실패하는 경우는 ISSUE-005.
+  - ISSUE-002 고쳐짐(예): key null도 받음, E4 메뉴 system·화면 light.
+  - ISSUE-003 고쳐짐(예): 설계와 이유 줄, E7·E8과 맞음.
+  - ISSUE-004 고쳐짐(예): theme.spec.ts:15 이름.
+  - R1 참, R2 참(아래 제외), R3 거짓(부분: 쓰기만 실패하면 풀림, ISSUE-005), R4 참, R5 참, R6 참.
+- 실행한 확인
+  - 다시 읽기: 없음
+  - diff: `git diff fa67429...fbcdbfd` → 5개 파일. `git diff --name-status main...fbcdbfd` → 15개, 변경 표 모두 있음. `git diff --name-status fbcdbfd f636686` → 기록 폴더만. `git diff main...fbcdbfd --stat`, `git diff main...fbcdbfd -- src/gallery/gallery.css`. `grep -rn "localStorage" src` → 정렬·검색 범위 키뿐.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check`(두 번) → 타입 통과, 19 files·253 passed, 브라우저 91 passed (2.6m).
+  - 경계 값: `npx playwright test -c <scratchpad>/e2e/playwright.config.ts edge.spec.ts`(앞 두 번 import 오류, E3는 `-g E3`로 다시). E1 저장소 막힘·다크 후 다시 열기 → system/light → 맞음. E2 막힘·다크→시스템, 시스템 dark → system/dark → 맞음. E3 setItem만 실패·다크 후 시스템 dark→light → dark/dark 유지 → 메뉴 dark·data-theme light(틀림, ISSUE-005). E4 다른 탭 clear → system/light → 맞음. E5 removeItem → system/light → 맞음. E6 상관없는 키 → dark 유지 → 맞음. E7 `'Dark'` 저장 → system/light → 맞음. E8 `""`·`"Dark"`·`" dark"` 다시 열기 → system/dark → 맞음.
+  - 실행·검증 명령: 볼 것에 들지 않음.
+- 발행한 ISSUE: ISSUE-005(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음
