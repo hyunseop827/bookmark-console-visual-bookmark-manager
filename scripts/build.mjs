@@ -2,7 +2,7 @@
 // TypeScript entry points are bundled with esbuild; every other file under src/ is copied as is.
 // --release leaves out source maps (the package for the Chrome Web Store, npm run package);
 // --out <dir> builds into another folder, for tests only: it must be inside the system temporary
-// folder (the output folder is deleted first). Unknown options are an error.
+// folder and outside the project (the output folder is deleted first). Unknown options are an error.
 import { build } from 'esbuild';
 import { existsSync, realpathSync } from 'node:fs';
 import { cp, readdir, rm } from 'node:fs/promises';
@@ -16,19 +16,27 @@ const src = path.join(root, 'src');
 const { values: options } = parseArgs({ options: { release: { type: 'boolean', default: false }, out: { type: 'string' } } });
 const dist = options.out === undefined ? path.join(root, 'dist') : tempFolder(options.out);
 
+/** True when `folder` is `parent` or inside it (names starting with ".." inside count as inside). */
+function within(folder, parent) {
+  const relative = path.relative(parent, folder);
+  return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
 /**
  * `out` as a real path (links resolved, from its deepest existing folder) strictly inside the
- * system temporary folder; anything else stops the build before anything is deleted. Checking
- * against an allowed place, not against the project, also holds on file systems that ignore case.
+ * system temporary folder, and neither inside the project nor holding it (compared ignoring case,
+ * for file systems that do); anything else stops the build before anything is deleted.
  */
 function tempFolder(out) {
   const wanted = path.resolve(root, out);
   let existing = wanted;
   while (!existsSync(existing)) existing = path.dirname(existing);
   const real = path.join(realpathSync.native(existing), path.relative(existing, wanted));
-  const relative = path.relative(realpathSync.native(os.tmpdir()), real);
-  if (out === '' || relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
-    console.error(`refusing to build into ${wanted}: --out must be a folder inside ${os.tmpdir()}`);
+  const temp = realpathSync.native(os.tmpdir());
+  const project = realpathSync.native(root).toLowerCase();
+  const touchesProject = within(real.toLowerCase(), project) || within(project, real.toLowerCase());
+  if (out === '' || real === temp || !within(real, temp) || touchesProject) {
+    console.error(`refusing to build into ${wanted}: --out must be a folder inside ${os.tmpdir()}, outside the project`);
     process.exit(1);
   }
   return real;

@@ -57,6 +57,22 @@ describe('release build and package', () => {
     expect(files('src')).toEqual(expect.arrayContaining(['manifest.json', 'gallery/gallery.ts']));
   });
 
+  it('takes a folder inside the temporary folder whose name starts with ".."', () => {
+    const out = path.join(temp, '..dots');
+    execFileSync('node', ['scripts/build.mjs', `--out=${out}`]);
+    expect(files(out)).toContain('manifest.json');
+  });
+
+  it('refuses the project even when the temporary folder holds it', () => {
+    const parent = path.dirname(process.cwd());
+    for (const out of ['--out=src', '--out=.', `--out=${parent}`]) {
+      expect(() => execFileSync('node', ['scripts/build.mjs', out], { stdio: 'pipe', env: { ...process.env, TMPDIR: parent } })).toThrow(
+        /refusing to build/,
+      );
+    }
+    expect(files('src')).toEqual(expect.arrayContaining(['manifest.json', 'gallery/gallery.ts']));
+  });
+
   it('stops on an unknown option', () => {
     expect(() => execFileSync('node', ['scripts/build.mjs', '--relase'], { stdio: 'pipe' })).toThrow(/ERR_PARSE_ARGS_UNKNOWN_OPTION/);
   });
