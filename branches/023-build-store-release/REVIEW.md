@@ -21,6 +21,27 @@
   - 실행·검증 명령: §17이 package.json scripts 8개와 맞음.
 - 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(차단), ISSUE-003(차단), ISSUE-004(권고), ISSUE-005(권고)
 
+## A 2차
+
+- 대상 커밋: a3e37cb (리뷰: 서브 에이전트)
+- R별 판정(다시 하는 리뷰: 이전 대상 7a6a612, ISSUE-001·002·003·005)
+  - ISSUE-001 고쳐짐(아니오): 빈 값·`.`·`..`·`src`·`src/`·`./src/../src`·src 절대 경로는 거부. 대소문자를 구분하지 않는 이 기기에서 `--out=SRC`는 src 31개 파일을 모두, `--out=Src/gallery`는 src/gallery를 지움(31 → 11). 상위 폴더 변형(`/Users/hyunseop/developer`, `../../../DEVELOPER`, `/USERS`)도 판정식 계산상 refused: false(rm 실행 안 함). 원인 scripts/build.mjs:17-18이 문자열만 비교.
+  - ISSUE-002 고쳐짐(예): DESIGN 스크립트 옵션 항목과 두 스크립트 머리 주석, 동작 일치(위험 폴더 거부 자체는 ISSUE-001).
+  - ISSUE-003 고쳐짐(예): DESIGN.md:30이 스크립트와 맞음.
+  - ISSUE-005 고쳐짐(예): 네트워크 요청이 없다는 오해는 없어짐. 새 문장의 저장 위치는 ISSUE-007.
+  - R3 거짓: 대소문자 변형 경로에서 src 거부를 지키지 못함(ISSUE-001).
+  - R4 참: 모르는 옵션 오류, 상대 경로 프로젝트 기준.
+  - R5 참: DESIGN 스크린샷 항목이 스크립트와 맞음.
+  - R6 참: 짧은 설명 70자.
+  - R8 참: `npm run check` 통과(단위 249, 브라우저 85).
+- 실행한 확인
+  - 다시 읽기: 없음
+  - diff: `git log --oneline -6`, `git diff --stat 7a6a612...a3e37cb`, `git diff --name-status main...a3e37cb`(변경 표 파일 모두 있음), `git diff 7a6a612...a3e37cb`, `git rev-parse --short HEAD` → 637928e, `git diff a3e37cb HEAD --stat` → 기록 폴더 3개만.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check`(2회) → 타입 통과, 17 files·249 passed, 브라우저 85 passed (2.7m). `grep -n "247\|249\|023" docs/HANDOFF.md` → 18줄 247개.
+  - 경계 값: `git archive a3e37cb | tar -x -C <scratchpad>/copy` 사본에서 입력마다 src를 새로 풀어 실행(`--out=/`·사본 루트는 auto mode가 거부해 뺌). build.mjs `--out`: `SRC` → 거부 → exit 1, src 31 → 0. `Src/gallery` → 거부 → src 31 → 11. `src/` → 거부 → 거부. `./src/../src` → 거부 → 거부. src 절대 경로 → 거부 → 거부. 값 없음 → 오류 → ERR_PARSE_ARGS_INVALID_OPTION_VALUE. `dist2` → 빌드 → 빌드. `src2` → 빌드 → 빌드. `..src` → 빌드 → 빌드. 상위 대소문자 변형 → 거부 → 계산상 refused: false. 사본 밖에서 `--out=dist3` → 프로젝트 기준 → 프로젝트 기준. package.mjs `--relase`·`--bad` → 오류 → ERR_PARSE_ARGS_UNKNOWN_OPTION. `--from=nope` → 정하지 않음 → ENOENT. `--from=dist2 --out=r/x.zip` → zip → packed 9 files. 사본 밖에서 `--from=dist3 --out=r3.zip` → 프로젝트 기준 → 프로젝트 기준.
+  - 실행·검증 명령: 볼 것에 들지 않음.
+- 발행한 ISSUE: ISSUE-001 다시 열림, ISSUE-006(권고), ISSUE-007(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음
