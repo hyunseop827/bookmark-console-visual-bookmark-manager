@@ -1,5 +1,5 @@
 # 025 끄는 동안 타일이 비켜서는 순서 바꾸기
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -22,14 +22,29 @@
   - 실행·검증 명령: §17이 package.json scripts(build, typecheck, test, test:e2e, check, icons, package, screenshots)와 맞음.
 - 발행한 ISSUE: ISSUE-001(권고)
 
+## A 2차
+
+- 대상 커밋: 8899e28 (리뷰: 서브 에이전트)
+- R별 판정(다시 하는 리뷰: 이전 대상 8f8beb5, ISSUE-001)
+  - ISSUE-001 고쳐짐(예): drag.ts:290-312 `over`를 dragenter·dragover에, 빈칸 위와 `resolve` 받아들임 모두 preventDefault. 시험 drag-sort.spec.ts:485-492, 바뀐 시험 :299-313, DESIGN·IMPLEMENTATION이 diff와 맞음.
+  - R2 참(경계 4~6), R3 참(1~6 거절 없음), R4 참(7), R6 참, R8 참. R1·R5·R7·R9는 이번 변경과 관련 없음(전체 시험 통과).
+- 실행한 확인
+  - 다시 읽기: 없음
+  - diff: `git diff 8f8beb5...8899e28 --stat`, `git diff 8f8beb5...8899e28` → 4개 파일 +30 −6. `git diff --name-status 8899e28 HEAD` → 기록 폴더 3개만.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check` → 성공, 브라우저 92 passed (2.6m).
+  - 경계 값: `npx playwright test --config scratchpad/e2e/pw.config.mjs b6` → 7 passed. A를 C 오른쪽 3/4로 1·5·20단계 이동 후 바로 놓음 → 화면 순서가 크롬에 → B,C,A,음악,공부 같음. 패널 M1을 C 오른쪽 후 바로 놓음 → 같음 → A,B,C,M1,음악,공부, 음악=[재즈]. 취소 후 다시 → 같음 → 같음. 바깥 B를 패널 M1 0.85로 바로 놓음 → 패널 그대로 → B,M1,재즈(설계의 떨림 막기대로). A 빈칸을 C 뒤로 옮긴 뒤 머리글 놓음 → 그대로 → A,B,C,음악,공부·DOM 처음 순서.
+  - 실행·검증 명령: 볼 것에 들지 않음.
+  - A 확인: `git diff --name-only 8899e28 HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: 없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 8899e28
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
