@@ -20,6 +20,21 @@
   - 실행·검증 명령: §17이 package.json scripts와 맞음.
 - 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(권고)
 
+## A 2차
+
+- 대상 커밋: 2ead7bd (리뷰: 서브 에이전트)
+- R별 판정(다시 하는 리뷰: 이전 대상 a67fbe4, ISSUE-001·002)
+  - ISSUE-001 고쳐짐(예): gallery.css:1451-1453 `.cards, [data-view] .cards` 160px, 720·600px 세 크기·패널 모두 160px, 721px 168/216/300px.
+  - ISSUE-002 고쳐짐(예, 넓은 창): 1400px 태그 5·35개 태그 끝 1222 ≤ 버튼 1240, 버튼 막대 66·126px. 좁은 창 넘침은 ISSUE-003.
+  - R2 참, R3 거짓(좁은 창, ISSUE-003), R7 참.
+- 실행한 확인
+  - 다시 읽기: 없음
+  - diff: `git diff a67fbe4...2ead7bd` → DESIGN·IMPLEMENTATION·HANDOFF·gallery.css·views.spec.ts. `git diff --name-status main...2ead7bd` → 13개, 변경 표 모두 있음.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check` → 종료 0, 브라우저 95 passed (3.2m).
+  - 경계 값: `npx playwright test -c <scratchpad>/e2e/pw.config.ts`(probe.spec.ts). 721/720/600px × 세 크기 `--tile-min` → 721은 168·216·300, 720·600은 160 → 같음. 목록 1400px 태그 5·35개 → 태그 끝 ≤ 버튼 → 1222 ≤ 1240. 폴더 줄 버튼 → 148 안 → 66px. 720px 태그 5개 → 줄=목록 → 712/720. 600px 태그 5개 → 줄 ≤ 목록 → 642.8 > 600(틀림). 400px 태그 0개 → 줄 ≤ 목록 → 425.9 > 400(틀림). 600px 태그 35개 → 태그 잘림·줄=목록 → 914.9px·태그 475px(틀림). padding-right 0 덮어쓰기 → 766.9px(원인 확인).
+  - 실행·검증 명령: 볼 것에 들지 않음.
+- 발행한 ISSUE: ISSUE-003(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음
