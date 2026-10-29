@@ -1,5 +1,5 @@
 # 026 폴더 모양 타일
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -20,14 +20,30 @@
   - 실행·검증 명령: §17이 package.json scripts와 맞음.
 - 발행한 ISSUE: ISSUE-001(권고), ISSUE-002(권고)
 
+## A 2차
+
+- 대상 커밋: 4cd6d0d (리뷰: 서브 에이전트)
+- R별 판정(다시 하는 리뷰: 이전 대상 d707840, ISSUE-001·002)
+  - ISSUE-001 고쳐짐(예): render.ts:79·thumbnail-editor.ts:1 주석 정리, `git grep -n -i -E "icon-picker|아이콘 (버튼|판)|folder-icon" 4cd6d0d -- src tests` 0건, 변경 표 반영.
+  - ISSUE-002 고쳐짐(예): DESIGN R4 문구가 inline-edit.ts:81 `trim()`과 맞음.
+  - R2 참(folders.spec.ts:461 버튼 2개), R4 참(folders.spec.ts:464-471), R7 참. R1·R3·R5·R6은 이번 차이와 무관(전체 시험 통과).
+- 실행한 확인
+  - 다시 읽기: 없음
+  - diff: `git diff d707840...4cd6d0d --stat`, `git diff d707840...4cd6d0d` → 4개 파일 +5 −4. `git diff --stat 4cd6d0d HEAD -- . ':!branches'` → 없음.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check 2>&1 | tail -25` → 브라우저 87 passed (5.0m). `npm test 2>&1 | grep -E "Test Files|Tests "` → 17 files, 243 passed.
+  - 경계 값: `"  ⭐  "` → R4대로 `"⭐"` → 실행하지 않고 inline-edit.ts:81 `trim()`으로 확인. 그 밖에 관련 입력 없음(주석·문서만 바뀜).
+  - 실행·검증 명령: 볼 것에 들지 않음.
+  - A 확인: `git diff --name-only 4cd6d0d HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: 없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 4cd6d0d
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
