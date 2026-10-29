@@ -1,9 +1,10 @@
 import type { Page, Worker } from '@playwright/test';
 import { expect, test } from './fixtures';
 
-async function openGallery(page: Page, extensionId: string) {
+/** Opens the gallery and waits until it is drawn (`timeout`: how long, in ms, when not the default). */
+async function openGallery(page: Page, extensionId: string, timeout?: number) {
   await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
-  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible({ timeout });
 }
 
 /** Bookmark bar: A, B (a YouTube video), C, 음악/[M1]. */
@@ -145,7 +146,9 @@ test('a change while thousands of bookmarks are shown rebuilds one card', async 
     return id;
   });
   const page = await context.newPage();
-  await openGallery(page, extensionId);
+  // Right after 2,000 bookmarks are made, Chrome is sometimes busy for several seconds before the
+  // page even starts (the gallery itself is ready about 0.1 s after that), so it is given longer.
+  await openGallery(page, extensionId, 30_000);
   await expect(page.locator('#cards .card')).toHaveCount(2000);
   const kept = await markTiles(page);
   await serviceWorker.evaluate((id) => chrome.bookmarks.update(id, { title: 'B0 renamed' }), first);
