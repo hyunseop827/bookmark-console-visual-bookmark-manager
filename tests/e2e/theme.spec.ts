@@ -27,20 +27,26 @@ test('follows the system theme: light and dark colors, no setting of its own', a
 
 test('tiles come in once: showing them again after a filter does not replay it', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker, 3);
+  // Folder tiles are left out of the search view, so clearing a search builds them anew.
+  await serviceWorker.evaluate(async () => {
+    const folder = await chrome.bookmarks.create({ parentId: '1', title: '폴더' });
+    await chrome.bookmarks.create({ parentId: folder.id, title: 'inside', url: 'https://inside.example/' });
+  });
   const page = await context.newPage();
   // The other tests run with reduced motion; this one needs the animation.
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await openGallery(page, extensionId);
   const cards = page.locator('.card');
   await expect(cards).toHaveCount(3);
-  for (const card of await cards.all()) await expect(card).toHaveClass(/tile--shown/);
+  for (const tile of await page.locator('.card, .folder-card').all()) await expect(tile).toHaveClass(/tile--shown/);
 
   await page.locator('#search').fill('zzz');
   await expect(cards.first()).toBeHidden();
   await page.locator('#search').fill('');
   await expect(cards.first()).toBeVisible();
+  await expect(page.locator('.folder-card')).toHaveCount(1);
   const running = await page.evaluate(() =>
-    [...document.querySelectorAll('.card')].reduce((sum, card) => sum + card.getAnimations().length, 0),
+    [...document.querySelectorAll('.card, .folder-card')].reduce((sum, tile) => sum + tile.getAnimations().length, 0),
   );
   expect(running).toBe(0);
 });
@@ -48,8 +54,14 @@ test('tiles come in once: showing them again after a filter does not replay it',
 test('a narrow window has no sideways scrolling', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker, 3);
   const page = await context.newPage();
-  await page.setViewportSize({ width: 360, height: 700 });
-  await openGallery(page, extensionId);
-  await page.locator('#search').fill('');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  // With motion, a tile under the pointer is lifted and grows a little.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    await openGallery(page, extensionId);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    // Not even with a tile lifted under the pointer.
+    await page.locator('.card').first().hover();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
 });

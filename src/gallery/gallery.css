@@ -95,6 +95,9 @@ body {
   flex-direction: column;
   margin: 0;
   min-height: 100vh;
+  /* A lifted tile at the edge of a narrow window may reach past it; that is no reason to scroll
+     sideways (clip, unlike hidden, keeps the sticky header working). */
+  overflow-x: clip;
   font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -1128,6 +1131,28 @@ body {
   background: var(--accent-soft);
 }
 
+/* A folder the pointer rests on while dragging glows in pulses until it springs open (drag.ts). */
+.folder-card.drop-spring .card-thumb {
+  animation: spring-pulse 325ms ease-in-out 2;
+}
+
+.folder-path-step.drop-spring {
+  animation: spring-step 325ms ease-in-out 2;
+}
+
+@keyframes spring-pulse {
+  50% {
+    box-shadow: 0 0 0 4px var(--ring), 0 0 16px 4px var(--ring-glow);
+  }
+}
+
+@keyframes spring-step {
+  50% {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+}
+
 /* Folder panel: a non-modal dialog on the right edge, beside the gallery (which keeps room for it,
    above), so tiles can be dragged between the two. */
 .folder-window {
@@ -1341,7 +1366,9 @@ body {
   .card,
   .folder-card,
   .folder-window[open],
-  .card-tags-form-field--warning {
+  .card-tags-form-field--warning,
+  .folder-card.drop-spring .card-thumb,
+  .folder-path-step.drop-spring {
     animation: none;
   }
 

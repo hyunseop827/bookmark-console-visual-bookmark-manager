@@ -96,19 +96,26 @@ function actionBar(doc: Document, buttons: HTMLButtonElement[]): HTMLElement {
 
 /**
  * Tiles built in one go come in one after another: this numbers them for the style sheet (`--i`;
- * from the 25th on they share the last delay). When its entrance ends, a tile is marked shown, so
- * hiding and showing it again (a filter) does not replay it.
+ * from the 25th on they share the last delay). A tile comes in once per page: when its entrance
+ * ends its bookmark or folder is remembered, and a tile built for it again (the outer view drawn
+ * anew after a search, a folder reopened) or shown again after a filter is marked shown at once.
  */
 let entrance = 0;
 let entranceReset = 0;
+const cameIn = new Set<string>();
 
-function markEntrance(tile: HTMLElement): void {
+function markEntrance(tile: HTMLElement, key: string): void {
+  if (cameIn.has(key)) {
+    tile.classList.add('tile--shown');
+    return;
+  }
   if (entranceReset === 0) entranceReset = requestAnimationFrame(() => ((entrance = 0), (entranceReset = 0)));
   tile.style.setProperty('--i', String(Math.min(entrance, 24)));
   entrance += 1;
   const shown = (event: AnimationEvent) => {
     if (event.target !== tile) return; // an animation inside the tile
     tile.classList.add('tile--shown');
+    cameIn.add(key);
     tile.removeEventListener('animationend', shown);
   };
   tile.addEventListener('animationend', shown);
@@ -172,7 +179,7 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
     buttons.push(actionButton(doc, 'card-edit', '이름 바꾸기', title), actionButton(doc, 'card-delete', '지우기', title));
   }
   card.append(actionBar(doc, buttons));
-  markEntrance(card);
+  markEntrance(card, `b${item.id}`);
   return card;
 }
 
@@ -249,7 +256,7 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
     );
   }
   setFolderCardTitle(card, folder.title);
-  markEntrance(card);
+  markEntrance(card, `f${folder.id}`);
   return card;
 }
 

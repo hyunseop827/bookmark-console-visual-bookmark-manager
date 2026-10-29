@@ -14,9 +14,9 @@
 - 유튜브 재생목록 썸네일(019): 재생목록만 있는 링크는 oEmbed 썸네일(권한 추가 없음), `storage.local`에 캐시(찾음 30일·없음 1일).
 - 썸네일 직접 지정(020): 카드 왼쪽 위 `🖼`로 이미지 주소(동기화, `storage.sync`의 `th.<키>`)·사진(이 PC, IndexedDB, 1280×720 WebP)·자동으로. 우선순위 사진 > 주소 > 유튜브 > 대체 아트. 권한 `unlimitedStorage` 추가.
 - 웹 미리보기(021): 머리글 `웹 미리보기 켜기`로 사이트 접근 권한(선택 권한 `http://*/*`·`https://*/*`)을 받으면, 일반 사이트 카드에 그 페이지의 `og:image` 등을 보임(쿠키 없이 직접 받음, `storage.local` 캐시 30일/7일/1일). `끄기`로 권한을 돌려줌. 022에서 내부망 주소는 받지 않게 막음.
-- 콘솔풍 UI(024): 라이트·다크 테마(크롬 모양 설정을 따름), 빛 리본 배경, 그림 타일과 포커스 링, 아이콘 버튼 막대, 머리글 아래 태그 카테고리 줄(`전체` 포함), 타일 차례 등장, 새 확장 아이콘. 결정은 `docs/DECISIONS.md` "콘솔풍 UI와 테마".
+- 콘솔풍 UI(024): 라이트·다크 테마(크롬 모양 설정을 따름), 빛 리본 배경, 그림 타일과 포커스 링, 아이콘 버튼 막대, 머리글 아래 태그 카테고리 줄(`전체` 포함), 타일 차례 등장, 새 확장 아이콘, 끄는 중 폴더에 머물면 열리는 스프링 폴더. 결정은 `docs/DECISIONS.md` "콘솔풍 UI와 테마".
 - 출시 자료(023): 아이콘 `src/icons/`(`npm run icons`로 다시 그림), 배포 zip `npm run package`(source map 없음), 스크린샷 `npm run screenshots`(다크·라이트 두 장), 개인정보처리방침 `docs/PRIVACY.md`, 등록 문안·제출 순서 `docs/STORE.md`.
-- 확인: `npm run check`(타입 검사 + 단위 253개 + 브라우저 88개) 통과. 처음 한 번은 `npx playwright install chromium`이 필요.
+- 확인: `npm run check`(타입 검사 + 단위 253개 + 브라우저 91개) 통과. 처음 한 번은 `npx playwright install chromium`이 필요.
 - 써 보기: `npm run build` → `chrome://extensions` 개발자 모드 → "압축해제된 확장 프로그램 로드" → `dist/`.
 
 ## 남은 할 일

@@ -1012,6 +1012,11 @@ const dragOptions = {
   placement: dropPlacement,
   drop: (id: string, target: HTMLElement, placement: Placement) => void dropTile(id, target, placement),
   start: () => (dragging = true),
+  // Resting on a folder while dragging shows it in the panel, to drop the tile in its place there.
+  spring: (target: HTMLElement) => {
+    const id = target.dataset.folderId;
+    if (id !== undefined && id !== openFolderId) openFolder(id);
+  },
   end: () => {
     dragging = false;
     if (reloadPending && !editing) {
