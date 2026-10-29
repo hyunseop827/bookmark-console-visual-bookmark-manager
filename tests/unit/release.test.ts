@@ -49,8 +49,9 @@ describe('release build and package', () => {
     expect(files(release)).toEqual(expect.arrayContaining(['manifest.json', 'icons/icon-128.png', 'gallery/index.html']));
   });
 
-  it('refuses to build into the project, a folder holding it, or src/, deleting nothing', () => {
-    for (const out of ['--out=', '--out=.', '--out=..', '--out=src', '--out=src/gallery']) {
+  it('builds elsewhere only inside the system temporary folder, deleting nothing otherwise', () => {
+    const outs = ['--out=', '--out=.', '--out=..', '--out=src', '--out=SRC', '--out=Src/gallery', '--out=dist2', `--out=${os.tmpdir()}`, '--out=/'];
+    for (const out of outs) {
       expect(() => execFileSync('node', ['scripts/build.mjs', out], { stdio: 'pipe' })).toThrow(/refusing to build/);
     }
     expect(files('src')).toEqual(expect.arrayContaining(['manifest.json', 'gallery/gallery.ts']));
