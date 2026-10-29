@@ -39,9 +39,10 @@ export interface Searchable {
   tags: readonly string[];
 }
 
+/** `url` with every percent-escape decoded (reserved characters too: `%2F` is "/"), or as it is when it cannot be. */
 function decoded(url: string): string {
   try {
-    return decodeURI(url);
+    return decodeURIComponent(url);
   } catch {
     return url;
   }

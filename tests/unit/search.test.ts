@@ -70,6 +70,11 @@ describe('matchesSearch in all', () => {
     expect(matchesSearch(bookmark(), parseSearch('#힙합 작업'), 'all')).toBe(true);
   });
 
+  it('decodes reserved characters in the address too', () => {
+    expect(matchesSearch(bookmark({ url: 'https://x.example/%ED%95%9C%2F%EA%B8%80' }), parseSearch('한/글'), 'all')).toBe(true);
+    expect(matchesSearch(bookmark({ url: 'https://x.example/?q=a%26b' }), parseSearch('a&b'), 'all')).toBe(true);
+  });
+
   it('keeps a malformed address as written', () => {
     expect(matchesSearch(bookmark({ url: 'https://bad.example/%E0%A4%A' }), parseSearch('%e0%a4%a'), 'all')).toBe(true);
   });

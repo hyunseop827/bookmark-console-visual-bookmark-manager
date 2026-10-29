@@ -864,6 +864,17 @@ test('the 전체 scope finds titles, addresses, folders and tags; chips switch t
   await scope('all').click();
   expect(await visibleTitles()).toEqual(['Lo-fi 작업 음악']);
 
+  // The scopes are one radio group: Tab reaches the chosen one, the arrow keys move and choose.
+  await expect(scope('all')).toHaveAttribute('tabindex', '0');
+  await expect(scope('tags')).toHaveAttribute('tabindex', '-1');
+  await scope('all').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(scope('tags')).toBeFocused();
+  await expect(scope('tags')).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('ArrowRight');
+  await expect(scope('all')).toBeFocused();
+  await expect(scope('all')).toHaveAttribute('aria-checked', 'true');
+
   // A tag chip searches in tags, switching the scope.
   await search.fill('');
   await page.locator('.tag-chip', { hasText: '#서울' }).click();

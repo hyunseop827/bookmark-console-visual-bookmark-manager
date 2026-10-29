@@ -244,7 +244,10 @@ function readSearchMode(): SearchMode {
 /** Shows the scope buttons and the field's hint for `searchMode`. */
 function showSearchMode(): void {
   for (const button of searchModes.querySelectorAll<HTMLElement>('.search-mode')) {
-    button.setAttribute('aria-checked', String(button.dataset.mode === searchMode));
+    const checked = button.dataset.mode === searchMode;
+    button.setAttribute('aria-checked', String(checked));
+    // A radio group is one stop for Tab: the chosen scope; the arrow keys move between them.
+    button.tabIndex = checked ? 0 : -1;
   }
   search.placeholder = SEARCH_MODES.find((mode) => mode.value === searchMode)!.placeholder;
 }
@@ -945,6 +948,17 @@ function chooseSearchMode(event: MouseEvent): void {
   if (isSearchMode(mode)) setSearchMode(mode);
 }
 
+/** The arrow keys move to the next or previous scope (round), choosing it, as in a radio group. */
+function moveSearchMode(event: KeyboardEvent): void {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  if (step === undefined) return;
+  event.preventDefault();
+  const index = SEARCH_MODES.findIndex((mode) => mode.value === searchMode);
+  const next = SEARCH_MODES[(index + step + SEARCH_MODES.length) % SEARCH_MODES.length]!.value;
+  setSearchMode(next);
+  searchModes.querySelector<HTMLElement>(`.search-mode[data-mode="${next}"]`)?.focus();
+}
+
 /**
  * Asks before deleting: resolves true only when the delete button is pressed. Focus starts on
  * cancel, and Escape cancels.
@@ -1076,6 +1090,7 @@ sortSelect.replaceChildren(
 sortSelect.value = sortOrder;
 sortSelect.addEventListener('change', changeSort);
 searchModes.addEventListener('click', chooseSearchMode);
+searchModes.addEventListener('keydown', moveSearchMode);
 showSearchMode();
 nameInput.addEventListener('input', () => (nameCreate.disabled = nameInput.value.trim() === ''));
 // Enter creates (the form's first button is cancel, so implicit submit would cancel).
