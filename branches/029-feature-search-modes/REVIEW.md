@@ -1,5 +1,5 @@
 # 029 전체 검색과 태그 검색
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -21,14 +21,30 @@
   - 실행·검증 명령: §17이 package.json scripts와 맞음.
 - 발행한 ISSUE: ISSUE-001(권고), ISSUE-002(권고)
 
+## A 2차
+
+- 대상 커밋: b5754a8 (리뷰: 서브 에이전트)
+- R별 판정(다시 하는 리뷰: 이전 대상 1c5446e, ISSUE-001·002)
+  - ISSUE-001 고쳐짐(예): search.ts:45 decodeURIComponent, search.test.ts:73-76 통과, DESIGN R2 문구.
+  - ISSUE-002 고쳐짐(예): showSearchMode tabindex 0/-1, moveSearchMode 방향키 순환, radiogroup keydown, e2e tags.spec.ts:867-876.
+  - R1 참(gallery.ts:244-253, :951-960, :1093), R2 참(search.ts:42-49), R8 참. R3~R7 이번 diff와 무관(전체 시험 통과).
+- 실행한 확인
+  - 다시 읽기: 없음
+  - diff: `git diff 1c5446e...b5754a8 --stat`, `git diff 1c5446e...b5754a8` → 7개 파일. `git diff --name-status b5754a8 HEAD` → 기록 폴더만. `git status --short` → 깨끗함.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check`(두 번) → tsc 통과, 18 files·251 passed, 브라우저 89 passed (2.5m).
+  - 경계 값: esbuild로 묶은 search.ts. `%ED%95%9C%2F%EA%B8%80`·"한/글" → true → true. `a%26b`·"a&b", `a%3Db`·"a=b", `a%23b`·"a#b", `a%2Bb`·"a+b" → true → true. `%2Fpath`·"%2fpath" → true → true. 풀 수 없는 `%ZZ`·"한" → false → false, "%zz" → true → true. `%25ED`·"%ed" → true → true. 빈 주소·빈 검색어 → true → true. 키보드(`npx playwright test -c <scratchpad>/e2e/pw.config.ts`): 검색창 Tab → 고른 쪽 → all·tabindex 0/-1. 한 번 더 Tab → 묶음 밖 → new-folder. 전체 ArrowLeft → 태그 → tags·저장·안내 글. 태그 ArrowDown → 전체 → all. 전체 ArrowUp → 태그 → tags. Shift+Tab·Tab → search·tags. Space·Enter·Home → 정하지 않음 → 그대로. 새로 고침 → 기억 → tags. 검색창 안 ArrowRight → 범위 안 바뀜 → 그대로.
+  - 실행·검증 명령: 볼 것에 들지 않음.
+  - A 확인: `git diff --name-only b5754a8 HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: 없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: b5754a8
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
