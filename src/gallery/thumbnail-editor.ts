@@ -1,4 +1,4 @@
-// The thumbnail editor, laid over a bookmark card like the folder icon picker: a field for an
+// The thumbnail editor, laid over a bookmark card: a field for an
 // image address (Enter or 적용 saves it), 사진 올리기 (a photo kept on this PC), and 자동으로 (back
 // to the automatic thumbnail). Escape and leaving the editor close it without a change; leaving the
 // page itself (the file chooser opens) does not. A check that fails (empty or bad address, a file

@@ -76,7 +76,7 @@ function addThumbnail(thumb: HTMLElement, sources: readonly ThumbnailSource[], d
   thumb.append(img);
 }
 
-/** An icon button of a tile; its icon is drawn by the style sheet from its class (the folder icon button shows the emoji). */
+/** An icon button of a tile; its icon is drawn by the style sheet from its class. */
 function actionButton(doc: Document, className: string, label: string, title: string): HTMLButtonElement {
   const button = doc.createElement('button');
   button.type = 'button';
