@@ -108,7 +108,7 @@ let anchor: { target: HTMLElement; placement: 'before' | 'after' } | undefined;
 let dropped = false;
 
 /** How long the other tiles take to slide to their new places. */
-export const SLIDE_MS = 180;
+export const SLIDE_MS = 300;
 
 /**
  * Runs `change` (which moves tiles in the page) and slides the tiles on screen from where they
