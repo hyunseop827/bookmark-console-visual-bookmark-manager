@@ -23,6 +23,26 @@
   - 실행·검증 명령: §17(.workflow/PROJECT_CONTEXT.md:247-259)이 package.json scripts와 맞음.
 - 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(차단), ISSUE-003(권고), ISSUE-004(권고), ISSUE-005(권고)
 
+## A 2차
+
+- 대상 커밋: 4f8c79b (리뷰: 서브 에이전트)
+- R별 판정(다시 하는 리뷰: 이전 대상 fc21eff, ISSUE-001·002·003·004)
+  - ISSUE-001 고쳐짐(예): 리터럴 6곳이 토큰으로, 남은 것은 마스크 SVG의 `black`뿐.
+  - ISSUE-002 고쳐짐(예, 적힌 경우): 카드는 검색 `zzz`→빈 값 뒤 애니메이션 0, 정렬 바꿔도 0. 폴더 타일 재생은 ISSUE-006.
+  - ISSUE-003 고쳐짐(예): DESIGN R7·render.ts 주석 "25번째부터", 24번째 0.598s·25번째 0.624s.
+  - ISSUE-004 고쳐짐(예): 360px scrollWidth 360, theme.spec.ts 통과.
+  - R1 참: 토큰 밖 리터럴 없음, 지우기 글자 두 테마 rgb(255,255,255), 배경 라이트 rgb(237,241,248)·다크 rgb(6,9,20).
+  - R5 참: 360px 넘침 없음(320px은 ISSUE-007).
+  - R7 거짓: 검색을 풀면 폴더 타일이 새로 만들어져 다시 재생(ISSUE-006).
+  - R10 참: `npm run check` 통과(브라우저 88).
+- 실행한 확인
+  - 다시 읽기: 없음
+  - diff: `git diff --stat fc21eff...4f8c79b && git diff fc21eff...4f8c79b` → 6개 파일 +98 −15. `git diff --name-status main...4f8c79b` → 23개, 변경 표 파일 모두 있음. `git diff --name-status 4f8c79b e82daef` → 기록 폴더만.
+  - 빌드·시험: `git rev-parse --short HEAD && git status --short && npm run build && npm run check` → HEAD e82daef, 깨끗함, built dist/, 브라우저 88 passed(2.8m), 타입·단위 통과. `git show 4f8c79b:src/gallery/gallery.css`에서 색 리터럴 grep → 마스크 `black`만.
+  - 경계 값: scratchpad/edge.mjs(폴더 2 + 카드 30), edge2.mjs(폴더 2 + 카드 3) headless. 지연 24/25/32번째 → 598/624/624ms → 0.598/0.624/0.624s. 등장 뒤 `tile--shown` → 모두 → 카드 30/30·폴더 2/2. 검색 `zzz`→빈 값 → 0 → 카드 0·폴더 2 재생(틀림). `T1`→빈 값 → 0 → 2(틀림). 정렬 name → 0 → 0. 등장 전 100ms 안 검색 왕복 → 다시 재생 → 32. 폴더 창 카드 → shown → 1/1. 지우기 글자색 → #ffffff → rgb(255,255,255). 360px → 넘침 없음 → 360. 320/280/1px → 정하지 않음 → 321/280/258.
+  - 실행·검증 명령: 볼 것에 들지 않음.
+- 발행한 ISSUE: ISSUE-006(차단), ISSUE-007(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음

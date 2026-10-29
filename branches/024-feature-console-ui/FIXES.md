@@ -14,3 +14,9 @@
 
 ## ISSUE-005
 - 반박: docs/HANDOFF.md는 병합 뒤 main에서 읽는 문서라 이 작업과 함께 병합될 때의 상태를 적는다(022·023과 같은 방식, 023 ISSUE-004도 같은 이유로 철회).
+
+## ISSUE-006
+- 수정: src/gallery/render.ts `markEntrance`가 등장이 끝난 북마크·폴더 id(`b<id>`, `f<id>`)를 기억해, 같은 페이지에서 다시 만들어진 타일(검색을 푼 뒤의 폴더 타일 등)은 바로 `tile--shown`. 시험 tests/e2e/theme.spec.ts "tiles come in once"에 폴더를 더해 검색 왕복 뒤 타일 애니메이션 0. 커밋 ed98996.
+
+## ISSUE-007
+- 수정: body `overflow-x: clip`(gallery.css). 떠오른 타일이 좁은 창 가장자리를 넘어도 가로 스크롤이 생기지 않음. 시험 theme.spec.ts 좁은 창 시험을 360·320px, 움직임 켜고 타일을 올린 상태까지로. 커밋 ed98996.
