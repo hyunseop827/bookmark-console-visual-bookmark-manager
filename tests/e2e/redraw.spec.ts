@@ -80,24 +80,37 @@ test('a folder tile is rebuilt when what it shows changes, and kept otherwise', 
   const { a, b, c, music, m1 } = await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  const kept = await markTiles(page);
 
-  // A bookmark inside the folder changes: the folder's count stays, so its tile is kept.
-  await serviceWorker.evaluate((id) => chrome.bookmarks.update(id, { title: 'M2' }), m1);
+  // A bookmark inside a folder inside changes: the folder shows neither it nor a new count, so its tile is kept.
+  const inner = await serviceWorker.evaluate(async (id) => {
+    const folder = await chrome.bookmarks.create({ parentId: id, title: '안' });
+    return (await chrome.bookmarks.create({ parentId: folder.id, title: 'I1', url: 'https://i1.example/' })).id;
+  }, music);
+  await expect(page.locator(`.folder-card[data-folder-id="${music}"] .card-meta`)).toHaveText('북마크 1 · 폴더 1');
+  const keptAfterInner = await markTiles(page);
+  await serviceWorker.evaluate((id) => chrome.bookmarks.update(id, { title: 'I2' }), inner);
   await page.waitForTimeout(500);
-  expect(await kept()).toEqual([a, b, c, music]);
+  expect(await keptAfterInner()).toEqual([a, b, c, music]);
+
+  // A bookmark the folder shows on its tile (one of its first items) is renamed: only the folder tile is rebuilt.
+  await serviceWorker.evaluate((id) => chrome.bookmarks.update(id, { title: 'M2' }), m1);
+  await expect(page.locator(`.folder-card[data-folder-id="${music}"] .folder-paper-initial`).first()).toHaveText('M');
+  await page.waitForTimeout(500);
+  expect(await keptAfterInner()).toEqual([a, b, c, 'new']);
 
   // A bookmark is added inside: the count changes, so only the folder tile is rebuilt.
+  const keptBeforeAdd = await markTiles(page);
   await serviceWorker.evaluate((id) => chrome.bookmarks.create({ parentId: id, title: 'M3', url: 'https://m3.example/' }), music);
-  await expect(page.locator(`.folder-card[data-folder-id="${music}"] .card-meta`)).toHaveText('북마크 2');
-  expect(await kept()).toEqual([a, b, c, 'new']);
+  await expect(page.locator(`.folder-card[data-folder-id="${music}"] .card-meta`)).toHaveText('북마크 2 · 폴더 1');
+  expect(await keptBeforeAdd()).toEqual([a, b, c, 'new']);
 
   // The folder window updates the same way.
   await page.locator(`.folder-card[data-folder-id="${music}"] .folder-open`).click();
   const keptInWindow = await markTiles(page);
   await serviceWorker.evaluate((id) => chrome.bookmarks.update(id, { title: 'M2b' }), m1);
-  await expect(page.locator('#folder-cards .card-title')).toHaveText(['M2b', 'M3']);
-  const inWindow = (await keptInWindow()).slice(-2);
+  await expect(page.locator('#folder-cards .card-title')).toHaveText(['M2b', '안', 'M3']);
+  const inWindow = (await keptInWindow()).slice(-3);
+  inWindow.splice(1, 1); // the folder 안 in the panel
   expect(inWindow[0]).toBe('new');
   expect(inWindow[1]).not.toBe('new');
 });

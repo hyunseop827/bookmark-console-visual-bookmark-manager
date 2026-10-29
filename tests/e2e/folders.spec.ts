@@ -432,3 +432,41 @@ test('a folder with many bookmarks shows every card at full height, text rows in
   expect(end.filter((title) => title.endsWith('(cut)'))).toEqual([]);
   expect(await page.locator('#folder-cards').evaluate((list) => list.scrollHeight > list.clientHeight)).toBe(true);
 });
+
+test('a folder tile looks like a folder, its first items sticking out of it; its name shows as Chrome has it', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music } = await seed(serviceWorker);
+  const emoji = await serviceWorker.evaluate(async () => {
+    const folder = await chrome.bookmarks.create({ parentId: '1', title: '🎵 노래' });
+    for (const n of [1, 2, 3, 4]) await chrome.bookmarks.create({ parentId: folder.id, title: `S${n}`, url: `https://s${n}.example/` });
+    return folder.id;
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+
+  // 음악 holds a bookmark then a folder: two papers, the second a small folder.
+  const musicTile = page.locator(`.folder-card[data-folder-id="${music}"]`);
+  await expect(musicTile.locator('.folder-thumb .folder-flap')).toHaveCount(1);
+  await expect(musicTile.locator('.folder-paper')).toHaveCount(2);
+  await expect(musicTile.locator('.folder-paper').nth(0)).not.toHaveClass(/folder-paper--folder/);
+  await expect(musicTile.locator('.folder-paper-initial')).toHaveText(['힙']);
+  await expect(musicTile.locator('.folder-paper').nth(1)).toHaveClass(/folder-paper--folder/);
+  // At most three papers; the emoji stays in the name, and there is no icon button.
+  const emojiTile = page.locator(`.folder-card[data-folder-id="${emoji}"]`);
+  await expect(emojiTile.locator('.folder-paper-initial')).toHaveText(['S', 'S', 'S']);
+  await expect(emojiTile.locator('.folder-name')).toHaveText('🎵 노래');
+  await expect(emojiTile.locator('.card-action')).toHaveCount(2);
+  await expect(emojiTile.locator('.folder-open')).toHaveAttribute('aria-label', '폴더 열기: 🎵 노래');
+
+  // Renaming starts from the whole name, emoji included.
+  await emojiTile.hover();
+  await emojiTile.locator('.card-edit').click();
+  await expect(page.locator('.card-rename-input')).toHaveValue('🎵 노래');
+  await page.locator('.card-rename-input').fill('노래 모음');
+  await page.locator('.card-rename-input').press('Enter');
+  await expect.poll(() => serviceWorker.evaluate(async (id) => (await chrome.bookmarks.get(id))[0]!.title, emoji)).toBe('노래 모음');
+  await expect(page.locator(`.folder-card[data-folder-id="${emoji}"] .folder-name`)).toHaveText('노래 모음');
+});
