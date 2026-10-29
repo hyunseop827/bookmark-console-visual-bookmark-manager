@@ -88,6 +88,8 @@ export interface DragOptions {
    * has rested on it for SPRING_DELAY_MS. Without it, folders do not spring open.
    */
   spring?(target: HTMLElement): void;
+  /** False for a folder target that would not open (already shown): it does not glow or wait. */
+  springable?(target: HTMLElement): boolean;
 }
 
 const TILES = '.card, .folder-card';
@@ -223,7 +225,8 @@ export function enableDrag(root: HTMLElement, targets: string, options: DragOpti
   root.addEventListener('dragover', (event) => {
     const found = draggingId === undefined ? undefined : resolve(draggingId, event);
     clearMarks(doc);
-    const folder = found?.placement === 'into' && found.target !== root ? found.target : undefined;
+    const into = found?.placement === 'into' && found.target !== root ? found.target : undefined;
+    const folder = into && (options.springable?.(into) ?? true) ? into : undefined;
     armSpring(folder, options.spring);
     if (!found) return;
     event.preventDefault();

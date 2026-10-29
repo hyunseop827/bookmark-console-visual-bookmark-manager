@@ -1017,6 +1017,8 @@ const dragOptions = {
     const id = target.dataset.folderId;
     if (id !== undefined && id !== openFolderId) openFolder(id);
   },
+  // The folder the panel shows already does not spring (nor glow) again.
+  springable: (target: HTMLElement) => target.dataset.folderId !== undefined && !(folderWindow.open && target.dataset.folderId === openFolderId),
   end: () => {
     dragging = false;
     if (reloadPending && !editing) {

@@ -420,7 +420,7 @@ test('resting on a folder while dragging springs it open in the panel, to drop t
   extensionId,
   serviceWorker,
 }) => {
-  const { a, music, m1 } = await seed(serviceWorker);
+  const { a, b, music, m1 } = await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const panel = page.locator('#folder-window');
@@ -436,6 +436,12 @@ test('resting on a folder while dragging springs it open in the panel, to drop t
   // Dropped right of M1 in the panel: after it, inside the folder.
   await finish(page, tile(page.locator('#folder-cards'), m1), 0.8);
   await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['M1', 'A', '재즈']);
+
+  // The folder the panel shows already neither glows nor waits.
+  await dragAndRest(page, tile(page, b), tile(page, music), 0.5, 300);
+  await expect(tile(page, music)).toHaveClass(/drop-into/);
+  await expect(tile(page, music)).not.toHaveClass(/drop-spring/);
+  await page.mouse.up();
 });
 
 test('passing over a folder, or resting on its edge, does not open it', async ({ context, extensionId, serviceWorker }) => {
