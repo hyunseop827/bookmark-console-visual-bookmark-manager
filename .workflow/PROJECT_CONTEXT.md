@@ -5,7 +5,7 @@
 # PROJECT_CONTEXT — 북마크 타일 갤러리 크롬 확장 (가칭)
 
 > 마지막 업데이트: 2026-10-29
-> 상태: §15의 1단계(MVP)와 2단계(썸네일 확장: 재생목록 019, 직접 지정 020, 웹 미리보기 021) 구현 완료 — 갤러리 탭, 카드, 유튜브 썸네일, 이름 바꾸기, 태그와 태그 검색, `storage.sync` 저장, 폴더, 썸네일 지정·웹 미리보기. 보안 점검 반영(022), 출시 자료(아이콘·배포 zip·스크린샷·개인정보처리방침·등록 문안, 023)
+> 상태: §15의 1단계(MVP)와 2단계(썸네일 확장: 재생목록 019, 직접 지정 020, 웹 미리보기 021) 구현 완료 — 갤러리 탭, 카드, 유튜브 썸네일, 이름 바꾸기, 태그와 태그 검색, `storage.sync` 저장, 폴더, 썸네일 지정·웹 미리보기. 보안 점검 반영(022), 출시 자료(아이콘·배포 zip·스크린샷·개인정보처리방침·등록 문안, 023), 콘솔풍 UI와 라이트·다크 테마(크롬 설정을 따름, 024)
 
 ---
 
@@ -255,5 +255,5 @@
 - 실제 실행: `npm run build` 뒤 크롬 `chrome://extensions`에서 개발자 모드를 켜고 "압축해제된 확장 프로그램 로드"로 `dist/`를 고른다. 자동 확인은 브라우저 시험으로 한다
 - 아이콘: `npm run icons` — `scripts/icons.mjs`가 `src/icons/icon-{16,32,48,128}.png`를 다시 그린다(결과는 커밋)
 - 배포 패키지: `npm run package` — source map 없이 `dist/`를 다시 빌드하고 `release/bookmark-tile-gallery-<버전>.zip`을 만든다(웹스토어 업로드용)
-- 스토어 스크린샷: `npm run screenshots` — 빌드한 뒤 headless Chromium으로 예시 북마크 갤러리를 `release/screenshot-1.png`(1280×800)로 찍는다
+- 스토어 스크린샷: `npm run screenshots` — 빌드한 뒤 headless Chromium으로 예시 북마크·태그 갤러리를 다크 `release/screenshot-1.png`, 라이트 `release/screenshot-2.png`(1280×800)로 찍는다
 - 빌드 결과물: `dist/`, `node_modules/`, `test-results/`, `playwright-report/`, `release/`

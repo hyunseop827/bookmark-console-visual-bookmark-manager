@@ -225,6 +225,8 @@ test('while sorted, tiles cannot be reordered, but can still go into a folder', 
   await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['M1', '재즈', 'A']);
   // Beside a tile of another folder (panel to gallery): to the end of that folder.
   await tile(page, music).locator('.folder-open').click();
+  // The panel lists A once the move above has been redrawn (M1 shifts then); drag after that.
+  await expect(tile(page.locator('#folder-cards'), a)).toBeVisible();
   await drag(tile(page.locator('#folder-cards'), m1), tile(page.locator('#cards'), b), 0.2);
   await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['B', 'C', '음악', '공부', 'M1']);
   expect(await childTitles(serviceWorker, music)).toEqual(['재즈', 'A']);
@@ -388,4 +390,109 @@ test('dragging near the bottom edge scrolls the gallery and the panel', async ({
   await dragToPoint(page, page.locator('#folder-cards .card').first(), panelBox.x + 100, bottom, () => rest(panelBox.x + 100, bottom));
   expect(await page.locator('#folder-cards').evaluate((list) => list.scrollTop)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+/**
+ * Drags `source` with the mouse onto `over` at `fraction` of its width and rests there `restMs`;
+ * the drag goes on (the button stays down) for `finish` to drop it.
+ */
+async function dragAndRest(page: Page, source: Locator, over: Locator, fraction: number, restMs: number) {
+  const from = (await source.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 3);
+  await page.mouse.down();
+  const to = (await over.boundingBox())!;
+  await page.mouse.move(to.x + to.width * fraction, to.y + to.height / 3, { steps: 20 });
+  // One more small move on the target, so the drag surely reports being over it.
+  await page.mouse.move(to.x + to.width * fraction + 1, to.y + to.height / 3 + 1);
+  await page.waitForTimeout(restMs);
+}
+
+/** Moves the dragged tile onto `target` at `fraction` of its width and drops it there. */
+async function finish(page: Page, target: Locator, fraction: number) {
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(to.x + to.width * fraction, to.y + to.height / 3, { steps: 20 });
+  await page.mouse.move(to.x + to.width * fraction + 1, to.y + to.height / 3 + 1);
+  await page.mouse.up();
+}
+
+test('resting on a folder while dragging springs it open in the panel, to drop the tile in its place there', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { a, b, music, m1 } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const panel = page.locator('#folder-window');
+
+  await dragAndRest(page, tile(page, a), tile(page, music), 0.5, 300);
+  // Waiting: the folder glows, not open yet.
+  await expect(tile(page, music)).toHaveClass(/drop-spring/);
+  await expect(panel).toBeHidden();
+  await page.waitForTimeout(600);
+  await expect(panel).toBeVisible();
+  await expect(page.locator('#folder-path .folder-path-current')).toHaveText('음악');
+  await expect(tile(page, music)).not.toHaveClass(/drop-spring/);
+  // Dropped right of M1 in the panel: after it, inside the folder.
+  await finish(page, tile(page.locator('#folder-cards'), m1), 0.8);
+  await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['M1', 'A', '재즈']);
+
+  // The folder the panel shows already neither glows nor waits.
+  await dragAndRest(page, tile(page, b), tile(page, music), 0.5, 300);
+  await expect(tile(page, music)).toHaveClass(/drop-into/);
+  await expect(tile(page, music)).not.toHaveClass(/drop-spring/);
+  await page.mouse.up();
+});
+
+test('passing over a folder, or resting on its edge, does not open it', async ({ context, extensionId, serviceWorker }) => {
+  const { a, b, music } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const panel = page.locator('#folder-window');
+
+  // Passing over: moved on before the delay.
+  await dragAndRest(page, tile(page, a), tile(page, music), 0.5, 250);
+  await finish(page, tile(page, b), 0.8);
+  await page.waitForTimeout(800);
+  await expect(panel).toBeHidden();
+  await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['B', 'A', 'C', '음악', '공부']);
+
+  // The edge of a folder places the tile beside it; resting there opens nothing.
+  await dragAndRest(page, tile(page, a), tile(page, music), 0.1, 1000);
+  await expect(panel).toBeHidden();
+  await expect(tile(page, music)).not.toHaveClass(/drop-spring/);
+  await page.mouse.up();
+});
+
+test('folders spring open inside the panel too: a subfolder, or a step of the path back up', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { b, music, m1, jazz, j1 } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await tile(page, music).locator('.folder-open').click();
+  const panelCards = page.locator('#folder-cards');
+  const current = page.locator('#folder-path .folder-path-current');
+
+  // M1 rests on 재즈 in the panel: the panel shows 재즈, without M1 (the tile being dragged is gone).
+  await dragAndRest(page, tile(panelCards, m1), tile(panelCards, jazz), 0.5, 1000);
+  await expect(current).toHaveText('재즈');
+  await expect(tile(panelCards, m1)).toHaveCount(0);
+  // Dropped beside B in the gallery: the drag ends normally.
+  await finish(page, tile(page.locator('#cards'), b), 0.8);
+  await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['A', 'B', 'M1', 'C', '음악', '공부']);
+  // Changes are drawn again once the drag is over.
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: 'NEW', url: 'https://new.example/' }));
+  await expect(page.locator('#cards .card-title', { hasText: 'NEW' })).toBeVisible();
+
+  // In 재즈, J1 rests on the path step 음악: the panel goes back up to 음악; dropped there at the end.
+  await dragAndRest(page, tile(panelCards, j1), page.locator(`#folder-path .folder-path-step[data-folder-id="${music}"]`), 0.5, 1000);
+  await expect(current).toHaveText('음악');
+  const panelBox = (await panelCards.boundingBox())!;
+  await page.mouse.move(panelBox.x + panelBox.width / 2, panelBox.y + panelBox.height - 20, { steps: 20 });
+  await page.mouse.move(panelBox.x + panelBox.width / 2 + 1, panelBox.y + panelBox.height - 19);
+  await page.mouse.up();
+  await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['재즈', 'J1']);
 });

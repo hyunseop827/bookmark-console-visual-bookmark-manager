@@ -1,7 +1,8 @@
 // Dragging tiles to reorder them or to move them into a folder. Where a drop lands is decided by
 // the caller (from Chrome's bookmark tree); this module tracks the drag, finds the tile, path step
 // or tile list under the pointer (or the tile nearest to it), marks it with drop-before, drop-after
-// or drop-into, scrolls near the edges, and reports the drop.
+// or drop-into, scrolls near the edges, springs a folder open when the pointer rests on it, and
+// reports the drop.
 
 /** Where a dropped tile goes: before or after the target tile, or into the target folder. */
 export type Placement = 'before' | 'after' | 'into';
@@ -66,6 +67,9 @@ export function edgeStep(distance: number): number {
   return Math.ceil(((EDGE_ZONE - Math.max(distance, 0)) / EDGE_ZONE) * EDGE_MAX_STEP);
 }
 
+/** A pointer resting this long where a drop would go into a folder springs that folder open. */
+export const SPRING_DELAY_MS = 650;
+
 export interface DragOptions {
   /** The id a tile is dragged as, or undefined when it may not be dragged now. */
   draggableId(tile: HTMLElement): string | undefined;
@@ -79,6 +83,13 @@ export interface DragOptions {
   /** Called when a drag starts, and when it ends (dropped or not). */
   start(): void;
   end(): void;
+  /**
+   * Opens the folder of `target` (a folder tile or path step a drop would go into), once the pointer
+   * has rested on it for SPRING_DELAY_MS. Without it, folders do not spring open.
+   */
+  spring?(target: HTMLElement): void;
+  /** False for a folder target that would not open (already shown): it does not glow or wait. */
+  springable?(target: HTMLElement): boolean;
 }
 
 const TILES = '.card, .folder-card';
@@ -87,6 +98,41 @@ const MARKS = ['drop-before', 'drop-after', 'drop-into'];
 /** The id being dragged; shared by every root, so a tile can be dropped in another list or on a path step. */
 let draggingId: string | undefined;
 const scrollingDocs = new WeakSet<Document>();
+
+/**
+ * Spring-loaded folders: the folder target the pointer rests on (marked drop-spring while waiting),
+ * its timer, and the target last sprung open, which is not opened again while the pointer stays.
+ */
+let springTarget: HTMLElement | undefined;
+let springTimer: ReturnType<typeof setTimeout> | undefined;
+let sprung: HTMLElement | undefined;
+
+function disarmSpring(): void {
+  clearTimeout(springTimer);
+  springTimer = undefined;
+  springTarget?.classList.remove('drop-spring');
+  springTarget = undefined;
+}
+
+/**
+ * Waits on `target` (or stops waiting, with undefined): after SPRING_DELAY_MS still marked
+ * drop-into (so the pointer did not leave it meanwhile), `open` is called with it.
+ */
+function armSpring(target: HTMLElement | undefined, open: ((target: HTMLElement) => void) | undefined): void {
+  if (target === springTarget) return;
+  disarmSpring();
+  if (target !== sprung) sprung = undefined;
+  if (!target || !open || target === sprung) return;
+  springTarget = target;
+  target.classList.add('drop-spring');
+  springTimer = setTimeout(() => {
+    const ready = target.isConnected && target.classList.contains('drop-into');
+    disarmSpring();
+    if (!ready) return;
+    sprung = target;
+    open(target);
+  }, SPRING_DELAY_MS);
+}
 
 function clearMarks(doc: Document): void {
   for (const marked of doc.querySelectorAll(MARKS.map((mark) => `.${mark}`).join(', '))) {
@@ -148,6 +194,17 @@ export function enableDrag(root: HTMLElement, targets: string, options: DragOpti
     return intoList ? { target: root, placement: intoList } : undefined;
   };
 
+  /** Ends the drag (dropped or not). */
+  const finish = () => {
+    if (draggingId === undefined) return;
+    draggingId = undefined;
+    disarmSpring();
+    sprung = undefined;
+    options.end();
+    clearMarks(doc);
+    for (const tile of doc.querySelectorAll('.tile--dragging')) tile.classList.remove('tile--dragging');
+  };
+
   root.addEventListener('dragstart', (event) => {
     const tile = (event.target as Element | null)?.closest<HTMLElement>(TILES);
     const id = tile ? options.draggableId(tile) : undefined;
@@ -161,27 +218,31 @@ export function enableDrag(root: HTMLElement, targets: string, options: DragOpti
     // Some data is needed for the drag to start; nothing useful is offered to other pages.
     event.dataTransfer.setData('application/x-bookmark-tile', id);
     tile.classList.add('tile--dragging');
-  });
-  root.addEventListener('dragend', () => {
-    draggingId = undefined;
-    options.end();
-    clearMarks(doc);
-    for (const tile of doc.querySelectorAll('.tile--dragging')) tile.classList.remove('tile--dragging');
+    // On the tile itself, not the list: a folder springing open may redraw the list without the
+    // tile, and the end of the drag then reaches only the tile.
+    tile.addEventListener('dragend', finish, { once: true });
   });
   root.addEventListener('dragover', (event) => {
     const found = draggingId === undefined ? undefined : resolve(draggingId, event);
     clearMarks(doc);
+    const into = found?.placement === 'into' && found.target !== root ? found.target : undefined;
+    const folder = into && (options.springable?.(into) ?? true) ? into : undefined;
+    armSpring(folder, options.spring);
     if (!found) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     found.target.classList.add(`drop-${found.placement}`);
   });
   root.addEventListener('dragleave', (event) => {
-    if (!root.contains(event.relatedTarget as Node | null)) clearMarks(doc);
+    if (!root.contains(event.relatedTarget as Node | null)) {
+      clearMarks(doc);
+      disarmSpring();
+    }
   });
   root.addEventListener('drop', (event) => {
     const id = draggingId;
     clearMarks(doc);
+    disarmSpring();
     const found = id === undefined ? undefined : resolve(id, event);
     if (id === undefined || !found) return;
     event.preventDefault();

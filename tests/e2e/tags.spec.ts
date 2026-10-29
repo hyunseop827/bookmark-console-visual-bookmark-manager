@@ -182,8 +182,21 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
   await expect(chip).toHaveAttribute('aria-pressed', 'false');
   expect(await visibleTitles()).toEqual(['A', 'B', 'C']);
 
+  // "전체" leads the bar: pressed while not searching, and pressing it clears the search.
+  const everything = page.locator('#tag-bar .tag-all');
+  await expect(page.locator('#tag-bar > *').first()).toHaveText('전체');
+  await expect(everything).toHaveAttribute('aria-pressed', 'true');
+  await chip.click();
+  await expect(everything).toHaveAttribute('aria-pressed', 'false');
+  await everything.click();
+  await expect(search).toHaveValue('');
+  await expect(everything).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip).toHaveAttribute('aria-pressed', 'false');
+  expect(await visibleTitles()).toEqual(['A', 'B', 'C']);
+
   // The filter stays applied when tags change while searching.
   await search.fill('힙합');
+  await expect(everything).toHaveAttribute('aria-pressed', 'false');
   await setTags(page, 2, '재즈');
   expect(await visibleTitles()).toEqual(['A']);
 });

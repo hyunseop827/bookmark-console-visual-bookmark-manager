@@ -1,6 +1,6 @@
 // Builds the card elements. Text is always set with textContent so titles cannot inject markup.
 import { displayHost, displayMeta, displayTitle, isOpenable, type BookmarkItem } from './bookmarks';
-import { hueOf, initialOf } from './fallback-art';
+import { artHueOf, initialOf } from './fallback-art';
 import { DEFAULT_FOLDER_ICON, folderName, splitFolderIcon } from './folder-icon';
 import { PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl } from './youtube';
 
@@ -76,14 +76,49 @@ function addThumbnail(thumb: HTMLElement, sources: readonly ThumbnailSource[], d
   thumb.append(img);
 }
 
-function actionButton(doc: Document, className: string, symbol: string, label: string, title: string): HTMLButtonElement {
+/** An icon button of a tile; its icon is drawn by the style sheet from its class (the folder icon button shows the emoji). */
+function actionButton(doc: Document, className: string, label: string, title: string): HTMLButtonElement {
   const button = doc.createElement('button');
   button.type = 'button';
   button.className = `card-action ${className}`;
   button.title = label;
   button.setAttribute('aria-label', `${label}: ${title}`);
-  button.textContent = symbol;
   return button;
+}
+
+/** The tile's action buttons, in one bar over the top of the thumbnail (shown on hover or focus). */
+function actionBar(doc: Document, buttons: HTMLButtonElement[]): HTMLElement {
+  const bar = doc.createElement('div');
+  bar.className = 'card-actions';
+  bar.append(...buttons);
+  return bar;
+}
+
+/**
+ * Tiles built in one go come in one after another: this numbers them for the style sheet (`--i`;
+ * from the 25th on they share the last delay). A tile comes in once per page: when its entrance
+ * ends its bookmark or folder is remembered, and a tile built for it again (the outer view drawn
+ * anew after a search, a folder reopened) or shown again after a filter is marked shown at once.
+ */
+let entrance = 0;
+let entranceReset = 0;
+const cameIn = new Set<string>();
+
+function markEntrance(tile: HTMLElement, key: string): void {
+  if (cameIn.has(key)) {
+    tile.classList.add('tile--shown');
+    return;
+  }
+  if (entranceReset === 0) entranceReset = requestAnimationFrame(() => ((entrance = 0), (entranceReset = 0)));
+  tile.style.setProperty('--i', String(Math.min(entrance, 24)));
+  entrance += 1;
+  const shown = (event: AnimationEvent) => {
+    if (event.target !== tile) return; // an animation inside the tile
+    tile.classList.add('tile--shown');
+    cameIn.add(key);
+    tile.removeEventListener('animationend', shown);
+  };
+  tile.addEventListener('animationend', shown);
 }
 
 /**
@@ -116,8 +151,7 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
 
   const thumb = doc.createElement('div');
   thumb.className = 'card-thumb';
-  const hue = hueOf(host || item.url);
-  thumb.style.setProperty('--hue', String(hue));
+  thumb.style.setProperty('--hue', String(artHueOf(host || item.url)));
   const initial = doc.createElement('span');
   initial.className = 'card-initial';
   initial.setAttribute('aria-hidden', 'true');
@@ -140,12 +174,12 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
 
   setCardTags(card, tags, doc);
   // Thumbnails live in the extension's storage, so every bookmark has this button, like tags.
-  card.append(actionButton(doc, 'card-thumb-edit', '🖼', '썸네일 바꾸기', title));
-  card.append(actionButton(doc, 'card-tags-edit', '#', '태그 편집', title));
+  const buttons = [actionButton(doc, 'card-thumb-edit', '썸네일 바꾸기', title), actionButton(doc, 'card-tags-edit', '태그 편집', title)];
   if (item.editable) {
-    card.append(actionButton(doc, 'card-edit', '✎', '이름 바꾸기', title));
-    card.append(actionButton(doc, 'card-delete', '🗑', '지우기', title));
+    buttons.push(actionButton(doc, 'card-edit', '이름 바꾸기', title), actionButton(doc, 'card-delete', '지우기', title));
   }
+  card.append(actionBar(doc, buttons));
+  markEntrance(card, `b${item.id}`);
   return card;
 }
 
@@ -195,7 +229,7 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   open.setAttribute('aria-label', `폴더 열기: ${name}`);
   const thumb = doc.createElement('div');
   thumb.className = 'card-thumb folder-thumb';
-  thumb.style.setProperty('--hue', String(hueOf(name)));
+  thumb.style.setProperty('--hue', String(artHueOf(name)));
   const icon = doc.createElement('span');
   icon.className = 'folder-icon';
   icon.setAttribute('aria-hidden', 'true');
@@ -213,11 +247,16 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   card.append(open);
 
   if (folder.changeable) {
-    card.append(actionButton(doc, 'card-edit', '✎', '폴더 이름 바꾸기', name));
-    card.append(actionButton(doc, 'folder-icon-edit', '', '폴더 아이콘 바꾸기', name));
-    card.append(actionButton(doc, 'card-delete', '🗑', '폴더 지우기', name));
+    card.append(
+      actionBar(doc, [
+        actionButton(doc, 'card-edit', '폴더 이름 바꾸기', name),
+        actionButton(doc, 'folder-icon-edit', '폴더 아이콘 바꾸기', name),
+        actionButton(doc, 'card-delete', '폴더 지우기', name),
+      ]),
+    );
   }
   setFolderCardTitle(card, folder.title);
+  markEntrance(card, `f${folder.id}`);
   return card;
 }
 
