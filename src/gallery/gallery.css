@@ -43,6 +43,7 @@
   --plate-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
   --plate-shadow-strong: 0 10px 24px rgba(0, 0, 0, 0.22);
   --shadow-side: -18px 0 48px rgba(0, 0, 0, 0.25);
+  --flap-shadow: 0 -2px 10px rgba(0, 0, 0, 0.12);
   --warning-text: #ffffff;
   /* Width of the folder panel; the gallery beside it keeps this much room on the right. */
   --panel-width: clamp(300px, 42vw, 640px);
@@ -559,49 +560,92 @@ body {
   font-weight: 700;
 }
 
-/* Folder tiles: the emoji on a plate over a stack of two more, like a memory card of saves. */
+/* Folder tiles: a folder seen from the front, with a tab on top, its first items sticking out of
+   it as papers, and a front flap over them. The tab sits above the picture, which leaves room for
+   it at its top. */
 .folder-thumb {
-  background:
-    radial-gradient(70% 90% at 50% 55%, var(--sheen-soft), transparent 70%),
-    linear-gradient(160deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 30) var(--art-s) var(--art-l2)));
-}
-
-.folder-thumb::before,
-.folder-thumb::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 64px;
-  height: 64px;
-  margin: -32px 0 0 -32px;
-  border: 1px solid var(--plate-line);
-  border-radius: 18px;
-  background: var(--plate);
-  opacity: 0.55;
+  overflow: visible;
+  margin-top: 12px;
+  aspect-ratio: 16 / 8;
+  border-radius: 4px 12px 12px 12px;
+  background: linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l2)), hsl(calc(var(--hue) + 20) var(--art-s) var(--art-l2)));
 }
 
 .folder-thumb::before {
-  transform: translate(-14px, 4px) rotate(-10deg);
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  width: 40%;
+  height: 12px;
+  border-radius: 10px 12px 0 0;
+  background: hsl(var(--hue) var(--art-s) var(--art-l2));
 }
 
-.folder-thumb::after {
-  transform: translate(14px, 4px) rotate(10deg);
+.folder-papers {
+  position: absolute;
+  inset: 9% 10% 12%;
+  display: flex;
+  justify-content: center;
+  gap: 5%;
 }
 
-.folder-icon {
+.folder-paper {
   position: relative;
-  z-index: 1;
+  flex: 0 0 28%;
+  overflow: hidden;
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
-  border: 1px solid var(--plate-line);
-  border-radius: 18px;
-  background: var(--plate);
-  box-shadow: var(--plate-shadow-strong);
-  font-size: 2rem;
-  line-height: 1;
+  border-radius: 6px;
+  background:
+    radial-gradient(120% 90% at 18% 0%, var(--sheen), transparent 55%),
+    linear-gradient(150deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 38) var(--art-s) var(--art-l1)));
+  box-shadow: var(--plate-shadow);
+}
+
+/* The papers lean a little, the outer ones more, as if put in by hand. */
+.folder-paper:first-child:not(:only-child) {
+  transform: rotate(-4deg) translateY(4%);
+}
+
+.folder-paper:last-child:not(:only-child) {
+  transform: rotate(4deg) translateY(4%);
+}
+
+.folder-paper-initial {
+  margin-bottom: 40%;
+  color: var(--art-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* A folder inside: a smaller folder of its own color. */
+.folder-paper--folder {
+  margin-top: 8%;
+  overflow: visible;
+  border-radius: 2px 6px 6px 6px;
+  background: hsl(var(--hue) var(--art-s) var(--art-l1));
+}
+
+.folder-paper--folder::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  width: 45%;
+  height: 7px;
+  border-radius: 5px 6px 0 0;
+  background: inherit;
+}
+
+.folder-flap {
+  position: absolute;
+  inset: 52% 0 0;
+  border-radius: 10px 10px 12px 12px;
+  background:
+    radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 6%)));
+  box-shadow: var(--flap-shadow);
 }
 
 .card-body {
@@ -731,16 +775,6 @@ body {
   color: var(--warning);
 }
 
-/* The folder icon button shows the folder's emoji itself. */
-.folder-icon-edit::before {
-  display: none;
-}
-
-.folder-icon-edit {
-  font-size: 15px;
-  line-height: 1;
-}
-
 .card-action:disabled {
   cursor: default;
   opacity: 0.4;
@@ -756,9 +790,7 @@ body {
   pointer-events: none;
 }
 
-/* Editors over a tile (folder icon picker, thumbnail editor): a solid panel; they scroll when the
-   tile is too small for them. */
-.folder-icon-picker,
+/* The thumbnail editor over a tile: a solid panel; it scrolls when the tile is too small for it. */
 .card-thumb-editor {
   position: absolute;
   inset: 8px;
@@ -770,115 +802,6 @@ body {
   border-radius: 14px;
   background: var(--surface-strong);
   box-shadow: var(--shadow);
-}
-
-.folder-icon-picker {
-  gap: 4px;
-  padding: 8px;
-}
-
-.folder-icon-tabs {
-  display: flex;
-  gap: 2px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--line);
-}
-
-.folder-icon-tab,
-.folder-icon-choice,
-.folder-icon-none {
-  min-width: 0;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.folder-icon-tab {
-  flex: 1;
-  height: 26px;
-  font-size: 1rem;
-  opacity: 0.55;
-}
-
-.folder-icon-tab[aria-selected='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  opacity: 1;
-}
-
-.folder-icon-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--columns), 1fr);
-  gap: 2px;
-}
-
-.folder-icon-choice {
-  height: 28px;
-  font-size: 1.3rem;
-}
-
-.folder-icon-tab:hover,
-.folder-icon-choice:hover,
-.folder-icon-none:hover {
-  background: var(--surface-hover);
-  opacity: 1;
-}
-
-.folder-icon-choice[aria-pressed='true'],
-.folder-icon-none[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.folder-icon-tab:focus-visible,
-.folder-icon-choice:focus-visible,
-.folder-icon-none:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
-
-.folder-icon-picker :disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-/* The 📁 (no icon) button, then the field for any other emoji. */
-.folder-icon-own {
-  display: flex;
-  gap: 4px;
-}
-
-.folder-icon-none {
-  flex: none;
-  width: 30px;
-  height: 28px;
-  font-size: 1.1rem;
-}
-
-.folder-icon-input {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 7px;
-  background: var(--field);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.85rem;
-}
-
-.folder-icon-input:focus {
-  border-color: var(--accent);
-  outline: none;
-}
-
-.folder-icon-warning {
-  margin: 0;
-  color: var(--warning);
-  font-size: 0.8rem;
 }
 
 .card-thumb-editor {

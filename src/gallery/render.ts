@@ -1,7 +1,7 @@
 // Builds the card elements. Text is always set with textContent so titles cannot inject markup.
 import { displayHost, displayMeta, displayTitle, isOpenable, type BookmarkItem } from './bookmarks';
 import { artHueOf, initialOf } from './fallback-art';
-import { DEFAULT_FOLDER_ICON, folderName, splitFolderIcon } from './folder-icon';
+import { folderName } from './folder-name';
 import { PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl } from './youtube';
 
 /**
@@ -76,7 +76,7 @@ function addThumbnail(thumb: HTMLElement, sources: readonly ThumbnailSource[], d
   thumb.append(img);
 }
 
-/** An icon button of a tile; its icon is drawn by the style sheet from its class (the folder icon button shows the emoji). */
+/** An icon button of a tile; its icon is drawn by the style sheet from its class. */
 function actionButton(doc: Document, className: string, label: string, title: string): HTMLButtonElement {
   const button = doc.createElement('button');
   button.type = 'button';
@@ -193,12 +193,22 @@ export function setCardThumbnail(card: HTMLElement, src: string, youtube = true)
   addThumbnail(thumb, [{ src, youtube }], card.ownerDocument);
 }
 
-/** A folder in a list of tiles: its contents in Chrome's order (`changeable`: may be renamed and deleted). */
+/** How many of a folder's first items show on its tile, as papers sticking out of it. */
+export const FOLDER_PREVIEWS = 3;
+
+/** One of the first items of a folder, shown on its tile: a bookmark, or a folder (by its name). */
+export type FolderPreview = { kind: 'bookmark'; item: BookmarkItem } | { kind: 'folder'; title: string };
+
+/**
+ * A folder in a list of tiles: its contents in Chrome's order (`changeable`: may be renamed and
+ * deleted), and its first items (up to FOLDER_PREVIEWS) to show on it.
+ */
 export interface FolderTile {
   id: string;
   title: string;
   counts: { bookmarks: number; folders: number };
   changeable: boolean;
+  previews: readonly FolderPreview[];
 }
 
 /** "북마크 3 · 폴더 1", or "비어 있음". */
@@ -211,9 +221,32 @@ export function folderSummary(counts: { bookmarks: number; folders: number }): s
 }
 
 /**
+ * One of a folder's first items as a small paper sticking out of the folder: a bookmark shows its
+ * thumbnail over its fallback art (like its card), a folder a small folder.
+ */
+function createPaper(preview: FolderPreview, doc: Document): HTMLElement {
+  const paper = doc.createElement('span');
+  paper.setAttribute('aria-hidden', 'true');
+  if (preview.kind === 'folder') {
+    paper.className = 'folder-paper folder-paper--folder';
+    paper.style.setProperty('--hue', String(artHueOf(folderName(preview.title))));
+    return paper;
+  }
+  const { item } = preview;
+  paper.className = 'folder-paper';
+  paper.style.setProperty('--hue', String(artHueOf(displayHost(item.url) || item.url)));
+  const initial = doc.createElement('span');
+  initial.className = 'folder-paper-initial';
+  initial.textContent = initialOf(displayTitle(item));
+  paper.append(initial);
+  addThumbnail(paper, thumbnailSources(item.url), doc);
+  return paper;
+}
+
+/**
  * A folder tile, laid out like a card: a button that opens the folder window (in the card-link
- * slot, so renaming locks it like a card) and, for folders that may change, rename, icon and
- * delete. The emoji the folder's name starts with shows as its icon, not in the name.
+ * slot, so renaming locks it like a card) and, for folders that may change, rename and delete. Its
+ * picture is a folder, with a tab and a front flap, and its first items stick out of it as papers.
  */
 export function createFolderCard(folder: FolderTile, doc: Document = document): HTMLElement {
   const name = folderName(folder.title);
@@ -226,19 +259,20 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   const open = doc.createElement('button');
   open.type = 'button';
   open.className = 'card-link folder-open';
-  open.setAttribute('aria-label', `폴더 열기: ${name}`);
   const thumb = doc.createElement('div');
   thumb.className = 'card-thumb folder-thumb';
   thumb.style.setProperty('--hue', String(artHueOf(name)));
-  const icon = doc.createElement('span');
-  icon.className = 'folder-icon';
-  icon.setAttribute('aria-hidden', 'true');
-  thumb.append(icon);
+  const papers = doc.createElement('span');
+  papers.className = 'folder-papers';
+  papers.append(...folder.previews.map((preview) => createPaper(preview, doc)));
+  const flap = doc.createElement('span');
+  flap.className = 'folder-flap';
+  flap.setAttribute('aria-hidden', 'true');
+  thumb.append(papers, flap);
   const body = doc.createElement('span');
   body.className = 'card-body';
   const title = doc.createElement('span');
   title.className = 'card-title folder-name';
-  title.textContent = name;
   const meta = doc.createElement('span');
   meta.className = 'card-meta';
   meta.textContent = folderSummary(folder.counts);
@@ -248,11 +282,7 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
 
   if (folder.changeable) {
     card.append(
-      actionBar(doc, [
-        actionButton(doc, 'card-edit', '폴더 이름 바꾸기', name),
-        actionButton(doc, 'folder-icon-edit', '폴더 아이콘 바꾸기', name),
-        actionButton(doc, 'card-delete', '폴더 지우기', name),
-      ]),
+      actionBar(doc, [actionButton(doc, 'card-edit', '폴더 이름 바꾸기', name), actionButton(doc, 'card-delete', '폴더 지우기', name)]),
     );
   }
   setFolderCardTitle(card, folder.title);
@@ -260,20 +290,13 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   return card;
 }
 
-/** Shows `title` on a folder tile: its icon (on the tile and its icon button) and its name. */
+/** Shows `title` on a folder tile: its name, and in the labels of its buttons. */
 export function setFolderCardTitle(card: HTMLElement, title: string): void {
-  const icon = splitFolderIcon(title).icon ?? DEFAULT_FOLDER_ICON;
   const name = folderName(title);
-  const set = (selector: string, text: string) => {
-    const element = card.querySelector(selector);
-    if (element) element.textContent = text;
-  };
-  set('.folder-icon', icon);
-  set('.folder-icon-edit', icon);
-  set('.folder-name', name);
+  const shown = card.querySelector('.folder-name');
+  if (shown) shown.textContent = name;
   card.querySelector('.folder-open')?.setAttribute('aria-label', `폴더 열기: ${name}`);
   card.querySelector('.card-edit')?.setAttribute('aria-label', `폴더 이름 바꾸기: ${name}`);
-  card.querySelector('.folder-icon-edit')?.setAttribute('aria-label', `폴더 아이콘 바꾸기: ${name}`);
   card.querySelector('.card-delete')?.setAttribute('aria-label', `폴더 지우기: ${name}`);
 }
 
@@ -289,8 +312,9 @@ function signatureOf(tile: Tile): string {
     const { title, url, folderPath, editable } = tile.item;
     return JSON.stringify(['bookmark', title, url, folderPath, editable]);
   }
-  const { title, counts, changeable } = tile.folder;
-  return JSON.stringify(['folder', title, counts.bookmarks, counts.folders, changeable]);
+  const { title, counts, changeable, previews } = tile.folder;
+  const shown = previews.map((preview) => (preview.kind === 'folder' ? ['f', preview.title] : ['b', preview.item.title, preview.item.url]));
+  return JSON.stringify(['folder', title, counts.bookmarks, counts.folders, changeable, shown]);
 }
 
 /** Identifies a tile element across redraws: "b<id>" for a bookmark card, "f<id>" for a folder tile. */
