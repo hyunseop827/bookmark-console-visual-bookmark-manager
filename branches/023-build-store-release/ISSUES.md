@@ -50,14 +50,14 @@
 - 근거: PRIVACY.md:13-14.
 
 ## ISSUE-008 (차단) 임시 폴더 안의 `..`로 시작하는 이름을 거부
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R3
 - 위치: scripts/build.mjs `tempFolder`의 `relative.startsWith('..')`
 - 기대·실제: `T/..review`는 받아야 하나 거부(`path.relative`가 `..review`).
 - 근거: 설계와 이유의 경계에서 다름(안전한 쪽).
 
 ## ISSUE-009 (권고) TMPDIR이 프로젝트를 품으면 프로젝트 안을 받음
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R3
 - 위치: scripts/build.mjs `tempFolder`
 - 기대·실제: `TMPDIR=/Users/hyunseop/Developer`면 `--out src`·`.`이 받아짐.

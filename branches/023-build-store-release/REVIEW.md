@@ -1,5 +1,5 @@
 # 023 스토어 출시 준비
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -58,14 +58,30 @@
   - 실행·검증 명령: 볼 것에 들지 않음.
 - 발행한 ISSUE: ISSUE-008(차단), ISSUE-009(권고)
 
+## A 4차
+
+- 대상 커밋: 302165b (리뷰: 서브 에이전트)
+- R별 판정(다시 하는 리뷰: 이전 대상 a072310, ISSUE-008·009)
+  - ISSUE-008 고쳐짐(예): `within`이 `..` 자체·`..${sep}`·절대 경로만 밖으로 봄. `T/..review`·`T/a/../..x` 받음, `T/..`·`T/../fake2` 거부. 시험 추가·통과, DESIGN과 맞음.
+  - ISSUE-009 고쳐짐(예): `touchesProject`가 소문자 실제 경로로 두 방향 확인. TMPDIR이 프로젝트를 품을 때 `src`·`SRC`·`.`·`PROJ/src`·프로젝트 링크 거부, TMPDIR이 프로젝트(안)일 때도 거부, 형제 `proj2`·`proj-other`는 받음. 시험 추가·통과.
+  - R3 참, R8 참(exit 0). 그 밖의 R은 이 구간에 바뀐 소스가 없어 범위 밖. 변경 표 설명과 시험 수 251 맞음.
+- 실행한 확인
+  - 다시 읽기: 없음
+  - diff: `git diff a072310...302165b --stat` → 8개 파일 +82 −14. `git diff a072310...302165b -- . ':!branches'` → HANDOFF·build.mjs·release.test.ts. `git diff --name-status main...302165b` → 22개, 변경 표 파일 모두 있음. `git status --short` → 비어 있음.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check` → exit 0(브라우저 85 passed, 3.1m). `npm run typecheck` → 오류 없음. `npm test 2>&1 | grep -E "Test Files|Tests|FAIL"` → 17 files, 251 passed.
+  - 경계 값: 임시 사본(`fake/proj`, T=`fake`, 링크 `fake/link-to-proj`)에서 `TMPDIR=<값> node scripts/build.mjs --out=<값>` 뒤 `src/manifest.json` 확인. `T/..review` → 받음 → 받음. `T/a/../..x` → 받음 → 받음. `T/..` → 거부 → 거부. `T/../fake2` → 거부 → 거부. `T` → 거부 → 거부. `src`·`SRC`·`.`·`T/PROJ/src` → 거부 → 거부. `T/proj2`·`T/proj-other` → 받음 → 받음. `T/link-to-proj/src`·`T/link-to-proj` → 거부 → 거부. `../sibling` → 받음 → 받음. TMPDIR=`T/proj`에서 `dist2`·`T/proj` → 거부 → 거부. TMPDIR=`T/proj/src`에서 `T/proj/src/x` → 거부 → 거부. 줄바꿈 붙은 `..` 이름 → 받음 → 받음. 어느 경우도 src 보존.
+  - 실행·검증 명령: §17과 package.json scripts 맞음(볼 것 밖).
+  - A 확인: `git diff --name-only 302165b HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: 없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 302165b
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
