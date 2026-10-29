@@ -1,6 +1,25 @@
 # 031 타일 크기와 목록 보기
 상태: A 작업
 
+## A 1차
+
+- 대상 커밋: a67fbe4 (리뷰: 서브 에이전트)
+- R별 판정
+  - R1 참: index.html:48 `#view`, view.ts:8-13, 기본 `medium`(gallery.ts:111, view.ts:27), views.spec 통과.
+  - R2 참(넓은 창): 1400px에서 small 168(8열, 170), medium 216(6열, 226.7), large 300(4열, 340), 글자 13.12/14.4/16px, 판 44/56/68px. 좁은 창은 ISSUE-001.
+  - R3 참: 줄 폭=목록 폭, 그림→이름→사이트→태그, 버튼 세로 가운데 오른쪽 끝. 올리면 버튼이 태그를 가림(ISSUE-002).
+  - R4 참: `#folder-cards`도 한 열(559px), 줄마다 그림 옆 이름.
+  - R5 참: 잘못된 저장값·저장소 예외 → medium, 다시 열면 list.
+  - R6 참: 목록 폴더 줄 위 1/4 앞·가운데 안·아래 1/4 뒤, 일반 줄 위·아래 절반, 격자 기존 그대로.
+  - R7 참: `npm run check` exit 0.
+- 실행한 확인
+  - 다시 읽기: 없음
+  - diff: `git diff --name-status main...a67fbe4` → 13개, 변경 표 모두 있음. `git diff main...a67fbe4 -- . ':!branches'`(branches는 name-status로). `git rev-parse --short HEAD` → a67fbe4.
+  - 빌드·시험: `npm run check` → exit 0, tsc 통과, 20 files·256 passed, 브라우저 94 passed (3.1m). `npx playwright test --config <scratchpad>/pw.config.mjs` → 26 passed(임시 경계 시험).
+  - 경계 값: 저장값 `LIST`·`""`·`"list "`·`grid`·`"\"list\""` → medium → medium. 저장소 예외 → medium, 고르면 바뀜, 오류 없음 → 같음. 600px 창 small·large → 160px(설계) → 168px(3열)·300px(1열)(ISSUE-001). 목록·태그 4개·마우스 올림 → 겹치지 않음 → 태그 x 1145-1370, 버튼 x 1240-1366 겹침(ISSUE-002). 목록 D를 폴더 F 0.1/0.5/0.9 → 앞/안/뒤 → [A,B,D,F] / F=[F1,F2,D] / [A,B,F,D]. 격자 A를 B 0.8 → 뒤 → [B,A,F,D].
+  - 실행·검증 명령: §17이 package.json scripts와 맞음.
+- 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음
