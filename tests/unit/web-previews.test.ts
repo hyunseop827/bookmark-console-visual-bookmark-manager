@@ -7,7 +7,7 @@ import {
   MISSING_TTL_MS,
   WebPreviews,
   findPreviewImage,
-  isWebImageUrl,
+  isPublicWebUrl,
   type LocalArea,
 } from '../../src/gallery/web-previews';
 
@@ -121,13 +121,41 @@ describe('findPreviewImage', () => {
   });
 });
 
-describe('isWebImageUrl', () => {
+describe('isPublicWebUrl', () => {
   it('accepts http and https addresses only', () => {
-    expect(isWebImageUrl('https://a.example/a.png')).toBe(true);
-    expect(isWebImageUrl('http://a.example/a.png')).toBe(true);
+    expect(isPublicWebUrl('https://a.example/a.png')).toBe(true);
+    expect(isPublicWebUrl('http://a.example/a.png')).toBe(true);
     for (const value of ['data:image/png;base64,AA', 'javascript:x', 'ftp://a.example/a.png', '/a.png', '', null, 3]) {
-      expect(isWebImageUrl(value)).toBe(false);
+      expect(isPublicWebUrl(value)).toBe(false);
     }
+  });
+
+  it('refuses hosts on the local network: single names and local name endings', () => {
+    for (const host of ['localhost', 'LOCALHOST.', 'localhost..', 'printer.local..', 'intranet', 'a.localhost', 'printer.local', 'db.internal', 'nas.lan', 'r.home.arpa', 'wiki.intranet']) {
+      expect(isPublicWebUrl(`http://${host}/`)).toBe(false);
+    }
+    for (const host of ['example.com', 'example.com.', 'local.example', 'my-lan.example', 'a.localhost.example']) {
+      expect(isPublicWebUrl(`http://${host}/`)).toBe(true);
+    }
+  });
+
+  it('refuses private, loopback, link-local and reserved IPv4, in any notation, at the edges of each range', () => {
+    const local = [
+      '0.0.0.0', '10.0.0.0', '10.255.255.255', '100.64.0.0', '100.127.255.255', '127.0.0.1', '169.254.169.254',
+      '172.16.0.0', '172.31.255.255', '192.0.0.1', '192.168.0.1', '198.18.0.0', '198.19.255.255', '224.0.0.1',
+      '240.0.0.1', '255.255.255.255', '0x7f.1', '2130706433', '0177.0.0.1',
+    ];
+    for (const host of local) expect(isPublicWebUrl(`http://${host}/`)).toBe(false);
+    const open = ['1.1.1.1', '9.255.255.255', '11.0.0.0', '100.63.255.255', '100.128.0.0', '172.15.255.255', '172.32.0.0',
+      '192.0.1.0', '192.167.255.255', '192.169.0.0', '198.17.255.255', '198.20.0.0', '223.255.255.255'];
+    for (const host of open) expect(isPublicWebUrl(`http://${host}/`)).toBe(true);
+  });
+
+  it('takes global unicast IPv6 (2000::/3) only', () => {
+    for (const host of ['[::1]', '[::]', '[fc00::1]', '[fd12::1]', '[fe80::1]', '[::ffff:127.0.0.1]', '[::ffff:8.8.8.8]', '[ff02::1]', '[4000::1]', '[20::1]', '[2::1]', '[3ff::1]', '[1fff::1]']) {
+      expect(isPublicWebUrl(`http://${host}/`)).toBe(false);
+    }
+    for (const host of ['[2001:db8::1]', '[2606:4700::1111]', '[3fff::1]', '[2000::]']) expect(isPublicWebUrl(`http://${host}/`)).toBe(true);
   });
 });
 
@@ -157,7 +185,7 @@ describe('WebPreviews', () => {
     expect(await previews.request('KEY00001', PAGE)).toBe('https://moved.example/dir/img.png');
     expect(asked).toHaveLength(1);
     expect(asked[0]![0]).toBe(PAGE);
-    expect(asked[0]![1]).toMatchObject({ credentials: 'omit', redirect: 'follow' });
+    expect(asked[0]![1]).toMatchObject({ credentials: 'omit', redirect: 'follow', referrerPolicy: 'no-referrer' });
     expect(area.data).toEqual({ 'og:KEY00001': { u: 'https://moved.example/dir/img.png', t: 1000 } });
 
     const again = new WebPreviews(area, async () => {
@@ -257,6 +285,37 @@ describe('WebPreviews', () => {
     expect(most).toBe(MAX_REQUESTS);
   });
 
+  it('does not fetch pages on the local network', async () => {
+    let calls = 0;
+    const area = fakeArea();
+    const previews = new WebPreviews(area, async () => {
+      calls += 1;
+      return page('<meta property="og:image" content="/a.png">');
+    }, () => 0);
+    expect(await previews.request('KEY00001', 'http://192.168.0.1/admin')).toBeNull();
+    expect(await previews.request('KEY00002', 'http://localhost:8080/')).toBeNull();
+    expect(calls).toBe(0);
+    expect(area.data['og:KEY00001']).toEqual({ u: null, t: 0 });
+  });
+
+  it('does not read a page that redirected onto the local network, counting it as none', async () => {
+    const area = fakeArea();
+    const previews = new WebPreviews(
+      area,
+      async () => page('<meta property="og:image" content="https://img.example/a.png">', { url: 'http://192.168.0.1/' }),
+      () => 0,
+    );
+    expect(await previews.request('KEY00001', PAGE)).toBeNull();
+    expect(area.data['og:KEY00001']).toEqual({ u: null, t: 0 });
+  });
+
+  it('skips images on the local network for the next one named', async () => {
+    expect(findPreviewImage('<meta property="og:image" content="http://10.0.0.1/a.png"><meta name="twitter:image" content="/t.png">', PAGE)).toBe(
+      'https://site.example/t.png',
+    );
+    expect(findPreviewImage('<meta property="og:image" content="http://router/reboot">', PAGE)).toBeUndefined();
+  });
+
   it('ignores stored entries that are malformed, not web images, or stored in the future', async () => {
     const previews = new WebPreviews(
       fakeArea({
@@ -264,13 +323,14 @@ describe('WebPreviews', () => {
         'og:BAD00002': { u: 'javascript:alert(1)', t: 0 },
         'og:BAD00003': { u: 'https://a.example/a.png', t: 0, e: 1 },
         'og:FUTURE01': { u: 'https://a.example/a.png', t: 5000 },
+        'og:LOCAL001': { u: 'http://192.168.0.1/a.png', t: 0 },
         'og:GOOD0001': { u: 'https://a.example/a.png', t: 0 },
       }),
       async () => page(''),
       () => 1000,
     );
     await previews.load();
-    for (const key of ['BAD00001', 'BAD00002', 'BAD00003', 'FUTURE01']) expect(previews.get(key)).toBeUndefined();
+    for (const key of ['BAD00001', 'BAD00002', 'BAD00003', 'FUTURE01', 'LOCAL001']) expect(previews.get(key)).toBeUndefined();
     expect(previews.get('GOOD0001')).toBe('https://a.example/a.png');
   });
 });

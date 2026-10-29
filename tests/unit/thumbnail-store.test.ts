@@ -81,6 +81,21 @@ describe('ThumbnailStore', () => {
     expect(store.get('BBBBBBBB')).toBeUndefined();
   });
 
+  it('takes only stored addresses that pass the typed check, when opening and from another PC', async () => {
+    const bad = ['javascript:alert(1)', 'data:image/png;base64,AA', 'chrome-extension://x/a.png', '/a.png', `https://a.example/${'a'.repeat(MAX_THUMBNAIL_URL_LENGTH)}`];
+    const initial = Object.fromEntries(bad.map((value, i) => [`th.BAD0000${i}`, value]));
+    const { area, change } = fakeArea({ ...initial, 'th.GOOD0001': 'http://192.168.0.1/a.png' });
+    const store = await ThumbnailStore.open(area);
+    bad.forEach((_, i) => expect(store.get(`BAD0000${i}`)).toBeUndefined());
+    expect(store.get('GOOD0001')).toBe('http://192.168.0.1/a.png');
+    const heard: string[][] = [];
+    store.onChange((keys) => heard.push(keys));
+    change({ 'th.GOOD0001': { oldValue: 'http://192.168.0.1/a.png', newValue: 'javascript:alert(1)' }, 'th.NEW00001': { newValue: 'data:,x' } });
+    expect(store.get('GOOD0001')).toBeUndefined();
+    expect(store.get('NEW00001')).toBeUndefined();
+    expect(heard).toEqual([['GOOD0001']]);
+  });
+
   it('writes a change at once as its own item, removes it with undefined, and tells listeners once', async () => {
     const { area, data, writes } = fakeArea();
     const store = await ThumbnailStore.open(area);

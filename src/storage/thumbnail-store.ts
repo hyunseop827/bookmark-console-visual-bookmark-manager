@@ -60,6 +60,14 @@ export function normalizeThumbnailUrl(raw: string): ThumbnailUrlResult {
   return { ok: true, url: parsed.href };
 }
 
+/**
+ * True for a stored address that passes the check addresses are typed with: values written by
+ * another version, or damaged, are taken as no address (and left in storage as they are).
+ */
+function isStoredUrl(value: unknown): value is string {
+  return typeof value === 'string' && normalizeThumbnailUrl(value).ok;
+}
+
 /** Thrown by set() when the address does not fit in what is left of the sync quota (bytes or items). */
 export class ThumbnailQuotaError extends Error {
   constructor() {
@@ -78,7 +86,7 @@ export class ThumbnailStore {
     area.onChanged.addListener((changes) => store.handleChanges(changes));
     const items = await area.get(null);
     for (const [item, value] of Object.entries(items)) {
-      if (item.startsWith(KEY_PREFIX) && typeof value === 'string') store.urls.set(item.slice(KEY_PREFIX.length), value);
+      if (item.startsWith(KEY_PREFIX) && isStoredUrl(value)) store.urls.set(item.slice(KEY_PREFIX.length), value);
     }
     return store;
   }
@@ -128,7 +136,7 @@ export class ThumbnailStore {
     for (const [item, { newValue }] of Object.entries(changes)) {
       if (!item.startsWith(KEY_PREFIX)) continue;
       const key = item.slice(KEY_PREFIX.length);
-      const url = typeof newValue === 'string' ? newValue : undefined;
+      const url = isStoredUrl(newValue) ? newValue : undefined;
       if (this.urls.get(key) === url) continue; // already known (the echo of a write here)
       this.remember(key, url);
       changed.push(key);

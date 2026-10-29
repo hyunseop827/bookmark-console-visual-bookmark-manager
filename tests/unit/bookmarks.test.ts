@@ -131,6 +131,11 @@ describe('isOpenable', () => {
     expect(isOpenable('https://a.example/')).toBe(true);
     expect(isOpenable('chrome://settings')).toBe(true);
     expect(isOpenable('file:///tmp/a.html')).toBe(true);
+    expect(isOpenable('java\tscript:alert(1)')).toBe(false);
+    expect(isOpenable('\njavascript:alert(1)')).toBe(false);
+    expect(isOpenable('data:text/html,hi')).toBe(true);
+    expect(isOpenable('not a url')).toBe(true);
+    expect(isOpenable('')).toBe(true);
   });
 });
 
