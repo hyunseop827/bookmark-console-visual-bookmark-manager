@@ -40,6 +40,7 @@ import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } f
 import { startTagEdit } from './tag-editor';
 import { startThumbnailEditor } from './thumbnail-editor';
 import { THEME_CHOICES, isThemeChoice, readTheme, saveTheme } from './theme';
+import { VIEWS, alongTile, isView, readView, saveView, type View } from './view';
 import { SEARCH_MODES, isSearchMode, isTagQuery, matchesSearch, parseSearch, type SearchMode } from './search';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
 import { parseYouTubeUrl, playlistOnlyId } from './youtube';
@@ -79,6 +80,7 @@ const storageWarning = document.getElementById('storage-warning')!;
 const sortSelect = document.getElementById('sort') as HTMLSelectElement;
 const searchModes = document.getElementById('search-modes')!;
 const themeSelect = document.getElementById('theme') as HTMLSelectElement;
+const viewSelect = document.getElementById('view') as HTMLSelectElement;
 
 let importing = false;
 /** While a card is being edited, reloads and tag updates wait so the field is not wiped out. */
@@ -106,6 +108,7 @@ let barTiles: Tile[] = [];
 let otherTiles: Tile[] = [];
 let sortOrder: SortOrder = readSortOrder();
 let searchMode: SearchMode = readSearchMode();
+let view: View = readView();
 /** Random rank of each id while shuffled, kept so a redraw does not reshuffle. */
 const shuffleRanks = new Map<string, number>();
 /** Folder shown in the folder window while it is open. */
@@ -355,12 +358,13 @@ function dropPlacement(id: string, target: HTMLElement, event: DragEvent, onTile
   const isStep = target.classList.contains('folder-path-step');
   const isList = target === cards || target === folderCards;
   const canReorder = !isStep && !isList && node.parentId !== undefined && node.parentId === viewParentOf(target);
-  const rect = target.getBoundingClientRect();
+  // Before or after: left or right in the grid, above or below in the list (view.ts).
+  const { at, rect } = alongTile(view, { x: event.clientX, y: event.clientY }, target.getBoundingClientRect());
   let placement: Placement | undefined;
   if (isStep || isList) placement = 'into';
-  else if (!onTile) placement = canReorder ? gapPlacement(event.clientX, rect) : undefined;
+  else if (!onTile) placement = canReorder ? gapPlacement(at, rect) : undefined;
   // While sorted, a folder tile takes the drop into it anywhere, as in 016.
-  else placement = placementAt(event.clientX, rect, isFolder, canReorder && (sortOrder === 'bookmark' || !isFolder));
+  else placement = placementAt(at, rect, isFolder, canReorder && (sortOrder === 'bookmark' || !isFolder));
   if (placement === 'into' && (isInside(node.id, id) || node.unmodifiable !== undefined || dragged.parentId === node.id)) {
     return undefined;
   }
@@ -1091,6 +1095,22 @@ sortSelect.replaceChildren(
 );
 sortSelect.value = sortOrder;
 sortSelect.addEventListener('change', changeSort);
+viewSelect.replaceChildren(
+  ...VIEWS.map(({ value, label }) => {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    return option;
+  }),
+);
+viewSelect.value = view;
+document.body.dataset.view = view;
+viewSelect.addEventListener('change', () => {
+  if (!isView(viewSelect.value)) return;
+  view = viewSelect.value;
+  saveView(view);
+  document.body.dataset.view = view;
+});
 themeSelect.replaceChildren(
   ...THEME_CHOICES.map(({ value, label }) => {
     const option = document.createElement('option');

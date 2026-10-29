@@ -454,7 +454,8 @@ body {
    room around it for its focus ring. */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
+  /* The tile width depends on the view (view.ts): small, medium (the default) or large tiles. */
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-min, 216px), 1fr));
   /* Rows keep their content's height: in the panel, whose list has a set height, auto rows would
      shrink to fit and squash the cards (their text rows cut off). */
   grid-auto-rows: max-content;
@@ -1292,7 +1293,165 @@ body {
   outline: none;
 }
 
+/* Views (view.ts, <body data-view>): tile sizes, and a list of rows. */
+[data-view='small'] .cards {
+  --tile-min: 168px;
+}
+
+[data-view='small'] .card-title {
+  font-size: 0.82rem;
+}
+
+[data-view='small'] .card-initial {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  font-size: 1.25rem;
+}
+
+[data-view='large'] .cards {
+  --tile-min: 300px;
+}
+
+[data-view='large'] .card-title {
+  font-size: 1rem;
+}
+
+[data-view='large'] .card-initial {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  font-size: 2rem;
+}
+
+/* The list: one row per bookmark or folder, a small picture, then the name, where it is and its tags. */
+[data-view='list'] .cards {
+  /* minmax(0, …): a row never grows past the list, however long its text or tags. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+[data-view='list'] .card,
+[data-view='list'] .folder-card {
+  padding: 6px 10px;
+  border-radius: 14px;
+  contain-intrinsic-size: auto 80px;
+}
+
+[data-view='list'] .card:not(.card--disabled):hover,
+[data-view='list'] .card:not(.card--disabled):focus-within,
+[data-view='list'] .folder-card:hover,
+[data-view='list'] .folder-card:focus-within {
+  transform: none;
+  background: var(--surface);
+}
+
+[data-view='list'] .card-link {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+[data-view='list'] .card-thumb {
+  flex: none;
+  width: 112px;
+  border-radius: 8px;
+}
+
+[data-view='list'] .folder-thumb {
+  margin: 8px 0 0;
+}
+
+[data-view='list'] .folder-thumb::before {
+  height: 8px;
+  border-radius: 6px 8px 0 0;
+}
+
+[data-view='list'] .card-initial {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 0.95rem;
+}
+
+[data-view='list'] .folder-paper-initial {
+  font-size: 0.55rem;
+}
+
+[data-view='list'] .card-body {
+  flex: 1;
+  min-width: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+}
+
+[data-view='list'] .card-title {
+  flex: 0 1 auto;
+  max-width: 45%;
+}
+
+[data-view='list'] .card-meta {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+[data-view='list'] .card-tags {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Room at the end of the row for the buttons, so they never cover the tags. */
+[data-view='list'] .card-link {
+  padding-right: 148px;
+}
+
+/* The buttons sit at the end of the row, in its middle. */
+[data-view='list'] .card-actions,
+[data-view='list'] .card:hover .card-actions,
+[data-view='list'] .card:focus-within .card-actions,
+[data-view='list'] .folder-card:hover .card-actions,
+[data-view='list'] .folder-card:focus-within .card-actions {
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+}
+
+/* Fields and editors take the row beside the picture. */
+[data-view='list'] .card-rename,
+[data-view='list'] .card-tags-form {
+  top: 50%;
+  bottom: auto;
+  left: 136px;
+  padding: 0 12px;
+  transform: translateY(-50%);
+}
+
+[data-view='list'] .card-thumb-editor {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 6px 12px;
+}
+
+[data-view='list'] .tile--dragging::after {
+  inset: 4px;
+  aspect-ratio: auto;
+}
+
 @media (max-width: 720px) {
+  [data-view='list'] .card-thumb {
+    width: 80px;
+  }
+
+  [data-view='list'] .card-rename,
+  [data-view='list'] .card-tags-form {
+    left: 104px;
+  }
+
   .gallery-header {
     padding: 12px 16px 8px;
   }
@@ -1302,8 +1461,10 @@ body {
     padding: 4px 16px 2px;
   }
 
-  .cards {
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  /* Every grid view (data-view, more specific than .cards alone) narrows to the same width. */
+  .cards,
+  [data-view] .cards {
+    --tile-min: 160px;
     padding: 12px 4px 48px;
   }
 
