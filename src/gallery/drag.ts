@@ -287,7 +287,12 @@ export function enableDrag(root: HTMLElement, targets: string, options: DragOpti
     // reaches the tile wherever it is.
     tile.addEventListener('dragend', finish, { once: true });
   });
-  root.addEventListener('dragover', (event) => {
+  /**
+   * Over a list while dragging: says whether a drop is taken there and shows where it goes. Also on
+   * dragenter: when the element under the pointer changes (the slot moving under it), Chrome takes a
+   * drop there only if dragenter was accepted, before any dragover.
+   */
+  const over = (event: DragEvent) => {
     if (draggingId === undefined) return;
     clearMarks(doc);
     if ((options.live?.() ?? false) && onSlot(event)) {
@@ -302,7 +307,9 @@ export function enableDrag(root: HTMLElement, targets: string, options: DragOpti
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     if (slotsBeside(found)) moveSlot(found.target, found.placement);
     else found.target.classList.add(`drop-${found.placement}`);
-  });
+  };
+  root.addEventListener('dragenter', over);
+  root.addEventListener('dragover', over);
   root.addEventListener('dragleave', (event) => {
     if (!root.contains(event.relatedTarget as Node | null)) clearMarks(doc);
   });

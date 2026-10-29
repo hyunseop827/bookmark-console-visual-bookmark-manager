@@ -299,10 +299,17 @@ test('tiles move out of the panel into the gallery, and from the gallery into th
   await expect.poll(() => childTitles(serviceWorker, study)).toEqual(['A']);
   await expect.poll(() => titlesIn(page, '#folder-cards')).toEqual(['C']);
   // The gallery's list fills the page below the header, so there is empty space below its last row.
+  // Once in the gallery, the slot takes a place there (the rows may grow), so the last row is
+  // measured after it came in.
   const listBox = (await outer.boundingBox())!;
+  const firstBox = (await tile(outer, m1).boundingBox())!;
+  await pickUp(page, tile(panel, c), firstBox.x + firstBox.width * 0.75, firstBox.y + firstBox.height / 3);
+  await expect(outer.locator('.tile--dragging')).toHaveCount(1);
+  await page.waitForTimeout(250);
   const lastBox = (await outer.locator('.card, .folder-card').last().boundingBox())!;
   expect(listBox.y + listBox.height).toBeGreaterThan(lastBox.y + lastBox.height + 100);
-  await dragToPoint(page, tile(panel, c), listBox.x + 60, lastBox.y + lastBox.height + 60);
+  await dragMove(page, listBox.x + 60, lastBox.y + lastBox.height + 60);
+  await page.mouse.up();
   await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['M1', 'B', '재즈', '음악', '공부', 'C']);
 });
 
@@ -474,6 +481,15 @@ test('the slot moves into the panel too, and the tile drops there in its place',
   await page.mouse.up();
   await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['M1', 'A', '재즈']);
   await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['B', 'C', '음악', '공부']);
+
+  // Back from the panel to the gallery, after C, and released at once on the slot.
+  const boxC = (await tile(page.locator('#cards'), c).boundingBox())!;
+  await pickUp(page, tile(panel, m1), boxC.x + boxC.width * 0.75, boxC.y + boxC.height / 3);
+  await expect.poll(() => orderIn(page, '#cards')).toEqual([b, c, m1, music, study, expect.any(String)]);
+  const back = (await tile(page.locator('#cards'), m1).boundingBox())!;
+  await page.mouse.move(back.x + back.width / 2, back.y + back.height / 3);
+  await page.mouse.up();
+  await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['B', 'C', 'M1', '음악', '공부']);
 });
 
 test('while sorted, the slot stays put: only a drop into a folder is offered', async ({ context, extensionId, serviceWorker }) => {
