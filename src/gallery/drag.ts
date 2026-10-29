@@ -1,8 +1,9 @@
 // Dragging tiles to reorder them or to move them into a folder. Where a drop lands is decided by
 // the caller (from Chrome's bookmark tree); this module tracks the drag, finds the tile, path step
-// or tile list under the pointer (or the tile nearest to it), marks it with drop-before, drop-after
-// or drop-into, scrolls near the edges, springs a folder open when the pointer rests on it, and
-// reports the drop.
+// or tile list under the pointer (or the tile nearest to it), and shows where the drop goes: while
+// the order may change, the dragged tile itself is the empty slot and moves there, the other tiles
+// sliding aside (like icons on a phone's home screen); else the target is marked drop-before,
+// drop-after or drop-into. It also scrolls near the edges and reports the drop.
 
 /** Where a dropped tile goes: before or after the target tile, or into the target folder. */
 export type Placement = 'before' | 'after' | 'into';
@@ -67,9 +68,6 @@ export function edgeStep(distance: number): number {
   return Math.ceil(((EDGE_ZONE - Math.max(distance, 0)) / EDGE_ZONE) * EDGE_MAX_STEP);
 }
 
-/** A pointer resting this long where a drop would go into a folder springs that folder open. */
-export const SPRING_DELAY_MS = 650;
-
 export interface DragOptions {
   /** The id a tile is dragged as, or undefined when it may not be dragged now. */
   draggableId(tile: HTMLElement): string | undefined;
@@ -84,12 +82,12 @@ export interface DragOptions {
   start(): void;
   end(): void;
   /**
-   * Opens the folder of `target` (a folder tile or path step a drop would go into), once the pointer
-   * has rested on it for SPRING_DELAY_MS. Without it, folders do not spring open.
+   * True while the order may change (the view shows Chrome's order): the dragged tile then moves
+   * through the lists as an empty slot, the other tiles making room.
    */
-  spring?(target: HTMLElement): void;
-  /** False for a folder target that would not open (already shown): it does not glow or wait. */
-  springable?(target: HTMLElement): boolean;
+  live?(): boolean;
+  /** Draws the tiles again, when a drag that moved the slot ends without a drop and it cannot be put back. */
+  redraw?(): void;
 }
 
 const TILES = '.card, .folder-card';
@@ -100,38 +98,67 @@ let draggingId: string | undefined;
 const scrollingDocs = new WeakSet<Document>();
 
 /**
- * Spring-loaded folders: the folder target the pointer rests on (marked drop-spring while waiting),
- * its timer, and the target last sprung open, which is not opened again while the pointer stays.
+ * The dragged tile (the empty slot while the order may change), where it was when the drag
+ * started, the tile beside which the slot was last put (and on which side), and whether the drag
+ * was dropped.
  */
-let springTarget: HTMLElement | undefined;
-let springTimer: ReturnType<typeof setTimeout> | undefined;
-let sprung: HTMLElement | undefined;
+let draggedTile: HTMLElement | undefined;
+let origin: { parent: Node; next: Node | null } | undefined;
+let anchor: { target: HTMLElement; placement: 'before' | 'after' } | undefined;
+let dropped = false;
 
-function disarmSpring(): void {
-  clearTimeout(springTimer);
-  springTimer = undefined;
-  springTarget?.classList.remove('drop-spring');
-  springTarget = undefined;
-}
+/** How long the other tiles take to slide to their new places. */
+export const SLIDE_MS = 180;
 
 /**
- * Waits on `target` (or stops waiting, with undefined): after SPRING_DELAY_MS still marked
- * drop-into (so the pointer did not leave it meanwhile), `open` is called with it.
+ * Runs `change` (which moves tiles in the page) and slides the tiles on screen from where they
+ * were to where they are now, rather than letting them jump (unless motion is to be reduced).
  */
-function armSpring(target: HTMLElement | undefined, open: ((target: HTMLElement) => void) | undefined): void {
-  if (target === springTarget) return;
-  disarmSpring();
-  if (target !== sprung) sprung = undefined;
-  if (!target || !open || target === sprung) return;
-  springTarget = target;
-  target.classList.add('drop-spring');
-  springTimer = setTimeout(() => {
-    const ready = target.isConnected && target.classList.contains('drop-into');
-    disarmSpring();
-    if (!ready) return;
-    sprung = target;
-    open(target);
-  }, SPRING_DELAY_MS);
+function slide(doc: Document, change: () => void): void {
+  const view = doc.defaultView;
+  const still = view?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? true;
+  const height = view?.innerHeight ?? 0;
+  const onScreen = (rect: DOMRect) => rect.bottom > -200 && rect.top < height + 200;
+  const before = new Map<HTMLElement, DOMRect>();
+  if (!still) {
+    for (const tile of doc.querySelectorAll<HTMLElement>(TILES)) {
+      const rect = tile.getBoundingClientRect();
+      if (tile !== draggedTile && onScreen(rect)) before.set(tile, rect);
+    }
+  }
+  change();
+  const moved: HTMLElement[] = [];
+  for (const [tile, rect] of before) {
+    const now = tile.getBoundingClientRect();
+    const dx = rect.left - now.left;
+    const dy = rect.top - now.top;
+    if (!tile.isConnected || (dx === 0 && dy === 0)) continue;
+    tile.style.transition = 'none';
+    tile.style.translate = `${dx}px ${dy}px`;
+    moved.push(tile);
+  }
+  if (moved.length === 0) return;
+  void doc.body.offsetWidth; // apply the start positions before sliding from them
+  for (const tile of moved) {
+    tile.style.transition = `translate ${SLIDE_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
+    tile.style.translate = '';
+    tile.addEventListener('transitionend', () => (tile.style.transition = ''), { once: true });
+  }
+}
+
+/** Puts the dragged tile (the empty slot) before or after `target`, sliding the others, unless it is there. */
+function moveSlot(target: HTMLElement, placement: 'before' | 'after'): void {
+  const tile = draggedTile;
+  if (!tile) return;
+  anchor = { target, placement };
+  const there = placement === 'before' ? target.previousElementSibling === tile : target.nextElementSibling === tile;
+  if (there) return;
+  slide(target.ownerDocument, () => (placement === 'before' ? target.before(tile) : target.after(tile)));
+}
+
+/** True when the slot has left the place the drag started from. */
+function slotMoved(): boolean {
+  return draggedTile !== undefined && origin !== undefined && (draggedTile.parentNode !== origin.parent || draggedTile.nextSibling !== origin.next);
 }
 
 function clearMarks(doc: Document): void {
@@ -175,6 +202,18 @@ export function enableDrag(root: HTMLElement, targets: string, options: DragOpti
   const doc = root.ownerDocument;
   enableEdgeScroll(doc);
 
+  /** True when the pointer is on the empty slot (the dragged tile), or in a gap nearest to it. */
+  const onSlot = (event: DragEvent): boolean => {
+    if (!draggedTile || !root.contains(draggedTile)) return false;
+    const under = (event.target as Element | null)?.closest<HTMLElement>(TILES);
+    if (under) return under === draggedTile;
+    if (!listTarget) return false;
+    const tiles = [...root.querySelectorAll<HTMLElement>(TILES)].filter((tile) => tile.parentElement === root && !tile.hidden);
+    const rects = tiles.map((tile) => tile.getBoundingClientRect());
+    if (rects.every((rect) => event.clientY > rect.bottom)) return false;
+    return tiles[nearestIndex(rects, event.clientX, event.clientY)] === draggedTile;
+  };
+
   /** The target of a drop of `id` at the event's pointer and where it lands, or undefined. */
   const resolve = (id: string, event: DragEvent): { target: HTMLElement; placement: Placement } | undefined => {
     const direct = (event.target as Element | null)?.closest<HTMLElement>(targets);
@@ -183,7 +222,10 @@ export function enableDrag(root: HTMLElement, targets: string, options: DragOpti
       return placement ? { target: direct, placement } : undefined;
     }
     if (!listTarget) return undefined;
-    const tiles = [...root.querySelectorAll<HTMLElement>(TILES)].filter((tile) => tile.parentElement === root && !tile.hidden);
+    // The slot is not a place beside which to drop.
+    const tiles = [...root.querySelectorAll<HTMLElement>(TILES)].filter(
+      (tile) => tile.parentElement === root && !tile.hidden && tile !== draggedTile,
+    );
     const rects = tiles.map((tile) => tile.getBoundingClientRect());
     // Below the last row is the end of the list, not beside a tile of that row.
     const belowAll = rects.every((rect) => event.clientY > rect.bottom);
@@ -194,58 +236,99 @@ export function enableDrag(root: HTMLElement, targets: string, options: DragOpti
     return intoList ? { target: root, placement: intoList } : undefined;
   };
 
-  /** Ends the drag (dropped or not). */
+  /** Whether the slot follows the pointer: while the order may change, beside a tile (not into one). */
+  const slotsBeside = (found: { target: HTMLElement; placement: Placement }): found is { target: HTMLElement; placement: 'before' | 'after' } =>
+    (options.live?.() ?? false) && draggedTile !== undefined && found.placement !== 'into' && found.target.matches(TILES);
+
+  /** Ends the drag (dropped or not): a slot moved but not dropped goes back where it was. */
   const finish = () => {
     if (draggingId === undefined) return;
+    const tile = draggedTile;
+    const from = origin;
+    const putBack = !dropped && slotMoved();
     draggingId = undefined;
-    disarmSpring();
-    sprung = undefined;
-    options.end();
     clearMarks(doc);
-    for (const tile of doc.querySelectorAll('.tile--dragging')) tile.classList.remove('tile--dragging');
+    for (const dragged of doc.querySelectorAll('.tile--dragging')) dragged.classList.remove('tile--dragging');
+    tile?.classList.remove('tile--dragging');
+    draggedTile = undefined;
+    origin = undefined;
+    anchor = undefined;
+    dropped = false;
+    if (putBack && tile && from) {
+      const next = from.next && from.next.parentNode === from.parent ? from.next : null;
+      if (tile.isConnected && from.parent.isConnected) slide(doc, () => from.parent.insertBefore(tile, next));
+      else options.redraw?.();
+    }
+    options.end();
   };
 
   root.addEventListener('dragstart', (event) => {
     const tile = (event.target as Element | null)?.closest<HTMLElement>(TILES);
     const id = tile ? options.draggableId(tile) : undefined;
-    if (!tile || id === undefined || !event.dataTransfer) {
+    if (!tile || id === undefined || !event.dataTransfer || !tile.parentNode) {
       event.preventDefault();
       return;
     }
     draggingId = id;
+    draggedTile = tile;
+    origin = { parent: tile.parentNode, next: tile.nextSibling };
+    anchor = undefined;
+    dropped = false;
     options.start();
     event.dataTransfer.effectAllowed = 'move';
     // Some data is needed for the drag to start; nothing useful is offered to other pages.
     event.dataTransfer.setData('application/x-bookmark-tile', id);
-    tile.classList.add('tile--dragging');
-    // On the tile itself, not the list: a folder springing open may redraw the list without the
-    // tile, and the end of the drag then reaches only the tile.
+    // Chrome pictures the tile being dragged when this handler returns; it turns into the empty
+    // slot only after that.
+    requestAnimationFrame(() => {
+      if (draggedTile === tile) tile.classList.add('tile--dragging');
+    });
+    // On the tile itself, not the list: the slot moves between lists, and the end of the drag
+    // reaches the tile wherever it is.
     tile.addEventListener('dragend', finish, { once: true });
   });
-  root.addEventListener('dragover', (event) => {
-    const found = draggingId === undefined ? undefined : resolve(draggingId, event);
+  /**
+   * Over a list while dragging: says whether a drop is taken there and shows where it goes. Also on
+   * dragenter: when the element under the pointer changes (the slot moving under it), Chrome takes a
+   * drop there only if dragenter was accepted, before any dragover.
+   */
+  const over = (event: DragEvent) => {
+    if (draggingId === undefined) return;
     clearMarks(doc);
-    const into = found?.placement === 'into' && found.target !== root ? found.target : undefined;
-    const folder = into && (options.springable?.(into) ?? true) ? into : undefined;
-    armSpring(folder, options.spring);
+    if ((options.live?.() ?? false) && onSlot(event)) {
+      // On the slot: the drop stays there.
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      return;
+    }
+    const found = resolve(draggingId, event);
     if (!found) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    found.target.classList.add(`drop-${found.placement}`);
-  });
+    if (slotsBeside(found)) moveSlot(found.target, found.placement);
+    else found.target.classList.add(`drop-${found.placement}`);
+  };
+  root.addEventListener('dragenter', over);
+  root.addEventListener('dragover', over);
   root.addEventListener('dragleave', (event) => {
-    if (!root.contains(event.relatedTarget as Node | null)) {
-      clearMarks(doc);
-      disarmSpring();
-    }
+    if (!root.contains(event.relatedTarget as Node | null)) clearMarks(doc);
   });
   root.addEventListener('drop', (event) => {
     const id = draggingId;
     clearMarks(doc);
-    disarmSpring();
-    const found = id === undefined ? undefined : resolve(id, event);
-    if (id === undefined || !found) return;
+    if (id === undefined) return;
+    if ((options.live?.() ?? false) && onSlot(event)) {
+      event.preventDefault();
+      // Where the slot was last put; a slot never moved is dropped where it started (no change).
+      if (!anchor || !slotMoved()) return;
+      dropped = true;
+      options.drop(id, anchor.target, anchor.placement);
+      return;
+    }
+    const found = resolve(id, event);
+    if (!found) return;
     event.preventDefault();
+    dropped = true;
     options.drop(id, found.target, found.placement);
   });
 }
