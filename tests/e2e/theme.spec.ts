@@ -65,3 +65,19 @@ test('a narrow window has no sideways scrolling', async ({ context, extensionId,
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
+
+test('tiles come in and lift at an unhurried pace', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker, 3);
+  const page = await context.newPage();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openGallery(page, extensionId);
+  const timing = await page.locator('.card').evaluateAll((cards) =>
+    cards.map((card) => {
+      const style = getComputedStyle(card);
+      return [style.animationDuration, style.animationDelay, style.transitionDuration];
+    }),
+  );
+  expect(timing.map(([duration]) => duration)).toEqual(['0.62s', '0.62s', '0.62s']);
+  expect(timing.map(([, delay]) => delay)).toEqual(['0s', '0.036s', '0.072s']);
+  expect(timing[0]![2]).toBe('0.26s');
+});
