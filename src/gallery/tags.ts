@@ -1,4 +1,4 @@
-// Tag input parsing and tag search.
+// Tag input parsing (and what search shares with it: term separators, folding; search.ts).
 import { cleanTag, normalizeTags } from '../storage/metadata-store';
 
 /**
@@ -7,7 +7,7 @@ import { cleanTag, normalizeTags } from '../storage/metadata-store';
  */
 const TAG_SEPARATOR = /[\s,，、]/;
 /** Separators between search terms: whitespace and the same commas. */
-const TERM_SEPARATORS = /[\s,，、]+/;
+export const TERM_SEPARATORS = /[\s,，、]+/;
 
 /** The words of text typed into the tag field, as typed: split on separators, empty ones dropped. */
 export function tagWords(text: string): string[] {
@@ -34,21 +34,7 @@ export function splitTypedTags(text: string): { words: string[]; rest: string } 
   return { words: tagWords(parts.join(',')), rest };
 }
 
-function fold(text: string): string {
+/** `text` as search compares it: NFC, lower case. */
+export function fold(text: string): string {
   return text.normalize('NFC').toLowerCase();
-}
-
-/** Search terms of a query: split on whitespace and commas, "#" dropped, compared case-insensitively. */
-export function parseQuery(query: string): string[] {
-  return query
-    .split(TERM_SEPARATORS)
-    .map((term) => fold(term.replace(/^#+/, '')))
-    .filter(Boolean);
-}
-
-/** True when every term is part of some tag (an empty query matches everything). */
-export function matchesTags(tags: readonly string[], terms: readonly string[]): boolean {
-  if (terms.length === 0) return true;
-  const folded = tags.map(fold);
-  return terms.every((term) => folded.some((tag) => tag.includes(term)));
 }

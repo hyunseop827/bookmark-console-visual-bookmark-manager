@@ -8,6 +8,7 @@ import { ThumbnailStore } from '../storage/thumbnail-store';
 import { urlKey } from '../storage/url-key';
 import {
   countContents,
+  displayHost,
   displayTitle,
   flattenBookmarks,
   folderTrail,
@@ -38,7 +39,7 @@ import {
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { startTagEdit } from './tag-editor';
 import { startThumbnailEditor } from './thumbnail-editor';
-import { matchesTags, parseQuery } from './tags';
+import { SEARCH_MODES, isSearchMode, isTagQuery, matchesSearch, parseSearch, type SearchMode } from './search';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
 import { parseYouTubeUrl, playlistOnlyId } from './youtube';
 
@@ -50,6 +51,8 @@ const STATUS_MS = 6000;
 const USAGE_CHECK_DELAY_MS = 2500;
 /** Where this PC keeps the chosen sort order (localStorage of the gallery page). */
 const SORT_KEY = 'gallery.sort';
+/** Where this PC keeps the chosen search scope (localStorage of the gallery page). */
+const SEARCH_MODE_KEY = 'gallery.searchMode';
 /** Shown when a tile is dropped before or after another of its folder while the view is sorted. */
 const SORTED_REORDER_MESSAGE = '순서는 ‘북마크 순서’ 정렬에서만 바꿀 수 있습니다.';
 
@@ -73,6 +76,7 @@ const tagBar = document.getElementById('tag-bar')!;
 const noResults = document.getElementById('no-results')!;
 const storageWarning = document.getElementById('storage-warning')!;
 const sortSelect = document.getElementById('sort') as HTMLSelectElement;
+const searchModes = document.getElementById('search-modes')!;
 
 let importing = false;
 /** While a card is being edited, reloads and tag updates wait so the field is not wiped out. */
@@ -99,6 +103,7 @@ let barId: string | undefined;
 let barTiles: Tile[] = [];
 let otherTiles: Tile[] = [];
 let sortOrder: SortOrder = readSortOrder();
+let searchMode: SearchMode = readSearchMode();
 /** Random rank of each id while shuffled, kept so a redraw does not reshuffle. */
 const shuffleRanks = new Map<string, number>();
 /** Folder shown in the folder window while it is open. */
@@ -224,6 +229,45 @@ function tilesOf(nodes: readonly BookmarkNode[]): Tile[] {
     };
     return [{ kind: 'folder', folder }];
   });
+}
+
+/** The search scope this PC chose last (전체 when none, or when storage is unavailable). */
+function readSearchMode(): SearchMode {
+  try {
+    const saved = localStorage.getItem(SEARCH_MODE_KEY);
+    return isSearchMode(saved) ? saved : 'all';
+  } catch {
+    return 'all';
+  }
+}
+
+/** Shows the scope buttons and the field's hint for `searchMode`. */
+function showSearchMode(): void {
+  for (const button of searchModes.querySelectorAll<HTMLElement>('.search-mode')) {
+    const checked = button.dataset.mode === searchMode;
+    button.setAttribute('aria-checked', String(checked));
+    // A radio group is one stop for Tab: the chosen scope; the arrow keys move between them.
+    button.tabIndex = checked ? 0 : -1;
+  }
+  search.placeholder = SEARCH_MODES.find((mode) => mode.value === searchMode)!.placeholder;
+}
+
+/** Switches the search scope (remembered on this PC) and searches again. */
+function setSearchMode(mode: SearchMode): void {
+  if (mode === searchMode) return;
+  searchMode = mode;
+  try {
+    localStorage.setItem(SEARCH_MODE_KEY, mode);
+  } catch {
+    // Without storage, the choice lasts until the page closes.
+  }
+  showSearchMode();
+  applyFilter();
+}
+
+/** What `item` is searched by: its title, address, site, folder path and tags. */
+function searchableOf(item: BookmarkItem) {
+  return { title: displayTitle(item), url: item.url, host: displayHost(item.url), folders: item.folderPath, tags: tagsOf(item) };
 }
 
 /** The sort order this PC chose last (bookmark order when none, or when storage is unavailable). */
@@ -360,7 +404,7 @@ async function dropTile(id: string, target: HTMLElement, placement: Placement): 
  */
 function render(): void {
   const restoreFocus = rememberFocus();
-  searching = parseQuery(search.value).length > 0;
+  searching = parseSearch(search.value).length > 0;
   if (searching) renderCards(cards, sorted(items, itemKey), tagsOf);
   else renderTiles(cards, [...sorted(barTiles, tileKey), ...otherTiles], tagsOf, '북마크가 없습니다.');
   renderFolderWindow();
@@ -481,10 +525,9 @@ function tagCounts(): { tag: string; count: number }[] {
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
-/** A tag chip shows as pressed when the search is exactly that tag (its words, in order). */
-function isChipActive(tag: string, terms: readonly string[]): boolean {
-  const tagTerms = parseQuery(tag);
-  return tagTerms.length > 0 && tagTerms.length === terms.length && tagTerms.every((term, i) => term === terms[i]);
+/** A tag chip shows as pressed when the search is exactly that tag (its words, in order), in tags. */
+function isChipActive(tag: string, terms: ReturnType<typeof parseSearch>): boolean {
+  return isTagQuery(tag, terms, searchMode);
 }
 
 /**
@@ -492,7 +535,7 @@ function isChipActive(tag: string, terms: readonly string[]): boolean {
  * searching), then a chip per tag with its number of uses.
  */
 function renderTagBar(): void {
-  const terms = parseQuery(search.value);
+  const terms = parseSearch(search.value);
   const all = tagCounts();
   tagBar.hidden = all.length === 0;
   const everything = document.createElement('button');
@@ -525,7 +568,7 @@ function renderTagBar(): void {
  * clearing a search switches between the outer view and the search view (every bookmark).
  */
 function applyFilter(): void {
-  const terms = parseQuery(search.value);
+  const terms = parseSearch(search.value);
   if ((terms.length > 0) !== searching) {
     render();
     return;
@@ -533,7 +576,7 @@ function applyFilter(): void {
   let shown = 0;
   for (const card of searching ? cards.querySelectorAll<HTMLElement>('.card') : []) {
     const item = itemsById.get(card.dataset.id ?? '');
-    const visible = item !== undefined && matchesTags(tagsOf(item), terms);
+    const visible = item !== undefined && matchesSearch(searchableOf(item), terms, searchMode);
     card.hidden = !visible;
     if (visible) shown += 1;
   }
@@ -541,7 +584,8 @@ function applyFilter(): void {
   count.textContent = terms.length === 0 ? `북마크 ${total}개` : `북마크 ${total}개 중 ${shown.toLocaleString('ko-KR')}개`;
   const empty = terms.length > 0 && shown === 0 && items.length > 0;
   noResults.hidden = !empty;
-  noResults.textContent = empty ? `‘${search.value.trim()}’ 태그가 붙은 북마크가 없습니다.` : '';
+  const query = search.value.trim();
+  noResults.textContent = !empty ? '' : searchMode === 'tags' ? `‘${query}’ 태그가 붙은 북마크가 없습니다.` : `‘${query}’에 맞는 북마크가 없습니다.`;
   for (const chip of tagBar.querySelectorAll<HTMLElement>('.tag-chip')) {
     chip.setAttribute('aria-pressed', String(isChipActive(chip.dataset.tag ?? '', terms)));
   }
@@ -892,8 +936,27 @@ function filterByChip(event: MouseEvent): void {
   const chip = (event.target as Element | null)?.closest<HTMLElement>('.tag-chip');
   const tag = chip?.dataset.tag;
   if (tag === undefined) return;
-  search.value = chip?.getAttribute('aria-pressed') === 'true' ? '' : tag;
-  applyFilter();
+  // A chip looks in tags: it switches the scope to 태그.
+  const pressed = chip?.getAttribute('aria-pressed') === 'true';
+  search.value = pressed ? '' : tag;
+  if (searchMode !== 'tags') setSearchMode('tags');
+  else applyFilter();
+}
+
+function chooseSearchMode(event: MouseEvent): void {
+  const mode = (event.target as Element | null)?.closest<HTMLElement>('.search-mode')?.dataset.mode;
+  if (isSearchMode(mode)) setSearchMode(mode);
+}
+
+/** The arrow keys move to the next or previous scope (round), choosing it, as in a radio group. */
+function moveSearchMode(event: KeyboardEvent): void {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  if (step === undefined) return;
+  event.preventDefault();
+  const index = SEARCH_MODES.findIndex((mode) => mode.value === searchMode);
+  const next = SEARCH_MODES[(index + step + SEARCH_MODES.length) % SEARCH_MODES.length]!.value;
+  setSearchMode(next);
+  searchModes.querySelector<HTMLElement>(`.search-mode[data-mode="${next}"]`)?.focus();
 }
 
 /**
@@ -1026,6 +1089,9 @@ sortSelect.replaceChildren(
 );
 sortSelect.value = sortOrder;
 sortSelect.addEventListener('change', changeSort);
+searchModes.addEventListener('click', chooseSearchMode);
+searchModes.addEventListener('keydown', moveSearchMode);
+showSearchMode();
 nameInput.addEventListener('input', () => (nameCreate.disabled = nameInput.value.trim() === ''));
 // Enter creates (the form's first button is cancel, so implicit submit would cancel).
 nameInput.addEventListener('keydown', (event) => {
