@@ -1326,7 +1326,8 @@ body {
 
 /* The list: one row per bookmark or folder, a small picture, then the name, where it is and its tags. */
 [data-view='list'] .cards {
-  grid-template-columns: 1fr;
+  /* minmax(0, …): a row never grows past the list, however long its text or tags. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
@@ -1349,6 +1350,7 @@ body {
   flex-direction: row;
   align-items: center;
   gap: 14px;
+  min-width: 0;
 }
 
 [data-view='list'] .card-thumb {
@@ -1379,6 +1381,7 @@ body {
 
 [data-view='list'] .card-body {
   flex: 1;
+  min-width: 0;
   flex-direction: row;
   align-items: center;
   gap: 14px;
@@ -1392,6 +1395,7 @@ body {
 
 [data-view='list'] .card-meta {
   flex: 1 1 0;
+  min-width: 0;
 }
 
 [data-view='list'] .card-tags {
@@ -1439,6 +1443,15 @@ body {
 }
 
 @media (max-width: 720px) {
+  [data-view='list'] .card-thumb {
+    width: 80px;
+  }
+
+  [data-view='list'] .card-rename,
+  [data-view='list'] .card-tags-form {
+    left: 104px;
+  }
+
   .gallery-header {
     padding: 12px 16px 8px;
   }

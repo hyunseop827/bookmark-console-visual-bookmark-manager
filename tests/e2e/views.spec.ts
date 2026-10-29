@@ -115,4 +115,19 @@ test('a narrow window narrows every tile size alike, and in the list the buttons
     first.locator('.card-actions').boundingBox(),
   ]);
   expect(tags!.x + tags!.width).toBeLessThanOrEqual(buttons!.x);
+
+  // In a narrow window too, each row stays as wide as the list: many tags are cut, nothing scrolls sideways.
+  await first.locator('.card-tags-edit').click();
+  await page.keyboard.type('여섯 일곱 여덟 아홉 ');
+  await page.keyboard.press('Enter');
+  for (const width of [600, 400]) {
+    await page.setViewportSize({ width, height: 800 });
+    const sizes = await page.locator('#cards').evaluate((cards) => ({
+      list: cards.clientWidth,
+      rows: [...cards.querySelectorAll('.card')].map((card) => card.getBoundingClientRect().width),
+      page: document.documentElement.scrollWidth,
+    }));
+    expect(Math.max(...sizes.rows)).toBeLessThanOrEqual(sizes.list);
+    expect(sizes.page).toBeLessThanOrEqual(width);
+  }
 });
