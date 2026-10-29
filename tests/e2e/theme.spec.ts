@@ -12,17 +12,72 @@ async function openGallery(page: Page, extensionId: string) {
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
 }
 
-test('follows the system theme: light and dark colors, no setting of its own', async ({ context, extensionId, serviceWorker }) => {
+test('with 시스템 테마 (the default) it follows the system: light and dark colors', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker, 1);
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
   await page.emulateMedia({ colorScheme: 'light' });
-  expect(await background()).toBe('rgb(237, 241, 248)');
+  await expect.poll(background).toBe('rgb(237, 241, 248)');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('light');
   await page.emulateMedia({ colorScheme: 'dark' });
-  expect(await background()).toBe('rgb(6, 9, 20)');
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('light dark');
+  await expect.poll(background).toBe('rgb(6, 9, 20)');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
+});
+
+test('the theme menu picks 시스템, 라이트 or 다크, remembered on this PC and set before the page draws', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, 1);
+  const page = await context.newPage();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openGallery(page, extensionId);
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const menu = page.locator('#theme');
+  await expect(menu.locator('option')).toHaveText(['시스템 테마', '라이트', '다크']);
+  await expect(menu).toHaveValue('system');
+
+  // 다크 while the system is light, 라이트 while it is dark.
+  await menu.selectOption('dark');
+  await expect.poll(background).toBe('rgb(6, 9, 20)');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await menu.selectOption('light');
+  await expect.poll(background).toBe('rgb(237, 241, 248)');
+  // A forced theme ignores the system changing.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(background).toBe('rgb(237, 241, 248)');
+
+  // Remembered, and on the page before its script draws anything.
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(menu).toHaveValue('light');
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      (window as unknown as { themeAtLoad?: string }).themeAtLoad = document.documentElement.dataset.theme;
+    });
+  });
+  await page.reload();
+  expect(await page.evaluate(() => (window as unknown as { themeAtLoad?: string }).themeAtLoad)).toBe('light');
+
+  // Another tab clears the storage: back to 시스템, menu and page alike (dark now).
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  const other = await context.newPage();
+  await other.goto(`chrome-extension://${extensionId}/gallery/index.html`);
+  await other.evaluate(() => localStorage.clear());
+  await expect(menu).toHaveValue('system');
+  await expect.poll(background).toBe('rgb(6, 9, 20)');
+  await other.close();
+  await menu.selectOption('light');
+
+  // Back to 시스템: follows it again (dark now).
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await menu.selectOption('system');
+  await expect.poll(background).toBe('rgb(6, 9, 20)');
 });
 
 test('tiles come in once: showing them again after a filter does not replay it', async ({ context, extensionId, serviceWorker }) => {
@@ -80,4 +135,46 @@ test('tiles come in and lift at an unhurried pace', async ({ context, extensionI
   expect(timing.map(([duration]) => duration)).toEqual(['0.62s', '0.62s', '0.62s']);
   expect(timing.map(([, delay]) => delay)).toEqual(['0s', '0.036s', '0.072s']);
   expect(timing[0]![2]).toBe('0.26s');
+});
+
+test('without storage, a chosen theme lasts for the page, even when the system changes', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker, 1);
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const fail = () => {
+      throw new DOMException('blocked', 'SecurityError');
+    };
+    Object.defineProperty(window, 'localStorage', { get: fail });
+  });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openGallery(page, extensionId);
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.locator('#theme').selectOption('light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForTimeout(200);
+  expect(await background()).toBe('rgb(237, 241, 248)');
+  await page.locator('#theme').selectOption('dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForTimeout(200);
+  expect(await background()).toBe('rgb(6, 9, 20)');
+  await expect(page.locator('#theme')).toHaveValue('dark');
+});
+
+test('when the choice cannot be saved (storage full), it still lasts for the page', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker, 1);
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openGallery(page, extensionId);
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.locator('#theme').selectOption('dark');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForTimeout(200);
+  expect(await background()).toBe('rgb(6, 9, 20)');
+  await expect(page.locator('#theme')).toHaveValue('dark');
 });

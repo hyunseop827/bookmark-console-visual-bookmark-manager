@@ -42,7 +42,7 @@ function tempFolder(out) {
   return real;
 }
 
-const entryPoints = ['background.ts', 'gallery/gallery.ts'];
+const entryPoints = ['background.ts', 'gallery/gallery.ts', 'gallery/theme-boot.ts'];
 
 await rm(dist, { recursive: true, force: true });
 

@@ -39,6 +39,7 @@ import {
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { startTagEdit } from './tag-editor';
 import { startThumbnailEditor } from './thumbnail-editor';
+import { THEME_CHOICES, isThemeChoice, readTheme, saveTheme } from './theme';
 import { SEARCH_MODES, isSearchMode, isTagQuery, matchesSearch, parseSearch, type SearchMode } from './search';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
 import { parseYouTubeUrl, playlistOnlyId } from './youtube';
@@ -77,6 +78,7 @@ const noResults = document.getElementById('no-results')!;
 const storageWarning = document.getElementById('storage-warning')!;
 const sortSelect = document.getElementById('sort') as HTMLSelectElement;
 const searchModes = document.getElementById('search-modes')!;
+const themeSelect = document.getElementById('theme') as HTMLSelectElement;
 
 let importing = false;
 /** While a card is being edited, reloads and tag updates wait so the field is not wiped out. */
@@ -1089,6 +1091,20 @@ sortSelect.replaceChildren(
 );
 sortSelect.value = sortOrder;
 sortSelect.addEventListener('change', changeSort);
+themeSelect.replaceChildren(
+  ...THEME_CHOICES.map(({ value, label }) => {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    return option;
+  }),
+);
+themeSelect.value = readTheme();
+themeSelect.addEventListener('change', () => {
+  if (isThemeChoice(themeSelect.value)) saveTheme(themeSelect.value);
+});
+// Another gallery tab changed the theme (theme.ts shows it): the menu follows.
+window.addEventListener('storage', () => (themeSelect.value = readTheme()));
 searchModes.addEventListener('click', chooseSearchMode);
 searchModes.addEventListener('keydown', moveSearchMode);
 showSearchMode();
