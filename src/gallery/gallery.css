@@ -1,5 +1,6 @@
 /* Two themes, light and dark, following the system (Chrome's appearance setting). Every color is a
-   token here; the rest of the sheet uses only the tokens. */
+   token here; the rest of the sheet uses only the tokens (the icon and ribbon masks are drawn in
+   black, but a mask only gives shape: their color is the token they are filled with). */
 :root {
   color-scheme: light dark;
   --bg: #edf1f8;
@@ -36,6 +37,13 @@
   --art-ink: rgba(20, 26, 50, 0.82);
   --plate: linear-gradient(150deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.35));
   --plate-line: rgba(255, 255, 255, 0.85);
+  /* The same in both themes: light on the art, shadows under plates, text on the delete button. */
+  --sheen: rgba(255, 255, 255, 0.22);
+  --sheen-soft: rgba(255, 255, 255, 0.18);
+  --plate-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  --plate-shadow-strong: 0 10px 24px rgba(0, 0, 0, 0.22);
+  --shadow-side: -18px 0 48px rgba(0, 0, 0, 0.25);
+  --warning-text: #ffffff;
   /* Width of the folder panel; the gallery beside it keeps this much room on the right. */
   --panel-width: clamp(300px, 42vw, 640px);
 }
@@ -234,6 +242,7 @@ body {
 
 .gallery-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -430,6 +439,13 @@ body {
   padding: 64px 0;
 }
 
+/* A tile comes in once: when its entrance ends it is marked shown (render.ts), so showing it again
+   after a filter does not replay it. */
+.card.tile--shown,
+.folder-card.tile--shown {
+  animation: none;
+}
+
 .card,
 .folder-card {
   position: relative;
@@ -504,7 +520,7 @@ body {
   border-radius: 12px;
   /* Fallback art: a quiet gradient from the site's hue, a soft light from the top left. */
   background:
-    radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, 0.22), transparent 55%),
+    radial-gradient(120% 90% at 18% 0%, var(--sheen), transparent 55%),
     linear-gradient(150deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 38) var(--art-s) var(--art-l2)));
   box-shadow: var(--shadow);
   transition: box-shadow 180ms ease;
@@ -534,7 +550,7 @@ body {
   border: 1px solid var(--plate-line);
   border-radius: 16px;
   background: var(--plate);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--plate-shadow);
   color: var(--art-ink);
   font-size: 1.6rem;
   font-weight: 700;
@@ -543,7 +559,7 @@ body {
 /* Folder tiles: the emoji on a plate over a stack of two more, like a memory card of saves. */
 .folder-thumb {
   background:
-    radial-gradient(70% 90% at 50% 55%, rgba(255, 255, 255, 0.18), transparent 70%),
+    radial-gradient(70% 90% at 50% 55%, var(--sheen-soft), transparent 70%),
     linear-gradient(160deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 30) var(--art-s) var(--art-l2)));
 }
 
@@ -580,7 +596,7 @@ body {
   border: 1px solid var(--plate-line);
   border-radius: 18px;
   background: var(--plate);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--plate-shadow-strong);
   font-size: 2rem;
   line-height: 1;
 }
@@ -1130,7 +1146,7 @@ body {
   background: var(--header-bg);
   backdrop-filter: blur(24px) saturate(1.4);
   color: var(--text);
-  box-shadow: -18px 0 48px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-side);
 }
 
 .folder-window[open] {
@@ -1259,7 +1275,7 @@ body {
 .confirm-actions .confirm-delete {
   border-color: transparent;
   background: var(--warning);
-  color: #ffffff;
+  color: var(--warning-text);
 }
 
 .confirm-actions .confirm-create {

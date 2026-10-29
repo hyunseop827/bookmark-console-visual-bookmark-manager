@@ -94,7 +94,11 @@ function actionBar(doc: Document, buttons: HTMLButtonElement[]): HTMLElement {
   return bar;
 }
 
-/** Tiles built in one go come in one after another; this numbers them for the style sheet (`--i`). */
+/**
+ * Tiles built in one go come in one after another: this numbers them for the style sheet (`--i`;
+ * from the 25th on they share the last delay). When its entrance ends, a tile is marked shown, so
+ * hiding and showing it again (a filter) does not replay it.
+ */
 let entrance = 0;
 let entranceReset = 0;
 
@@ -102,6 +106,12 @@ function markEntrance(tile: HTMLElement): void {
   if (entranceReset === 0) entranceReset = requestAnimationFrame(() => ((entrance = 0), (entranceReset = 0)));
   tile.style.setProperty('--i', String(Math.min(entrance, 24)));
   entrance += 1;
+  const shown = (event: AnimationEvent) => {
+    if (event.target !== tile) return; // an animation inside the tile
+    tile.classList.add('tile--shown');
+    tile.removeEventListener('animationend', shown);
+  };
+  tile.addEventListener('animationend', shown);
 }
 
 /**
