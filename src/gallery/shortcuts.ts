@@ -38,10 +38,11 @@ const RESERVED = new Set(['Escape', 'Tab', 'Enter', 'Space', 'ArrowLeft', 'Arrow
 /**
  * The name of a key press as shortcuts store it: Ctrl, Alt and Cmd (Meta) first, then the key; a
  * letter in upper case. Shift is named only with keys whose character it does not change (F1,
- * Shift+F1); a shifted character is that character (? rather than Shift+/). A letter key that types
- * something else (Korean input ㅅ, Option+K ˚ on a Mac) is named by its letter (T, Alt+K), so the
- * shortcuts work whatever the input language. Undefined for a press of a modifier alone, or while an
- * input method is composing.
+ * Shift+F1); a shifted character is that character (? rather than Shift+/). A letter key (A to Z)
+ * that types a letter of another script (Korean input ㅅ) or, with Option/Alt, anything else (˚, or
+ * a dead key) is named by its letter (T, Alt+K, Alt+E), so the shortcuts work whatever the input
+ * language. Other characters stay what they are (? on any layout). Undefined for a press of a
+ * modifier alone, a dead key elsewhere, or while an input method is composing.
  */
 export function keyName(event: {
   key: string;
@@ -52,10 +53,14 @@ export function keyName(event: {
   shiftKey: boolean;
   isComposing?: boolean;
 }): string | undefined {
-  if (event.isComposing || MODIFIER_KEYS.has(event.key) || event.key === 'Dead' || event.key === 'Unidentified' || event.key === 'Process') return undefined;
-  const single = [...event.key].length === 1;
+  if (event.isComposing || MODIFIER_KEYS.has(event.key) || event.key === 'Unidentified' || event.key === 'Process') return undefined;
   const letter = /^Key([A-Z])$/.exec(event.code ?? '')?.[1];
-  const typed = single && letter !== undefined && !/^[a-z]$/i.test(event.key) ? letter : event.key;
+  const latin = /^[a-z]$/i.test(event.key);
+  const otherScript = /^\p{L}$/u.test(event.key) && !latin;
+  const byLetter = letter !== undefined && !latin && (event.key === 'Dead' || otherScript || (event.altKey && [...event.key].length === 1));
+  if (event.key === 'Dead' && !byLetter) return undefined;
+  const typed = byLetter ? letter : event.key;
+  const single = [...typed].length === 1;
   const key = typed === ' ' ? 'Space' : single ? typed.toUpperCase() : typed;
   const parts = [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.metaKey && 'Cmd', event.shiftKey && !single && 'Shift'];
   return [...parts.filter(Boolean), key].join('+');
@@ -67,6 +72,19 @@ export function keyName(event: {
  */
 export function isReserved(name: string): boolean {
   return RESERVED.has(name.replace(/^((Ctrl|Alt|Cmd|Shift)\+)+/, ''));
+}
+
+/**
+ * True for a name keyName can give: Ctrl, Alt, Cmd in that order, then Shift only before a named key,
+ * then one character (not a space, not a lower-case letter) or a named key (F2, Space, PageUp...).
+ */
+export function isKeyName(name: string): boolean {
+  const match = /^(Ctrl\+)?(Alt\+)?(Cmd\+)?(Shift\+)?(.+)$/su.exec(name);
+  if (!match) return false;
+  const [, , , , shift, key] = match;
+  const single = [...key!].length === 1;
+  if (single) return shift === undefined && key !== ' ' && key === key!.toUpperCase() && !/\s/u.test(key!);
+  return /^[A-Z][A-Za-z0-9]+$/.test(key!);
 }
 
 /** Shows a key name: `Ctrl+K`, `/`, `Space`... ('' shows as 없음). */
@@ -93,8 +111,8 @@ export function parseShortcuts(saved: string | null): Shortcuts {
   const result = {} as Shortcuts;
   for (const { action, key } of SHORTCUT_ACTIONS) {
     const value = (stored as Record<string, unknown>)[action];
-    // Kept: a string; missing: the first key; anything else: no key.
-    let wanted = !Object.hasOwn(stored, action) ? key : typeof value === 'string' ? value : '';
+    // Kept: a key name as keyName writes it; missing: the first key; anything else: no key.
+    let wanted = !Object.hasOwn(stored, action) ? key : typeof value === 'string' && isKeyName(value) ? value : '';
     if (wanted !== '' && (isReserved(wanted) || taken.has(wanted))) wanted = '';
     if (wanted !== '') taken.add(wanted);
     result[action] = wanted;

@@ -4,7 +4,7 @@
 
 | 경로 | 생성·수정·삭제 | 내용 | R |
 | --- | --- | --- | --- |
-| `src/gallery/shortcuts.ts` | 생성 | 동작·처음 키·바꿀 수 없는 키 목록, `keyName`, `isReserved`, `showKey`, `parseShortcuts`·`readShortcuts`·`saveShortcuts`, `assignKey`, `actionOf` | R1, R3~R5 |
+| `src/gallery/shortcuts.ts` | 생성 | 동작·처음 키·바꿀 수 없는 키 목록, `keyName`, `isReserved`, `isKeyName`, `showKey`, `parseShortcuts`·`readShortcuts`·`saveShortcuts`, `assignKey`, `actionOf` | R1, R3~R5 |
 | `src/gallery/shortcuts-window.ts` | 생성 | 단축키 창(목록·바꾸기 기다리기·지우기·처음 키로·닫기·크롬 설정), 문서 keydown으로 단축키 실행(입력란·모달·편집·반복 제외), 다른 탭 따라가기 | R1~R7 |
 | `src/gallery/gallery.ts` | 수정 | `startShortcuts` 등록과 동작 실행(검색·팔레트·보기·새 폴더·창)(`gallery.ts:26`, `:1230`~) | R1, R6 |
 | `src/gallery/index.html` | 수정 | 도구 줄 `#shortcuts-button`, `#shortcuts-dialog` | R2 |
@@ -18,4 +18,4 @@
 
 ## 설계와 달라진 점
 
-- 리뷰 ISSUE-001~005로 고침: 문자열이 아닌 저장값은 키 없음, 개인정보처리방침에 단축키, Space 이름, 수식키 조합도 금지, 글자 키는 `event.code`로(설계와 이유에 적음). 바꿀 수 없는 키 목록에 Space·Backspace·Delete·PageUp·PageDown 줄을 더함.
+- 리뷰 ISSUE-001~005로 고침: 문자열이 아닌 저장값은 키 없음, 개인정보처리방침에 단축키, Space 이름, 수식키 조합도 금지, 글자 키는 `event.code`로(설계와 이유에 적음). 다시 하는 리뷰 ISSUE-006~008로 고침: Option dead key도 글자 키로, 기호는 친 글자대로, 저장값은 `isKeyName`으로 걸러 냄. 바꿀 수 없는 키 목록에 Space·Backspace·Delete·PageUp·PageDown 줄을 더함.

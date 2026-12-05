@@ -31,6 +31,22 @@ describe('keyName', () => {
     expect(keyName({ ...press('k'), code: 'KeyT' })).toBe('K');
     // Not a letter key: the character typed.
     expect(keyName({ ...press('?', { shiftKey: true }), code: 'Slash' })).toBe('?');
+    // Option with a dead key on a Mac (Option+E, Option+N): the letter.
+    expect(keyName({ ...press('Dead', { altKey: true }), code: 'KeyE' })).toBe('Alt+E');
+    expect(keyName({ ...press('Dead', { altKey: true }), code: 'KeyN' })).toBe('Alt+N');
+    // A dead key off the letters waits for the next press.
+    expect(keyName({ ...press('Dead'), code: 'BracketLeft' })).toBeUndefined();
+    expect(keyName(press('Dead'))).toBeUndefined();
+  });
+
+  it('keeps symbols that other layouts put on letter keys', () => {
+    // AZERTY: ? is Shift on the M key, , is the M key.
+    expect(keyName({ ...press('?', { shiftKey: true }), code: 'KeyM' })).toBe('?');
+    expect(keyName({ ...press(','), code: 'KeyM' })).toBe(',');
+    // Dvorak: ; on the Z key, ' on the Q key; its letters stay its letters.
+    expect(keyName({ ...press(';'), code: 'KeyZ' })).toBe(';');
+    expect(keyName({ ...press("'"), code: 'KeyQ' })).toBe("'");
+    expect(keyName({ ...press('a'), code: 'KeyQ' })).toBe('A');
   });
 
   it('is undefined for a modifier alone, a dead key, or while composing', () => {
@@ -68,6 +84,15 @@ describe('parseShortcuts', () => {
     expect(parsed).toEqual({ search: '', palette: 'V', view: '', newFolder: '', help: '?' });
     for (const value of [null, true, {}, []]) expect(parseShortcuts(JSON.stringify({ search: value })).search).toBe('');
     expect(parsed).not.toHaveProperty('other');
+  });
+
+  it('keeps only names keyName can give', () => {
+    for (const value of [' ', 't', 'ctrl+enter', 'Ctrl+k', 'Shift+T', 'Alt+Ctrl+K', '', 'Ctrl+']) {
+      expect(parseShortcuts(JSON.stringify({ search: value })).search).toBe('');
+    }
+    for (const value of ['Ctrl+K', 'Alt+Cmd+K', 'Shift+F2', 'F5', '?', 'ㅅ', 'Ctrl++', 'Cmd+#']) {
+      expect(parseShortcuts(JSON.stringify({ search: value })).search).toBe(value);
+    }
   });
 
   it('does not give a missing action a first key another action took', () => {
