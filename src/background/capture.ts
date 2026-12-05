@@ -83,18 +83,25 @@ export async function captureThumbnail(
   return result;
 }
 
+/** The pending reset of each tab's badge: a new result replaces it, so each result shows its full time. */
+const badgeResets = new Map<number, ReturnType<typeof setTimeout>>();
+
 /** Shows the result on the toolbar button of that tab for a while: ✓, or ! with the reason as its tooltip. */
 async function showResult(tabId: number | undefined, result: CaptureResult): Promise<void> {
   if (tabId === undefined) return;
+  clearTimeout(badgeResets.get(tabId));
+  badgeResets.delete(tabId);
   try {
     await chrome.action.setBadgeBackgroundColor({ tabId, color: result.ok ? '#2f6fe4' : '#cf3159' });
     await chrome.action.setBadgeText({ tabId, text: result.ok ? BADGE_DONE : BADGE_FAILED });
     await chrome.action.setTitle({ tabId, title: result.ok ? '북마크 썸네일로 저장했습니다.' : result.reason });
-    setTimeout(() => {
+    const reset = setTimeout(() => {
+      badgeResets.delete(tabId);
       // The tab may be gone by then.
       void chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {});
       void chrome.action.setTitle({ tabId, title: ACTION_TITLE }).catch(() => {});
     }, BADGE_MS);
+    badgeResets.set(tabId, reset);
   } catch {
     // The tab closed meanwhile.
   }
