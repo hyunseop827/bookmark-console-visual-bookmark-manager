@@ -101,10 +101,11 @@ body {
   overflow-x: clip;
   font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
   color: var(--text);
-  background: var(--bg);
+  background: var(--backdrop-color, var(--bg));
 }
 
-/* The backdrop: two soft glows and slow light ribbons behind everything. */
+/* The backdrop (backdrop.ts): its color (--backdrop-color, per theme) and a layer over it, by
+   <html data-backdrop-layer>. The default layer, ribbon: two soft glows and slow light ribbons. */
 .backdrop {
   position: fixed;
   inset: 0;
@@ -113,8 +114,17 @@ body {
   background:
     radial-gradient(60vw 50vh at 12% 8%, var(--bg-glow-a), transparent 70%),
     radial-gradient(55vw 55vh at 92% 96%, var(--bg-glow-b), transparent 70%),
-    var(--bg);
+    var(--backdrop-color, var(--bg));
   pointer-events: none;
+}
+
+/* No layer: the color alone. */
+:root[data-backdrop-layer='none'] .backdrop {
+  background: var(--backdrop-color, var(--bg));
+}
+
+:root[data-backdrop-layer='none'] .backdrop::before {
+  display: none;
 }
 
 .backdrop::before {
