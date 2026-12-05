@@ -1,5 +1,5 @@
 # 036 테마 팔레트 미리보기
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -49,14 +49,30 @@
   - 실행·검증 명령: 볼 것에 들지 않음.
 - 발행한 ISSUE: ISSUE-003 다시 열림(페이지 밖으로 나갈 때)
 
+## A 4차
+
+- 대상 커밋: 6d2b4cf (리뷰: 서브 에이전트)
+- 다시 하는 리뷰: 이전 대상 808d7b6, 볼 것 ISSUE-003
+- ISSUE-003 예: `relatedTarget` null이면 바로 앞 패널 안 pointerdown이 있었을 때만 열어 둠(`palette.ts:224`~`:234`, `pressInside`를 setTimeout으로 되돌림). 타일 없이 Tab으로 페이지 밖에 나가는 경우는 `palette.spec.ts:193`이 확인(통과). 동작은 DESIGN R1·설계와 이유에 있음. IMPLEMENTATION의 `:222`~`:234`, FIXES의 ac2c5aa, HANDOFF 118개가 실제와 맞음.
+- R별 판정: R1 참, R8 참(`npm run check` exit 0, 118 passed). 나머지 R은 이번 차이에서 관련 코드가 바뀌지 않음(전체 시험 통과).
+- 실행한 확인:
+  - 다시 읽기: `cat branches/036-feature-theme-palette/DESIGN.md …/IMPLEMENTATION.md …/ISSUES.md …/FIXES.md` → 읽음.
+  - diff: `git diff 808d7b6...6d2b4cf --stat` → 8개(기록 문서 외 docs/HANDOFF.md, src/gallery/palette.ts, tests/e2e/palette.spec.ts). `git diff 808d7b6...6d2b4cf -- . ':!branches'` → 읽음. `sed -n '160,260p' src/gallery/palette.ts`·`sed -n '100,160p' …` → `show()`는 항목을 다시 만들지 않아 포커스 요소가 없어지지 않음. `git show 6d2b4cf:src/gallery/palette.ts | sed -n '220,235p' | cat -n` → 줄 번호 맞음. `git diff --name-status main...6d2b4cf` → 변경 표 12개 모두 있음. `git status --short` → 깨끗함.
+  - 빌드·시험: `npm run check 2>&1 | tail -25` → exit 0, 118 passed (3.2m).
+  - 경계 값: `npx playwright test --config <scratchpad>/pw/pw.config.mjs`(첫 실행은 ESM 설정 문제로 시험을 못 찾음, `package.json` type module을 두고 다시 → 2 passed). E1 제목 누름 → 열림 → 열림(body 포커스). E2 이어 Tab → 열림 → 열림·배경 항목. E3 버튼에서 제목 누름 → 열림 → 열림. E4 여백 누른 뒤 Tab 세 번 → 안에서 열림·타일로 나가면 닫힘 → 같음(3번째 `A.card-link`에서 닫힘). E5 밖 (5,5) 누름 → 닫힘 → 닫힘. E7 누르기 없이 `blur()` → 닫힘 → 닫힘. E8 pointerdown 50ms 뒤 blur → 닫힘 → 닫힘. E9 배경 누름 → 열림 → 열림. E10 연 채 버튼 → 닫힘 → 닫힘. S1 360×500 패널 오른쪽 끝 누름 → 열림 → 열림. S2 이어 휠 → 열림 → 열림.
+  - 작업 밖 원인: E6(다른 탭·창으로 바꿀 때 닫힘)은 Playwright에서 `bringToFront`로도 원래 페이지 `document.hasFocus()`가 true로 남아 흉내 낼 수 없음(측정: 열림, hasFocus true). 같은 경로(null, 누르기 없음)는 E7로 확인. 사용자 결정: "모든 작업은 알아서 처리합니다"에 따라 E6은 빼고 E7로 대신함.
+  - 실행·검증 명령: `sed -n '/실행·검증 명령/,/^## /p' .workflow/PROJECT_CONTEXT.md`·`grep -n '"check"\|"build"\|"test' package.json` → 맞음(볼 것 아님).
+  - A 확인: `git diff --name-only 6d2b4cf HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: 없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 6d2b4cf
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
