@@ -37,6 +37,7 @@ import {
   type FolderPreview,
   type Tile,
 } from './render';
+import { BACKDROP_KEY, backdropMenu, readBackdrop, saveBackdrop } from './backdrop';
 import { SOUND_KEY, SoundPlayer, readSound, saveSound } from './sound';
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { startTagEdit } from './tag-editor';
@@ -83,6 +84,7 @@ const sortSelect = document.getElementById('sort') as HTMLSelectElement;
 const searchModes = document.getElementById('search-modes')!;
 const themeSelect = document.getElementById('theme') as HTMLSelectElement;
 const viewSelect = document.getElementById('view') as HTMLSelectElement;
+const backdropSelect = document.getElementById('backdrop') as HTMLSelectElement;
 const header = document.querySelector<HTMLElement>('.gallery-header')!;
 const soundButton = document.getElementById('sound') as HTMLButtonElement;
 /** Sound effects (sound.ts), off unless turned on here. */
@@ -1265,6 +1267,28 @@ themeSelect.addEventListener('change', () => {
 });
 // Another gallery tab changed the theme (theme.ts shows it): the menu follows.
 window.addEventListener('storage', () => (themeSelect.value = readTheme()));
+// The backdrop menu, grouped by kind (backdrop.ts); the backdrop itself is shown by theme-boot.
+backdropSelect.replaceChildren(
+  ...backdropMenu().map(({ label, backdrops }) => {
+    const group = document.createElement('optgroup');
+    group.label = label;
+    group.append(
+      ...backdrops.map(({ id, label: name }) => {
+        const option = document.createElement('option');
+        option.value = id;
+        option.textContent = name;
+        return option;
+      }),
+    );
+    return group;
+  }),
+);
+backdropSelect.value = readBackdrop();
+backdropSelect.addEventListener('change', () => saveBackdrop(backdropSelect.value));
+// Another gallery tab changed the backdrop (backdrop.ts shows it): the menu follows.
+window.addEventListener('storage', (event) => {
+  if (event.key === BACKDROP_KEY || event.key === null) backdropSelect.value = readBackdrop();
+});
 searchModes.addEventListener('click', chooseSearchMode);
 searchModes.addEventListener('keydown', moveSearchMode);
 showSearchMode();
