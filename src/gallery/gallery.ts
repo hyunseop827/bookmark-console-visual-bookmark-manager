@@ -20,6 +20,7 @@ import {
 import { enableDrag, gapPlacement, placementAt, type Placement } from './drag';
 import { folderName } from './folder-name';
 import { startInlineEdit } from './inline-edit';
+import { categoryTarget, tileTarget } from './keyboard-nav';
 import { PhotoStore, preparePhoto } from './photo-store';
 import { PlaylistThumbnails } from './playlist-thumbnails';
 import {
@@ -81,6 +82,12 @@ const sortSelect = document.getElementById('sort') as HTMLSelectElement;
 const searchModes = document.getElementById('search-modes')!;
 const themeSelect = document.getElementById('theme') as HTMLSelectElement;
 const viewSelect = document.getElementById('view') as HTMLSelectElement;
+const header = document.querySelector<HTMLElement>('.gallery-header')!;
+
+/** The part of a tile that takes focus: a card's link, or a folder tile's open button. */
+const TILE_FOCUS = 'a.card-link, .folder-open';
+/** Keys that move between tiles or categories (the page does not scroll by them there). */
+const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
 let importing = false;
 /** While a card is being edited, reloads and tag updates wait so the field is not wiped out. */
@@ -113,6 +120,10 @@ let view: View = readView();
 const shuffleRanks = new Map<string, number>();
 /** Folder shown in the folder window while it is open. */
 let openFolderId: string | undefined;
+/** The outer folder tile the panel was opened from: focus goes back to it when the panel closes. */
+let panelOpenerId: string | undefined;
+/** True when the panel is being closed from the keyboard (Escape in it, or its close button). */
+let closingByKeyboard = false;
 /** True while the cards are the search view (every bookmark) rather than the outer view. */
 let searching = false;
 /** Metadata key of each bookmark URL (see url-key.ts), computed once per URL. */
@@ -492,6 +503,7 @@ function closePanelOnEscape(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !folderWindow.open) return;
   if (editing || confirmDialog.open || nameDialog.open) return;
   if ((event.target as Element | null)?.closest('input, textarea, select')) return;
+  closingByKeyboard = folderWindow.contains(document.activeElement);
   folderWindow.close();
 }
 
@@ -541,6 +553,9 @@ function isChipActive(tag: string, terms: ReturnType<typeof parseSearch>): boole
  * searching), then a chip per tag with its number of uses.
  */
 function renderTagBar(): void {
+  // The category with focus (a press, or a move by the keyboard) keeps it in the new row.
+  const active = document.activeElement;
+  const focusedTag = active instanceof HTMLElement && tagBar.contains(active) ? (active.dataset.tag ?? '') : undefined;
   const terms = parseSearch(search.value);
   const all = tagCounts();
   tagBar.hidden = all.length === 0;
@@ -567,6 +582,10 @@ function renderTagBar(): void {
       return chip;
     }),
   );
+  if (focusedTag === undefined) return;
+  const again = focusedTag === '' ? everything : [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tag === focusedTag);
+  // A tag no longer listed hands focus to 전체.
+  (again ?? everything).focus({ preventScroll: true });
 }
 
 /**
@@ -1010,11 +1029,104 @@ async function deleteFromButton(event: MouseEvent): Promise<void> {
   }
 }
 
-/** Opens the folder whose tile (or path step) was pressed in the folder window. */
+/**
+ * Opens the folder whose tile (or path step) was pressed in the folder window. Opened with the
+ * keyboard (Enter or Space: a click without pointer, `detail` 0), focus goes into the panel, to its
+ * first tile (or its close button when it is empty).
+ */
 function openFromTile(event: MouseEvent): void {
   const target = (event.target as Element | null)?.closest<HTMLElement>('.folder-open, .folder-path-step');
   const id = target?.closest<HTMLElement>('[data-folder-id]')?.dataset.folderId;
-  if (id !== undefined) openFolder(id);
+  if (id === undefined) return;
+  if (cards.contains(target!)) panelOpenerId = id;
+  openFolder(id);
+  if (event.detail !== 0) return;
+  if (!focusTile(focusableTiles(folderCards)[0])) document.getElementById('folder-close')?.focus();
+}
+
+/** The tiles of `container` that are shown and can take focus (not a link that cannot open), in order. */
+function focusableTiles(container: HTMLElement): HTMLElement[] {
+  return [...container.children].filter(
+    (child): child is HTMLElement =>
+      child instanceof HTMLElement && !child.hidden && child.matches('.card, .folder-card') && child.querySelector(TILE_FOCUS) !== null,
+  );
+}
+
+/**
+ * Focuses `tile` (its link or open button) and scrolls it into view: within the folder panel, or in
+ * the page below the header that stays on top. False when there is no such tile.
+ */
+function focusTile(tile: HTMLElement | undefined): boolean {
+  const target = tile?.querySelector<HTMLElement>(TILE_FOCUS);
+  if (!tile || !target) return false;
+  target.focus({ preventScroll: true });
+  tile.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (cards.contains(tile)) {
+    const covered = header.getBoundingClientRect().bottom + 8 - tile.getBoundingClientRect().top;
+    if (covered > 0) window.scrollBy(0, -covered);
+  }
+  return true;
+}
+
+/** Focuses the category the search shows (전체 when no tag is pressed). False when the row is not shown. */
+function focusCategory(): boolean {
+  if (tagBar.hidden) return false;
+  const category = tagBar.querySelector<HTMLElement>('.tag-chip[aria-pressed="true"]') ?? tagBar.querySelector<HTMLElement>('.tag-all');
+  category?.focus();
+  return category !== null;
+}
+
+/** True for a key press the arrow keys of the gallery leave alone (with a modifier, or while composing). */
+function isPlainKey(event: KeyboardEvent): boolean {
+  return !event.defaultPrevented && !event.isComposing && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+}
+
+/**
+ * On a focused tile, the arrow keys, Home and End move to another tile of the same list (keyboard-nav.ts).
+ * ArrowUp on the first row of the outer view goes to the categories. Enter opens the tile as a click does.
+ */
+function moveBetweenTiles(event: KeyboardEvent): void {
+  if (!isPlainKey(event) || !MOVE_KEYS.has(event.key)) return;
+  const container = event.currentTarget as HTMLElement;
+  const target = event.target as Element | null;
+  if (!target?.matches(TILE_FOCUS)) return;
+  const tiles = focusableTiles(container);
+  const index = tiles.indexOf(target.closest<HTMLElement>('.card, .folder-card')!);
+  if (index < 0) return;
+  // Where tiles are laid out, not where they show while they move (offsets ignore transforms).
+  const to = tileTarget(
+    tiles.map((tile) => ({ left: tile.offsetLeft, top: tile.offsetTop, width: tile.offsetWidth })),
+    index,
+    event.key,
+  );
+  event.preventDefault();
+  if (to === 'above') {
+    if (container === cards) focusCategory();
+  } else if (to !== undefined) {
+    focusTile(tiles[to]);
+  }
+}
+
+/** In the categories, ArrowLeft/ArrowRight, Home and End move along them, ArrowDown goes to the first tile. */
+function moveBetweenCategories(event: KeyboardEvent): void {
+  if (!isPlainKey(event) || !MOVE_KEYS.has(event.key)) return;
+  const target = event.target as Element | null;
+  if (!target?.matches('.tag-all, .tag-chip')) return;
+  const categories = [...tagBar.querySelectorAll<HTMLElement>('.tag-all, .tag-chip')];
+  const to = categoryTarget(categories.length, categories.indexOf(target as HTMLElement), event.key);
+  if (to === undefined) {
+    if (event.key !== 'ArrowUp') event.preventDefault();
+    return;
+  }
+  event.preventDefault();
+  if (to === 'below') focusTile(focusableTiles(cards)[0]);
+  else categories[to]?.focus();
+}
+
+/** ArrowDown in the search field goes to the first tile shown (the first result while searching). */
+function searchToTiles(event: KeyboardEvent): void {
+  if (!isPlainKey(event) || event.key !== 'ArrowDown') return;
+  if (focusTile(focusableTiles(cards)[0])) event.preventDefault();
 }
 
 /**
@@ -1137,17 +1249,29 @@ nameInput.addEventListener('keydown', (event) => {
 });
 document.getElementById('new-folder')!.addEventListener('click', () => void newFolder(barId));
 document.getElementById('folder-new')!.addEventListener('click', () => void newFolder(openFolderId));
-document.getElementById('folder-close')!.addEventListener('click', () => folderWindow.close());
+document.getElementById('folder-close')!.addEventListener('click', (event) => {
+  closingByKeyboard = event.detail === 0;
+  folderWindow.close();
+});
 document.addEventListener('keydown', closePanelOnEscape);
 document.addEventListener('click', closePanelOnEmptyPress);
 folderWindow.addEventListener('close', () => {
+  // Closed from the keyboard, focus goes back to the outer folder tile the panel was opened from.
+  const opener = panelOpenerId === undefined ? null : tileOf(panelOpenerId, 'folder');
+  if (closingByKeyboard && opener) focusTile(opener);
+  closingByKeyboard = false;
+  panelOpenerId = undefined;
   openFolderId = undefined;
   delete folderCards.dataset.folderId;
   folderCards.replaceChildren();
   document.body.classList.remove('folder-panel-open');
 });
 search.addEventListener('input', applyFilter);
+search.addEventListener('keydown', searchToTiles);
 tagBar.addEventListener('click', filterByChip);
+tagBar.addEventListener('keydown', moveBetweenCategories);
+cards.addEventListener('keydown', moveBetweenTiles);
+folderCards.addEventListener('keydown', moveBetweenTiles);
 
 store.onChange(onTagsChanged);
 thumbnailStore.onChange(onThumbnailsChanged);
