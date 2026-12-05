@@ -14,6 +14,8 @@
 
 - 다시 하는 리뷰(2차)에서 Shift+Tab으로 버튼을 거쳐 나가면 닫히지 않는다고 다시 열림. 수정: 같은 focusout 처리를 버튼에도 걺(`src/gallery/palette.ts:223`~`:228`). 시험: 같은 시험에 Shift+Tab 두 번(버튼에서는 열림, 그 밖으로 나가면 닫힘)을 더함. 커밋 808d7b6.
 
+- 다시 하는 리뷰(3차)에서 패널 뒤에 포커스 받을 것이 없을 때(타일 0개) Tab으로 페이지 밖으로 나가도 닫히지 않는다고 다시 열림(`relatedTarget`이 null인 경우를 모두 패널 안 누르기로 다룸). 수정: 패널 안 pointerdown을 기억해(`pressInside`), null이면 그 누르기일 때만 열어 두고 그 밖은 닫음(`src/gallery/palette.ts:222`~`:234`). DESIGN 설계와 이유에 페이지 밖으로 나가면(창 바꾸기 포함) 닫는다고 적음. 시험: palette.spec "Tab past the palette closes it even with nothing after it on the page". 커밋 ac2c5aa.
+
 ## ISSUE-004
 
 - 수정: `docs/HANDOFF.md` 배경(034) 줄을 "팔레트(036)의 배경에 `테마` 묶음으로 나옴"으로. 커밋 d7cc806.

@@ -35,6 +35,20 @@
   - 실행·검증 명령: 볼 것에 들지 않음.
 - 발행한 ISSUE: ISSUE-003 다시 열림(Shift+Tab으로 버튼을 거쳐 나가면 닫히지 않음)
 
+## A 3차
+
+- 대상 커밋: 808d7b6 (리뷰: 서브 에이전트)
+- 다시 하는 리뷰: 이전 대상 d7cc806, 볼 것 ISSUE-003
+- ISSUE-003 아니오(일부): Shift+Tab으로 버튼을 거쳐 나가면 닫힘은 고쳐짐(`palette.ts:223`~`:228`, E2·E3). 그러나 패널 뒤에 포커스 받을 것이 없으면(타일 0개) 마지막 견본에서 Tab으로 페이지 밖으로 나가도(`document.hasFocus()` false) 열린 채 남음 → 다시 열림. 원인: `relatedTarget` null을 모두 패널 안 빈 곳 누르기로 다룸.
+- R별 판정: R1 거짓(위 한 경우). R2~R7은 이번 diff가 손대지 않음(전체 시험 통과). R8 참.
+- 실행한 확인:
+  - 다시 읽기: `ls branches/036-feature-theme-palette/ && cat …/DESIGN.md …/IMPLEMENTATION.md …/ISSUES.md …/FIXES.md` → 읽음. IMPLEMENTATION의 `:223`~`:228`과 FIXES는 코드와 맞음.
+  - diff: `git diff d7cc806...808d7b6 && git diff --name-status main...808d7b6 && sed -n '/실행·검증 명령/,/^## /p' .workflow/PROJECT_CONTEXT.md` → focusout을 버튼에도 걺, palette.spec Shift+Tab 두 번, 기록 문서. 변경 표 12개가 name-status 17개 안에 있음. `git rev-parse --short HEAD` → 5a43be5(808d7b6 뒤는 기록 커밋뿐).
+  - 빌드·시험: `npm run check > <scratchpad>/check.log 2>&1; echo EXIT $?` → EXIT 0, 23 files·281 passed, 117 passed (3.0m).
+  - 경계 값: `npx playwright test --config <scratchpad>/pw.config.ts` → edge 1 passed, edge3 1 passed(360×500·360×600·600×450 bottom 484·584·434, 폴더 패널+body 포커스 Esc → 팔레트만 닫힘), edge2는 이전 세션의 `#sound` 사본이라 실패(무관). `… edge.spec` → 1 passed. `… edge4.spec` → 2 passed(관찰용). E1 열기·Shift+Tab·Tab → 열림·테마 → 통과. E2 Shift+Tab 두 번 → 닫힘·#view → 통과. E3 Enter로 열기·Shift+Tab·Shift+Tab → 테마·버튼 열림·닫힘 → 통과. E4 연 채 버튼 Enter → 닫힘·버튼 포커스 → 통과. E8 닫힌 채 버튼 Tab → 변화 없음·#search → 통과. E9 제목 누름·Shift+Tab → 열림·버튼 열림 → 통과. 타일 1개 Tab 두 번 → 닫힘·card-link, Shift+Tab → 버튼 → 통과. 타일 0개 Tab 두 번 → 닫힘 → 열린 채(BODY, hasFocus false) 실패. (E6·E7은 조작이 뜻대로 되지 않아 판정에 쓰지 않음)
+  - 실행·검증 명령: 볼 것에 들지 않음.
+- 발행한 ISSUE: ISSUE-003 다시 열림(페이지 밖으로 나갈 때)
+
 ## 최종 확인
 
 대상 커밋: 없음
