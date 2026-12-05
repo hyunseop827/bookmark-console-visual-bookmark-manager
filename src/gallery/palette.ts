@@ -219,10 +219,16 @@ export function startPalette(): void {
     const target = event.target as Node | null;
     if (target && !panel.contains(target) && !button.contains(target)) close(false);
   });
-  // Either way: Tab past the panel's end, or Shift+Tab past its button.
+  // Either way: Tab past the panel's end, or Shift+Tab past its button, to the page or out of it.
+  // Only a press inside the panel (on its empty part, which takes no focus) keeps it open.
+  let pressInside = false;
+  panel.addEventListener('pointerdown', () => {
+    pressInside = true;
+    setTimeout(() => (pressInside = false));
+  });
   const leaveOnFocusOut = (event: FocusEvent) => {
     const next = event.relatedTarget as Node | null;
-    if (next && !panel.contains(next) && !button.contains(next)) close(false);
+    if (next ? !panel.contains(next) && !button.contains(next) : !pressInside) close(false);
   };
   panel.addEventListener('focusout', leaveOnFocusOut);
   button.addEventListener('focusout', leaveOnFocusOut);

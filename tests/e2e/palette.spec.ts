@@ -189,3 +189,15 @@ test('in a short window the palette fits below its button and scrolls to its las
     expect(last.y + last.height).toBeLessThanOrEqual(height);
   }
 });
+
+test('Tab past the palette closes it even with nothing after it on the page', async ({ context, extensionId }) => {
+  // No bookmarks: after the panel, focus leaves the page.
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#palette-button').click();
+  await expect(checkedTheme(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(checkedBackdrop(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#palette')).toBeHidden();
+});
