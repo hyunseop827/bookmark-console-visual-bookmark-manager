@@ -66,7 +66,7 @@
 
 ## ISSUE-009 (차단) 창에서 정한 키 일부가 다시 열면 사라짐
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R5
 - 위치: `src/gallery/shortcuts.ts`의 `isKeyName`(`:81-88`)과 `parseShortcuts`(`:115`)
 - 기대·실제: 기대 — 창에서 정한 키는 다시 열어도, 다른 탭에서도 그대로(R5). 실제 — 여러 코드포인트 키(힌디 `क्ष`, `Shift+क्ष`), 대문자로 길이가 바뀌는 글자(아르메니아 `և` → `ԵՒ`), mac Option+Space의 NBSP(`Alt+ `)는 `assignKey`가 받아 저장하지만 `parseShortcuts`가 `''`로 만듦.
@@ -74,7 +74,7 @@
 
 ## ISSUE-010 (권고) Option+Space를 거절하지 않음
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R3
 - 위치: `shortcuts.ts`의 `keyName`(`:62` `typed === ' '`)과 `isReserved`
 - 기대·실제: 기대 — Space는 Alt와 함께여도 금지, code Space는 `Space`로 이름. 실제 — `{key:' ', code:'Space', altKey:true}`(NBSP)가 `Alt+ `로 받아들여짐.
@@ -82,8 +82,24 @@
 
 ## ISSUE-011 (권고) 걸러 내지 못하는 저장값이 남음
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R5
 - 위치: `isKeyName`의 이름 있는 키 판단(`/^[A-Z][A-Za-z0-9]+$/`)
 - 기대·실제: `Alt`·`Shift`·`Control`·`Meta`·`Dead`·`Process`·`Unidentified`·`Hello`·`Ctrl+Shift`·`Ctrl+Alt`가 키로 남음(동작은 안 함).
 - 근거: 경계 값. 손으로 고친 저장값에서만.
+
+## ISSUE-012 (권고) 스페이스 키가 폭 없는 문자를 내면 금지되지 않음
+
+- 상태: 철회
+- 관련 R: R3
+- 위치: `src/gallery/shortcuts.ts:65`(`/^\s+$/u`가 ZWNJ U+200C·ZWJ U+200D·ZWSP U+200B를 빈칸으로 보지 않음)
+- 기대·실제: 기대 — `{key:'‌', code:'Space', shiftKey:true}`는 `Shift+Space`이고 거절. 실제 — 보이지 않는 이름이 받아들여지고 창에도 빈칸으로 보임.
+- 근거: 경계 값(페르시아 자판 Shift+Space). 실제 크롬의 key 값은 미확인.
+
+## ISSUE-013 (권고) 대문자로 바꾸면 두 글자가 되는 글자에 Shift가 붙음
+
+- 상태: 철회
+- 관련 R: R5
+- 위치: `shortcuts.ts:66`(`NAMED_KEY.test(key)`를 대문자로 바꾼 뒤의 key에 적용)
+- 기대·실제: 기대 — DESIGN "Shift는 F키 같은 글자 아닌 키에만". 실제 — Shift+ß는 `Shift+SS`, Shift+ǆ는 `Ǆ`. DESIGN 안의 두 문장이 이 입력에서 부딪힘.
+- 근거: 경계 값 ß·Shift+ß·ﬀ. 실제 자판에서 Shift+ß는 보통 `?`.

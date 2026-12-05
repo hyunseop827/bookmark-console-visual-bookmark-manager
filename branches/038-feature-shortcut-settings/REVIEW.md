@@ -1,5 +1,5 @@
 # 038 단축키 설정
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -51,14 +51,30 @@
   - 작업 밖 원인: mac 크롬이 Option+Space·Option dead key에 실제로 보내는 key 값은 사용자가 뺀 실제 크롬 확인이라 확인하지 못함(N2 판정에 영향).
 - 발행한 ISSUE: ISSUE-009(차단, N1), ISSUE-010(권고, N2), ISSUE-011(권고, N3)
 
+## A 4차
+
+- 대상 커밋: a31f48d (리뷰: 서브 에이전트)
+- 다시 하는 리뷰: 이전 대상 4295ef4, 볼 것 ISSUE-009~011
+- ISSUE별: ISSUE-009 예(`keyName`·`isKeyName`이 같은 `NAMED_KEY`·`NOT_KEYS`, `shortcuts.ts:65-73`·`:88-96`; `क्ष`·`ԵՒ`·Shift+क्ष(→ `क्ष`) 다시 읽힘). ISSUE-010 예(`/^\s+$/u`로 빈칸은 `Space`, Alt+NBSP → `Alt+Space` 금지). ISSUE-011 예(Alt·Shift·Control·Meta·Dead·Process·Unidentified·AltGraph·CapsLock·Fn·OS·Ctrl+Shift·Ctrl+Alt·Ctrl+Dead·Alt+Process·Shift+Unidentified → `''`; Hello·CTRL+K·ALT+K는 설계에 적힌 꼴만 맞는 이름).
+- R별 판정: R3 참(NBSP·Ctrl+Shift+NBSP·Alt+Shift+좁은 NBSP·전각 공백 거절; ZWNJ·ZWJ는 문제 1). R5 참(창에서 정한 키가 다시 읽힘: क्ष, Shift+क्ष, Ctrl+Shift+क्ष, և, ß, Shift+ß, ﬀ, ǆ, ı, 👍, Option dead E·U, ㅅ+KeyT, F2, Shift+F2, Ctrl++, NumLock). R8 참(종료 0, 단위 299, 브라우저 127). R1·R2·R4·R6·R7은 바뀐 곳 없음. 사용자가 뺀 확인은 하지 않음.
+- 실행한 확인:
+  - 다시 읽기: `ls branches/038-feature-shortcut-settings/ && git log --oneline -8 && cat .workflow/PROJECT_CONTEXT.md | sed -n '/실행·검증/,/^## [^실]/p'` → 문서 5개, HEAD aea744f, §17 읽음. `cat DESIGN.md IMPLEMENTATION.md ISSUES.md FIXES.md` → 읽음.
+  - diff: `git diff 4295ef4...a31f48d --stat && git diff 4295ef4...a31f48d` → 8개, +108 −17(코드는 shortcuts.ts·shortcuts.test.ts). `git show a31f48d:src/gallery/shortcuts.ts | cat -n; git diff a31f48d HEAD --stat; git status --short` → HEAD와 차이는 FIXES·REVIEW뿐, 깨끗함. `grep -n "keyName\|isKeyName\|NAMED_KEY\|length === 1" src/gallery/*.ts ...; ls README* CONTRIBUTING* CHANGELOG*` → `keyName` 쓰는 곳 `shortcuts-window.ts:129`·`:185`, 규칙 문서 없음. `git diff --name-status main...a31f48d` → 변경 표 파일 모두 있음.
+  - 빌드·시험: `npm run build` → built dist/, 0. `npm run check` → 0, 25 files·299 passed, 127 passed (3.4m).
+  - 경계 값: `git show a31f48d:src/gallery/shortcuts.ts > <scratchpad>/sc_target.ts && npx esbuild <scratchpad>/sc_target.ts --bundle --format=esm --platform=node --outfile=<scratchpad>/sc.mjs --log-level=error` 뒤 `node <scratchpad>/run.mjs`·`node <scratchpad>/run2.mjs`. क्ष/Shift+क्ष/Ctrl+Shift+क्ष → 그대로 읽힘 → `क्ष`/`क्ष`/`Ctrl+क्ष` 같음. և/Shift+և → `ԵՒ`/`ԵՒ` 같음. Alt+NBSP·Alt+스페이스 → `Alt+Space` 금지 → 같음. Ctrl+Shift+NBSP → `Ctrl+Shift+Space` 금지 → 같음. U+3000 → `Space` 금지 → 같음. Alt+Shift+U+202F → 금지 → 같음. Shift+NBSP → 거절 → 같음. Shift+ZWNJ(code Space) → `Shift+Space` 금지 → 받아들여짐(다름, 문제 1). ZWJ(code Space) → `Space` → 받아들여짐(다름). Ctrl+Shift+ZWNJ → 금지 → 받아들여짐(다름). ZWSP → (정하지 않음) → 받아들여지고 창에 안 보임. ß → (정하지 않음) → `SS`. Shift+ß → "Shift는 글자 아닌 키에만" → `Shift+SS`(다름, 문제 2). ǆ/Shift+ǆ → `Ǆ`/`Ǆ`. ﬀ → `FF`. Shift+F2·F2·Ctrl++·Ctrl+Shift++(→ `Ctrl++`)·NumLock 그대로. AltGraph·글자 키 아닌 Dead·Process·Unidentified → undefined. Option Dead(KeyE) → `Alt+E`, Shift+Option Dead(KeyU) → `Alt+U`, ㅅ+KeyT → `T`, Shift+? → `?`, 👍, ı → `I` 다시 읽힘. 저장값 Alt…Shift+Unidentified·`Alt+ `·`Alt+NBSP`·NBSP·U+3000·Shift+?·Shift+T·Ctrl+·Shift+Space·Cmd+Alt+K·`a b`·Shift+क्ष·''·' '·Space·Ctrl+Enter → `''` 기대대로. Shift+F2·Ctrl+Shift+F2·Ctrl++·Ctrl+Alt+Cmd+Shift+F5·ԵՒ·क्ष·👍·SS·Shift+SS·NumLock 그대로. Hello·CTRL+K·ALT+K 남음(설계대로).
+  - 실행·검증 명령: 볼 것에 들지 않음.
+  - 작업 밖 원인: 사용자가 뺀 확인 때문에 페르시아 자판 Shift+Space의 실제 key 값은 확인하지 못함.
+  - A 확인: `git diff --name-only a31f48d HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: ISSUE-012(권고, 문제 1), ISSUE-013(권고, 문제 2) — 둘 다 반박해 철회(FIXES). 의견: 리뷰는 둘을 고칠 것을 권했으나 A는 드문 입력이고 설계 규칙의 결과라 문서를 맞추는 것으로 둠.
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: a31f48d
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
