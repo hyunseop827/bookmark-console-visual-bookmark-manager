@@ -31,3 +31,15 @@
 ## ISSUE-008
 
 - 수정: `isKeyName`을 더해 `parseShortcuts`가 `keyName`이 만들 수 있는 이름 꼴만 받음(아니면 그 동작 키 없음): `' '`·`t`·`ctrl+enter`·`Ctrl+k`·`Shift+T`·`Alt+Ctrl+K`는 키 없음. 단위 시험. 커밋 4295ef4.
+
+## ISSUE-009
+
+- 수정: `keyName`과 `isKeyName`이 같은 이름 꼴을 씀(`NAMED_KEY` 이름 있는 키 꼴, `NOT_KEYS`). `keyName`은 이름 있는 키 꼴이면 그대로(Shift 붙음), 아니면 친 글자를 대문자로(Shift 없음); `isKeyName`은 같은 규칙으로 받음(여러 코드포인트·길이가 바뀌는 대문자 포함). 단위 시험: 여러 누름(क्ष·Shift+क्ष·KeyX क्ष·և·ß·Shift+ß·Option dead·ㅅ 등)의 이름이 `parseShortcuts`를 거쳐도 그대로(금지 키 빼고). 커밋 a31f48d.
+
+## ISSUE-010
+
+- 수정: `keyName`이 빈칸 문자 모두(줄바꿈 없는 공백 포함)를 `Space`로 적어 Option+Space는 `Alt+Space`(금지). 단위 시험. 커밋 a31f48d.
+
+## ISSUE-011
+
+- 수정: `isKeyName`이 수식키·Dead·Process·Unidentified 이름과 빈칸이 든 이름을 받지 않음(`Alt`·`Shift`·`Control`·`Meta`·`Dead`·`Process`·`Unidentified`·`Ctrl+Shift`·`Ctrl+Alt` → 키 없음). `Hello`처럼 꼴만 맞는 이름은 키보드 키 이름 전체 목록을 두지 않아 남지만, 어떤 누름과도 맞지 않아 동작하지 않는다고 DESIGN 설계와 이유에 적음. 커밋 a31f48d.

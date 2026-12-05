@@ -36,6 +36,21 @@
   - 실행·검증 명령: 볼 것에 들지 않음.
 - 발행한 ISSUE: ISSUE-006(차단), ISSUE-007(권고), ISSUE-008(권고)
 
+## A 3차
+
+- 대상 커밋: 4295ef4 (리뷰: 서브 에이전트)
+- 다시 하는 리뷰: 이전 대상 7859b13, 볼 것 ISSUE-006~008
+- ISSUE별: ISSUE-006 예({Dead, KeyE, alt} → Alt+E, Cmd+Option+E → Alt+Cmd+E, 글자 키 아닌 dead key undefined, 바꾸기·다시 읽기 맞음). ISSUE-007 예(AZERTY `?`·`,`·A, Dvorak `;` `:` `,` `.`, Ctrl+`;`). ISSUE-008 예(' '·t·ctrl+enter·Ctrl+k·Shift+T·Alt+Ctrl+K·`Ctrl+ `·f5·`F5 `·a → 키 없음). 이 수정으로 새 차단 하나(N1)와 권고 둘.
+- R별 판정: R1 참(Option dead key, ㅅ·ㅆ+KeyT, AZERTY `?`, Option+K). R2 참. R3 참(Option+E/N 정해짐, `shortcuts-window.ts:129`; Option+Space는 N2). R4 참. R5 거짓(`keyName`이 만드는 일부 이름을 `isKeyName`이 받지 않아 다시 열면 `없음`)(ISSUE-009). R6 참. R7 참. R8 참(EXIT 0). 실제 한글 자판 입력은 사용자가 뺀 확인.
+- 실행한 확인:
+  - 다시 읽기: DESIGN.md(Read), `cat IMPLEMENTATION.md ISSUES.md FIXES.md`.
+  - diff: `ls branches/038-feature-shortcut-settings/ && git log --oneline -8 && git diff --stat 7859b13...4295ef4 && git diff --name-status main...4295ef4` → 기록 폴더 문서 5개, 바뀐 파일 8개, main...4295ef4의 16개 중 기록 폴더 밖 11개가 변경 표 11개와 같음. `git diff 7859b13...4295ef4` → 경로 없이 전부 읽음. `cat src/gallery/shortcuts.ts && grep -n 'keyName\|isComposing\|Dead' src/gallery/shortcuts-window.ts`, `sed -n 115,150p`·`175,200p src/gallery/shortcuts-window.ts` → 읽음. `grep -n -A12 '실행·검증 명령' .workflow/PROJECT_CONTEXT.md; git status --short` → §17 확인, 깨끗함.
+  - 빌드·시험: `npm run check > <scratchpad>/check.log 2>&1; echo EXIT $?` → EXIT 0, tsc 통과, 25 files·297 passed, 127 passed (3.6m).
+  - 경계 값: `node <scratchpad>/edge3.mts`. Option+E/U/I dead → Alt+E/U/I → 같음(다시 읽어도). Cmd+Option+E → Alt+Cmd+E → 같음. Shift+Option+E → Alt+E → 같음. Option+` dead(Backquote) → undefined → 같음. Dead·code 빈 값 → undefined → 같음. Dead·Alt 없이 KeyE → (정하지 않음) → E. Option+K ˚ → Alt+K → 같음. Option+Shift+K → Alt+K → 같음. AZERTY Shift+KeyM `?` → `?` → 같음(help와 겹쳐 거절). AZERTY KeyM `,` → `,` → 같음. AZERTY KeyQ a → A → 같음. AZERTY Option+KeyM ∞ → Alt+M → 같음. AZERTY Option+Semicolon µ → Alt+µ 계열 → `Alt+Μ`. Dvorak `;` `:` `,` `.` → 그대로 → 같음. Dvorak Ctrl+KeyZ `;` → Ctrl+; → 같음. 한글 ㅅ/ㅆ KeyT → T → 같음. 러시아어 KeyF а → F → 같음. 러시아어 BracketLeft х → Х → 같음. 터키어 Quote i·KeyI ı → (정하지 않음) → 둘 다 I. Windows AltGr+Q `@` → Ctrl+Alt+Q → 같음. AltGr+A ą → Ctrl+Alt+A → 같음. 힌디 Shift+Digit7 क्ष → 정하고 다시 열어도 그대로 → 다시 열면 `''`(틀림). 힌디 KeyX क्ष → 그대로 → `''`(틀림). 아르메니아 և → 그대로 → `ԵՒ`, 다시 열면 `''`(틀림). Option+Space NBSP → 거절 → `Alt+ ` 받아들임, 다시 열면 `''`(틀림). Alt+Space → 거절 → 같음. 독일어 ß → (정하지 않음) → SS. Option+/ ÷ → Alt+÷ → 같음. 저장값 `Cmd+Ctrl+K`·`Ctrl+Shift+K`·`ı`·`Ctrl+ `·`Alt+ `·`' '`·`Shift+?`·`f5`·`F5 `·`Ctrl+k`·`a` → `''` → 같음. `Shift+F2`·`Ctrl++`·`ㅅ`·`Μ`·`SS`·`Ctrl+?`·`A` → 그대로 → 같음. `Alt`·`Shift`·`Control`·`Meta`·`Dead`·`Process`·`Unidentified`·`Hello`·`Ctrl+Shift`·`Ctrl+Alt` → `''` → 그대로 남음.
+  - 실행·검증 명령: 볼 것에 들지 않음.
+  - 작업 밖 원인: mac 크롬이 Option+Space·Option dead key에 실제로 보내는 key 값은 사용자가 뺀 실제 크롬 확인이라 확인하지 못함(N2 판정에 영향).
+- 발행한 ISSUE: ISSUE-009(차단, N1), ISSUE-010(권고, N2), ISSUE-011(권고, N3)
+
 ## 최종 확인
 
 대상 커밋: 없음
