@@ -38,7 +38,6 @@ import {
   type Tile,
 } from './render';
 import { BACKDROP_KEY, backdropMenu, readBackdrop, saveBackdrop } from './backdrop';
-import { SOUND_KEY, SoundPlayer, readSound, saveSound } from './sound';
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { startTagEdit } from './tag-editor';
 import { startThumbnailEditor } from './thumbnail-editor';
@@ -86,9 +85,6 @@ const themeSelect = document.getElementById('theme') as HTMLSelectElement;
 const viewSelect = document.getElementById('view') as HTMLSelectElement;
 const backdropSelect = document.getElementById('backdrop') as HTMLSelectElement;
 const header = document.querySelector<HTMLElement>('.gallery-header')!;
-const soundButton = document.getElementById('sound') as HTMLButtonElement;
-/** Sound effects (sound.ts), off unless turned on here. */
-const sound = new SoundPlayer(readSound());
 
 /** The part of a tile that takes focus: a card's link, or a folder tile's open button. */
 const TILE_FOCUS = 'a.card-link, .folder-open';
@@ -511,7 +507,6 @@ function closePanelOnEscape(event: KeyboardEvent): void {
   if ((event.target as Element | null)?.closest('input, textarea, select')) return;
   closingByKeyboard = folderWindow.contains(document.activeElement);
   folderWindow.close();
-  sound.play('back');
 }
 
 /** A press on an empty part of the gallery (not a tile, control or dialog) closes the panel. */
@@ -520,7 +515,6 @@ function closePanelOnEmptyPress(event: MouseEvent): void {
   if (!folderWindow.open || editing || !target || folderWindow.contains(target)) return;
   if (target.closest('button, a, input, select, textarea, label, .card, .folder-card, .tag-bar, dialog')) return;
   folderWindow.close();
-  sound.play('back');
 }
 
 /**
@@ -961,7 +955,6 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
 }
 
 function filterByChip(event: MouseEvent): void {
-  if ((event.target as Element | null)?.closest('.tag-all, .tag-chip')) sound.play('select');
   if ((event.target as Element | null)?.closest('.tag-all')) {
     search.value = '';
     applyFilter();
@@ -1049,7 +1042,6 @@ function openFromTile(event: MouseEvent): void {
   if (id === undefined) return;
   if (cards.contains(target!)) panelOpenerId = id;
   openFolder(id);
-  sound.play('open');
   if (event.detail !== 0) return;
   if (!focusTile(focusableTiles(folderCards)[0])) document.getElementById('folder-close')?.focus();
 }
@@ -1110,8 +1102,11 @@ function moveBetweenTiles(event: KeyboardEvent): void {
     event.key,
   );
   event.preventDefault();
-  const moved = to === 'above' ? container === cards && focusCategory() : to !== undefined && focusTile(tiles[to]);
-  if (moved) sound.play('move');
+  if (to === 'above') {
+    if (container === cards) focusCategory();
+  } else if (to !== undefined) {
+    focusTile(tiles[to]);
+  }
 }
 
 /** In the categories, ArrowLeft/ArrowRight, Home and End move along them, ArrowDown goes to the first tile. */
@@ -1126,36 +1121,14 @@ function moveBetweenCategories(event: KeyboardEvent): void {
     return;
   }
   event.preventDefault();
-  const moved = to === 'below' ? focusTile(focusableTiles(cards)[0]) : categories[to] !== undefined;
-  if (to !== 'below') categories[to]?.focus();
-  if (moved) sound.play('move');
+  if (to === 'below') focusTile(focusableTiles(cards)[0]);
+  else categories[to]?.focus();
 }
 
 /** ArrowDown in the search field goes to the first tile shown (the first result while searching). */
 function searchToTiles(event: KeyboardEvent): void {
   if (!isPlainKey(event) || event.key !== 'ArrowDown') return;
-  if (!focusTile(focusableTiles(cards)[0])) return;
-  event.preventDefault();
-  sound.play('move');
-}
-
-/** A bookmark's link pressed (with the main button, or Enter) opens it: the open sound. */
-function soundOnOpen(event: MouseEvent): void {
-  if (event.button === 0 && (event.target as Element | null)?.closest('a.card-link')) sound.play('open');
-}
-
-/** Shows whether sound effects are on, on the header button. */
-function showSoundState(): void {
-  soundButton.setAttribute('aria-pressed', String(sound.on));
-  soundButton.title = sound.on ? '효과음 끄기' : '효과음 켜기';
-}
-
-/** Turns sound effects on or off (kept on this PC); turning them on plays one, so it is heard. */
-function toggleSound(): void {
-  sound.on = !sound.on;
-  saveSound(sound.on);
-  showSoundState();
-  sound.play('select');
+  if (focusTile(focusableTiles(cards)[0])) event.preventDefault();
 }
 
 /**
@@ -1204,7 +1177,6 @@ for (const container of [cards, folderCards]) {
   container.addEventListener('click', (event) => void deleteFromButton(event));
   container.addEventListener('click', openFromTile);
   container.addEventListener('click', openWithTabsApi);
-  container.addEventListener('click', soundOnOpen);
   container.addEventListener('auxclick', openWithTabsApi);
 }
 folderPath.addEventListener('click', openFromTile);
@@ -1304,7 +1276,6 @@ document.getElementById('folder-new')!.addEventListener('click', () => void newF
 document.getElementById('folder-close')!.addEventListener('click', (event) => {
   closingByKeyboard = event.detail === 0;
   folderWindow.close();
-  sound.play('back');
 });
 document.addEventListener('keydown', closePanelOnEscape);
 document.addEventListener('click', closePanelOnEmptyPress);
@@ -1321,14 +1292,6 @@ folderWindow.addEventListener('close', () => {
 });
 search.addEventListener('input', applyFilter);
 search.addEventListener('keydown', searchToTiles);
-showSoundState();
-soundButton.addEventListener('click', toggleSound);
-// Another gallery tab turned sound effects on or off: follow it.
-window.addEventListener('storage', (event) => {
-  if (event.key !== SOUND_KEY && event.key !== null) return;
-  sound.on = readSound();
-  showSoundState();
-});
 tagBar.addEventListener('click', filterByChip);
 tagBar.addEventListener('keydown', moveBetweenCategories);
 cards.addEventListener('keydown', moveBetweenTiles);
