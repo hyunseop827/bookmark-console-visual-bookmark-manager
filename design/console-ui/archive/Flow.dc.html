@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>F안 코버 플로우</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.cover{position:absolute;top:0;display:grid;place-items:center;aspect-ratio:16/9;border-radius:10px;text-decoration:none;transition:transform 400ms cubic-bezier(.2,.8,.2,1);-webkit-box-reflect:below 8px linear-gradient(transparent 52%,rgba(0,0,0,.38))}
+.tab{border:none;background:none;color:#8d94b8;font:inherit;font-family:'Noto Sans KR',sans-serif;font-size:14px;padding:8px 2px;cursor:pointer}
+.tab.on{color:#f1f3ff;box-shadow:inset 0 -2px 0 #f1f3ff}
+kbd{display:inline-block;font-family:'Outfit',sans-serif;font-size:11px;line-height:1;padding:4px 6px;border-radius:5px;border:1px solid currentColor;opacity:.7}
+</style>
+</helmet>
+<div style="position:relative; min-height:100vh; overflow:clip; font-family:'Outfit','Noto Sans KR',system-ui,sans-serif; font-weight:300; color:#f1f3ff; background:#0a0a16">
+<div aria-hidden="true" style="position:fixed; inset:0; z-index:0; pointer-events:none; background:radial-gradient(60% 40% at 50% 58%, rgba(90,110,255,.22), transparent 70%), radial-gradient(40% 30% at 50% 60%, rgba(255,255,255,.08), transparent 70%), linear-gradient(180deg, #0f1030 0%, #0a0a16 55%, #05050c 100%)"><div style="position:absolute; left:0; right:0; top:60%; height:1px; background:linear-gradient(90deg, transparent, rgba(180,195,255,.55), transparent)"></div></div>
+<header style="position:relative; z-index:1; display:flex; align-items:center; justify-content:space-between; padding:26px 56px 0; font-size:13px; color:#8d94b8">
+<span style="font-size:20px; color:#f1f3ff">{{clock}}</span>
+<nav aria-label="카테고리" style="display:flex; gap:26px"><button type="button" class="tab on" aria-pressed="true">전체</button><button type="button" class="tab">음악</button><button type="button" class="tab">공부</button><button type="button" class="tab">여행</button><button type="button" class="tab">#디자인</button><button type="button" class="tab">#개발</button><button type="button" class="tab">최근</button></nav>
+<span style="display:flex; align-items:center; gap:14px"><span>3 / 15</span><button type="button" aria-label="검색" style="display:grid; place-items:center; width:36px; height:36px; border:1px solid rgba(255,255,255,.14); border-radius:50%; background:rgba(255,255,255,.05); color:#f1f3ff; cursor:pointer"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" style="fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></button></span>
+</header>
+<div aria-label="커버" style="position:relative; z-index:1; height:330px; margin-top:96px; perspective:1500px">
+<sc-for list="{{covers}}" as="c" hint-placeholder-count="5">
+<a class="cover" href="#flow" style="left:50%; width:{{c.w}}px; z-index:{{c.z}}; opacity:{{c.op}}; transform:{{c.tf}}; background:{{c.art}}; box-shadow:{{c.shadow}}; font-family:'Noto Sans KR',sans-serif; font-size:{{c.gs}}; color:rgba(255,255,255,.92)">{{c.g}}</a>
+</sc-for>
+</div>
+<section style="position:relative; z-index:1; text-align:center; margin-top:120px">
+<div style="font-size:12px; letter-spacing:0.2em; color:#8d94b8">북마크 · 북마크바</div>
+<h1 style="margin:8px 0 0; font-family:'Noto Sans KR',sans-serif; font-size:30px; font-weight:300">디자인 영감 모음</h1>
+<div style="margin-top:6px; font-size:15px; color:#aab0d0">design.example</div>
+<div style="display:flex; justify-content:center; gap:8px; margin-top:14px"><span style="padding:4px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.18); font-family:'Noto Sans KR',sans-serif; font-size:12px">#디자인</span><span style="padding:4px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.18); font-family:'Noto Sans KR',sans-serif; font-size:12px">#영감</span></div>
+<div style="display:flex; justify-content:center; flex-wrap:wrap; gap:8px 26px; margin-top:24px; font-family:'Noto Sans KR',sans-serif; font-size:14px; color:#c9cfee"><span><kbd>⏎</kbd> 열기</span><span><kbd>R</kbd> 이름</span><span><kbd>T</kbd> 태그</span><span><kbd>I</kbd> 썸네일</span><span><kbd>Del</kbd> 지우기</span></div>
+</section>
+<div aria-label="전체 항목" style="position:fixed; left:0; right:0; bottom:0; z-index:2; display:flex; align-items:center; justify-content:center; gap:8px; padding:18px 56px 22px; background:linear-gradient(to top, rgba(5,5,12,.95), rgba(5,5,12,0))">
+<sc-for list="{{strip}}" as="s" hint-placeholder-count="15"><a href="#flow" aria-label="{{s.title}}" style="width:{{s.w}}px; aspect-ratio:16/9; border-radius:4px; background:{{s.art}}; opacity:{{s.op}}; box-shadow:{{s.shadow}}; transition:width 200ms ease"></a></sc-for>
+</div>
+<div style="position:fixed; right:56px; bottom:26px; z-index:3; display:flex; gap:18px; font-family:'Noto Sans KR',sans-serif; font-size:12px; color:#8d94b8; pointer-events:none"><span><kbd>←</kbd> <kbd>→</kbd> 넘기기</span><span><kbd>↑</kbd> <kbd>↓</kbd> 카테고리</span><span><kbd>/</kbd> 검색</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+const hsl = (h, s, l) => 'hsl(' + ((h % 360) + 360) % 360 + ' ' + s + '% ' + l + '%)';
+const art = (h) => 'radial-gradient(90% 70% at 20% 0%, rgba(255,255,255,.18), transparent 60%), linear-gradient(145deg, ' + hsl(h, 45, 36) + ', ' + hsl(h + 30, 50, 16) + ')';
+const VIDEO = 'radial-gradient(70% 60% at 30% 30%, hsl(30 90% 60% / .75), transparent 60%), linear-gradient(160deg, hsl(260 45% 30%), hsl(230 50% 12%))';
+const ALL = [['사진 갤러리', 345], ['로파이 작업 음악 1시간', -1], ['디자인 영감 모음', 250], ['개발자 블로그', 285], ['도쿄 3박 4일 일정', 15], ['오늘의 레시피', 270], ['날씨', 300], ['뉴스 요약', 325], ['캘린더', 230], ['지도', 200], ['타입스크립트 핸드북', 210], ['주간 디자인 뉴스레터', 40], ['오픈 소스 아이콘 모음', 150], ['항공권 가격 알림', 190], ['재즈 라디오 라이브', -1]];
+const POS = [{ x: -800, ry: 42, w: 360, z: 1, op: .55 }, { x: -520, ry: 36, w: 400, z: 2, op: .8 }, { x: -270, ry: 0, w: 540, z: 5, op: 1 }, { x: 120, ry: -36, w: 400, z: 2, op: .8 }, { x: 440, ry: -42, w: 360, z: 1, op: .55 }];
+class Component extends DCLogic {
+  renderVals() {
+    const covers = ALL.slice(0, 5).map((a, i) => { const p = POS[i], center = i === 2; return { g: a[1] < 0 ? '▶' : Array.from(a[0])[0], gs: center ? '96px' : '48px', art: a[1] < 0 ? VIDEO : art(a[1]), w: p.w, z: p.z, op: p.op, tf: 'translateX(' + p.x + 'px) rotateY(' + p.ry + 'deg)', shadow: center ? '0 0 0 1px rgba(255,255,255,.2), 0 50px 90px -30px rgba(0,0,0,.9)' : '0 30px 60px -30px rgba(0,0,0,.9)' }; });
+    const strip = ALL.map((a, i) => ({ title: a[0], art: a[1] < 0 ? VIDEO : art(a[1]), w: i === 2 ? 72 : 48, op: i === 2 ? 1 : .5, shadow: i === 2 ? '0 0 0 2px #fff' : 'none' }));
+    return { covers, strip, clock: new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' }).format(new Date()) };
+  }
+}
+</script>
+</body>
+</html>

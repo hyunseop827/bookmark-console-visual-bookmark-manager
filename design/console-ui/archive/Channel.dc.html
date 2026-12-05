@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>H안 채널 격자</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.ch{display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:#2f3a4a;transition:transform 220ms cubic-bezier(.2,.8,.2,1)}
+.ch:hover{transform:translateY(-4px)}
+.fr{position:relative;overflow:hidden;width:100%;aspect-ratio:4/3;border:4px solid #fff;border-radius:16px;background:#fff;box-shadow:0 2px 0 #d3dae4,0 14px 28px -16px rgba(40,60,90,.35)}
+.ch.on{transform:scale(1.06)}
+.ch.on .fr{box-shadow:0 0 0 3px #2f8be8,0 0 26px -2px rgba(47,139,232,.7),0 14px 28px -16px rgba(40,60,90,.35)}
+.empty{aspect-ratio:4/3;border:2px dashed #cbd4e0;border-radius:16px;background:rgba(255,255,255,.35)}
+.pill{display:inline-flex;align-items:center;height:40px;padding:0 16px;border:1px solid #fff;border-radius:999px;background:rgba(255,255,255,.75);color:#2f3a4a;font:inherit;font-size:13.5px;box-shadow:0 2px 0 #d3dae4;cursor:pointer}
+.pill.on{background:#2f8be8;color:#fff;border-color:#2f8be8;box-shadow:0 2px 0 #1f6cc0}
+</style>
+</helmet>
+<div style="position:relative; min-height:100vh; overflow-x:clip; font-family:'Noto Sans KR','Outfit',system-ui,sans-serif; color:#2f3a4a; background:#e9edf3">
+<div aria-hidden="true" style="position:fixed; inset:0; z-index:0; pointer-events:none; background:radial-gradient(1.5px 1.5px at 50% 50%, rgba(47,58,74,.08) 1px, transparent 1.5px) 0 0 / 22px 22px, linear-gradient(180deg, #e9edf3 0%, #f7f9fc 60%, #dfe9f7 100%)"><svg viewBox="0 0 1600 300" preserveAspectRatio="none" style="position:absolute; left:0; right:0; bottom:0; width:100%; height:220px; color:#bfd9f6"><path d="M0 120C300 60 600 200 900 120S1400 60 1600 120V300H0Z" style="fill:currentColor; fill-opacity:.55"/><path d="M0 170C350 110 650 240 950 170S1400 120 1600 170V300H0Z" style="fill:#d3e6fa"/></svg></div>
+<header style="position:relative; z-index:1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 20px; padding:24px 56px 0">
+<div style="display:flex; gap:8px"><button type="button" class="pill on" aria-pressed="true">전체</button><button type="button" class="pill">음악</button><button type="button" class="pill">공부</button><button type="button" class="pill">여행</button><button type="button" class="pill">#디자인</button><button type="button" class="pill">#개발</button><button type="button" class="pill" aria-label="태그 더 보기">…</button></div>
+<div style="display:flex; align-items:center; gap:10px">
+<label style="position:relative; display:flex; align-items:center; color:#7a8699"><span style="position:absolute; left:-9999px">검색</span><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" style="position:absolute; left:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" placeholder="검색" style="width:260px; height:40px; padding:0 16px 0 42px; border:1px solid #fff; border-radius:999px; background:rgba(255,255,255,.75); color:#2f3a4a; font:inherit; font-size:13.5px; outline:none; box-shadow:0 2px 0 #d3dae4"></label>
+<span class="pill" style="cursor:default">북마크 15</span>
+</div>
+</header>
+<main style="position:relative; z-index:1; display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:22px 20px; padding:30px 56px 120px">
+<sc-for list="{{tiles}}" as="t" hint-placeholder-count="13">
+<a class="ch {{t.cls}}" href="#grid">
+<span class="fr">
+<sc-if value="{{t.isSite}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position:absolute; inset:0; display:grid; place-items:center; border-radius:11px; background:{{t.art}}; color:{{t.ink}}; font-size:40px; font-weight:500">{{t.g}}</span></sc-if>
+<sc-if value="{{t.isVideo}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position:absolute; inset:0; display:grid; place-items:center; border-radius:11px; background:{{t.art}}; color:#fff"><span style="display:grid; place-items:center; width:42px; height:42px; border-radius:50%; background:rgba(0,0,0,.45)"><svg width="18" height="18" viewBox="0 0 24 24" style="fill:currentColor"><path d="M8 5v14l11-7z"/></svg></span></span></sc-if>
+<sc-if value="{{t.isFolder}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position:absolute; inset:0; display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:11px; background:#eef2f7"><span style="border-radius:8px; background:{{t.a1}}"></span><span style="border-radius:8px; background:{{t.a2}}"></span><span style="border-radius:8px; background:{{t.a3}}"></span><span style="display:grid; place-items:center; border-radius:8px; background:#dfe6ef; color:#7a8699; font-size:12px">{{t.more}}</span></span></sc-if>
+<sc-if value="{{t.hasTags}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position:absolute; left:10px; bottom:8px; display:flex; gap:4px"><span style="width:8px; height:8px; border-radius:50%; background:{{t.dot}}; box-shadow:0 0 0 2px #fff"></span></span></sc-if>
+</span>
+<span style="max-width:100%; font-size:13px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{t.title}}</span>
+</a>
+</sc-for>
+<span class="empty" aria-hidden="true"></span><span class="empty" aria-hidden="true"></span><span class="empty" aria-hidden="true"></span><span class="empty" aria-hidden="true"></span><span class="empty" aria-hidden="true"></span>
+</main>
+<div style="position:fixed; left:0; right:0; bottom:0; z-index:2; display:flex; align-items:center; justify-content:space-between; padding:18px 56px 24px">
+<button type="button" aria-label="이전 쪽" style="display:grid; place-items:center; width:48px; height:48px; border:1px solid #fff; border-radius:50%; background:rgba(255,255,255,.8); color:#7a8699; box-shadow:0 2px 0 #d3dae4; cursor:pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" style="fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round"><path d="M15 6l-6 6 6 6"/></svg></button>
+<div style="text-align:center"><div style="font-family:'Outfit',sans-serif; font-size:30px; font-weight:400; letter-spacing:-0.01em">{{clock}}</div><div style="margin-top:2px; font-size:12.5px; color:#7a8699">{{dateLabel}} · 1 / 1쪽</div><div aria-hidden="true" style="display:flex; justify-content:center; gap:6px; margin-top:8px"><span style="width:8px; height:8px; border-radius:50%; background:#2f8be8"></span><span style="width:8px; height:8px; border-radius:50%; background:#cbd4e0"></span></div></div>
+<button type="button" aria-label="다음 쪽" style="display:grid; place-items:center; width:48px; height:48px; border:1px solid #fff; border-radius:50%; background:rgba(255,255,255,.8); color:#2f3a4a; box-shadow:0 2px 0 #d3dae4; cursor:pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" style="fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round"><path d="M9 6l6 6-6 6"/></svg></button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+const hsl = (h, s, l) => 'hsl(' + ((h % 360) + 360) % 360 + ' ' + s + '% ' + l + '%)';
+const art = (h) => 'radial-gradient(90% 70% at 20% 0%, rgba(255,255,255,.6), transparent 60%), linear-gradient(145deg, ' + hsl(h, 60, 84) + ', ' + hsl(h + 30, 55, 70) + ')';
+const VIDEO = 'radial-gradient(70% 60% at 30% 30%, hsl(30 90% 60% / .75), transparent 60%), linear-gradient(160deg, hsl(260 45% 30%), hsl(230 50% 12%))';
+const BASE = { isSite: false, isVideo: false, isFolder: false, hasTags: false, cls: '', dot: '', g: '', ink: '', a1: '', a2: '', a3: '', more: '' };
+const site = (t, h, dot, cls) => Object.assign({}, BASE, { title: t, isSite: true, art: art(h), ink: hsl(h, 45, 26), g: Array.from(t)[0], hasTags: !!dot, dot: dot || '', cls: cls || '' });
+const video = (t, dot) => Object.assign({}, BASE, { title: t, isVideo: true, art: VIDEO, hasTags: !!dot, dot: dot || '' });
+const folder = (t, hs, more) => Object.assign({}, BASE, { title: t, isFolder: true, a1: art(hs[0]), a2: art(hs[1]), a3: art(hs[2]), more });
+class Component extends DCLogic {
+  renderVals() {
+    return { tiles: [folder('음악', [20, 200, 262], '+2'), folder('공부', [210, 318, 330], '+1'), folder('여행', [15, 190, 160], '+2'), site('디자인 영감 모음', 250, '#5b4de0', 'on'), site('오늘의 레시피', 270, '#e0734d'), video('로파이 작업 음악 1시간', '#2b9c6b'), site('개발자 블로그', 285, '#5b4de0'), site('날씨', 300), site('사진 갤러리', 345), site('뉴스 요약', 325), site('캘린더', 230), site('지도', 200), site('주간 디자인 뉴스레터', 40, '#5b4de0')],
+      clock: new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' }).format(new Date()), dateLabel: new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' }).format(new Date()) };
+  }
+}
+</script>
+</body>
+</html>
