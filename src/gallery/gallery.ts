@@ -21,6 +21,7 @@ import { enableDrag, gapPlacement, placementAt, type Placement } from './drag';
 import { folderName } from './folder-name';
 import { startInlineEdit } from './inline-edit';
 import { categoryTarget, tileTarget } from './keyboard-nav';
+import { startPalette } from './palette';
 import { PhotoStore, preparePhoto } from './photo-store';
 import { PlaylistThumbnails } from './playlist-thumbnails';
 import {
@@ -37,11 +38,9 @@ import {
   type FolderPreview,
   type Tile,
 } from './render';
-import { BACKDROP_KEY, backdropMenu, readBackdrop, saveBackdrop } from './backdrop';
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { startTagEdit } from './tag-editor';
 import { startThumbnailEditor } from './thumbnail-editor';
-import { THEME_CHOICES, isThemeChoice, readTheme, saveTheme } from './theme';
 import { VIEWS, alongTile, isView, readView, saveView, type View } from './view';
 import { SEARCH_MODES, isSearchMode, isTagQuery, matchesSearch, parseSearch, type SearchMode } from './search';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
@@ -81,9 +80,7 @@ const noResults = document.getElementById('no-results')!;
 const storageWarning = document.getElementById('storage-warning')!;
 const sortSelect = document.getElementById('sort') as HTMLSelectElement;
 const searchModes = document.getElementById('search-modes')!;
-const themeSelect = document.getElementById('theme') as HTMLSelectElement;
 const viewSelect = document.getElementById('view') as HTMLSelectElement;
-const backdropSelect = document.getElementById('backdrop') as HTMLSelectElement;
 const header = document.querySelector<HTMLElement>('.gallery-header')!;
 
 /** The part of a tile that takes focus: a card's link, or a folder tile's open button. */
@@ -1225,42 +1222,8 @@ viewSelect.addEventListener('change', () => {
   saveView(view);
   document.body.dataset.view = view;
 });
-themeSelect.replaceChildren(
-  ...THEME_CHOICES.map(({ value, label }) => {
-    const option = document.createElement('option');
-    option.value = value;
-    option.textContent = label;
-    return option;
-  }),
-);
-themeSelect.value = readTheme();
-themeSelect.addEventListener('change', () => {
-  if (isThemeChoice(themeSelect.value)) saveTheme(themeSelect.value);
-});
-// Another gallery tab changed the theme (theme.ts shows it): the menu follows.
-window.addEventListener('storage', () => (themeSelect.value = readTheme()));
-// The backdrop menu, grouped by kind (backdrop.ts); the backdrop itself is shown by theme-boot.
-backdropSelect.replaceChildren(
-  ...backdropMenu().map(({ label, backdrops }) => {
-    const group = document.createElement('optgroup');
-    group.label = label;
-    group.append(
-      ...backdrops.map(({ id, label: name }) => {
-        const option = document.createElement('option');
-        option.value = id;
-        option.textContent = name;
-        return option;
-      }),
-    );
-    return group;
-  }),
-);
-backdropSelect.value = readBackdrop();
-backdropSelect.addEventListener('change', () => saveBackdrop(backdropSelect.value));
-// Another gallery tab changed the backdrop (backdrop.ts shows it): the menu follows.
-window.addEventListener('storage', (event) => {
-  if (event.key === BACKDROP_KEY || event.key === null) backdropSelect.value = readBackdrop();
-});
+// The palette: choosing the theme and the backdrop while seeing them (palette.ts).
+startPalette();
 searchModes.addEventListener('click', chooseSearchMode);
 searchModes.addEventListener('keydown', moveSearchMode);
 showSearchMode();

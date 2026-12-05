@@ -2,7 +2,8 @@
    that is Chrome's appearance setting). Every color is a token here; the rest of the sheet uses
    only the tokens (the icon and ribbon masks are drawn in
    black, but a mask only gives shape: their color is the token they are filled with). */
-:root {
+:root,
+.palette-scope[data-preview='light'] {
   color-scheme: light;
   --bg: #edf1f8;
   --bg-glow-a: rgba(110, 155, 255, 0.38);
@@ -50,7 +51,8 @@
   --panel-width: clamp(300px, 42vw, 640px);
 }
 
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+.palette-scope[data-preview='dark'] {
   color-scheme: dark;
   --bg: #060914;
   --bg-glow-a: rgba(36, 86, 220, 0.42);
@@ -143,6 +145,216 @@ body {
   to {
     transform: translateX(8%) translateY(-3%);
   }
+}
+
+/* The palette (palette.ts): the header button and the panel for choosing the theme and backdrop.
+   Theme previews take their theme's tokens from .palette-scope[data-preview] (top of this sheet). */
+.palette-box {
+  position: relative;
+}
+
+.tool-palette::before {
+  display: none;
+}
+
+.palette-button-dots {
+  display: inline-flex;
+}
+
+.palette-button-dots > span {
+  width: 10px;
+  height: 10px;
+  margin-right: -3px;
+  border: 1.5px solid var(--surface-strong);
+  border-radius: 50%;
+}
+
+.palette-button-dots > span:nth-child(1) {
+  background: var(--backdrop-color, var(--bg));
+}
+
+.palette-button-dots > span:nth-child(2) {
+  background: var(--accent);
+}
+
+.palette-button-dots > span:nth-child(3) {
+  margin-right: 0;
+  background: var(--text);
+}
+
+/* Placed under its button by palette.ts (fixed, kept inside the window). */
+.palette {
+  position: fixed;
+  z-index: 20;
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  /* Solid: inside the header's glass, a blur of its own would not reach the tiles behind. */
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-panel);
+}
+
+.palette[hidden] {
+  display: none;
+}
+
+.palette-heading {
+  margin: 0 0 8px;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.palette-themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.palette-theme,
+.palette-backdrop {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.palette-theme:hover,
+.palette-backdrop:hover {
+  border-color: var(--line-strong);
+}
+
+.palette-theme[aria-checked='true'],
+.palette-backdrop[aria-checked='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.palette-theme:focus-visible,
+.palette-backdrop:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.palette-name {
+  text-align: center;
+}
+
+.palette-previews {
+  display: flex;
+  height: 58px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+/* A small gallery: a bar with an accent, then two tiles with a line of text and a dim one. */
+.palette-preview {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 12px 1fr;
+  gap: 4px;
+  padding: 5px;
+  background: var(--bg);
+}
+
+.palette-preview-bar {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.palette-preview-accent {
+  width: 14px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.palette-preview-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 4px;
+  background: var(--surface-strong);
+  box-shadow: var(--shadow);
+}
+
+.palette-preview-line {
+  width: 80%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.palette-preview-line--dim {
+  width: 55%;
+  background: var(--text-dim);
+}
+
+.palette-dot-rows {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.palette-dots {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.palette-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.palette-backdrops {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.palette-group {
+  grid-column: 1 / -1;
+  color: var(--text-faint);
+  font-size: 0.72rem;
+}
+
+/* A backdrop swatch: its color as it shows in the theme shown now, with glows for the ribbon layer. */
+.palette-swatch {
+  height: 34px;
+  border-radius: 6px;
+  background: var(--swatch-color, var(--bg));
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.palette-swatch[data-layer='ribbon'] {
+  background:
+    radial-gradient(60% 70% at 15% 10%, var(--bg-glow-a), transparent 70%),
+    radial-gradient(60% 70% at 90% 95%, var(--bg-glow-b), transparent 70%),
+    var(--swatch-color, var(--bg));
 }
 
 /* Icons are masks filled with the text color, picked by each button's class. */
