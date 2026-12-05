@@ -12,6 +12,8 @@
 
 - 수정: 고른 뒤 열어 두는 것은 설계와 이유에 적음(견줘 보기용). Tab으로 포커스가 패널·버튼 밖으로 나가면 닫도록 고치고(`src/gallery/palette.ts:222` focusout), 설계와 이유·R1에 적음. 시험: palette.spec "the palette stays open while choosing, and closes when Tab leaves it". 커밋 d7cc806.
 
+- 다시 하는 리뷰(2차)에서 Shift+Tab으로 버튼을 거쳐 나가면 닫히지 않는다고 다시 열림. 수정: 같은 focusout 처리를 버튼에도 걺(`src/gallery/palette.ts:223`~`:228`). 시험: 같은 시험에 Shift+Tab 두 번(버튼에서는 열림, 그 밖으로 나가면 닫힘)을 더함. 커밋 808d7b6.
+
 ## ISSUE-004
 
 - 수정: `docs/HANDOFF.md` 배경(034) 줄을 "팔레트(036)의 배경에 `테마` 묶음으로 나옴"으로. 커밋 d7cc806.

@@ -21,6 +21,20 @@
   - 실행·검증 명령: `sed -n '/실행·검증 명령/,/^## [^실]/p' .workflow/PROJECT_CONTEXT.md; cat package.json` → §17이 scripts와 모두 맞음. `grep -n "theme\|backdrop" scripts/screenshots.mjs` → `#theme`을 쓰지 않음. STORE·PRIVACY 문안은 메뉴 형태를 말하지 않음.
 - 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(차단), ISSUE-003(차단), ISSUE-004(권고)
 
+## A 2차
+
+- 대상 커밋: d7cc806 (리뷰: 서브 에이전트)
+- 다시 하는 리뷰: 이전 대상 398392a, 볼 것 ISSUE-001~004
+- ISSUE별: ISSUE-001 예(body 포커스에서 Esc → 팔레트만 닫히고 버튼 포커스, 검색어 그대로, 다시 Esc는 폴더 패널을 닫음 — `palette.ts:208`, `gallery.ts:513`). ISSUE-002 예(360×500·360×600·600×450 패널 bottom 484·584·434, 마지막 견본 469·569·419 — `palette.ts:171`). ISSUE-003 일부(고른 뒤 열림은 DESIGN에 적힘, 앞쪽 Tab으로 나가면 닫힘. 뒤쪽 Shift+Tab으로 버튼을 거쳐 나가면 닫히지 않음 → 다시 열림). ISSUE-004 예.
+- R별 판정: R1 거짓(테마 → Shift+Tab → 버튼 → Shift+Tab → `#view`인데 패널이 열린 채; `palette.ts:222` focusout이 패널에만 있음). R7 참(볼 것 범위: 폴더 패널과 Esc·빈 여백, 360×500·360×600·600×450·1280×300·320×480·열린 채 줄이기에서 bottom이 창 높이−16, 마지막 견본 창 안, 가로 스크롤 없음). R8 참. R2~R6은 볼 것이 아니라 따로 보지 않음(전체 시험 통과).
+- 실행한 확인:
+  - 다시 읽기: DESIGN·IMPLEMENTATION·ISSUES·FIXES 읽음.
+  - diff: `git diff 398392a...d7cc806 --stat` → 8개, +131 −25. `git diff 398392a...d7cc806 -- src docs tests ':!branches'` → 읽음. `git diff 398392a...d7cc806 | wc -l` → 291. `git diff --name-status main...d7cc806` → 16개, 변경 표의 파일 모두 있음.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check` → exit 0, 23 files·281 passed, 117 passed (3.0m). `npm test` → 281 passed.
+  - 경계 값: `NODE_PATH=$PWD/node_modules npx playwright test -c <scratchpad>/e2e/pw.config.ts <scratchpad>/e2e/edge.spec.ts` → 3 passed(첫 실행은 창 크기 바꾼 직후 재서 값이 섞여 200ms 기다리게 고쳐 다시 함; 이전 세션의 edge2.spec.ts는 `#sound`를 써서 실패, 무관). 검색어 abc·body 포커스 Esc → 닫힘·버튼 포커스·abc 그대로 → 같음. 폴더+팔레트 빈 여백 누름 → 둘 다 열림 → 같음. 이어 Esc → 팔레트만 닫힘 → 같음. 다시 Esc → 폴더 닫힘 → 같음. 닫힌 상태 Esc → 변화 없음 → 같음. 패널 안에서 `#search.focus()` → 닫힘 → 같음. 테마에서 Shift+Tab → 버튼·열림 → 같음. 한 번 더 Shift+Tab → 닫힘 → `#view`·열린 채(실패). 버튼에서 Tab → 첫 테마·열림 → 같음. 1280×300 → 창 안 → top 60·bottom 284·견본 269. 600×700 → top 144·bottom 619. 320×480 → top 188·bottom 464·견본 449·scrollWidth 320. 360×300 → bottom 284·견본 269. 360×200 → 최소 120px(설계대로) → bottom 264(창 밖 64px, 설계대로라 문제 아님). 1280×800에서 연 뒤 360×500 → 다시 맞춤 → bottom 484·right 344.
+  - 실행·검증 명령: 볼 것에 들지 않음.
+- 발행한 ISSUE: ISSUE-003 다시 열림(Shift+Tab으로 버튼을 거쳐 나가면 닫히지 않음)
+
 ## 최종 확인
 
 대상 커밋: 없음
