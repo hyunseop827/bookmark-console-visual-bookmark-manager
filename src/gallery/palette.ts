@@ -219,10 +219,13 @@ export function startPalette(): void {
     const target = event.target as Node | null;
     if (target && !panel.contains(target) && !button.contains(target)) close(false);
   });
-  panel.addEventListener('focusout', (event) => {
+  // Either way: Tab past the panel's end, or Shift+Tab past its button.
+  const leaveOnFocusOut = (event: FocusEvent) => {
     const next = event.relatedTarget as Node | null;
     if (next && !panel.contains(next) && !button.contains(next)) close(false);
-  });
+  };
+  panel.addEventListener('focusout', leaveOnFocusOut);
+  button.addEventListener('focusout', leaveOnFocusOut);
   // The page's theme or backdrop changed (a choice here, the system, another tab): show it.
   new MutationObserver(show).observe(document.documentElement, {
     attributes: true,

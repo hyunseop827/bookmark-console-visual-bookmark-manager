@@ -160,6 +160,15 @@ test('the palette stays open while choosing, and closes when Tab leaves it', asy
   await expect(checkedBackdrop(page)).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#palette')).toBeHidden();
+
+  // Backwards: Shift+Tab to the button keeps it open, once more (out past the button) closes it.
+  await page.locator('#palette-button').click();
+  await expect(checkedTheme(page)).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('#palette-button')).toBeFocused();
+  await expect(page.locator('#palette')).toBeVisible();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('#palette')).toBeHidden();
 });
 
 test('in a short window the palette fits below its button and scrolls to its last swatch', async ({ context, extensionId }) => {
