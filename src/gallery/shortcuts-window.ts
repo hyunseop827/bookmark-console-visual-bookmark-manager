@@ -1,0 +1,199 @@
+// The shortcuts window: lists each action's key, lets the user press a new one (or take it away, or
+// go back to the first keys), lists the keys that cannot change, and opens Chrome's own shortcut
+// settings (the toolbar button and the page capture of 037). It also runs the shortcuts on the page.
+import {
+  FIXED_KEYS,
+  SHORTCUTS_KEY,
+  SHORTCUT_ACTIONS,
+  actionOf,
+  assignKey,
+  defaultShortcuts,
+  keyName,
+  readShortcuts,
+  saveShortcuts,
+  showKey,
+  type ShortcutAction,
+  type Shortcuts,
+} from './shortcuts';
+
+export interface ShortcutHooks {
+  /** Runs `action`. */
+  run: (action: ShortcutAction) => void;
+  /** False while the page should not take shortcuts (a field is being edited). */
+  ready: () => boolean;
+}
+
+/** True when a key press belongs to what has focus: typing in a field, or a menu. */
+function typingIn(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]') !== null;
+}
+
+export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
+  const dialog = document.getElementById('shortcuts-dialog') as HTMLDialogElement;
+  const list = document.getElementById('shortcuts-list')!;
+  const fixed = document.getElementById('shortcuts-fixed')!;
+  const status = document.getElementById('shortcuts-status')!;
+  let shortcuts: Shortcuts = readShortcuts();
+  /** The action waiting for its new key, while one is. */
+  let capturing: ShortcutAction | undefined;
+
+  const render = () => {
+    list.replaceChildren(
+      ...SHORTCUT_ACTIONS.map(({ action, label }) => {
+        const row = document.createElement('tr');
+        row.dataset.action = action;
+        const name = document.createElement('th');
+        name.scope = 'row';
+        name.textContent = label;
+        const key = document.createElement('td');
+        const kbd = document.createElement('kbd');
+        kbd.className = 'shortcut-key';
+        kbd.textContent = capturing === action ? '키를 누르세요…' : showKey(shortcuts[action]);
+        key.append(kbd);
+        const buttons = document.createElement('td');
+        buttons.className = 'shortcut-buttons';
+        const change = document.createElement('button');
+        change.type = 'button';
+        change.className = 'shortcut-change';
+        change.textContent = capturing === action ? '취소' : '바꾸기';
+        change.setAttribute('aria-label', `${label} 키 ${capturing === action ? '바꾸기 취소' : '바꾸기'}`);
+        const clear = document.createElement('button');
+        clear.type = 'button';
+        clear.className = 'shortcut-clear';
+        clear.textContent = '지우기';
+        clear.setAttribute('aria-label', `${label} 키 지우기`);
+        clear.disabled = shortcuts[action] === '';
+        buttons.append(change, clear);
+        row.append(name, key, buttons);
+        return row;
+      }),
+    );
+  };
+
+  const set = (next: Shortcuts, message: string) => {
+    shortcuts = next;
+    saveShortcuts(shortcuts);
+    status.textContent = message;
+    render();
+  };
+
+  const stopCapture = (focusAction?: ShortcutAction) => {
+    const action = capturing;
+    capturing = undefined;
+    render();
+    const target = focusAction ?? action;
+    if (target) list.querySelector<HTMLElement>(`tr[data-action="${target}"] .shortcut-change`)?.focus();
+  };
+
+  list.addEventListener('click', (event) => {
+    const button = (event.target as Element | null)?.closest('button');
+    const action = button?.closest<HTMLElement>('tr')?.dataset.action as ShortcutAction | undefined;
+    if (!button || !action) return;
+    const label = SHORTCUT_ACTIONS.find((entry) => entry.action === action)!.label;
+    if (button.classList.contains('shortcut-clear')) {
+      capturing = undefined;
+      set({ ...shortcuts, [action]: '' }, `‘${label}’ 키를 지웠습니다.`);
+      list.querySelector<HTMLElement>(`tr[data-action="${action}"] .shortcut-change`)?.focus();
+      return;
+    }
+    if (capturing === action) {
+      status.textContent = '';
+      stopCapture();
+      return;
+    }
+    capturing = action;
+    status.textContent = `‘${label}’에 쓸 키를 누르세요. Esc는 취소입니다.`;
+    render();
+    list.querySelector<HTMLElement>(`tr[data-action="${action}"] .shortcut-change`)?.focus();
+  });
+
+  // While waiting for a key, the next press is the new key (Esc cancels, and does not close the window).
+  dialog.addEventListener(
+    'keydown',
+    (event) => {
+      if (!capturing) return;
+      if (event.key === 'Tab') {
+        // Leaving the button cancels waiting, so Tab still moves.
+        status.textContent = '';
+        capturing = undefined;
+        render();
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Escape') {
+        status.textContent = '바꾸지 않았습니다.';
+        stopCapture();
+        return;
+      }
+      const name = keyName(event);
+      if (name === undefined) return; // a modifier alone: wait for the key with it
+      const action = capturing;
+      const label = SHORTCUT_ACTIONS.find((entry) => entry.action === action)!.label;
+      const result = assignKey(shortcuts, action, name);
+      capturing = undefined;
+      if (result.ok) set(result.shortcuts, `‘${label}’ 키를 ${showKey(name)}(으)로 바꿨습니다.`);
+      else {
+        status.textContent = result.reason;
+        render();
+      }
+      stopCapture(action);
+    },
+    true,
+  );
+
+  fixed.replaceChildren(
+    ...FIXED_KEYS.flatMap(({ keys, label }) => {
+      const term = document.createElement('dt');
+      const kbd = document.createElement('kbd');
+      kbd.className = 'shortcut-key';
+      kbd.textContent = keys;
+      term.append(kbd);
+      const description = document.createElement('dd');
+      description.textContent = label;
+      return [term, description];
+    }),
+  );
+
+  document.getElementById('shortcuts-reset')!.addEventListener('click', () => {
+    capturing = undefined;
+    set(defaultShortcuts(), '처음 키로 되돌렸습니다.');
+  });
+  document.getElementById('shortcuts-close')!.addEventListener('click', () => dialog.close());
+  document.getElementById('shortcuts-chrome')!.addEventListener('click', () => {
+    void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+  });
+  dialog.addEventListener('close', () => {
+    capturing = undefined;
+    status.textContent = '';
+    render();
+  });
+
+  const open = () => {
+    if (dialog.open) return;
+    shortcuts = readShortcuts();
+    render();
+    dialog.showModal();
+    list.querySelector<HTMLElement>('.shortcut-change')?.focus();
+  };
+  document.getElementById('shortcuts-button')!.addEventListener('click', open);
+
+  // The shortcuts themselves: not while typing, while a window (dialog) is open, or while editing.
+  document.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.repeat || typingIn(event.target) || !hooks.ready()) return;
+    if (document.querySelector('dialog[open]:modal')) return;
+    const name = keyName(event);
+    const action = name === undefined ? undefined : actionOf(shortcuts, name);
+    if (!action) return;
+    event.preventDefault();
+    hooks.run(action);
+  });
+  // Another gallery tab changed the keys: use them here too.
+  window.addEventListener('storage', (event) => {
+    if (event.key !== SHORTCUTS_KEY && event.key !== null) return;
+    shortcuts = readShortcuts();
+    if (dialog.open && !capturing) render();
+  });
+  render();
+  return { open };
+}

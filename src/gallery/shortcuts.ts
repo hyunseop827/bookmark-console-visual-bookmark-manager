@@ -1,0 +1,121 @@
+// Keyboard shortcuts of the gallery page: which key runs which action, changeable in the shortcuts
+// window (opened by its header button or by its own shortcut, ? at first) and kept on this PC.
+// The functions here only decide; the gallery runs the actions.
+
+export type ShortcutAction = 'search' | 'palette' | 'view' | 'newFolder' | 'help';
+
+/** The actions, in the order the window lists them, with their names and first keys. */
+export const SHORTCUT_ACTIONS: readonly { action: ShortcutAction; label: string; key: string }[] = [
+  { action: 'search', label: '검색창으로', key: '/' },
+  { action: 'palette', label: '테마 팔레트 열기', key: 'T' },
+  { action: 'view', label: '보기 바꾸기 (작은·보통·큰 타일·목록 차례로)', key: 'V' },
+  { action: 'newFolder', label: '새 폴더 (열린 폴더 패널, 없으면 북마크바)', key: 'N' },
+  { action: 'help', label: '단축키 보기·바꾸기', key: '?' },
+];
+
+/** Keys that keep their own job (moving, opening, closing, typing) and cannot be shortcuts. */
+export const FIXED_KEYS: readonly { keys: string; label: string }[] = [
+  { keys: '← → ↑ ↓ · Home · End', label: '타일·카테고리 사이 옮기기' },
+  { keys: 'Enter', label: '타일 열기' },
+  { keys: 'Esc', label: '패널·창 닫기, 검색 지우기' },
+  { keys: 'Tab', label: '다음 단추로' },
+];
+
+/** Where this PC keeps the keys (localStorage of the gallery page). */
+export const SHORTCUTS_KEY = 'gallery.shortcuts';
+
+/** Each action's key; '' when it has none. */
+export type Shortcuts = Record<ShortcutAction, string>;
+
+export function defaultShortcuts(): Shortcuts {
+  return Object.fromEntries(SHORTCUT_ACTIONS.map(({ action, key }) => [action, key])) as Shortcuts;
+}
+
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Fn', 'OS']);
+const RESERVED = new Set(['Escape', 'Tab', 'Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Backspace', 'Delete', 'PageUp', 'PageDown']);
+
+/**
+ * The name of a key press as shortcuts store it: Ctrl, Alt and Cmd (Meta) first, then the key; a
+ * letter in upper case. Shift is named only with keys whose character it does not change (F1,
+ * Shift+F1); a shifted character is that character (? rather than Shift+/). Undefined for a press
+ * of a modifier alone, or while an input method is composing.
+ */
+export function keyName(event: { key: string; ctrlKey: boolean; altKey: boolean; metaKey: boolean; shiftKey: boolean; isComposing?: boolean }): string | undefined {
+  if (event.isComposing || MODIFIER_KEYS.has(event.key) || event.key === 'Dead' || event.key === 'Unidentified' || event.key === 'Process') return undefined;
+  const single = [...event.key].length === 1;
+  const key = single ? event.key.toUpperCase() : event.key;
+  const parts = [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.metaKey && 'Cmd', event.shiftKey && !single && 'Shift'];
+  return [...parts.filter(Boolean), key].join('+');
+}
+
+/** True for a key that keeps its own job (FIXED_KEYS), with or without Shift. */
+export function isReserved(name: string): boolean {
+  return RESERVED.has(name.replace(/^Shift\+/, ''));
+}
+
+/** Shows a key name: `Ctrl+K`, `/`, `Space`... ('' shows as 없음). */
+export function showKey(name: string): string {
+  return name === '' ? '없음' : name.replace('Cmd', '⌘');
+}
+
+/**
+ * The keys this PC keeps, from what is stored: every action known, keys kept only when they are
+ * strings, not reserved and not taken by an action before them; an action missing from what is
+ * stored gets its first key, unless that is taken. Anything unreadable gives the first keys.
+ */
+export function parseShortcuts(saved: string | null): Shortcuts {
+  const shortcuts = defaultShortcuts();
+  if (saved === null) return shortcuts;
+  let stored: unknown;
+  try {
+    stored = JSON.parse(saved);
+  } catch {
+    return shortcuts;
+  }
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return shortcuts;
+  const taken = new Set<string>();
+  const result = {} as Shortcuts;
+  for (const { action, key } of SHORTCUT_ACTIONS) {
+    const value = (stored as Record<string, unknown>)[action];
+    let wanted = typeof value === 'string' && Object.hasOwn(stored, action) ? value : key;
+    if (wanted !== '' && (isReserved(wanted) || taken.has(wanted))) wanted = '';
+    if (wanted !== '') taken.add(wanted);
+    result[action] = wanted;
+  }
+  return result;
+}
+
+/** The keys kept on this PC (the first keys without storage). */
+export function readShortcuts(): Shortcuts {
+  try {
+    return parseShortcuts(localStorage.getItem(SHORTCUTS_KEY));
+  } catch {
+    return defaultShortcuts();
+  }
+}
+
+/** Keeps `shortcuts` on this PC (for this page only, when storage is unavailable). */
+export function saveShortcuts(shortcuts: Shortcuts): void {
+  try {
+    localStorage.setItem(SHORTCUTS_KEY, JSON.stringify(shortcuts));
+  } catch {
+    // Without storage, the keys last until the page closes.
+  }
+}
+
+/**
+ * Gives `action` the key `name` ('' to take its key away): the new keys, or why not (a reserved key,
+ * or one another action has).
+ */
+export function assignKey(shortcuts: Shortcuts, action: ShortcutAction, name: string): { ok: true; shortcuts: Shortcuts } | { ok: false; reason: string } {
+  if (name !== '' && isReserved(name)) return { ok: false, reason: `${showKey(name)} 키는 쓸 수 없습니다(화면 이동·열기·닫기에 씀).` };
+  const other = SHORTCUT_ACTIONS.find((entry) => entry.action !== action && name !== '' && shortcuts[entry.action] === name);
+  if (other) return { ok: false, reason: `${showKey(name)} 키는 이미 ‘${other.label}’에 씁니다.` };
+  return { ok: true, shortcuts: { ...shortcuts, [action]: name } };
+}
+
+/** The action of the key `name`, if any. */
+export function actionOf(shortcuts: Shortcuts, name: string): ShortcutAction | undefined {
+  if (name === '') return undefined;
+  return SHORTCUT_ACTIONS.find(({ action }) => shortcuts[action] === name)?.action;
+}

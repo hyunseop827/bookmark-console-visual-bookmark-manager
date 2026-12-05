@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { SHORTCUT_ACTIONS, actionOf, assignKey, defaultShortcuts, isReserved, keyName, parseShortcuts, showKey } from '../../src/gallery/shortcuts';
+
+const press = (key: string, mods: Partial<{ ctrlKey: boolean; altKey: boolean; metaKey: boolean; shiftKey: boolean; isComposing: boolean }> = {}) => ({
+  key,
+  ctrlKey: false,
+  altKey: false,
+  metaKey: false,
+  shiftKey: false,
+  ...mods,
+});
+
+describe('keyName', () => {
+  it('names letters in upper case, characters as typed, and modifiers first', () => {
+    expect(keyName(press('t'))).toBe('T');
+    expect(keyName(press('T', { shiftKey: true }))).toBe('T');
+    expect(keyName(press('?', { shiftKey: true }))).toBe('?');
+    expect(keyName(press('/'))).toBe('/');
+    expect(keyName(press('k', { ctrlKey: true }))).toBe('Ctrl+K');
+    expect(keyName(press('k', { metaKey: true, altKey: true }))).toBe('Alt+Cmd+K');
+    expect(keyName(press('F2', { shiftKey: true }))).toBe('Shift+F2');
+    expect(keyName(press('ㅅ'))).toBe('ㅅ');
+  });
+
+  it('is undefined for a modifier alone, a dead key, or while composing', () => {
+    for (const key of ['Shift', 'Control', 'Alt', 'Meta', 'Dead', 'Process', 'Unidentified']) expect(keyName(press(key))).toBeUndefined();
+    expect(keyName(press('a', { isComposing: true }))).toBeUndefined();
+  });
+});
+
+describe('isReserved and showKey', () => {
+  it('keeps the moving, opening and closing keys out, with or without Shift', () => {
+    for (const name of ['Escape', 'Tab', 'Enter', ' ', 'ArrowUp', 'Home', 'End', 'Shift+Tab', 'Backspace']) expect(isReserved(name)).toBe(true);
+    for (const name of ['T', '/', 'Ctrl+K', 'Shift+F2', 'Ctrl+Enter']) expect(isReserved(name)).toBe(false);
+  });
+
+  it('shows no key as 없음, and Cmd as ⌘', () => {
+    expect(showKey('')).toBe('없음');
+    expect(showKey('Cmd+K')).toBe('⌘+K');
+  });
+});
+
+describe('parseShortcuts', () => {
+  it('gives the first keys for nothing kept or anything unreadable', () => {
+    for (const saved of [null, '', 'not json', '[]', '"T"', 'null', '3']) expect(parseShortcuts(saved)).toEqual(defaultShortcuts());
+  });
+
+  it('keeps chosen and cleared keys, and gives a missing action its first key', () => {
+    expect(parseShortcuts(JSON.stringify({ search: 'Ctrl+K', view: '' }))).toEqual({ ...defaultShortcuts(), search: 'Ctrl+K', view: '' });
+  });
+
+  it('drops reserved, repeated and non-string keys, and unknown actions', () => {
+    const parsed = parseShortcuts(JSON.stringify({ search: 'Enter', palette: 'V', view: 'V', newFolder: 5, other: 'X' }));
+    // palette takes V first; view's V is taken; search's Enter is reserved; newFolder keeps its first key.
+    expect(parsed).toEqual({ search: '', palette: 'V', view: '', newFolder: 'N', help: '?' });
+    expect(parsed).not.toHaveProperty('other');
+  });
+
+  it('does not give a missing action a first key another action took', () => {
+    expect(parseShortcuts(JSON.stringify({ search: 'T' }))).toEqual({ ...defaultShortcuts(), search: 'T', palette: '' });
+  });
+});
+
+describe('assignKey and actionOf', () => {
+  it('gives an action a free key, or takes its key away', () => {
+    const changed = assignKey(defaultShortcuts(), 'search', 'Ctrl+K');
+    expect(changed).toEqual({ ok: true, shortcuts: { ...defaultShortcuts(), search: 'Ctrl+K' } });
+    expect(assignKey(defaultShortcuts(), 'view', '')).toEqual({ ok: true, shortcuts: { ...defaultShortcuts(), view: '' } });
+    // Its own key again is fine.
+    expect(assignKey(defaultShortcuts(), 'palette', 'T').ok).toBe(true);
+  });
+
+  it('refuses a reserved key, or one another action has, saying why', () => {
+    expect(assignKey(defaultShortcuts(), 'search', 'Enter')).toEqual({ ok: false, reason: 'Enter 키는 쓸 수 없습니다(화면 이동·열기·닫기에 씀).' });
+    expect(assignKey(defaultShortcuts(), 'search', 'T')).toEqual({ ok: false, reason: 'T 키는 이미 ‘테마 팔레트 열기’에 씁니다.' });
+  });
+
+  it('finds the action of a key, none for no key', () => {
+    expect(actionOf(defaultShortcuts(), '/')).toBe('search');
+    expect(actionOf(defaultShortcuts(), 'X')).toBeUndefined();
+    expect(actionOf({ ...defaultShortcuts(), view: '' }, '')).toBeUndefined();
+  });
+
+  it('has distinct, unreserved first keys', () => {
+    const keys = SHORTCUT_ACTIONS.map((entry) => entry.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys.some(isReserved)).toBe(false);
+  });
+});

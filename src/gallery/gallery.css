@@ -1442,6 +1442,113 @@ body {
   box-shadow: var(--shadow-panel);
 }
 
+/* The shortcuts window (shortcuts-window.ts). */
+.shortcuts-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.shortcuts-title {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+}
+
+.shortcuts-subtitle {
+  margin: 16px 0 8px;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.shortcuts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.shortcuts-table th {
+  padding: 8px 8px 8px 0;
+  font-weight: 500;
+  text-align: left;
+}
+
+.shortcuts-table td {
+  padding: 6px 0;
+  white-space: nowrap;
+}
+
+.shortcuts-table tr + tr > * {
+  border-top: 1px solid var(--line);
+}
+
+.shortcut-key {
+  display: inline-block;
+  min-width: 28px;
+  padding: 3px 8px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface);
+  font: 600 0.82rem ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
+}
+
+.shortcut-buttons {
+  text-align: right;
+}
+
+.shortcut-buttons button {
+  margin-left: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.shortcut-buttons button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.shortcut-buttons button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.shortcuts-status {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  color: var(--accent);
+  font-size: 0.84rem;
+}
+
+.shortcuts-fixed {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 0 0 18px;
+  font-size: 0.84rem;
+}
+
+.shortcuts-fixed dd {
+  margin: 0;
+  align-self: center;
+  color: var(--text-dim);
+}
+
+.shortcuts-actions {
+  flex-wrap: wrap;
+}
+
+.tool-shortcuts {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='6' width='19' height='12' rx='2.5'/%3E%3Cpath d='M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7.5 14h9'/%3E%3C/svg%3E");
+}
+
 .confirm-dialog::backdrop {
   background: var(--backdrop);
   backdrop-filter: blur(3px);

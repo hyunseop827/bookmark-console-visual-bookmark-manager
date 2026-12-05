@@ -23,6 +23,7 @@ import { folderName } from './folder-name';
 import { startInlineEdit } from './inline-edit';
 import { categoryTarget, tileTarget } from './keyboard-nav';
 import { startPalette } from './palette';
+import { startShortcuts } from './shortcuts-window';
 import { PhotoStore, preparePhoto } from './photo-store';
 import { PlaylistThumbnails } from './playlist-thumbnails';
 import {
@@ -1225,6 +1226,27 @@ viewSelect.addEventListener('change', () => {
 });
 // The palette: choosing the theme and the backdrop while seeing them (palette.ts).
 startPalette();
+// Keyboard shortcuts of the page, changeable in their window (shortcuts.ts).
+startShortcuts({
+  ready: () => !editing,
+  run: (action) => {
+    if (action === 'search') {
+      search.focus();
+      search.select();
+    } else if (action === 'palette') {
+      document.getElementById('palette-button')!.click();
+    } else if (action === 'view') {
+      const index = VIEWS.findIndex((entry) => entry.value === view);
+      viewSelect.value = VIEWS[(index + 1) % VIEWS.length]!.value;
+      viewSelect.dispatchEvent(new Event('change'));
+      showStatus(`보기: ${VIEWS.find((entry) => entry.value === viewSelect.value)!.label}`);
+    } else if (action === 'newFolder') {
+      void newFolder(folderWindow.open ? openFolderId : barId);
+    } else {
+      document.getElementById('shortcuts-button')!.click();
+    }
+  },
+});
 searchModes.addEventListener('click', chooseSearchMode);
 searchModes.addEventListener('keydown', moveSearchMode);
 showSearchMode();
