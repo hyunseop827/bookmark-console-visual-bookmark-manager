@@ -13,12 +13,13 @@ export const SHORTCUT_ACTIONS: readonly { action: ShortcutAction; label: string;
   { action: 'help', label: '단축키 보기·바꾸기', key: '?' },
 ];
 
-/** Keys that keep their own job (moving, opening, closing, typing) and cannot be shortcuts. */
+/** Keys that keep their own job (moving, opening, closing, typing) and cannot be shortcuts, alone or with modifiers. */
 export const FIXED_KEYS: readonly { keys: string; label: string }[] = [
   { keys: '← → ↑ ↓ · Home · End', label: '타일·카테고리 사이 옮기기' },
   { keys: 'Enter', label: '타일 열기' },
   { keys: 'Esc', label: '패널·창 닫기, 검색 지우기' },
   { keys: 'Tab', label: '다음 단추로' },
+  { keys: 'Space · Backspace · Delete · PageUp · PageDown', label: '누르기·지우기·스크롤' },
 ];
 
 /** Where this PC keeps the keys (localStorage of the gallery page). */
@@ -32,25 +33,40 @@ export function defaultShortcuts(): Shortcuts {
 }
 
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Fn', 'OS']);
-const RESERVED = new Set(['Escape', 'Tab', 'Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Backspace', 'Delete', 'PageUp', 'PageDown']);
+const RESERVED = new Set(['Escape', 'Tab', 'Enter', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Backspace', 'Delete', 'PageUp', 'PageDown']);
 
 /**
  * The name of a key press as shortcuts store it: Ctrl, Alt and Cmd (Meta) first, then the key; a
  * letter in upper case. Shift is named only with keys whose character it does not change (F1,
- * Shift+F1); a shifted character is that character (? rather than Shift+/). Undefined for a press
- * of a modifier alone, or while an input method is composing.
+ * Shift+F1); a shifted character is that character (? rather than Shift+/). A letter key that types
+ * something else (Korean input ㅅ, Option+K ˚ on a Mac) is named by its letter (T, Alt+K), so the
+ * shortcuts work whatever the input language. Undefined for a press of a modifier alone, or while an
+ * input method is composing.
  */
-export function keyName(event: { key: string; ctrlKey: boolean; altKey: boolean; metaKey: boolean; shiftKey: boolean; isComposing?: boolean }): string | undefined {
+export function keyName(event: {
+  key: string;
+  code?: string;
+  ctrlKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  isComposing?: boolean;
+}): string | undefined {
   if (event.isComposing || MODIFIER_KEYS.has(event.key) || event.key === 'Dead' || event.key === 'Unidentified' || event.key === 'Process') return undefined;
   const single = [...event.key].length === 1;
-  const key = single ? event.key.toUpperCase() : event.key;
+  const letter = /^Key([A-Z])$/.exec(event.code ?? '')?.[1];
+  const typed = single && letter !== undefined && !/^[a-z]$/i.test(event.key) ? letter : event.key;
+  const key = typed === ' ' ? 'Space' : single ? typed.toUpperCase() : typed;
   const parts = [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.metaKey && 'Cmd', event.shiftKey && !single && 'Shift'];
   return [...parts.filter(Boolean), key].join('+');
 }
 
-/** True for a key that keeps its own job (FIXED_KEYS), with or without Shift. */
+/**
+ * True for a key that keeps its own job (FIXED_KEYS), with any modifiers: Ctrl or Cmd with Enter
+ * opens a link in a new tab, Alt with an arrow goes back, and so on.
+ */
 export function isReserved(name: string): boolean {
-  return RESERVED.has(name.replace(/^Shift\+/, ''));
+  return RESERVED.has(name.replace(/^((Ctrl|Alt|Cmd|Shift)\+)+/, ''));
 }
 
 /** Shows a key name: `Ctrl+K`, `/`, `Space`... ('' shows as 없음). */
@@ -60,8 +76,8 @@ export function showKey(name: string): string {
 
 /**
  * The keys this PC keeps, from what is stored: every action known, keys kept only when they are
- * strings, not reserved and not taken by an action before them; an action missing from what is
- * stored gets its first key, unless that is taken. Anything unreadable gives the first keys.
+ * strings, not reserved and not taken by an action before them (else no key); an action missing
+ * from what is stored gets its first key, unless that is taken. Anything unreadable gives the first keys.
  */
 export function parseShortcuts(saved: string | null): Shortcuts {
   const shortcuts = defaultShortcuts();
@@ -77,7 +93,8 @@ export function parseShortcuts(saved: string | null): Shortcuts {
   const result = {} as Shortcuts;
   for (const { action, key } of SHORTCUT_ACTIONS) {
     const value = (stored as Record<string, unknown>)[action];
-    let wanted = typeof value === 'string' && Object.hasOwn(stored, action) ? value : key;
+    // Kept: a string; missing: the first key; anything else: no key.
+    let wanted = !Object.hasOwn(stored, action) ? key : typeof value === 'string' ? value : '';
     if (wanted !== '' && (isReserved(wanted) || taken.has(wanted))) wanted = '';
     if (wanted !== '') taken.add(wanted);
     result[action] = wanted;

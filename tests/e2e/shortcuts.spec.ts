@@ -72,7 +72,7 @@ test('the window lists the keys, changes one by pressing it, refuses taken and r
     '단축키 보기·바꾸기',
   ]);
   await expect(page.locator('#shortcuts-list .shortcut-key')).toHaveText(['/', 'T', 'V', 'N', '?']);
-  await expect(page.locator('#shortcuts-fixed dt')).toHaveCount(4);
+  await expect(page.locator('#shortcuts-fixed dt')).toHaveCount(5);
 
   // Change: press 바꾸기, then the new key.
   await row(page, 'search').locator('.shortcut-change').click();
@@ -90,6 +90,10 @@ test('the window lists the keys, changes one by pressing it, refuses taken and r
   await row(page, 'search').locator('.shortcut-change').click();
   await page.keyboard.press('Enter');
   await expect(page.locator('#shortcuts-status')).toHaveText('Enter 키는 쓸 수 없습니다(화면 이동·열기·닫기에 씀).');
+  // With a modifier too: Ctrl+Enter opens a link in a new tab.
+  await row(page, 'search').locator('.shortcut-change').click();
+  await page.keyboard.press('Control+Enter');
+  await expect(page.locator('#shortcuts-status')).toHaveText('Ctrl+Enter 키는 쓸 수 없습니다(화면 이동·열기·닫기에 씀).');
 
   // Esc while waiting cancels, and leaves the window open.
   await row(page, 'search').locator('.shortcut-change').click();
@@ -146,4 +150,16 @@ test('shortcuts wait while a card field is edited', async ({ context, extensionI
   await page.keyboard.press('v');
   await expect(card.locator('.card-rename-input')).toHaveValue(/v$/);
   await expect(page.locator('#view')).toHaveValue('medium');
+});
+
+test('with Korean input, a letter key still runs its shortcut', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#cards .card-link').first().focus();
+  // The T key typing ㅅ, as with the Korean input on.
+  await page.evaluate(() =>
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ㅅ', code: 'KeyT', bubbles: true, cancelable: true })),
+  );
+  await expect(page.locator('#palette')).toBeVisible();
 });

@@ -20,6 +20,17 @@ describe('keyName', () => {
     expect(keyName(press('k', { metaKey: true, altKey: true }))).toBe('Alt+Cmd+K');
     expect(keyName(press('F2', { shiftKey: true }))).toBe('Shift+F2');
     expect(keyName(press('ㅅ'))).toBe('ㅅ');
+    expect(keyName(press(' '))).toBe('Space');
+    expect(keyName(press(' ', { ctrlKey: true }))).toBe('Ctrl+Space');
+  });
+
+  it('names a letter key by its letter when it types something else (Korean input, Option on a Mac)', () => {
+    expect(keyName({ ...press('ㅅ'), code: 'KeyT' })).toBe('T');
+    expect(keyName({ ...press('˚', { altKey: true }), code: 'KeyK' })).toBe('Alt+K');
+    // A Latin letter stays the letter typed (another layout's letter is that letter).
+    expect(keyName({ ...press('k'), code: 'KeyT' })).toBe('K');
+    // Not a letter key: the character typed.
+    expect(keyName({ ...press('?', { shiftKey: true }), code: 'Slash' })).toBe('?');
   });
 
   it('is undefined for a modifier alone, a dead key, or while composing', () => {
@@ -30,8 +41,10 @@ describe('keyName', () => {
 
 describe('isReserved and showKey', () => {
   it('keeps the moving, opening and closing keys out, with or without Shift', () => {
-    for (const name of ['Escape', 'Tab', 'Enter', ' ', 'ArrowUp', 'Home', 'End', 'Shift+Tab', 'Backspace']) expect(isReserved(name)).toBe(true);
-    for (const name of ['T', '/', 'Ctrl+K', 'Shift+F2', 'Ctrl+Enter']) expect(isReserved(name)).toBe(false);
+    for (const name of ['Escape', 'Tab', 'Enter', 'Space', 'ArrowUp', 'Home', 'End', 'Shift+Tab', 'Backspace', 'Ctrl+Enter', 'Cmd+Enter', 'Alt+ArrowLeft', 'Ctrl+Shift+Tab', 'Ctrl+Space']) {
+      expect(isReserved(name)).toBe(true);
+    }
+    for (const name of ['T', '/', 'Ctrl+K', 'Shift+F2', 'Alt+K']) expect(isReserved(name)).toBe(false);
   });
 
   it('shows no key as 없음, and Cmd as ⌘', () => {
@@ -51,8 +64,9 @@ describe('parseShortcuts', () => {
 
   it('drops reserved, repeated and non-string keys, and unknown actions', () => {
     const parsed = parseShortcuts(JSON.stringify({ search: 'Enter', palette: 'V', view: 'V', newFolder: 5, other: 'X' }));
-    // palette takes V first; view's V is taken; search's Enter is reserved; newFolder keeps its first key.
-    expect(parsed).toEqual({ search: '', palette: 'V', view: '', newFolder: 'N', help: '?' });
+    // palette takes V first; view's V is taken; search's Enter is reserved; newFolder's 5 is no key.
+    expect(parsed).toEqual({ search: '', palette: 'V', view: '', newFolder: '', help: '?' });
+    for (const value of [null, true, {}, []]) expect(parseShortcuts(JSON.stringify({ search: value })).search).toBe('');
     expect(parsed).not.toHaveProperty('other');
   });
 

@@ -10,11 +10,12 @@
 | `src/gallery/index.html` | 수정 | 도구 줄 `#shortcuts-button`, `#shortcuts-dialog` | R2 |
 | `src/gallery/gallery.css` | 수정 | 단축키 창·키 모양·버튼(`gallery.css:1445`~), 버튼 아이콘(`:1548`) | R2 |
 | `tests/unit/shortcuts.test.ts` | 생성 | 키 이름·금지 키·읽기·바꾸기·찾기 | R1, R3~R5 |
-| `tests/e2e/shortcuts.spec.ts` | 생성 | 처음 키 동작, 창에서 바꾸기·거절·취소·지우기·기억·처음 키로, 크롬 설정 열기, 편집 중 무시 | R1~R7 |
+| `tests/e2e/shortcuts.spec.ts` | 생성 | 처음 키 동작, 창에서 바꾸기·거절(Ctrl+Enter 포함)·취소·지우기·기억·처음 키로, 크롬 설정 열기, 편집 중 무시, 한글 입력 글자 키 | R1~R7 |
+| `docs/PRIVACY.md` | 수정 | 화면 설정에 단축키(한·영) | R5 |
 | `docs/HANDOFF.md` | 수정 | 지금 상태(단축키), 작업 목록, 시험 수, 다음 번호 | — |
 | `docs/DECISIONS.md` | 수정 | "단축키 (038)" | — |
 | `.workflow/PROJECT_CONTEXT.md` | 수정 | 상태 줄 | — |
 
 ## 설계와 달라진 점
 
-없음.
+- 리뷰 ISSUE-001~005로 고침: 문자열이 아닌 저장값은 키 없음, 개인정보처리방침에 단축키, Space 이름, 수식키 조합도 금지, 글자 키는 `event.code`로(설계와 이유에 적음). 바꿀 수 없는 키 목록에 Space·Backspace·Delete·PageUp·PageDown 줄을 더함.
