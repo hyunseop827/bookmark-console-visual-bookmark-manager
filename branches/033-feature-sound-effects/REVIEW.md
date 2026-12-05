@@ -1,5 +1,5 @@
 # 033 합성 효과음
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -20,14 +20,29 @@
   - 실행·검증 명령: §17의 build·typecheck·test·test:e2e·check·icons·package·screenshots가 package.json scripts와 일치.
 - 발행한 ISSUE: ISSUE-001(권고, 개인정보처리방침 저장 항목 누락)
 
+## A 2차
+
+- 대상 커밋: 28a5658 (리뷰: 서브 에이전트)
+- 다시 하는 리뷰: 이전 대상 392bbea, 볼 것 ISSUE-001
+- ISSUE-001 고쳐짐(예): `docs/PRIVACY.md:15`(한)·`:47`(영)이 화면 설정(정렬 방식, 검색 범위, 보기, 테마, 효과음)으로 바뀜. 소스의 localStorage 키 5개(`gallery.sort`·`gallery.searchMode` `gallery.ts:57,59`, `gallery.view` `view.ts:16`, `gallery.theme` `theme.ts:15`, `gallery.sound` `sound.ts:29`)와 정확히 맞음. 변경 표·"설계와 달라진 점"·FIXES의 커밋과 위치가 실제와 맞음.
+- R별 판정: R5 참(저장 위치·설명이 소스와 맞고 동작 코드는 바뀌지 않음). R7 참(`npm run check` 통과). R1~R4·R6은 이번 diff에 관련 변경이 없어 다시 보지 않음.
+- 실행한 확인:
+  - 다시 읽기: ISSUES.md·FIXES.md·IMPLEMENTATION.md 읽음.
+  - diff: `git diff 392bbea...28a5658 --stat`·`git diff 392bbea...28a5658` → IMPLEMENTATION.md(+2/-1), ISSUES.md(새 +9), docs/PRIVACY.md(+2/-2). `git diff --name-status main...28a5658` → 15개, `M docs/PRIVACY.md` 있음. `git log --oneline main..HEAD` → 392bbea, 28a5658, 4c9da66, 7bb7192. `git diff --name-status 28a5658 HEAD` → FIXES.md(A)·REVIEW.md(M)뿐.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check` 두 번 → 둘 다 통과(typecheck, 22 files·275 passed, 109 passed (2.9m)).
+  - 경계 값: 문서만 바뀌어 입력 경계 없음. 표와 소스 키 대조: `grep -rn "_KEY\s*=\|KEY = '" src`·`grep -rn "localStorage" src | grep -v "\.test\."` → 키 5개, 표가 모두 덮음 → 모두 덮고 없는 키 없음. (`grep ... --include=*.ts`는 zsh 글롭 오류로 실행되지 않아 위 명령으로 다시 함) `grep -rln "Sort order\|정렬 방식 |" --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.git .` → 결과 없음.
+  - 실행·검증 명령: 볼 것에 들지 않음(`sed -n '/실행·검증 명령/,/^## [^실]/p' .workflow/PROJECT_CONTEXT.md`로 절이 있는 것만 확인).
+  - A 확인: `git diff --name-only 28a5658 HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: 없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 28a5658
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
