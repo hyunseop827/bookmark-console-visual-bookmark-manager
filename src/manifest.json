@@ -11,7 +11,9 @@
     "128": "icons/icon-128.png"
   },
   "permissions": [
+    "activeTab",
     "bookmarks",
+    "contextMenus",
     "storage",
     "unlimitedStorage"
   ],
@@ -33,6 +35,9 @@
   "commands": {
     "_execute_action": {
       "description": "북마크 갤러리 열기"
+    },
+    "capture-thumbnail": {
+      "description": "지금 화면을 북마크 썸네일로 쓰기"
     }
   }
 }

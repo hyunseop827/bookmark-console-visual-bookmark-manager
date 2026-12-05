@@ -17,6 +17,7 @@ import {
   topLevel,
   type BookmarkItem,
 } from './bookmarks';
+import type { PhotosChanged } from '../background/capture';
 import { enableDrag, gapPlacement, placementAt, type Placement } from './drag';
 import { folderName } from './folder-name';
 import { startInlineEdit } from './inline-edit';
@@ -1262,6 +1263,16 @@ folderCards.addEventListener('keydown', moveBetweenTiles);
 
 store.onChange(onTagsChanged);
 thumbnailStore.onChange(onThumbnailsChanged);
+// A page captured as a thumbnail (037, by the service worker): read its photo and show it.
+chrome.runtime.onMessage.addListener((message: unknown) => {
+  const changed = message as Partial<PhotosChanged> | null;
+  if (changed?.type !== 'photos-changed' || !Array.isArray(changed.keys)) return;
+  const keys = changed.keys.filter((key): key is string => typeof key === 'string');
+  void Promise.all(keys.map((key) => photos.refresh(key))).then(
+    () => onThumbnailsChanged(keys),
+    () => {},
+  );
+});
 showPreviewState();
 previewButton.addEventListener('click', togglePreviews);
 chrome.permissions.onAdded.addListener(() => void syncPreviewPermission());
