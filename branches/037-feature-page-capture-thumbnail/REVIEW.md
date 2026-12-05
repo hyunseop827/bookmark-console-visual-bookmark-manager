@@ -1,5 +1,5 @@
 # 037 페이지 화면으로 썸네일
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -21,14 +21,29 @@
   - 작업 밖 원인: 실제 크롬에서 우클릭 메뉴·단축키 누르기, 그때의 `activeTab` 부여와 `tab.url`, 실제 `captureVisibleTab`은 Playwright로 할 수 없어 실행하지 못함(DESIGN도 수동 확인 대상으로 적음). 사용자 결정: "모든 작업은 알아서 처리합니다"에 따라 이 확인은 빼고 캡처 대역으로 대신함.
 - 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(권고)
 
+## A 2차
+
+- 대상 커밋: a82bba0 (리뷰: 서브 에이전트)
+- 다시 하는 리뷰: 이전 대상 1dc5a9e, 볼 것 ISSUE-001
+- ISSUE-001 예: `capture.ts:87` `badgeResets`(탭마다 대기 중 되돌리기)를 두고 `showResult` 시작에 앞 타이머 취소, 새 타이머 등록, 실행되면 지움. `capture.spec.ts:125` 통과. DESIGN 설계와 이유·R별 검증 방법, IMPLEMENTATION 변경 표·달라진 점에 반영. HANDOFF 브라우저 122개가 실제와 같음. ISSUE-002는 철회 상태라 다시 보지 않음.
+- R별 판정: R4 참(결과마다 4초, 4초 안 다시 캡처해도 새 결과가 4초, 다른 탭에 영향 없음). 사용자가 뺀 확인(실제 크롬 메뉴·단축키 캡처)은 하지 않고 판정에서 뺌. 나머지 R은 이번 diff가 건드리지 않음(전체 시험 통과).
+- 실행한 확인:
+  - 다시 읽기: DESIGN·IMPLEMENTATION·ISSUES·FIXES 읽음.
+  - diff: `git diff 1dc5a9e...a82bba0 --stat && git diff 1dc5a9e...a82bba0` → 6개(DESIGN.md, IMPLEMENTATION.md, ISSUES.md, docs/HANDOFF.md, src/background/capture.ts, tests/e2e/capture.spec.ts). `git diff --name-status a82bba0 HEAD` → FIXES.md(A)·REVIEW.md(M)뿐.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check` → exit 0, 122 passed (3.4m). `npm run typecheck` → 오류 없음. `npm test`·`npx vitest run` → 24 files·282 passed. `npx playwright test tests/e2e/capture.spec.ts` → 4 passed.
+  - 경계 값: `npx playwright test --config <scratchpad>/pw.config.ts`(이전 세션의 edge2.spec.ts 사운드 시험이 함께 돌아 실패, 무관) / `… badge.spec` → 3 passed. 두 탭(탭1 성공, 3초 뒤 탭2 실패) → 탭2 직후 탭1 ✓, 4.5초 탭1 원래대로·탭2 `!`, 7.5초 탭2 원래대로 → 같음. 한 탭 2초 간격 세 번(북마크 아님→성공→`chrome://settings/`) → 7초 세 번째 결과, 8.5초 원래대로 → 같음. 되돌리기 끝난 뒤 다시 캡처 → 4.5초 원래대로, 다시 캡처 3초 `!`, 4.5초 원래대로 → 같음.
+  - 실행·검증 명령: 볼 것에 들지 않음.
+  - A 확인: `git diff --name-only a82bba0 HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: 없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: a82bba0
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
