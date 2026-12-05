@@ -126,3 +126,57 @@ test('the palette fits a narrow window without sideways scrolling', async ({ con
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
+
+test('Escape closes the palette wherever focus is, even after a press on its empty part, and leaves the folder panel open', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await serviceWorker.evaluate(async () => {
+    const folder = await chrome.bookmarks.create({ parentId: '1', title: '모음' });
+    await chrome.bookmarks.create({ parentId: folder.id, title: 'X', url: 'https://x.example/' });
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#cards .folder-open').click();
+  await page.locator('#palette-button').click();
+  // A press on the heading leaves focus nowhere in particular.
+  await page.locator('#palette-themes-label').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#palette')).toBeHidden();
+  await expect(page.locator('#palette-button')).toBeFocused();
+  await expect(page.locator('#folder-window')).toBeVisible();
+});
+
+test('the palette stays open while choosing, and closes when Tab leaves it', async ({ context, extensionId, serviceWorker }) => {
+  // A tile after the header, for Tab to go to.
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: 'A', url: 'https://a.example/' }));
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await chooseTheme(page, 'dark');
+  await expect(page.locator('#palette')).toBeVisible();
+  await checkedTheme(page).focus();
+  await page.keyboard.press('Tab');
+  await expect(checkedBackdrop(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#palette')).toBeHidden();
+});
+
+test('in a short window the palette fits below its button and scrolls to its last swatch', async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  for (const [width, height] of [
+    [360, 500],
+    [360, 600],
+    [600, 450],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.locator('#palette-button').click();
+    if (await page.locator('#palette').isHidden()) await page.locator('#palette-button').click();
+    const box = (await page.locator('#palette').boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    await page.locator('#palette').evaluate((panel) => (panel.scrollTop = panel.scrollHeight));
+    const last = (await page.locator('.palette-backdrop').last().boundingBox())!;
+    expect(last.y + last.height).toBeLessThanOrEqual(height);
+  }
+});

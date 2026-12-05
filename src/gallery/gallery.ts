@@ -506,11 +506,11 @@ function closePanelOnEscape(event: KeyboardEvent): void {
   folderWindow.close();
 }
 
-/** A press on an empty part of the gallery (not a tile, control or dialog) closes the panel. */
+/** A press on an empty part of the gallery (not a tile, control, dialog or the palette) closes the panel. */
 function closePanelOnEmptyPress(event: MouseEvent): void {
   const target = event.target as Element | null;
   if (!folderWindow.open || editing || !target || folderWindow.contains(target)) return;
-  if (target.closest('button, a, input, select, textarea, label, .card, .folder-card, .tag-bar, dialog')) return;
+  if (target.closest('button, a, input, select, textarea, label, .card, .folder-card, .tag-bar, dialog, .palette')) return;
   folderWindow.close();
 }
 

@@ -164,13 +164,18 @@ export function startPalette(): void {
     button.title = `테마와 배경: ${current}`;
   };
 
-  /** Puts the panel under its button, its right edge at the button's, kept 16px inside the window. */
+  /**
+   * Puts the panel under its button, its right edge at the button's, kept 16px inside the window on
+   * every side: a short window gives it less height, and it scrolls inside.
+   */
   const place = () => {
     const rect = button.getBoundingClientRect();
     const width = panel.offsetWidth;
     const left = Math.max(16, Math.min(rect.right - width, window.innerWidth - 16 - width));
+    const top = Math.round(rect.bottom + 8);
     panel.style.left = `${Math.round(left)}px`;
-    panel.style.top = `${Math.round(rect.bottom + 8)}px`;
+    panel.style.top = `${top}px`;
+    panel.style.maxHeight = `${Math.max(120, window.innerHeight - top - 16)}px`;
   };
   const open = () => {
     show();
@@ -197,16 +202,26 @@ export function startPalette(): void {
   });
   moveInGroup(themes, (option) => saveTheme(option.dataset.choice as ThemeChoice));
   moveInGroup(backdrops, (option) => saveBackdrop(option.dataset.backdrop ?? ''));
-  // Escape closes the panel (focus back on its button); so does a press outside it.
-  panel.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || event.isComposing) return;
-    event.preventDefault();
-    event.stopPropagation();
-    close(true);
-  });
+  // While the panel is open, Escape closes it wherever focus is (focus back on its button), before
+  // the page's own Escape handling (the folder panel stays open).
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (panel.hidden || event.key !== 'Escape' || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    },
+    true,
+  );
+  // A press outside the panel closes it; so does focus moving out of it (Tab past its end).
   document.addEventListener('pointerdown', (event) => {
     const target = event.target as Node | null;
     if (target && !panel.contains(target) && !button.contains(target)) close(false);
+  });
+  panel.addEventListener('focusout', (event) => {
+    const next = event.relatedTarget as Node | null;
+    if (next && !panel.contains(next) && !button.contains(next)) close(false);
   });
   // The page's theme or backdrop changed (a choice here, the system, another tab): show it.
   new MutationObserver(show).observe(document.documentElement, {
