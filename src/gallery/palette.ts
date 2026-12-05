@@ -1,0 +1,245 @@
+// The palette: one header button that opens a panel for choosing the theme (theme.ts) and the
+// backdrop (backdrop.ts) while seeing them. Each theme is shown as a small preview of the gallery
+// in its colors (the style sheet's theme tokens, scoped to the preview by data-preview) with a row
+// of its main colors; each backdrop as a swatch painted as it would show in the theme shown now.
+import { backdropMenu, paintOf, readBackdrop, saveBackdrop, type Theme } from './backdrop';
+import { THEME_CHOICES, readTheme, saveTheme, type ThemeChoice } from './theme';
+
+/** The theme tokens shown as a theme's palette, in order, with their names. */
+export const PALETTE_TOKENS: readonly { token: string; label: string }[] = [
+  { token: '--bg', label: '바탕' },
+  { token: '--surface-strong', label: '카드' },
+  { token: '--accent', label: '강조' },
+  { token: '--text', label: '글자' },
+  { token: '--text-dim', label: '보조 글자' },
+];
+
+/** The previews a theme choice shows: 시스템 shows both, light then dark. */
+export function previewsOf(choice: ThemeChoice): Theme[] {
+  return choice === 'system' ? ['light', 'dark'] : [choice];
+}
+
+/**
+ * Where an arrow key goes in a row of `count` choices from `current`: the next or previous one,
+ * round (as in a radio group), Home and End to the first and last; undefined for other keys.
+ */
+export function radioStep(count: number, current: number, key: string): number | undefined {
+  if (count === 0) return undefined;
+  switch (key) {
+    case 'ArrowRight':
+    case 'ArrowDown':
+      return (current + 1) % count;
+    case 'ArrowLeft':
+    case 'ArrowUp':
+      return (current - 1 + count) % count;
+    case 'Home':
+      return 0;
+    case 'End':
+      return count - 1;
+    default:
+      return undefined;
+  }
+}
+
+/** The theme the page shows now. */
+function shownTheme(): Theme {
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+}
+
+/** A small picture of the gallery in `theme`: header, two tiles, an accent, text lines. */
+function themePreview(theme: Theme): HTMLElement {
+  const preview = document.createElement('span');
+  preview.className = 'palette-scope palette-preview';
+  preview.dataset.preview = theme;
+  preview.setAttribute('aria-hidden', 'true');
+  preview.innerHTML =
+    '<span class="palette-preview-bar"><span class="palette-preview-accent"></span></span>' +
+    '<span class="palette-preview-tile"><span class="palette-preview-line"></span><span class="palette-preview-line palette-preview-line--dim"></span></span>' +
+    '<span class="palette-preview-tile"><span class="palette-preview-line"></span><span class="palette-preview-line palette-preview-line--dim"></span></span>';
+  return preview;
+}
+
+/** The main colors of `theme`, as dots. */
+function themeDots(theme: Theme): HTMLElement {
+  const dots = document.createElement('span');
+  dots.className = 'palette-scope palette-dots';
+  dots.dataset.preview = theme;
+  dots.setAttribute('aria-hidden', 'true');
+  for (const { token, label } of PALETTE_TOKENS) {
+    const dot = document.createElement('span');
+    dot.className = 'palette-dot';
+    dot.style.background = `var(${token})`;
+    dot.title = label;
+    dots.append(dot);
+  }
+  return dots;
+}
+
+function radio(className: string, label: string): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.setAttribute('role', 'radio');
+  const name = document.createElement('span');
+  name.className = 'palette-name';
+  name.textContent = label;
+  button.append(name);
+  return button;
+}
+
+/** Marks the chosen radio of `group` checked, and makes it the group's one Tab stop. */
+function check(group: HTMLElement, chosen: (button: HTMLElement) => boolean): void {
+  for (const button of group.querySelectorAll<HTMLElement>('[role="radio"]')) {
+    const checked = chosen(button);
+    button.setAttribute('aria-checked', String(checked));
+    button.tabIndex = checked ? 0 : -1;
+  }
+}
+
+/** Arrow keys in a radio group move to the next choice and choose it. */
+function moveInGroup(group: HTMLElement, choose: (button: HTMLElement) => void): void {
+  group.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    const buttons = [...group.querySelectorAll<HTMLElement>('[role="radio"]')];
+    const to = radioStep(buttons.length, buttons.indexOf(event.target as HTMLElement), event.key);
+    if (to === undefined || !buttons[to]) return;
+    event.preventDefault();
+    buttons[to].focus();
+    choose(buttons[to]);
+  });
+}
+
+/** Builds the palette panel and wires its button. */
+export function startPalette(): void {
+  const button = document.getElementById('palette-button') as HTMLButtonElement;
+  const panel = document.getElementById('palette')!;
+  const themes = document.getElementById('palette-themes')!;
+  const backdrops = document.getElementById('palette-backdrops')!;
+
+  for (const { value, label } of THEME_CHOICES) {
+    const option = radio('palette-theme', label);
+    option.dataset.choice = value;
+    const previews = document.createElement('span');
+    previews.className = 'palette-previews';
+    previews.append(...previewsOf(value).map(themePreview));
+    const dots = document.createElement('span');
+    dots.className = 'palette-dot-rows';
+    dots.append(...previewsOf(value).map(themeDots));
+    option.prepend(previews);
+    option.append(dots);
+    themes.append(option);
+  }
+
+  for (const { label, backdrops: entries } of backdropMenu()) {
+    const heading = document.createElement('span');
+    heading.className = 'palette-group';
+    heading.textContent = label;
+    heading.setAttribute('aria-hidden', 'true');
+    backdrops.append(heading);
+    for (const { id, label: name } of entries) {
+      const option = radio('palette-backdrop', name.replace(/^단색 · /, ''));
+      option.dataset.backdrop = id;
+      option.setAttribute('aria-label', name);
+      const swatch = document.createElement('span');
+      swatch.className = 'palette-swatch';
+      swatch.setAttribute('aria-hidden', 'true');
+      option.prepend(swatch);
+      backdrops.append(option);
+    }
+  }
+
+  /** Shows the current choices, and paints the backdrop swatches as they would show now. */
+  const show = () => {
+    const theme = readTheme();
+    const backdrop = readBackdrop();
+    check(themes, (option) => option.dataset.choice === theme);
+    check(backdrops, (option) => option.dataset.backdrop === backdrop);
+    for (const option of backdrops.querySelectorAll<HTMLElement>('.palette-backdrop')) {
+      const paint = paintOf(option.dataset.backdrop ?? '', shownTheme());
+      const swatch = option.querySelector<HTMLElement>('.palette-swatch')!;
+      swatch.style.setProperty('--swatch-color', paint.color);
+      swatch.dataset.layer = paint.layer;
+    }
+    const current = THEME_CHOICES.find((choice) => choice.value === theme)?.label ?? '';
+    button.title = `테마와 배경: ${current}`;
+  };
+
+  /**
+   * Puts the panel under its button, its right edge at the button's, kept 16px inside the window on
+   * every side: a short window gives it less height, and it scrolls inside.
+   */
+  const place = () => {
+    const rect = button.getBoundingClientRect();
+    const width = panel.offsetWidth;
+    const left = Math.max(16, Math.min(rect.right - width, window.innerWidth - 16 - width));
+    const top = Math.round(rect.bottom + 8);
+    panel.style.left = `${Math.round(left)}px`;
+    panel.style.top = `${top}px`;
+    panel.style.maxHeight = `${Math.max(120, window.innerHeight - top - 16)}px`;
+  };
+  const open = () => {
+    show();
+    panel.hidden = false;
+    place();
+    button.setAttribute('aria-expanded', 'true');
+    themes.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+  };
+  const close = (returnFocus: boolean) => {
+    if (panel.hidden) return;
+    panel.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    if (returnFocus) button.focus();
+  };
+
+  button.addEventListener('click', () => (panel.hidden ? open() : close(false)));
+  themes.addEventListener('click', (event) => {
+    const option = (event.target as Element | null)?.closest<HTMLElement>('.palette-theme');
+    if (option?.dataset.choice) saveTheme(option.dataset.choice as ThemeChoice);
+  });
+  backdrops.addEventListener('click', (event) => {
+    const option = (event.target as Element | null)?.closest<HTMLElement>('.palette-backdrop');
+    if (option?.dataset.backdrop) saveBackdrop(option.dataset.backdrop);
+  });
+  moveInGroup(themes, (option) => saveTheme(option.dataset.choice as ThemeChoice));
+  moveInGroup(backdrops, (option) => saveBackdrop(option.dataset.backdrop ?? ''));
+  // While the panel is open, Escape closes it wherever focus is (focus back on its button), before
+  // the page's own Escape handling (the folder panel stays open).
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (panel.hidden || event.key !== 'Escape' || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    },
+    true,
+  );
+  // A press outside the panel closes it; so does focus moving out of it (Tab past its end).
+  document.addEventListener('pointerdown', (event) => {
+    const target = event.target as Node | null;
+    if (target && !panel.contains(target) && !button.contains(target)) close(false);
+  });
+  // Either way: Tab past the panel's end, or Shift+Tab past its button, to the page or out of it.
+  // Only a press inside the panel (on its empty part, which takes no focus) keeps it open.
+  let pressInside = false;
+  panel.addEventListener('pointerdown', () => {
+    pressInside = true;
+    setTimeout(() => (pressInside = false));
+  });
+  const leaveOnFocusOut = (event: FocusEvent) => {
+    const next = event.relatedTarget as Node | null;
+    if (next ? !panel.contains(next) && !button.contains(next) : !pressInside) close(false);
+  };
+  panel.addEventListener('focusout', leaveOnFocusOut);
+  button.addEventListener('focusout', leaveOnFocusOut);
+  // The page's theme or backdrop changed (a choice here, the system, another tab): show it.
+  new MutationObserver(show).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme', 'data-theme-choice', 'data-backdrop'],
+  });
+  window.addEventListener('storage', show);
+  window.addEventListener('resize', () => {
+    if (!panel.hidden) place();
+  });
+  show();
+}

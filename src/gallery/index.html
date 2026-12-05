@@ -46,8 +46,25 @@
           </button>
           <span class="select-box"><select id="sort" class="gallery-sort" aria-label="정렬"></select></span>
           <span class="select-box"><select id="view" class="gallery-sort" aria-label="보기"></select></span>
-          <span class="select-box"><select id="theme" class="gallery-sort" aria-label="테마"></select></span>
-          <span class="select-box"><select id="backdrop" class="gallery-sort" aria-label="배경"></select></span>
+          <div class="palette-box">
+            <button
+              id="palette-button"
+              class="tool-button tool-palette"
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              aria-controls="palette"
+            >
+              <span class="palette-button-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+              테마
+            </button>
+            <div id="palette" class="palette" role="dialog" aria-label="테마와 배경" hidden>
+              <p id="palette-themes-label" class="palette-heading">테마</p>
+              <div id="palette-themes" class="palette-themes" role="radiogroup" aria-labelledby="palette-themes-label"></div>
+              <p id="palette-backdrops-label" class="palette-heading">배경</p>
+              <div id="palette-backdrops" class="palette-backdrops" role="radiogroup" aria-labelledby="palette-backdrops-label"></div>
+            </div>
+          </div>
         </div>
       </div>
       <p id="status" class="gallery-status" role="status" aria-live="polite"></p>

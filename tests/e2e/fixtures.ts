@@ -48,3 +48,26 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
 });
 
 export const expect = test.expect;
+
+/** Opens the palette panel (theme and backdrop) if it is closed. */
+async function openPalette(page: Page): Promise<void> {
+  if (await page.locator('#palette').isHidden()) await page.locator('#palette-button').click();
+}
+
+/** Chooses a theme (`system`, `light`, `dark`) in the palette. */
+export async function chooseTheme(page: Page, value: string): Promise<void> {
+  await openPalette(page);
+  await page.locator(`.palette-theme[data-choice="${value}"]`).click();
+}
+
+/** Chooses a backdrop by id in the palette. */
+export async function chooseBackdrop(page: Page, id: string): Promise<void> {
+  await openPalette(page);
+  await page.locator(`.palette-backdrop[data-backdrop="${id}"]`).click();
+}
+
+/** The checked theme of the palette (its data-choice holds the value). */
+export const checkedTheme = (page: Page) => page.locator('.palette-theme[aria-checked="true"]');
+
+/** The checked backdrop of the palette (its data-backdrop holds the id). */
+export const checkedBackdrop = (page: Page) => page.locator('.palette-backdrop[aria-checked="true"]');
