@@ -18,4 +18,4 @@
 
 ## 설계와 달라진 점
 
-- 리뷰 ISSUE-001~005로 고침: 문자열이 아닌 저장값은 키 없음, 개인정보처리방침에 단축키, Space 이름, 수식키 조합도 금지, 글자 키는 `event.code`로(설계와 이유에 적음). 다시 하는 리뷰 ISSUE-006~008로 고침: Option dead key도 글자 키로, 기호는 친 글자대로, 저장값은 `isKeyName`으로 걸러 냄. 바꿀 수 없는 키 목록에 Space·Backspace·Delete·PageUp·PageDown 줄을 더함.
+- 리뷰 ISSUE-001~005로 고침: 문자열이 아닌 저장값은 키 없음, 개인정보처리방침에 단축키, Space 이름, 수식키 조합도 금지, 글자 키는 `event.code`로(설계와 이유에 적음). 다시 하는 리뷰 ISSUE-006~008로 고침: Option dead key도 글자 키로, 기호는 친 글자대로, 저장값은 `isKeyName`으로 걸러 냄. ISSUE-009~011로 고침: `keyName`과 `isKeyName`이 같은 이름 꼴(`NAMED_KEY`·`NOT_KEYS`)을 씀, 빈칸은 모두 `Space`. 바꿀 수 없는 키 목록에 Space·Backspace·Delete·PageUp·PageDown 줄을 더함.

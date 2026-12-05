@@ -60,11 +60,17 @@ export function keyName(event: {
   const byLetter = letter !== undefined && !latin && (event.key === 'Dead' || otherScript || (event.altKey && [...event.key].length === 1));
   if (event.key === 'Dead' && !byLetter) return undefined;
   const typed = byLetter ? letter : event.key;
-  const single = [...typed].length === 1;
-  const key = typed === ' ' ? 'Space' : single ? typed.toUpperCase() : typed;
-  const parts = [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.metaKey && 'Cmd', event.shiftKey && !single && 'Shift'];
+  // Any blank (a space, or the no-break space of Option+Space) is Space; a named key keeps its
+  // name; anything typed is in upper case.
+  const key = /^\s+$/u.test(typed) ? 'Space' : NAMED_KEY.test(typed) ? typed : typed.toUpperCase();
+  const parts = [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.metaKey && 'Cmd', event.shiftKey && NAMED_KEY.test(key) && 'Shift'];
   return [...parts.filter(Boolean), key].join('+');
 }
+
+/** The shape of a named key (F2, Space, PageUp...): a capital, then letters or digits. */
+const NAMED_KEY = /^[A-Z][A-Za-z0-9]+$/;
+/** Key values that are not keys of their own: never part of a name. */
+const NOT_KEYS = new Set([...MODIFIER_KEYS, 'Dead', 'Process', 'Unidentified']);
 
 /**
  * True for a key that keeps its own job (FIXED_KEYS), with any modifiers: Ctrl or Cmd with Enter
@@ -75,16 +81,18 @@ export function isReserved(name: string): boolean {
 }
 
 /**
- * True for a name keyName can give: Ctrl, Alt, Cmd in that order, then Shift only before a named key,
- * then one character (not a space, not a lower-case letter) or a named key (F2, Space, PageUp...).
+ * True for a name of the shape keyName gives: Ctrl, Alt, Cmd in that order, then Shift only before
+ * a key of the named shape (F2, Space, PageUp), then the key: of the named shape, or typed text in
+ * upper case (T, ?, ㅅ, क्ष, ԵՒ); never blank, and never a modifier, Dead or Process.
  */
 export function isKeyName(name: string): boolean {
   const match = /^(Ctrl\+)?(Alt\+)?(Cmd\+)?(Shift\+)?(.+)$/su.exec(name);
   if (!match) return false;
-  const [, , , , shift, key] = match;
-  const single = [...key!].length === 1;
-  if (single) return shift === undefined && key !== ' ' && key === key!.toUpperCase() && !/\s/u.test(key!);
-  return /^[A-Z][A-Za-z0-9]+$/.test(key!);
+  const shift = match[4];
+  const key = match[5]!;
+  if (NOT_KEYS.has(key) || /\s/u.test(key)) return false;
+  if (NAMED_KEY.test(key)) return true;
+  return shift === undefined && key === key.toUpperCase();
 }
 
 /** Shows a key name: `Ctrl+K`, `/`, `Space`... ('' shows as 없음). */

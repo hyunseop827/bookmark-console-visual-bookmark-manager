@@ -42,7 +42,7 @@
 
 ## ISSUE-006 (차단) mac Option dead key 조합을 받지 않음
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R1, R3
 - 위치: `src/gallery/shortcuts.ts`의 `keyName`(첫 줄의 `event.key === 'Dead'` 검사가 `event.code` 매핑보다 앞)
 - 기대·실제: 기대 — R1 "mac Option 조합이어도 그 자리의 글자 키로 받는다"대로 `{key:'Dead', code:'KeyN', altKey:true}`는 `Alt+N`. 실제 — undefined라 바꾸기 창에서 Option+E/I/N/U/`를 누르면 아무 말 없이 계속 기다림(`shortcuts-window.ts:130`).
@@ -50,7 +50,7 @@
 
 ## ISSUE-007 (권고) 로마자 자판의 글자 자리 기호가 그 자리의 로마자로 바뀜
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R1
 - 위치: `src/gallery/shortcuts.ts`의 `keyName`, `typed` 계산(`!/^[a-z]$/i.test(event.key)`)
 - 기대·실제: AZERTY의 `?`(Shift+KeyM)가 `M`이 되어 처음 키 `?`로 창이 열리지 않고, Dvorak의 `;` `'` `,` `.`가 Z/Q/W/E가 됨.
@@ -58,8 +58,32 @@
 
 ## ISSUE-008 (권고) 정규형이 아닌 저장 문자열이 그대로 남음
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R5
 - 위치: `src/gallery/shortcuts.ts:97-98`, `parseShortcuts`
 - 기대·실제: 767a97f 표기의 스페이스 `' '`가 키로 남아 창에 빈칸으로 보이고, `'t'`·`'ctrl+enter'` 같은 소문자 값도 남음(동작은 안 함).
 - 근거: E2. 손으로 고친 저장값에서만 생김.
+
+## ISSUE-009 (차단) 창에서 정한 키 일부가 다시 열면 사라짐
+
+- 상태: 수정됨
+- 관련 R: R5
+- 위치: `src/gallery/shortcuts.ts`의 `isKeyName`(`:81-88`)과 `parseShortcuts`(`:115`)
+- 기대·실제: 기대 — 창에서 정한 키는 다시 열어도, 다른 탭에서도 그대로(R5). 실제 — 여러 코드포인트 키(힌디 `क्ष`, `Shift+क्ष`), 대문자로 길이가 바뀌는 글자(아르메니아 `և` → `ԵՒ`), mac Option+Space의 NBSP(`Alt+ `)는 `assignKey`가 받아 저장하지만 `parseShortcuts`가 `''`로 만듦.
+- 근거: 경계 값 "reload" 칸. `keyName`이 만드는 이름을 `isKeyName`이 모두 받아야 함.
+
+## ISSUE-010 (권고) Option+Space를 거절하지 않음
+
+- 상태: 수정됨
+- 관련 R: R3
+- 위치: `shortcuts.ts`의 `keyName`(`:62` `typed === ' '`)과 `isReserved`
+- 기대·실제: 기대 — Space는 Alt와 함께여도 금지, code Space는 `Space`로 이름. 실제 — `{key:' ', code:'Space', altKey:true}`(NBSP)가 `Alt+ `로 받아들여짐.
+- 근거: 경계 값(실제 mac 크롬 key 값은 사용자가 뺀 확인이라 미확인).
+
+## ISSUE-011 (권고) 걸러 내지 못하는 저장값이 남음
+
+- 상태: 수정됨
+- 관련 R: R5
+- 위치: `isKeyName`의 이름 있는 키 판단(`/^[A-Z][A-Za-z0-9]+$/`)
+- 기대·실제: `Alt`·`Shift`·`Control`·`Meta`·`Dead`·`Process`·`Unidentified`·`Hello`·`Ctrl+Shift`·`Ctrl+Alt`가 키로 남음(동작은 안 함).
+- 근거: 경계 값. 손으로 고친 저장값에서만.

@@ -86,7 +86,40 @@ describe('parseShortcuts', () => {
     expect(parsed).not.toHaveProperty('other');
   });
 
-  it('keeps only names keyName can give', () => {
+  it('keeps every name keyName gives, so a key chosen in the window survives a reload', () => {
+    const presses = [
+      press('t'),
+      press('?', { shiftKey: true }),
+      press('k', { ctrlKey: true }),
+      press('F2', { shiftKey: true }),
+      { ...press('Dead', { altKey: true }), code: 'KeyE' },
+      { ...press('ㅅ'), code: 'KeyT' },
+      press('ㅅ'),
+      press('क्ष', { shiftKey: true }),
+      { ...press('क्ष'), code: 'KeyX' },
+      press('և'),
+      press('ß'),
+      press('ß', { shiftKey: true }),
+      press('+', { ctrlKey: true }),
+      press('#', { metaKey: true, shiftKey: true }),
+      { ...press('µ', { altKey: true }), code: 'Semicolon' },
+    ];
+    for (const event of presses) {
+      const name = keyName(event)!;
+      expect(name).toBeDefined();
+      expect(parseShortcuts(JSON.stringify({ search: name })).search).toBe(isReserved(name) ? '' : name);
+    }
+  });
+
+  it('names any blank Space, so Option+Space (a no-break space) is refused like Space', () => {
+    expect(keyName({ ...press(' ', { altKey: true }), code: 'Space' })).toBe('Alt+Space');
+    expect(isReserved('Alt+Space')).toBe(true);
+  });
+
+  it('keeps only names of the shape keyName gives', () => {
+    for (const value of ['Alt', 'Shift', 'Control', 'Meta', 'Dead', 'Process', 'Unidentified', 'Ctrl+Shift', 'Ctrl+Alt', 'Alt+ ', 'Shift+?', 'Shift+T']) {
+      expect(parseShortcuts(JSON.stringify({ search: value })).search).toBe('');
+    }
     for (const value of [' ', 't', 'ctrl+enter', 'Ctrl+k', 'Shift+T', 'Alt+Ctrl+K', '', 'Ctrl+']) {
       expect(parseShortcuts(JSON.stringify({ search: value })).search).toBe('');
     }
