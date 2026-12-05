@@ -22,6 +22,20 @@
   - 작업 밖 원인: Playwright가 한글 키(`ㅅ`)를 몰라 한글 자판 입력은 실제로 확인하지 못함. 실제 크롬 수동 로드는 하지 않고 자동 브라우저 시험으로 대신함. 사용자 결정: "모든 작업은 알아서 처리합니다"에 따라 이 확인은 빼고 자동 시험(이후 key·code를 지정한 keydown)으로 대신함.
 - 발행한 ISSUE: ISSUE-001(차단), ISSUE-002~005(권고)
 
+## A 2차
+
+- 대상 커밋: 7859b13 (리뷰: 서브 에이전트)
+- 다시 하는 리뷰: 이전 대상 767a97f, 볼 것 ISSUE-001~005
+- ISSUE별: ISSUE-001 예(`{newFolder:5}` → `''`, null·true·false·0·{}·[] → `''`, `{}` → 처음 키, `shortcuts.ts:97`). ISSUE-002 예(PRIVACY `:15`·`:47`). ISSUE-003 예(Space, Ctrl+Space, `showKey`). ISSUE-004 예(Ctrl/Cmd+Enter, Alt+ArrowLeft, Ctrl+Alt+Cmd+Shift+Enter, Shift+Ctrl+Tab, Ctrl+Home, Alt+Space, Cmd+Backspace, Ctrl+PageDown 금지; Ctrl+K, Alt+K, Shift+F2 허용). ISSUE-005 예(ㅅ/ㅍ/ㅜ → T/V/N, Shift+ㅆ → T, Ctrl+ㅏ → Ctrl+K, Option+˚ → Alt+K). 고친 범위 가장자리에서 새 문제 셋.
+- R별 판정: R1 거짓(mac Option dead key: `{key:'Dead', code:'KeyN', altKey:true}` → undefined)(ISSUE-006). R2 참(바꿀 수 없는 키 5줄 `shortcuts.ts:22`, Space 이름). R3 참(조합 금지, dead key 조합은 ISSUE-006). R4 참. R5 참(옛 표기 `' '`는 ISSUE-008). R6 참(`shortcuts-window.ts:183-184`). R7 참. R8 참. 실제 한글 자판 입력은 사용자가 뺀 확인이라 하지 않음.
+- 실행한 확인:
+  - 다시 읽기: ISSUES·FIXES·DESIGN·IMPLEMENTATION 읽음.
+  - diff: `git diff 767a97f...7859b13 --stat`·`git diff 767a97f...7859b13` → 8개(+120 −31). `git rev-parse --short HEAD` → 69feb82. `git diff 7859b13 HEAD --stat` → 기록 폴더 FIXES·REVIEW만. `git diff --name-status main...7859b13` → 변경 표 파일 모두 있음.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check 2>&1 | tail -25` → 127 passed (3.3m)(파이프로 종료 코드를 믿을 수 없어 따로 확인). `npm run typecheck` → 0. `npx vitest run` → 25 files·295 passed.
+  - 경계 값: `npx esbuild src/gallery/shortcuts.ts --bundle --format=esm --platform=node --outfile=<scratchpad>/sc.mjs --log-level=error` 뒤 `node <scratchpad>/run.mjs`. E1 `{newFolder:5}` → `''` → 같음. E2 null·true·false·0·{}·[] → `''` → 같음; `"Space"`·`"Ctrl+Enter"` → `''` → 같음; `" "`·`"ctrl+enter"`·`"t"` → (정하지 않음) → 문자열 그대로(ISSUE-008). E3 `{}` → 처음 키 → 같음. E4 null·[]·5·x → 처음 키 → 같음. E5 `{help:5, search:"?"}` → search `?`·help `''` → 같음. E6 스페이스·Shift+스페이스·Ctrl+스페이스 → Space/Space/Ctrl+Space → 같음. E7 금지 조합 9개 → true, Ctrl+K·Alt+K·Shift+F2 → false → 같음. E8 Cmd+ArrowLeft·Ctrl+Space 거절 → 같음. E9 ㅅ/ㅍ/ㅜ·Shift+ㅆ → T/V/N/T → 같음. E10 Option+˚ → Alt+K → 같음; Option+Dead(KeyE·KeyN) → Alt+E·Alt+N → undefined(ISSUE-006). E11 Ctrl+ㅏ·Cmd+ㅏ → Ctrl+K·Cmd+K → 같음. E12 AZERTY `,`(KeyM)·Shift+`?`(KeyM)·`a`(KeyQ) → (정하지 않음) → M/M/A(ISSUE-007). E13 Dvorak `;` `'` `,` `.` `/` → (정하지 않음) → Z/Q/W/E/`/`(ISSUE-007). E14 조합 중 ㅅ·Process → undefined → 같음. E15 code 없는 ㅅ → ㅅ, code 빈 ㅅ → ㅅ, Digit1 1 → 1, KeyE é → E, Option+ß(KeyS) → Alt+S. E16 처음 키 `?` → QWERTY help, AZERTY undefined(ISSUE-007).
+  - 실행·검증 명령: 볼 것에 들지 않음.
+- 발행한 ISSUE: ISSUE-006(차단), ISSUE-007(권고), ISSUE-008(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음
