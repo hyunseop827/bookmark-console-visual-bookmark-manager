@@ -1,4 +1,4 @@
-// Photos uploaded as thumbnails. They stay on this PC (storage.sync is far too small for images):
+// Photos used as thumbnails: uploaded, or captured from the page (037). They stay on this PC (storage.sync is far too small for images):
 // IndexedDB "bookmark-gallery", store "photos", one Blob per URL key (url-key.ts), kept from being
 // cleared by the unlimitedStorage permission. Photos are shrunk before they are stored.
 
@@ -29,8 +29,11 @@ export function checkPhotoFile(file: { type: string; size: number }): void {
   if (file.size > MAX_PHOTO_BYTES) throw new PhotoError('20MB 이하 사진만 올릴 수 있습니다.');
 }
 
-/** The photo to store for `file`: checked, decoded, shrunk to fit PHOTO_MAX_WIDTH × PHOTO_MAX_HEIGHT, as WebP. */
-export async function preparePhoto(file: File): Promise<Blob> {
+/**
+ * The photo to store for `file` (a picked file, or a captured image): checked, decoded, shrunk to
+ * fit PHOTO_MAX_WIDTH × PHOTO_MAX_HEIGHT, as WebP. Works in the service worker too.
+ */
+export async function preparePhoto(file: Blob): Promise<Blob> {
   checkPhotoFile(file);
   let bitmap: ImageBitmap;
   try {
@@ -55,6 +58,37 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
+/** Opens the photo database (made on first use). */
+async function openDatabase(): Promise<IDBDatabase> {
+  const request = indexedDB.open(DB_NAME, DB_VERSION);
+  request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+  return requestResult(request);
+}
+
+/** Waits for `transaction` to finish. */
+function completion(transaction: IDBTransaction): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+/**
+ * Stores `blob` as the photo of `key` without a PhotoStore (the service worker, which has no
+ * object URLs); a gallery page then reads it with PhotoStore.refresh.
+ */
+export async function storePhoto(key: string, blob: Blob): Promise<void> {
+  const db = await openDatabase();
+  try {
+    const transaction = db.transaction(STORE, 'readwrite');
+    transaction.objectStore(STORE).put(blob, key);
+    await completion(transaction);
+  } finally {
+    db.close();
+  }
+}
+
 /** This PC's thumbnail photos, by URL key, each also shown through an object URL. */
 export class PhotoStore {
   private readonly urls = new Map<string, string>();
@@ -65,9 +99,7 @@ export class PhotoStore {
   static async open(): Promise<PhotoStore> {
     let db: IDBDatabase | undefined;
     try {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
-      request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-      db = await requestResult(request);
+      db = await openDatabase();
     } catch {
       return new PhotoStore(undefined);
     }
@@ -89,6 +121,14 @@ export class PhotoStore {
     return this.urls.get(key);
   }
 
+  /** Reads the photo of `key` again (stored elsewhere, by the service worker): shown, or gone. */
+  async refresh(key: string): Promise<void> {
+    if (!this.db) return;
+    const blob = await requestResult(this.db.transaction(STORE, 'readonly').objectStore(STORE).get(key));
+    this.release(key);
+    if (blob instanceof Blob) this.urls.set(key, URL.createObjectURL(blob));
+  }
+
   /** Stores `blob` as the photo of `key`. */
   async put(key: string, blob: Blob): Promise<void> {
     await this.write((store) => store.put(blob, key));
@@ -107,11 +147,7 @@ export class PhotoStore {
     if (!this.db) throw new Error('IndexedDB를 쓸 수 없습니다.');
     const transaction = this.db.transaction(STORE, 'readwrite');
     change(transaction.objectStore(STORE));
-    await new Promise<void>((resolve, reject) => {
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error);
-    });
+    await completion(transaction);
   }
 
   private release(key: string): void {
