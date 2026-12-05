@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>E안 벤토</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.blob{position:absolute;border-radius:50%;filter:blur(80px);animation:blob 46s ease-in-out infinite alternate}
+.blob.b{animation-duration:58s;animation-direction:alternate-reverse}
+@keyframes blob{to{transform:translate(10%,-8%) scale(1.12)}}
+.card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;border:1px solid rgba(255,255,255,.8);border-radius:22px;background:rgba(255,255,255,.62);box-shadow:0 18px 40px -24px rgba(60,50,120,.35);text-decoration:none;color:#1d1b33;transition:transform 240ms cubic-bezier(.2,.8,.2,1)}
+.card:hover{transform:translateY(-3px)}
+.card.on{box-shadow:0 0 0 2px #5b4de0,0 22px 44px -20px rgba(91,77,224,.45);transform:translateY(-3px)}
+.chip{display:inline-flex;align-items:center;height:34px;padding:0 14px;border:1px solid rgba(255,255,255,.8);border-radius:999px;background:rgba(255,255,255,.55);color:#4a4870;font:inherit;font-size:13px;cursor:pointer}
+.chip.on{background:#1d1b33;color:#fff;border-color:#1d1b33}
+@media (prefers-reduced-motion:reduce){.blob{animation:none}}
+</style>
+</helmet>
+<div style="position:relative; min-height:100vh; overflow-x:clip; font-family:'Noto Sans KR','Outfit',system-ui,sans-serif; color:#1d1b33; background:#f2f1fa">
+<div aria-hidden="true" style="position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none; background:#f2f1fa"><div class="blob" style="left:-8%; top:-18%; width:48vw; height:48vw; background:rgba(165,139,255,.45)"></div><div class="blob b" style="right:-10%; top:20%; width:44vw; height:44vw; background:rgba(120,230,210,.45)"></div><div class="blob" style="left:30%; bottom:-30%; width:50vw; height:40vw; background:rgba(255,196,170,.5)"></div></div>
+<header style="position:relative; z-index:1; display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:16px 24px; padding:36px 48px 0">
+<div><h1 style="margin:0; font-size:28px; font-weight:300; letter-spacing:-0.01em">좋은 저녁이에요</h1><div style="margin-top:6px; font-family:'Outfit',sans-serif; font-size:13px; color:#6b6990; letter-spacing:0.04em">{{dateLabel}} · 북마크 15 · 동기화됨</div></div>
+<div style="display:flex; align-items:center; gap:10px">
+<label style="position:relative; display:flex; align-items:center; color:#6b6990"><span style="position:absolute; left:-9999px">검색</span><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" style="position:absolute; left:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" placeholder="검색  ⌘K" style="width:300px; height:44px; padding:0 16px 0 42px; border:1px solid rgba(255,255,255,.9); border-radius:999px; background:rgba(255,255,255,.7); color:#1d1b33; font:inherit; font-size:14px; outline:none"></label>
+<button type="button" aria-label="새 폴더" style="display:grid; place-items:center; width:44px; height:44px; border:1px solid rgba(255,255,255,.9); border-radius:50%; background:rgba(255,255,255,.7); color:#1d1b33; cursor:pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/><path d="M12 10.5v5M9.5 13h5"/></svg></button>
+<button type="button" aria-label="설정" style="display:grid; place-items:center; width:44px; height:44px; border:1px solid rgba(255,255,255,.9); border-radius:50%; background:rgba(255,255,255,.7); color:#1d1b33; cursor:pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
+</div>
+</header>
+<nav aria-label="카테고리" style="position:relative; z-index:1; display:flex; flex-wrap:wrap; gap:8px; padding:22px 48px 0">
+<button type="button" class="chip on" aria-pressed="true">전체</button><button type="button" class="chip">음악</button><button type="button" class="chip">공부</button><button type="button" class="chip">여행</button><span aria-hidden="true" style="width:1px; height:34px; margin:0 6px; background:rgba(29,27,51,.12)"></span><button type="button" class="chip">#디자인</button><button type="button" class="chip">#개발</button><button type="button" class="chip">#음악</button><button type="button" class="chip">#여행</button>
+</nav>
+<main style="position:relative; z-index:1; display:grid; grid-template-columns:repeat(12, minmax(0, 1fr)); grid-auto-rows:150px; gap:14px; padding:22px 48px 60px">
+<a class="card" href="#grid" style="grid-column:span 6; grid-row:span 2; padding:22px; color:#fff; background:radial-gradient(90% 70% at 20% 0%, rgba(255,255,255,.25), transparent 60%), linear-gradient(145deg, hsl(250 55% 56%), hsl(280 60% 32%))"><span style="font-family:'Outfit',sans-serif; font-size:11px; letter-spacing:0.2em; opacity:.8">이어서 열기 · 2일 전</span><span style="margin-top:8px; font-size:26px; font-weight:500; line-height:1.25">디자인 영감 모음</span><span style="margin-top:4px; font-size:13px; opacity:.85">design.example · 북마크바 · #디자인 #영감</span><span style="position:absolute; right:22px; bottom:22px; display:inline-flex; align-items:center; height:38px; padding:0 16px; border-radius:999px; background:#fff; color:#2b2660; font-size:13px; font-weight:600">열기 ⏎</span></a>
+<sc-for list="{{folders}}" as="f" hint-placeholder-count="3">
+<a class="card" href="#grid" style="grid-column:span 3"><span aria-hidden="true" style="position:absolute; left:16px; top:16px; display:flex"><span style="width:44px; height:44px; border-radius:12px; background:{{f.a1}}; box-shadow:0 6px 14px -6px rgba(0,0,0,.4)"></span><span style="width:44px; height:44px; margin-left:-14px; border-radius:12px; background:{{f.a2}}; box-shadow:0 6px 14px -6px rgba(0,0,0,.4)"></span><span style="width:44px; height:44px; margin-left:-14px; border-radius:12px; background:{{f.a3}}; box-shadow:0 6px 14px -6px rgba(0,0,0,.4)"></span></span><span style="font-size:15px; font-weight:600">{{f.title}}</span><span style="margin-top:2px; font-family:'Outfit',sans-serif; font-size:12px; color:#6b6990">폴더 · {{f.n}}</span></a>
+</sc-for>
+<a class="card" href="#grid" style="grid-column:span 3"><span aria-hidden="true" style="position:absolute; left:16px; top:16px; width:44px; height:44px; border-radius:12px; display:grid; place-items:center; background:linear-gradient(145deg, hsl(300 60% 82%), hsl(330 55% 68%)); color:#3a2a4a; font-size:20px">날</span><span style="font-size:15px; font-weight:600">날씨</span><span style="margin-top:2px; font-family:'Outfit',sans-serif; font-size:12px; color:#6b6990">weather.example</span></a>
+<a class="card" href="#grid" style="grid-column:span 4; padding:0; color:#fff; background:radial-gradient(70% 60% at 30% 30%, hsl(30 90% 60% / .75), transparent 60%), linear-gradient(160deg, hsl(260 45% 30%), hsl(230 50% 12%))"><span aria-hidden="true" style="position:absolute; inset:0; display:grid; place-items:center"><span style="display:grid; place-items:center; width:46px; height:46px; border-radius:50%; background:rgba(0,0,0,.45)"><svg width="18" height="18" viewBox="0 0 24 24" style="fill:currentColor"><path d="M8 5v14l11-7z"/></svg></span></span><span style="position:absolute; right:12px; top:12px; padding:2px 6px; border-radius:4px; background:rgba(0,0,0,.65); font-family:'Outfit',sans-serif; font-size:11px">1:00:12</span><span style="padding:30px 16px 14px; background:linear-gradient(to top, rgba(0,0,0,.6), transparent)"><span style="display:block; font-size:14px; font-weight:600">로파이 작업 음악 1시간</span><span style="display:block; margin-top:2px; font-size:12px; opacity:.8">youtube.com · 음악 · #음악 #lo-fi</span></span></a>
+<sc-for list="{{sites}}" as="s" hint-placeholder-count="10">
+<a class="card {{s.cls}}" href="#grid" style="grid-column:span 2"><span aria-hidden="true" style="position:absolute; left:16px; top:16px; width:44px; height:44px; border-radius:12px; display:grid; place-items:center; background:{{s.art}}; color:{{s.ink}}; font-size:20px">{{s.g}}</span><sc-if value="{{s.hasTag}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position:absolute; right:16px; top:20px; width:8px; height:8px; border-radius:50%; background:{{s.dot}}"></span></sc-if><span style="font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{s.title}}</span><span style="margin-top:2px; font-family:'Outfit',sans-serif; font-size:12px; color:#6b6990; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{s.host}}</span></a>
+</sc-for>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+const hsl = (h, s, l) => 'hsl(' + ((h % 360) + 360) % 360 + ' ' + s + '% ' + l + '%)';
+const art = (h) => 'linear-gradient(145deg, ' + hsl(h, 60, 84) + ', ' + hsl(h + 30, 55, 70) + ')';
+class Component extends DCLogic {
+  renderVals() {
+    const folders = [['음악', '2개', 20, 200, 262], ['공부', '1개', 210, 318, 330], ['여행', '2개', 15, 190, 160]].map((f) => ({ title: f[0], n: f[1], a1: art(f[2]), a2: art(f[3]), a3: art(f[4]) }));
+    const rows = [['개발자 블로그', 'blog.example', 285, '#5b4de0', true, 'on'], ['사진 갤러리', 'photos.example', 345, '', false, ''], ['뉴스 요약', 'news.example', 325, '', false, ''], ['캘린더', 'calendar.example', 230, '', false, ''], ['지도', 'maps.example', 200, '', false, ''], ['오늘의 레시피', 'recipe.example', 270, '#e0734d', true, ''], ['오픈 소스 아이콘 모음', 'icons.example', 150, '#5b4de0', true, ''], ['주간 디자인 뉴스레터', 'newsletter.example', 40, '#5b4de0', true, ''], ['타입스크립트 핸드북', 'typescriptlang.org', 210, '#2b9c6b', true, ''], ['항공권 가격 알림', 'flights.example', 190, '#2b9c6b', true, '']];
+    const sites = rows.map((r) => ({ title: r[0], host: r[1], art: art(r[2]), ink: hsl(r[2], 45, 24), g: Array.from(r[0])[0], dot: r[3], hasTag: r[4], cls: r[5] }));
+    return { folders, sites, dateLabel: new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date()) };
+  }
+}
+</script>
+</body>
+</html>

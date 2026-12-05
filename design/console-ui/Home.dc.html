@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>북마크 갤러리 콘솔 홈 시안</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);animation:blob 40s ease-in-out infinite alternate}
+.blob.b{animation-duration:52s;animation-direction:alternate-reverse}
+.blob.c{animation-duration:66s}
+@keyframes blob{to{transform:translate(12%,-10%) scale(1.15)}}
+.tile{transition:transform 280ms cubic-bezier(.2,.8,.2,1),opacity 280ms ease,box-shadow 280ms ease}
+@keyframes in-a{from{opacity:0;transform:translateY(18px) scale(.94)}}
+@keyframes in-b{from{opacity:0;transform:translateY(18px) scale(.94)}}
+.tile:hover{transform:scale(1.04);z-index:2}
+.tile.focused{transform:scale(1.07);z-index:3;box-shadow:0 0 0 2px currentColor,0 0 28px -4px currentColor,0 24px 48px -20px rgba(0,0,0,.6)}
+.grid.has-focus .tile:not(.focused):not(:hover){opacity:.7}
+.rail button{transition:color 160ms ease,opacity 160ms ease}
+.rail button:hover{opacity:1}
+.row:hover,.ghost:hover{filter:brightness(1.15)}
+input::placeholder{color:inherit;opacity:.7}
+kbd{display:inline-block;font-family:'Outfit','Noto Sans KR',sans-serif;font-size:11px;font-weight:500;line-height:1;padding:4px 6px;border-radius:6px;border:1px solid currentColor;opacity:.75}
+@media (prefers-reduced-motion:reduce){.blob,.tile{animation:none}}
+</style>
+</helmet>
+<div class="app" style="position:relative; min-height:100vh; overflow-x:clip; font-family:'Outfit','Noto Sans KR',system-ui,sans-serif; color:{{t.text}}; background:{{t.bg}}">
+<div aria-hidden="true" style="position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none; background:{{t.bg}}">
+<div class="blob" style="left:-10%; top:-22%; width:55vw; height:55vw; background:{{t.auroraA}}"></div>
+<div class="blob b" style="right:-15%; top:8%; width:50vw; height:50vw; background:{{t.auroraB}}"></div>
+<div class="blob c" style="left:22%; bottom:-38%; width:60vw; height:45vw; background:{{t.auroraC}}"></div>
+<div style="position:absolute; left:0; right:0; top:62%; height:1px; background:linear-gradient(90deg, transparent, {{t.horizon}}, transparent)"></div>
+<svg style="position:absolute; inset:0; width:100%; height:100%; opacity:{{t.grain}}; mix-blend-mode:overlay"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
+</div>
+<header style="position:relative; z-index:2; display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:16px 24px; padding:28px 48px 0">
+<div style="min-width:200px">
+<div style="font-size:44px; font-weight:300; letter-spacing:-0.02em; line-height:1">{{clock}}</div>
+<div style="margin-top:8px; font-size:13px; color:{{t.dim}}; letter-spacing:0.04em">{{dateLabel}}</div>
+</div>
+<label style="position:relative; display:flex; align-items:center; flex:1 1 320px; max-width:460px; margin-top:6px; color:{{t.dim}}">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position:absolute; left:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+<span style="position:absolute; left:-9999px">검색</span>
+<input type="search" placeholder="제목, 주소, #태그" style="width:100%; height:44px; padding:0 56px 0 44px; border:1px solid {{t.line}}; border-radius:999px; background:{{t.glass}}; color:{{t.text}}; font:inherit; font-size:14px; outline:none; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px)">
+<kbd style="position:absolute; right:14px">/</kbd>
+</label>
+<div style="display:flex; align-items:center; gap:10px; margin-top:8px; font-size:13px; color:{{t.dim}}">
+<span style="display:inline-flex; align-items:center; gap:7px"><span style="width:7px; height:7px; border-radius:50%; background:{{t.ok}}; box-shadow:0 0 8px {{t.ok}}"></span>동기화됨</span>
+<span style="opacity:.5">·</span>
+<span>북마크 15</span>
+<button type="button" class="ghost" aria-label="라이트와 다크 바꾸기" onClick="{{toggleScheme}}" style="display:grid; place-items:center; width:36px; height:36px; margin-left:8px; border:1px solid {{t.line}}; border-radius:50%; background:{{t.glass}}; color:{{t.text}}; cursor:pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="{{schemeIcon}}"/></svg></button>
+<button type="button" class="ghost" aria-label="설정" style="display:grid; place-items:center; width:36px; height:36px; border:1px solid {{t.line}}; border-radius:50%; background:{{t.glass}}; color:{{t.text}}; cursor:pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</div>
+</header>
+<nav class="rail" aria-label="카테고리" style="position:relative; z-index:2; display:flex; flex-wrap:wrap; align-items:flex-end; gap:4px 24px; padding:34px 48px 0">
+<sc-for list="{{rail}}" as="r" hint-placeholder-count="10">
+<sc-if value="{{r.sep}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="width:1px; height:18px; margin:0 2px 14px; background:{{t.line}}"></span></sc-if>
+<button type="button" aria-pressed="{{r.on}}" onClick="{{r.pick}}" style="position:relative; padding:6px 0 12px; border:none; background:none; color:{{r.color}}; opacity:{{r.op}}; font:inherit; font-size:15px; font-weight:{{r.weight}}; letter-spacing:0.01em; cursor:pointer">{{r.label}}<span aria-hidden="true" style="position:absolute; left:0; right:0; bottom:0; height:2px; border-radius:2px; background:{{r.bar}}; box-shadow:{{r.barGlow}}"></span></button>
+</sc-for>
+</nav>
+<div style="position:relative; z-index:1; display:flex; flex-wrap:wrap; gap:24px; padding:22px 48px 96px">
+<section style="flex:999 1 560px; min-width:0">
+<div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px 16px; margin-bottom:18px">
+<div>
+<div style="font-size:12px; letter-spacing:0.12em; color:{{t.faint}}">{{crumb}}</div>
+<h1 style="margin:4px 0 0; font-size:30px; font-weight:300; letter-spacing:-0.01em"><span style="font-family:'Noto Sans KR',sans-serif; font-weight:300">{{sectionTitle}}</span><span style="margin-left:10px; font-size:16px; color:{{t.dim}}">{{sectionCount}}</span></h1>
+</div>
+<div style="display:flex; align-items:center; gap:6px; font-size:13px; color:{{t.dim}}">
+<button type="button" class="ghost" style="display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 12px; border:1px solid {{t.line}}; border-radius:999px; background:{{t.glass}}; color:{{t.dim}}; font:inherit; font-size:13px; cursor:pointer">최근 추가<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" style="fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M6 9l6 6 6-6"/></svg></button>
+<button type="button" class="ghost" aria-label="모자이크 보기" aria-pressed="true" style="display:grid; place-items:center; width:34px; height:34px; border:1px solid {{t.line}}; border-radius:50%; background:{{t.ring}}; color:{{t.bg}}; cursor:pointer"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" style="fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
+<button type="button" class="ghost" aria-label="목록 보기" aria-pressed="false" style="display:grid; place-items:center; width:34px; height:34px; border:1px solid {{t.line}}; border-radius:50%; background:{{t.glass}}; color:{{t.dim}}; cursor:pointer"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" style="fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div>
+</div>
+<div id="grid" class="grid {{gridCls}}" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows:150px; grid-auto-flow:dense; gap:10px">
+<sc-for list="{{tiles}}" as="tile" hint-placeholder-count="13">
+<a class="tile {{tile.cls}}" href="#grid" onClick="{{tile.pick}}" style="position:relative; overflow:hidden; display:block; grid-column:span {{tile.span}}; border-radius:14px; background:{{tile.art}}; color:{{t.ring}}; box-shadow:{{t.tileShadow}}; text-decoration:none; animation:{{animName}} 560ms cubic-bezier(.2,.8,.2,1) backwards; animation-delay:{{tile.delay}}">
+<sc-if value="{{tile.isSite}}" hint-placeholder-val="{{ true }}">
+<span aria-hidden="true" style="position:absolute; inset:0 0 18px; display:grid; place-items:center; font-size:48px; font-weight:300; color:{{tile.ink}}; text-shadow:{{tile.inkGlow}}">{{tile.initial}}</span>
+</sc-if>
+<sc-if value="{{tile.isVideo}}" hint-placeholder-val="{{ false }}">
+<span aria-hidden="true" style="position:absolute; inset:0; display:grid; place-items:center"><span style="display:grid; place-items:center; width:46px; height:46px; border-radius:50%; background:rgba(0,0,0,.45); color:#fff"><svg width="18" height="18" viewBox="0 0 24 24" style="fill:currentColor"><path d="M8 5v14l11-7z"/></svg></span></span>
+<span style="position:absolute; right:10px; top:10px; padding:2px 6px; border-radius:4px; background:rgba(0,0,0,.65); color:#fff; font-size:11px; font-weight:500">{{tile.dur}}</span>
+</sc-if>
+<sc-if value="{{tile.isFolder}}" hint-placeholder-val="{{ false }}">
+<span aria-hidden="true" style="position:absolute; left:18px; right:18px; top:16px; bottom:44px; display:flex; align-items:flex-end; justify-content:center; gap:10px">
+<sc-for list="{{tile.papers}}" as="pp" hint-placeholder-count="3">
+<span style="display:grid; place-items:center; width:30%; height:88%; border-radius:8px; background:{{pp.bg}}; color:{{pp.ink}}; font-size:18px; font-weight:400; box-shadow:0 10px 24px -8px rgba(0,0,0,.5); transform:{{pp.tilt}}">{{pp.ch}}</span>
+</sc-for>
+</span>
+<span style="position:absolute; right:12px; bottom:11px; z-index:1; font-size:12px; color:{{tile.text}}; opacity:.8">{{tile.count}}</span>
+</sc-if>
+<span style="position:absolute; left:0; right:0; bottom:0; padding:30px 12px 10px; background:{{tile.scrim}}; color:{{tile.text}}; font-family:'Noto Sans KR',sans-serif; font-size:13px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{tile.title}}</span>
+</a>
+</sc-for>
+</div>
+</section>
+<aside aria-label="고른 항목" style="flex:1 1 300px; max-width:360px; align-self:flex-start; padding:18px; border:1px solid {{t.line}}; border-radius:22px; background:{{t.glass}}; backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px); box-shadow:{{t.dockShadow}}">
+<sc-if value="{{hasFocus}}" hint-placeholder-val="{{ true }}">
+<div aria-hidden="true" style="aspect-ratio:16/9; border-radius:14px; display:grid; place-items:center; background:{{sel.art}}; color:{{sel.ink}}; font-size:56px; font-weight:300; text-shadow:{{sel.inkGlow}}; box-shadow:{{t.tileShadow}}">{{sel.glyph}}</div>
+<div style="margin-top:16px; font-size:12px; letter-spacing:0.1em; color:{{t.faint}}">{{sel.kind}}</div>
+<h2 style="margin:4px 0 0; font-family:'Noto Sans KR',sans-serif; font-size:19px; font-weight:500; line-height:1.3">{{sel.title}}</h2>
+<div style="margin-top:4px; font-size:13px; color:{{t.dim}}">{{sel.sub}}</div>
+<div style="margin-top:3px; font-size:12px; color:{{t.faint}}">{{sel.path}}</div>
+<sc-if value="{{sel.hasTags}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:12px">
+<sc-for list="{{sel.tags}}" as="tg" hint-placeholder-count="2"><span style="padding:3px 10px; border-radius:999px; background:{{t.chipBg}}; color:{{t.text}}; font-family:'Noto Sans KR',sans-serif; font-size:12px">#{{tg.name}}</span></sc-for>
+</div>
+</sc-if>
+<div style="display:flex; flex-direction:column; gap:4px; margin-top:18px">
+<sc-for list="{{sel.actions}}" as="ac" hint-placeholder-count="5">
+<button type="button" class="row" style="display:flex; align-items:center; justify-content:space-between; height:40px; padding:0 12px; border:none; border-radius:10px; background:{{ac.bg}}; color:{{ac.color}}; font-family:'Noto Sans KR',sans-serif; font-size:14px; cursor:pointer"><span>{{ac.label}}</span><kbd>{{ac.key}}</kbd></button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{noFocus}}" hint-placeholder-val="{{ false }}">
+<div style="font-size:12px; letter-spacing:0.1em; color:{{t.faint}}">라이브러리</div>
+<div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-top:12px">
+<div style="padding:12px 14px; border-radius:14px; background:{{t.chipBg}}"><div style="font-size:26px; font-weight:300">15</div><div style="font-size:12px; color:{{t.dim}}">북마크</div></div>
+<div style="padding:12px 14px; border-radius:14px; background:{{t.chipBg}}"><div style="font-size:26px; font-weight:300">3</div><div style="font-size:12px; color:{{t.dim}}">폴더</div></div>
+<div style="padding:12px 14px; border-radius:14px; background:{{t.chipBg}}"><div style="font-size:26px; font-weight:300">8</div><div style="font-size:12px; color:{{t.dim}}">태그</div></div>
+<div style="padding:12px 14px; border-radius:14px; background:{{t.chipBg}}"><div style="font-size:26px; font-weight:300">38%</div><div style="font-size:12px; color:{{t.dim}}">동기화 저장 공간</div></div>
+</div>
+<p style="margin:16px 0 0; font-family:'Noto Sans KR',sans-serif; font-size:13px; line-height:1.6; color:{{t.dim}}">타일을 고르면 여기에 이름, 주소, 태그와 할 수 있는 일이 보입니다. 폴더나 태그는 위 레일에서 고릅니다.</p>
+</sc-if>
+</aside>
+</div>
+<div aria-label="키 안내" style="position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 22px; padding:18px 48px 16px; background:{{t.legendBg}}; color:{{t.dim}}; font-size:12.5px; pointer-events:none">
+<span><kbd>⏎</kbd> 열기</span><span><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> 이동</span><span><kbd>/</kbd> 검색</span><span><kbd>R</kbd> 이름</span><span><kbd>T</kbd> 태그</span><span><kbd>I</kbd> 썸네일</span><span><kbd>N</kbd> 새 폴더</span><span><kbd>Esc</kbd> 닫기</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"aurora":{"editor":"enum","options":["ocean","ember","forest"],"default":"ocean","section":"배경"},"$preview":{"width":1440,"height":960}}'>
+const hsl = (h, s, l, a) => 'hsl(' + ((h % 360) + 360) % 360 + ' ' + s + '% ' + l + '%' + (a == null ? '' : ' / ' + a) + ')';
+const FOLDERS = [
+  { id: 'f1', title: '음악', hue: 262 },
+  { id: 'f2', title: '공부', hue: 318 },
+  { id: 'f3', title: '여행', hue: 160 }
+];
+const SITES = [
+  { id: 'b1', title: '디자인 영감 모음', host: 'design.example', tags: ['디자인', '영감'], hue: 250, parent: 'bar' },
+  { id: 'b2', title: '오늘의 레시피', host: 'recipe.example', tags: ['요리'], hue: 270, parent: 'bar' },
+  { id: 'b3', title: '개발자 블로그', host: 'blog.example', tags: ['개발', '블로그'], hue: 285, parent: 'bar' },
+  { id: 'b4', title: '날씨', host: 'weather.example', hue: 300, parent: 'bar' },
+  { id: 'b5', title: '사진 갤러리', host: 'photos.example', hue: 345, parent: 'bar' },
+  { id: 'b6', title: '뉴스 요약', host: 'news.example', hue: 325, parent: 'bar' },
+  { id: 'b7', title: '캘린더', host: 'calendar.example', hue: 230, parent: 'bar' },
+  { id: 'b8', title: '지도', host: 'maps.example', hue: 200, parent: 'bar' },
+  { id: 'b11', title: '주간 디자인 뉴스레터', host: 'newsletter.example', tags: ['디자인'], hue: 40, parent: 'bar' },
+  { id: 'b12', title: '오픈 소스 아이콘 모음', host: 'icons.example', tags: ['디자인', '개발'], hue: 150, parent: 'bar' },
+  { id: 'b9', title: '로파이 작업 음악 1시간', host: 'youtube.com', tags: ['음악', 'lo-fi'], hue: 20, parent: 'f1', video: true, dur: '1:00:12' },
+  { id: 'b13', title: '재즈 라디오 라이브', host: 'youtube.com', tags: ['음악'], hue: 200, parent: 'f1', video: true, dur: 'LIVE' },
+  { id: 'b10', title: '타입스크립트 핸드북', host: 'typescriptlang.org', tags: ['개발'], hue: 210, parent: 'f2' },
+  { id: 'b14', title: '도쿄 3박 4일 일정', host: 'notes.example', tags: ['여행'], hue: 15, parent: 'f3' },
+  { id: 'b15', title: '항공권 가격 알림', host: 'flights.example', tags: ['여행'], hue: 190, parent: 'f3' }
+];
+const TAG_ORDER = ['디자인', '개발', '음악', '여행', '영감', '요리'];
+const AURORA = { ocean: [[34, 199, 184], [124, 92, 255], [47, 123, 255]], ember: [[255, 106, 61], [255, 45, 135], [139, 92, 246]], forest: [[52, 211, 153], [250, 204, 21], [45, 212, 191]] };
+const VIDEO_ART = 'radial-gradient(70% 60% at 30% 30%, hsl(30 90% 60% / .75), transparent 60%), linear-gradient(160deg, hsl(260 45% 30%), hsl(230 50% 12%))';
+const DARK_SCRIM = 'linear-gradient(to top, rgba(5,7,16,.72), rgba(5,7,16,0) 70%)';
+const THEMES = {
+  dark: { bg: '#070912', text: '#eef1ff', dim: '#aab2cf', faint: '#8089a9', glass: 'rgba(255,255,255,.06)', line: 'rgba(255,255,255,.1)', ring: '#ffffff', ok: '#3ddc97', horizon: 'rgba(160,180,255,.35)', grain: .07, tileShadow: '0 14px 34px -16px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.18)', dockShadow: '0 24px 60px -24px rgba(0,0,0,.7)', legendBg: 'linear-gradient(to top, rgba(7,9,18,.92), rgba(7,9,18,0))', chipBg: 'rgba(255,255,255,.1)', rowBg: 'rgba(255,255,255,.06)', rowOnBg: '#ffffff', rowOnColor: '#0b0e1c', auroraAlpha: .5, siteS: 45, siteL1: 34, siteL2: 16, folderL1: 22, folderL2: 10, tileText: '#ffffff', scrim: DARK_SCRIM, sheen: 'rgba(255,255,255,.18)' },
+  light: { bg: '#eef0f8', text: '#171b2e', dim: '#4f5775', faint: '#646d8d', glass: 'rgba(255,255,255,.58)', line: 'rgba(20,25,60,.1)', ring: '#3b55d6', ok: '#1aa86b', horizon: 'rgba(80,100,220,.3)', grain: .05, tileShadow: '0 14px 34px -18px rgba(30,40,90,.45), inset 0 1px 0 rgba(255,255,255,.6)', dockShadow: '0 24px 60px -30px rgba(30,40,90,.35)', legendBg: 'linear-gradient(to top, rgba(238,240,248,.95), rgba(238,240,248,0))', chipBg: 'rgba(20,25,60,.07)', rowBg: 'rgba(20,25,60,.05)', rowOnBg: '#171b2e', rowOnColor: '#ffffff', auroraAlpha: .42, siteS: 60, siteL1: 88, siteL2: 74, folderL1: 90, folderL2: 80, tileText: '#1b2140', scrim: 'linear-gradient(to top, rgba(255,255,255,.85), rgba(255,255,255,0) 70%)', sheen: 'rgba(255,255,255,.7)' }
+};
+const SUN = 'M12 4V2M12 22v-2M4.9 4.9 3.5 3.5M20.5 20.5l-1.4-1.4M4 12H2M22 12h-2M4.9 19.1l-1.4 1.4M20.5 3.5l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z';
+const MOON = 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z';
+const TILTS = { 1: ['none'], 2: ['rotate(-4deg) translateY(5%)', 'rotate(4deg) translateY(5%)'], 3: ['rotate(-6deg) translateY(7%)', 'none', 'rotate(6deg) translateY(7%)'] };
+function siteArt(h, th) { return 'radial-gradient(90% 70% at 20% 0%, ' + th.sheen + ', transparent 60%), linear-gradient(145deg, ' + hsl(h, th.siteS, th.siteL1) + ', ' + hsl(h + 30, th.siteS + 5, th.siteL2) + ')'; }
+function folderArt(h, th) { return 'linear-gradient(160deg, ' + hsl(h, 35, th.folderL1) + ', ' + hsl(h + 20, 40, th.folderL2) + ')'; }
+function inkFor(h, scheme) { return scheme === 'dark' ? 'rgba(255,255,255,.92)' : hsl(h, 45, 24); }
+function glowFor(h, scheme) { return scheme === 'dark' ? '0 0 24px ' + hsl(h, 90, 70, .5) : 'none'; }
+function first(s) { return Array.from(s.trim())[0] || ''; }
+class Component extends DCLogic {
+  state = { scheme: 'dark', view: 'all', focused: 'b1', gen: 0 };
+  componentDidMount() { this.timer = setInterval(() => this.forceUpdate(), 30000); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  set(patch) { this.setState(Object.assign({ gen: (this.state.gen || 0) + 1 }, patch)); }
+  renderVals() {
+    const st = this.state, th = THEMES[st.scheme], now = new Date();
+    const pal = AURORA[this.props.aurora] || AURORA.ocean;
+    const rgba = (c) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + th.auroraAlpha + ')';
+    const t = Object.assign({}, th, { auroraA: rgba(pal[0]), auroraB: rgba(pal[1]), auroraC: rgba(pal[2]) });
+    const folderOf = (id) => FOLDERS.find((f) => f.id === id);
+    const pathOf = (s) => s.parent === 'bar' ? '북마크바' : '북마크바 › ' + folderOf(s.parent).title;
+    const tagOf = st.view.indexOf('tag:') === 0 ? st.view.slice(4) : null;
+    const folderView = folderOf(st.view);
+    let list;
+    if (tagOf) list = SITES.filter((s) => (s.tags || []).indexOf(tagOf) >= 0);
+    else if (folderView) list = SITES.filter((s) => s.parent === folderView.id);
+    else list = FOLDERS.concat(SITES.filter((s) => s.parent === 'bar'));
+    const tiles = list.map((it, i) => {
+      const folder = !it.host, video = !!it.video;
+      const kids = folder ? SITES.filter((s) => s.parent === it.id) : [];
+      const tilts = TILTS[Math.min(3, kids.length)] || [];
+      return {
+        id: it.id, title: it.title, span: folder || video ? 2 : 1, cls: st.focused === it.id ? 'focused' : '', delay: (i * 40) + 'ms',
+        isSite: !folder && !video, isVideo: video, isFolder: folder, initial: first(it.title), dur: it.dur || '',
+        art: folder ? folderArt(it.hue, th) : video ? VIDEO_ART : siteArt(it.hue, th),
+        ink: inkFor(it.hue, st.scheme), inkGlow: glowFor(it.hue, st.scheme),
+        papers: kids.slice(0, 3).map((k, j) => ({ ch: first(k.title), bg: k.video ? VIDEO_ART : siteArt(k.hue, th), ink: k.video ? '#ffffff' : inkFor(k.hue, st.scheme), tilt: tilts[j] || 'none' })),
+        count: kids.length + '개', text: video ? '#ffffff' : th.tileText, scrim: video ? DARK_SCRIM : th.scrim,
+        pick: (e) => { e.preventDefault(); this.setState({ focused: st.focused === it.id ? '' : it.id }); }
+      };
+    });
+    const sf = FOLDERS.find((f) => f.id === st.focused), ss = SITES.find((s) => s.id === st.focused);
+    const row = (label, key, on) => ({ label, key, bg: on ? th.rowOnBg : th.rowBg, color: on ? th.rowOnColor : th.text });
+    let sel = null;
+    if (sf) { const n = SITES.filter((s) => s.parent === sf.id).length; sel = { glyph: first(sf.title), art: folderArt(sf.hue, th), ink: inkFor(sf.hue, st.scheme), inkGlow: 'none', kind: '폴더', title: sf.title, sub: n + '개 항목', path: '북마크바', hasTags: false, tags: [], actions: [row('열기', '⏎', true), row('이름 바꾸기', 'R'), row('안에 새 폴더', 'N'), row('지우기', 'Del')] }; }
+    else if (ss) { sel = { glyph: ss.video ? '▶' : first(ss.title), art: ss.video ? VIDEO_ART : siteArt(ss.hue, th), ink: ss.video ? '#ffffff' : inkFor(ss.hue, st.scheme), inkGlow: glowFor(ss.hue, st.scheme), kind: ss.video ? '유튜브 영상' : '북마크', title: ss.title, sub: ss.host, path: pathOf(ss), hasTags: !!(ss.tags && ss.tags.length), tags: (ss.tags || []).map((name) => ({ name })), actions: [row('새 탭에서 열기', '⏎', true), row('이름 바꾸기', 'R'), row('태그', 'T'), row('썸네일 바꾸기', 'I'), row('지우기', 'Del')] }; }
+    const railItems = [{ id: 'all', label: '전체' }].concat(FOLDERS.map((f) => ({ id: f.id, label: f.title }))).concat(TAG_ORDER.map((n, i) => ({ id: 'tag:' + n, label: '#' + n, sep: i === 0 })));
+    const rail = railItems.map((r) => { const on = st.view === r.id; return { label: r.label, sep: !!r.sep, on, color: on ? th.text : th.dim, op: on ? 1 : .8, weight: on ? 500 : 400, bar: on ? th.ring : 'transparent', barGlow: on ? '0 0 12px ' + th.ring : 'none', pick: () => this.set({ view: r.id, focused: '' }) }; });
+    return {
+      t, tiles, rail, sel, hasFocus: !!sel, noFocus: !sel, gridCls: sel ? 'has-focus' : '', animName: st.gen % 2 ? 'in-b' : 'in-a',
+      clock: new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' }).format(now),
+      dateLabel: new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }).format(now),
+      crumb: tagOf ? '태그' : folderView ? '북마크바 ›' : '라이브러리',
+      sectionTitle: tagOf ? '#' + tagOf : folderView ? folderView.title : '전체 북마크',
+      sectionCount: String(tagOf || folderView ? list.length : SITES.length),
+      schemeIcon: st.scheme === 'dark' ? SUN : MOON,
+      toggleScheme: () => this.set({ scheme: st.scheme === 'dark' ? 'light' : 'dark' })
+    };
+  }
+}
+</script>
+</body>
+</html>
