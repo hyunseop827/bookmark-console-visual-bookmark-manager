@@ -23,6 +23,24 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(차단). 작업 밖 원인: Windows의 메뉴 키 keyup 문맥 메뉴는 macOS라 확인 못 함(합성 키로 독 이동만 확인). E7의 기본 브랜치 비교는 브랜치를 옮기지 않아 확인 안 함(main에는 F2가 없어 같은 경로 없음).
 
+## A 2차
+
+대상 커밋: c5f9bb4 (리뷰: 서브 에이전트)
+
+R별 판정:
+- ISSUE-001 고쳐짐: `rememberFocus` 복원(`gallery.ts:579`)과 편집 끝 포커스(`:1181`)가 `tileIn(list, id, kind)`로 기억한 목록을 먼저 찾음. 새 시험 통과, S1·S2·S4 기대대로.
+- R3 참: 저장 뒤, 취소 뒤(S1), 폴더 창 북마크 이름 바꾸기(S2), 바깥 목록에서 바꾼 경우(S4) 모두 편집한 목록의 타일에 포커스, 1.2초 뒤 다시 그린 뒤에도 같음.
+- R4 거짓: 폴더 창 안에서 지우면 같은 목록의 앞 타일(S3)은 맞으나, 폴더 창이 열린 채 `태그 없음`에서 태그를 붙이면 폴더 창의 같은 북마크로 감(S5, ISSUE-002).
+
+실행한 확인:
+- 다시 읽기: DESIGN.md·IMPLEMENTATION.md, ISSUES.md·FIXES.md의 ISSUE-001
+- diff: `git log --oneline -6`, `git status --short` → HEAD 437351a, 깨끗함. `git diff 11c2f0c...c5f9bb4 --stat && git diff 11c2f0c...c5f9bb4` → 5개 파일. `git diff --stat c5f9bb4 HEAD -- . ':!branches'` → 없음. `git diff --name-status main...c5f9bb4` → 14개 파일, 변경 표와 맞음
+- 빌드·시험: `npm run build` → built dist/. `npm run check 2>&1 | tail -40` → 브라우저 159 passed(6.3m). `npm run typecheck` → 종료 코드 0. `npm test | grep -E "Test Files|Tests "` → 27 files, 316 passed
+- 경계 값: `npx playwright test -c pw.config.ts extra.spec`(scratchpad, S2는 카테고리 이름 오타로 시간 초과 뒤 `-g S2`로 다시 통과). S1 `폴더`, 음악 창 재즈 F2 → `블루스` → Esc → 폴더 창의 재즈(통과). S2 음악 창 + `최근 추가`, 창 안 M1 F2 → `M9` → Enter → 폴더 창의 M9(통과). S3 `폴더`, 창 안 [M1, 재즈]의 재즈 Delete → 창 안의 M1(통과). S4 `폴더`, 창이 열린 채 바깥 재즈 F2 → `블루스` → `#cards`의 블루스(통과). S5 음악 창 + `태그 없음`, 바깥 M1 → 독 `태그` → `정리 ` → Enter → 기대 `#cards`의 J1 → 폴더 창의 M1(틀림)
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+
+발행한 ISSUE: ISSUE-002(차단), ISSUE-003(권고), ISSUE-004(권고). ISSUE-001 확인됨. 작업 밖 원인: 새 시험이 고치기 전 코드에서 실패하는지는 커밋을 옮기지 않아 확인 안 함.
+
 ## 최종 확인
 
 대상 커밋: 없음
