@@ -1482,6 +1482,8 @@ folderWindow.addEventListener('close', () => {
   delete folderCards.dataset.folderId;
   folderCards.replaceChildren();
   document.body.classList.remove('folder-panel-open');
+  // A tile chosen in the panel is gone: the dock moves to the same one in the gallery, else the library.
+  dock.refresh();
 });
 search.addEventListener('input', applyFilter);
 search.addEventListener('keydown', searchToTiles);

@@ -496,6 +496,41 @@ test('a tile of the panel that also shows in the gallery is the one chosen, and 
   await expect(outside).toHaveClass(/tile--selected/);
   await expect(inPanel).not.toHaveClass(/tile--selected/);
   await expect(page.locator('#folder-path .folder-path-current')).toHaveText('음악');
+  // Chosen in the panel, then the panel closed: the dock and the tile shown as chosen stay as one
+  // (here focus goes back to 음악, the folder the panel was opened from, which chooses it).
+  await inPanel.locator('.folder-open').click();
+  await expect(inPanel).toHaveClass(/tile--selected/);
+  await page.locator('#folder-close').click();
+  await expect(page.locator('#folder-window')).toBeHidden();
+  await expect(page.locator('.tile--selected')).toHaveCount(1);
+  await expect(page.locator('#dock-title')).toHaveText((await page.locator('.tile--selected .card-title').textContent())!);
+});
+
+test('a tile chosen in the panel, the panel closed: the dock moves to the same one in the gallery', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#cards .folder-open').dblclick();
+  await page.locator('#folder-cards .folder-open').dblclick();
+  await expect(page.locator('#folder-path .folder-path-current')).toHaveText('재즈 모음');
+  // 최근 추가 shows 재즈 라디오 too (and no folder the panel was opened from).
+  await page.locator('#tag-bar .rail-category', { hasText: /^최근 추가$/ }).click();
+  const inPanel = page.locator('#folder-cards .card');
+  const outside = page.locator('#cards .card', { has: page.locator('.card-title', { hasText: '재즈 라디오' }) });
+  await inPanel.locator('.card-link').click();
+  await expect(inPanel).toHaveClass(/tile--selected/);
+  await page.locator('#folder-close').click();
+  await expect(page.locator('#folder-window')).toBeHidden();
+  await expect(outside).toHaveClass(/tile--selected/);
+  await expect(page.locator('.tile--selected')).toHaveCount(1);
+  await expect(page.locator('#dock-title')).toHaveText('재즈 라디오');
+  // Its buttons press that one.
+  await page.locator('#dock .dock-action', { hasText: '이름 바꾸기' }).click();
+  await expect(outside.locator('.card-rename-input')).toBeFocused();
 });
 
 test('the panel beside the dock shows two tiles across once it is wide enough, whatever the tile size', async ({

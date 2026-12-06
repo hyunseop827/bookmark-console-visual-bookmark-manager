@@ -112,6 +112,8 @@ export function startDock(hooks: DockHooks): { refresh: () => void } {
       return;
     }
     tile.classList.add('tile--selected');
+    // Found in another list (its own was redrawn without it): chosen there from now on.
+    chosenList = listOf(tile);
     statsSeq += 1;
     library.hidden = true;
     item.hidden = false;
