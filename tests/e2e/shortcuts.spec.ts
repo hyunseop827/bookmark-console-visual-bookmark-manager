@@ -144,8 +144,9 @@ test('shortcuts wait while a card field is edited', async ({ context, extensionI
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const card = page.locator('#cards .card').first();
-  await card.hover();
-  await card.locator('.card-edit').click();
+  // The window is wide enough for the dock: choose the card, then 이름 바꾸기 there.
+  await card.locator('.card-link').click();
+  await page.locator('.dock-action', { hasText: '이름 바꾸기' }).click();
   await expect(card.locator('.card-rename-input')).toBeFocused();
   await page.keyboard.press('v');
   await expect(card.locator('.card-rename-input')).toHaveValue(/v$/);

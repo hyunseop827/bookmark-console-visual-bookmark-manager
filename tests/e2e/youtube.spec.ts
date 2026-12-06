@@ -114,7 +114,7 @@ test('playlist cards show the thumbnail YouTube gives for the playlist, cached f
   await expect.poll(() => [...oembed].sort()).toEqual(['PLgood', 'PLodd']);
 
   // In the folder panel and in the search view too.
-  await page.locator('.folder-card .folder-open').first().click();
+  await page.locator('.folder-card .folder-open').first().dblclick();
   await expect(card('같은 목록').locator('img.card-image')).toHaveAttribute('src', PLAYLIST_IMAGE);
   await page.locator('#folder-close').click();
   await card('재생목록').hover();

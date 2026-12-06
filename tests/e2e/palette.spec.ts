@@ -40,10 +40,10 @@ test('each theme shows a preview and dots in its own colors, whatever theme the 
   await page.emulateMedia({ colorScheme: 'dark' });
   await openGallery(page, extensionId);
   await page.locator('#palette-button').click();
-  // The light preview is light although the page is dark; 시스템 shows both.
+  // The light preview is light although the page is dark; one preview each.
   expect(await color(page, '.palette-theme[data-choice="light"] .palette-preview')).toBe('rgb(237, 241, 248)');
   expect(await color(page, '.palette-theme[data-choice="dark"] .palette-preview')).toBe('rgb(6, 9, 20)');
-  await expect(page.locator('.palette-theme[data-choice="system"] .palette-preview')).toHaveCount(2);
+  await expect(page.locator('.palette-theme .palette-preview')).toHaveCount(2);
   // Dots: 바탕, 카드, 강조, 글자, 보조 글자 of that theme.
   const dots = await page
     .locator('.palette-theme[data-choice="light"] .palette-dot')
@@ -79,14 +79,13 @@ test('the arrow keys move along the themes and backdrops, choosing as they go', 
   await page.emulateMedia({ colorScheme: 'light' });
   await openGallery(page, extensionId);
   await page.locator('#palette-button').click();
+  await expect(checkedTheme(page)).toHaveAttribute('data-choice', 'dark');
+  // Round, as in a radio group: from 다크 (the last) to 라이트.
   await page.keyboard.press('ArrowRight');
   await expect(checkedTheme(page)).toHaveAttribute('data-choice', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.keyboard.press('ArrowRight');
   await expect(checkedTheme(page)).toHaveAttribute('data-choice', 'dark');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  // Round, as in a radio group.
-  await page.keyboard.press('ArrowRight');
-  await expect(checkedTheme(page)).toHaveAttribute('data-choice', 'system');
   await expect(checkedTheme(page)).toBeFocused();
 
   // Tab goes to the chosen backdrop (one stop per group), the arrows choose there.
@@ -106,7 +105,7 @@ test('Escape in the palette does not close the folder panel', async ({ context, 
   });
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  await page.locator('#cards .folder-open').click();
+  await page.locator('#cards .folder-open').dblclick();
   await expect(page.locator('#folder-window')).toBeVisible();
   await page.locator('#palette-button').click();
   await page.keyboard.press('Escape');
@@ -140,7 +139,7 @@ test('Escape closes the palette wherever focus is, even after a press on its emp
   });
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  await page.locator('#cards .folder-open').click();
+  await page.locator('#cards .folder-open').dblclick();
   await page.locator('#palette-button').click();
   // A press on the heading leaves focus nowhere in particular.
   await page.locator('#palette-themes-label').click();

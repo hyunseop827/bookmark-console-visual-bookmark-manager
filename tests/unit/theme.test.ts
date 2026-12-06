@@ -1,18 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { isThemeChoice, resolveTheme } from '../../src/gallery/theme';
+import { DEFAULT_THEME, THEME_CHOICES, isThemeChoice } from '../../src/gallery/theme';
 
-describe('resolveTheme', () => {
-  it('follows the system for 시스템 and keeps a chosen theme', () => {
-    expect(resolveTheme('system', true)).toBe('dark');
-    expect(resolveTheme('system', false)).toBe('light');
-    expect(resolveTheme('light', true)).toBe('light');
-    expect(resolveTheme('dark', false)).toBe('dark');
+describe('theme choices', () => {
+  it('are 라이트 and 다크 only, 다크 the default', () => {
+    expect(THEME_CHOICES.map((choice) => choice.label)).toEqual(['라이트', '다크']);
+    expect(DEFAULT_THEME).toBe('dark');
   });
-});
 
-describe('isThemeChoice', () => {
-  it('knows the three choices only', () => {
-    for (const value of ['system', 'light', 'dark']) expect(isThemeChoice(value)).toBe(true);
-    for (const value of ['', 'Dark', 'auto', null, undefined, 0]) expect(isThemeChoice(value)).toBe(false);
+  it('know light and dark only: 030 시스템 is no longer a choice', () => {
+    for (const value of ['light', 'dark']) expect(isThemeChoice(value)).toBe(true);
+    for (const value of ['system', '', 'Dark', 'auto', null, undefined, 0]) expect(isThemeChoice(value)).toBe(false);
   });
 });

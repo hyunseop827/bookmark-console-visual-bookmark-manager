@@ -29,7 +29,7 @@ function folderTile(scope: Page | Locator, name: string) {
 }
 
 async function openFolder(page: Page, name: string) {
-  await folderTile(page, name).locator('.folder-open').click();
+  await folderTile(page, name).locator('.folder-open').dblclick();
   await expect(page.locator('#folder-window')).toBeVisible();
 }
 
@@ -81,7 +81,7 @@ test('a folder opens in a window over the gallery: subfolders open inside, the p
   // The gallery stays behind, untouched.
   await expect(page.locator('#cards .folder-card')).toHaveCount(3);
 
-  await folderTile(dialog, '재즈').locator('.folder-open').click();
+  await folderTile(dialog, '재즈').locator('.folder-open').dblclick();
   await expect(path.locator('.folder-path-step')).toHaveText(['음악']);
   await expect(path.locator('.folder-path-current')).toHaveText('재즈');
   expect(await titlesIn(page, '#folder-cards')).toEqual(['J1']);
@@ -206,7 +206,7 @@ test('a folder with a blank name shows as 이름 없는 폴더, and renaming to 
   const tile = page.locator(`.folder-card[data-folder-id="${blank}"]`);
   await expect(tile.locator('.folder-name')).toHaveText('이름 없는 폴더');
   await expect(tile.locator('.folder-open')).toHaveAttribute('aria-label', '폴더 열기: 이름 없는 폴더');
-  await tile.locator('.folder-open').click();
+  await tile.locator('.folder-open').dblclick();
   await expect(page.locator('#folder-path')).toHaveText('이름 없는 폴더');
   await page.keyboard.press('Escape');
   await tile.hover();
@@ -316,7 +316,7 @@ test('bookmarks are deleted, renamed and tagged inside the folder window too', a
   await expect(window.locator('.card').first().locator('.card-tag')).toHaveText(['#힙합']);
 
   // Delete inside a subfolder.
-  await folderTile(window, '재즈').locator('.folder-open').click();
+  await folderTile(window, '재즈').locator('.folder-open').dblclick();
   await window.locator('.card').first().hover();
   await window.locator('.card').first().locator('.card-delete').click();
   await page.locator('#confirm .confirm-delete').click();
@@ -332,7 +332,7 @@ test('searching shows every matching bookmark, folders included, without folder 
 
   // Tag J1 (two folders down) from the folder window.
   await openFolder(page, '음악');
-  await folderTile(page.locator('#folder-cards'), '재즈').locator('.folder-open').click();
+  await folderTile(page.locator('#folder-cards'), '재즈').locator('.folder-open').dblclick();
   const j1 = page.locator('#folder-cards .card').first();
   await j1.hover();
   await j1.locator('.card-tags-edit').click();

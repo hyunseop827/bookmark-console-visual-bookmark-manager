@@ -1,14 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PALETTE_TOKENS, previewsOf, radioStep } from '../../src/gallery/palette';
-
-describe('previewsOf', () => {
-  it('shows both themes for 시스템, else the one chosen', () => {
-    expect(previewsOf('system')).toEqual(['light', 'dark']);
-    expect(previewsOf('light')).toEqual(['light']);
-    expect(previewsOf('dark')).toEqual(['dark']);
-  });
-});
+import { PALETTE_TOKENS, radioStep } from '../../src/gallery/palette';
 
 describe('radioStep', () => {
   it('moves round with the arrows, to the ends with Home and End', () => {

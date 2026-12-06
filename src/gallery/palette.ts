@@ -14,11 +14,6 @@ export const PALETTE_TOKENS: readonly { token: string; label: string }[] = [
   { token: '--text-dim', label: '보조 글자' },
 ];
 
-/** The previews a theme choice shows: 시스템 shows both, light then dark. */
-export function previewsOf(choice: ThemeChoice): Theme[] {
-  return choice === 'system' ? ['light', 'dark'] : [choice];
-}
-
 /**
  * Where an arrow key goes in a row of `count` choices from `current`: the next or previous one,
  * round (as in a radio group), Home and End to the first and last; undefined for other keys.
@@ -121,10 +116,10 @@ export function startPalette(): void {
     option.dataset.choice = value;
     const previews = document.createElement('span');
     previews.className = 'palette-previews';
-    previews.append(...previewsOf(value).map(themePreview));
+    previews.append(themePreview(value));
     const dots = document.createElement('span');
     dots.className = 'palette-dot-rows';
-    dots.append(...previewsOf(value).map(themeDots));
+    dots.append(themeDots(value));
     option.prepend(previews);
     option.append(dots);
     themes.append(option);
@@ -234,7 +229,7 @@ export function startPalette(): void {
   };
   panel.addEventListener('focusout', leaveOnFocusOut);
   button.addEventListener('focusout', leaveOnFocusOut);
-  // The page's theme or backdrop changed (a choice here, the system, another tab): show it.
+  // The page's theme or backdrop changed (a choice here, another tab): show it.
   new MutationObserver(show).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['data-theme', 'data-theme-choice', 'data-backdrop'],

@@ -22,7 +22,7 @@ import { enableDrag, gapPlacement, placementAt, type Placement } from './drag';
 import { folderName } from './folder-name';
 import { startInlineEdit } from './inline-edit';
 import { categoryTarget, tileTarget } from './keyboard-nav';
-import { CATEGORIES, WHEEL_SIZE, isCategory, newestFirst, startShowing, turnWheel, wheelWindow, type Category } from './rail';
+import { CATEGORIES, WHEEL_SIZE, duplicatesOf, isCategory, newestFirst, startShowing, turnWheel, wheelWindow, type Category } from './rail';
 import { startDock } from './dock';
 import { startPalette } from './palette';
 import { startShortcuts } from './shortcuts-window';
@@ -305,6 +305,11 @@ function tilesOf(nodes: readonly BookmarkNode[]): Tile[] {
   });
 }
 
+/** What the outer list says when the category has nothing to show. */
+function emptyText(): string {
+  return CATEGORIES.find((entry) => entry.value === category)!.empty;
+}
+
 function bookmarkTiles(list: readonly BookmarkItem[]): Tile[] {
   return list.map((item): Tile => ({ kind: 'bookmark', item }));
 }
@@ -513,9 +518,11 @@ function render(): void {
   if (barId === undefined || searching || category !== 'all') delete cards.dataset.folderId;
   else cards.dataset.folderId = barId;
   if (searching) renderCards(cards, sorted(items, itemKey), tagsOf);
-  else if (category === 'folders') renderTiles(cards, sorted(tilesOf(allFolders()), tileKey), tagsOf, '폴더가 없습니다.');
-  else if (category === 'youtube') renderTiles(cards, bookmarkTiles(sorted(items.filter((item) => parseYouTubeUrl(item.url) !== null), itemKey)), tagsOf, '유튜브 북마크가 없습니다.');
-  else if (category === 'recent') renderTiles(cards, bookmarkTiles(newestFirst(items, (item) => nodesById.get(item.id)?.dateAdded ?? 0)), tagsOf, '북마크가 없습니다.');
+  else if (category === 'folders') renderTiles(cards, sorted(tilesOf(allFolders()), tileKey), tagsOf, emptyText());
+  else if (category === 'recent') renderTiles(cards, bookmarkTiles(newestFirst(items, (item) => nodesById.get(item.id)?.dateAdded ?? 0)), tagsOf, emptyText());
+  else if (category === 'untagged') renderTiles(cards, bookmarkTiles(sorted(items.filter((item) => tagsOf(item).length === 0), itemKey)), tagsOf, emptyText());
+  // Each page's bookmarks together, so the copies sit side by side.
+  else if (category === 'duplicates') renderTiles(cards, bookmarkTiles(duplicatesOf(sorted(items, itemKey), (item) => keysByUrl.get(item.url))), tagsOf, emptyText());
   else renderTiles(cards, [...sorted(barTiles, tileKey), ...otherTiles], tagsOf, '북마크가 없습니다.');
   renderFolderWindow();
   renderTagBar();
@@ -600,9 +607,11 @@ function closePanelOnEscape(event: KeyboardEvent): void {
   folderWindow.close();
 }
 
-/** A press on an empty part of the gallery (not a tile, control, dialog or the palette) closes the panel. */
+/** A single press on an empty part of the gallery (not a tile, control, dialog or the palette) closes the panel. */
 function closePanelOnEmptyPress(event: MouseEvent): void {
   const target = event.target as Element | null;
+  // The second press of a double press that opened the panel lands where the gallery moved to.
+  if (event.detail > 1) return;
   if (!folderWindow.open || editing || !target || folderWindow.contains(target)) return;
   if (target.closest('button, a, input, select, textarea, label, .card, .folder-card, .tag-bar, dialog, .palette')) return;
   folderWindow.close();
@@ -613,6 +622,11 @@ function closePanelOnEmptyPress(event: MouseEvent): void {
  * changed are replaced (thumbnails stay loaded), then the tag bar and the search result.
  */
 function refreshTags(): void {
+  // 태그 없음 lists bookmarks by their tags: draw it again (tiles kept as they are come back as they were).
+  if (category === 'untagged' && !searching) {
+    render();
+    return;
+  }
   for (const card of document.querySelectorAll<HTMLElement>('.card')) {
     const item = itemsById.get(card.dataset.id ?? '');
     if (item) setCardTags(card, tagsOf(item));

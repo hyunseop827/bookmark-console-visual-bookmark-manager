@@ -1,15 +1,17 @@
-// The theme: 시스템 (following Chrome's appearance setting, which pages see as
-// prefers-color-scheme), 라이트 or 다크, chosen in the gallery's header and kept on this PC. The
-// chosen theme shows as <html data-theme="light|dark">, which the style sheet colors by.
+// The theme: 라이트 or 다크, chosen in the palette and kept on this PC (042: no longer following the
+// system's appearance). The chosen theme shows as <html data-theme="light|dark">, which the style
+// sheet colors by.
 
-export type ThemeChoice = 'system' | 'light' | 'dark';
+export type ThemeChoice = 'light' | 'dark';
 
-/** The choices, in the order the menu lists them. */
+/** The choices, in the order the palette lists them. */
 export const THEME_CHOICES: readonly { value: ThemeChoice; label: string }[] = [
-  { value: 'system', label: '시스템 테마' },
   { value: 'light', label: '라이트' },
   { value: 'dark', label: '다크' },
 ];
+
+/** The theme shown when none was chosen, or what is kept is not a choice (030's 시스템 too). */
+export const DEFAULT_THEME: ThemeChoice = 'dark';
 
 /** Where this PC keeps the choice (localStorage of the gallery page). */
 export const THEME_KEY = 'gallery.theme';
@@ -21,16 +23,16 @@ export function isThemeChoice(value: unknown): value is ThemeChoice {
 /**
  * The choice that shows: the one made on this page (kept on <html data-theme-choice>, which the
  * head script and the gallery script share, so it lasts for the page even when it could not be
- * saved), else the one this PC kept; 시스템 when there is none, or what is kept is not a choice.
+ * saved), else the one this PC kept; 다크 when there is none, or what is kept is not a choice.
  */
 export function readTheme(): ThemeChoice {
   const chosen = document.documentElement.dataset.themeChoice;
   if (isThemeChoice(chosen)) return chosen;
   try {
     const saved = localStorage.getItem(THEME_KEY);
-    return isThemeChoice(saved) ? saved : 'system';
+    return isThemeChoice(saved) ? saved : DEFAULT_THEME;
   } catch {
-    return 'system';
+    return DEFAULT_THEME;
   }
 }
 
@@ -45,25 +47,14 @@ export function saveTheme(choice: ThemeChoice): void {
   applyTheme(choice);
 }
 
-/** The theme `choice` shows now: 시스템 follows the system's light or dark. */
-export function resolveTheme(choice: ThemeChoice, systemDark: boolean): 'light' | 'dark' {
-  return choice === 'system' ? (systemDark ? 'dark' : 'light') : choice;
-}
-
-const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
-
 /** Shows `choice` (the saved one by default) on the page. */
 export function applyTheme(choice: ThemeChoice = readTheme()): void {
-  document.documentElement.dataset.theme = resolveTheme(choice, systemDark());
+  document.documentElement.dataset.theme = choice;
 }
 
-/**
- * Shows the saved theme before the page is drawn, and again when the system's appearance changes
- * or another gallery tab changes the choice.
- */
+/** Shows the saved theme before the page is drawn, and again when another gallery tab changes it. */
 export function startTheme(): void {
   applyTheme();
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme());
   window.addEventListener('storage', (event) => {
     // A null key: another tab cleared the storage. What another tab kept now wins over the
     // choice made here.

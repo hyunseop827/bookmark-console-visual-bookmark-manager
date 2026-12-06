@@ -1,7 +1,8 @@
 // Takes the Chrome Web Store screenshots (npm run screenshots): loads dist/ as an extension in a
 // headless Chromium with a fresh profile, adds example bookmarks, folders and tags, and saves the
 // gallery at 1280x800 in the dark theme (release/screenshot-1.png) and the light one
-// (release/screenshot-2.png). Pages are not fetched, so cards show their fallback art.
+// (release/screenshot-2.png), chosen as the palette keeps it (the theme no longer follows the
+// system, 042). Pages are not fetched, so cards show their fallback art.
 import { chromium } from '@playwright/test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -33,12 +34,11 @@ const BOOKMARKS = [
   ['지도', 'https://maps.example/'],
 ];
 
-for (const [colorScheme, file] of THEMES) {
+for (const [theme, file] of THEMES) {
   const profile = await mkdtemp(path.join(os.tmpdir(), 'gallery-shot-'));
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium',
     viewport: { width: 1280, height: 800 },
-    colorScheme,
     args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
   });
   try {
@@ -55,13 +55,16 @@ for (const [colorScheme, file] of THEMES) {
       { folders: FOLDERS, bookmarks: BOOKMARKS },
     );
     const page = await context.newPage();
+    // The theme, as the palette keeps it on this PC, before the page draws.
+    await page.addInitScript((theme) => localStorage.setItem('gallery.theme', theme), theme);
     await page.goto(`chrome-extension://${new URL(worker.url()).host}/gallery/index.html`);
     await page.locator('body[data-ready="true"]').waitFor();
-    // Tags are typed in each card's tag field (space ends a tag, Enter closes the field).
+    // Tags are typed in each card's tag field, opened from the dock once the card is chosen
+    // (space ends a tag, Enter closes the field). The dock then shows the last card.
     for (const [index, tags] of TAGS.entries()) {
-      const card = page.locator('.card').nth(index);
-      await card.hover();
-      await card.locator('.card-tags-edit').click();
+      const card = page.locator('#cards .card').nth(index);
+      await card.locator('.card-link').click();
+      await page.locator('.dock-action', { hasText: '태그' }).click();
       await page.keyboard.type(`${tags} `);
       await page.keyboard.press('Enter');
     }

@@ -12,50 +12,45 @@ async function openGallery(page: Page, extensionId: string) {
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
 }
 
-test('with 시스템 테마 (the default) it follows the system: light and dark colors', async ({ context, extensionId, serviceWorker }) => {
+test('the theme is 다크 at first and does not follow the system', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker, 1);
   const page = await context.newPage();
+  await page.emulateMedia({ colorScheme: 'light' });
   await openGallery(page, extensionId);
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-
-  await page.emulateMedia({ colorScheme: 'light' });
-  await expect.poll(background).toBe('rgb(237, 241, 248)');
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('light');
-  await page.emulateMedia({ colorScheme: 'dark' });
   await expect.poll(background).toBe('rgb(6, 9, 20)');
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForTimeout(200);
+  expect(await background()).toBe('rgb(6, 9, 20)');
 });
 
-test('the theme menu picks 시스템, 라이트 or 다크, remembered on this PC and set before the page draws', async ({
+test('the palette picks 라이트 or 다크, remembered on this PC and set before the page draws', async ({
   context,
   extensionId,
   serviceWorker,
 }) => {
   await seed(serviceWorker, 1);
   const page = await context.newPage();
-  await page.emulateMedia({ colorScheme: 'light' });
   await openGallery(page, extensionId);
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await page.locator('#palette-button').click();
-  await expect(page.locator('.palette-theme .palette-name')).toHaveText(['시스템 테마', '라이트', '다크']);
-  await expect(checkedTheme(page)).toHaveAttribute('data-choice', 'system');
+  await expect(page.locator('.palette-theme .palette-name')).toHaveText(['라이트', '다크']);
+  await expect(checkedTheme(page)).toHaveAttribute('data-choice', 'dark');
 
-  // 다크 while the system is light, 라이트 while it is dark.
-  await chooseTheme(page, 'dark');
-  await expect.poll(background).toBe('rgb(6, 9, 20)');
-  await page.emulateMedia({ colorScheme: 'dark' });
   await chooseTheme(page, 'light');
   await expect.poll(background).toBe('rgb(237, 241, 248)');
-  // A forced theme ignores the system changing.
-  await page.emulateMedia({ colorScheme: 'light' });
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('light');
+  // The system changing does not matter.
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect.poll(background).toBe('rgb(237, 241, 248)');
+  await page.waitForTimeout(200);
+  expect(await background()).toBe('rgb(237, 241, 248)');
 
   // Remembered, and on the page before its script draws anything.
   await page.reload();
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
   await expect(checkedTheme(page)).toHaveAttribute('data-choice', 'light');
-  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
   await page.addInitScript(() => {
     document.addEventListener('DOMContentLoaded', () => {
       (window as unknown as { themeAtLoad?: string }).themeAtLoad = document.documentElement.dataset.theme;
@@ -64,20 +59,20 @@ test('the theme menu picks 시스템, 라이트 or 다크, remembered on this PC
   await page.reload();
   expect(await page.evaluate(() => (window as unknown as { themeAtLoad?: string }).themeAtLoad)).toBe('light');
 
-  // Another tab clears the storage: back to 시스템, menu and page alike (dark now).
+  // Another tab clears the storage: back to 다크, palette and page alike.
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
   const other = await context.newPage();
   await other.goto(`chrome-extension://${extensionId}/gallery/index.html`);
   await other.evaluate(() => localStorage.clear());
-  await expect(checkedTheme(page)).toHaveAttribute('data-choice', 'system');
+  await expect(checkedTheme(page)).toHaveAttribute('data-choice', 'dark');
   await expect.poll(background).toBe('rgb(6, 9, 20)');
   await other.close();
-  await chooseTheme(page, 'light');
 
-  // Back to 시스템: follows it again (dark now).
+  // 030's 시스템, kept on a PC from before, shows as 다크.
+  await page.evaluate(() => localStorage.setItem('gallery.theme', 'system'));
+  await page.reload();
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
-  await chooseTheme(page, 'system');
-  await expect.poll(background).toBe('rgb(6, 9, 20)');
+  await expect(checkedTheme(page)).toHaveAttribute('data-choice', 'dark');
 });
 
 test('tiles come in once: showing them again after a filter does not replay it', async ({ context, extensionId, serviceWorker }) => {
@@ -171,10 +166,10 @@ test('when the choice cannot be saved (storage full), it still lasts for the pag
   await page.emulateMedia({ colorScheme: 'light' });
   await openGallery(page, extensionId);
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  await chooseTheme(page, 'dark');
+  // 다크 at first; 라이트 chosen though it cannot be kept.
+  await chooseTheme(page, 'light');
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.emulateMedia({ colorScheme: 'light' });
   await page.waitForTimeout(200);
-  expect(await background()).toBe('rgb(6, 9, 20)');
-  await expect(checkedTheme(page)).toHaveAttribute('data-choice', 'dark');
+  expect(await background()).toBe('rgb(237, 241, 248)');
+  await expect(checkedTheme(page)).toHaveAttribute('data-choice', 'light');
 });
