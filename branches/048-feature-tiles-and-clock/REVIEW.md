@@ -1,5 +1,5 @@
 # 048 타일 크기와 시계
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -21,14 +21,34 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(권고), ISSUE-002(권고), ISSUE-003(권고). 작업 밖 원인 없음.
 
+## A 2차
+
+대상 커밋: 3ec4a0d (리뷰: 서브 에이전트)
+
+R별 판정:
+- R4 참: 1440·1920px에서 시계·날짜가 상태 줄 안 동기화 줄 왼쪽, y=38, 13px/13px 한 줄, 1440px에서 x=924(가운데 720보다 오른쪽), 검색 알약 x=48, 큰 시계 칸 없음(main `index.html:16-18` `div.home-clock` 지워짐, 지금은 `index.html:32` `p.home-clock`뿐). 바뀐 소스는 `gallery.ts:239` 주석뿐이라 R1~R3·R5에 영향 없음.
+- ISSUE-001 고쳐짐: 남는 자리가 있으면 칩 줄, 모자라면 다음 줄로 줄 폭만큼(예시 차이는 ISSUE-004).
+- ISSUE-002 일부만: 720px 이하와 721~907px은 DESIGN대로, 908~1000px은 첫 줄 검색 알약 오른쪽(다시 열림 → 기록 문서 수정).
+- ISSUE-003 고쳐짐: `gallery.ts:239` 주석 고침, 변경 표에 `gallery.ts` 더함.
+
+실행한 확인:
+- 다시 읽기: `cat branches/048-feature-tiles-and-clock/{DESIGN,IMPLEMENTATION,ISSUES,FIXES}.md`, `sed -n '/실행·검증 명령/,/^## /p' .workflow/PROJECT_CONTEXT.md`, `cat package.json`(볼 것이 아니라 대조 안 함)
+- diff: `git log --oneline -5` / `git status --short` → HEAD cdfc22c, 깨끗함. `git diff e557b50...3ec4a0d --stat` / `git diff e557b50...3ec4a0d` → 3개 파일 +4 −3. `git diff --name-status main...3ec4a0d` → 변경 표 8개 파일 모두 있음. 참고: `git show main:src/gallery/index.html | grep -n clock`, `grep -n clock src/gallery/index.html`, `grep -n "@media" src/gallery/gallery.css`, `sed -n '/### 타일 크기와 시계 (048)/,/^### /p' docs/DECISIONS.md`
+- 빌드·시험: `npm run check` → exit 0(타입 검사, Vitest 28 files / 325 tests, Playwright 166 passed 4.4m)
+- 경계 값: `npx playwright test -c <scratchpad>/pw/pw.config.mjs --output <scratchpad>/pw-results`(`wrap` 필터로도, 첫 실행 태그 시험 실패는 스크립트 탓이라 고쳐 다시 → 2 passed, wrap 1 passed). 1920·1440px → 상태 줄 동기화 왼쪽 13px 한 줄 오른쪽(맞음, 1920 clock x=1404 sync x=1573, 1440 clock x=924 sync x=1093). 1001px → 첫 줄 검색 오른쪽 x=485. 1000px → DESIGN 둘째 줄 왼쪽 → 첫 줄 x=484(틀림). 908px → 첫 줄(틀림). 907·721px → 둘째 줄 왼쪽 x=48 y=104(맞음). 720px → 첫 줄 왼쪽 x=16 y=26(맞음). 400px → x=16 y=16(맞음). 칩 두 개: `a b` → 같은 줄(맞음), `ab cd` → 예시대로면 다음 줄 → 같은 줄(권고), `음악 재즈`·`lofi jazz` → 다음 줄 폭 152(맞음)
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+
+발행한 ISSUE: ISSUE-004(권고), ISSUE-002 다시 열림. ISSUE-001·003 확인됨. 작업 밖 원인 없음.
+A 확인: ISSUE-002·004는 기록 폴더 안 DESIGN.md만 고쳐 다시 읽고 확인됨. `git diff --name-only 3ec4a0d HEAD -- . ':!branches/'` → 비어 있음.
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 3ec4a0d
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
