@@ -1,6 +1,7 @@
-// The shortcuts window: lists each action's key, lets the user press a new one (or take it away, or
-// go back to the first keys), lists the keys that cannot change, and opens Chrome's own shortcut
-// settings (the toolbar button and the page capture of 037). It also runs the shortcuts on the page.
+// The shortcuts window: first the key that opens the gallery from anywhere (Chrome's own setting,
+// 049: what it is now, or how to set one, and a button to Chrome's settings), then each action's key
+// on this page, which the user can press anew (or take away, or go back to the first keys), and,
+// folded, the keys that cannot change. It also runs the shortcuts on the page.
 import {
   FIXED_KEYS,
   SHORTCUTS_KEY,
@@ -26,6 +27,16 @@ export interface ShortcutHooks {
 /** True when a key press belongs to what has focus: typing in a field, or a menu. */
 function typingIn(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]') !== null;
+}
+
+/** The key Chrome opens the gallery with (the toolbar button's command), '' when there is none. */
+export async function openGalleryKey(): Promise<string> {
+  try {
+    const commands = await chrome.commands.getAll();
+    return commands.find((command) => command.name === '_execute_action')?.shortcut ?? '';
+  } catch {
+    return '';
+  }
 }
 
 export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
@@ -183,6 +194,29 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
   document.getElementById('shortcuts-chrome')!.addEventListener('click', () => {
     void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
   });
+  // The key that opens the gallery from anywhere: shown, or the steps to set one (049).
+  const openState = document.getElementById('shortcuts-open-state')!;
+  const openSteps = document.getElementById('shortcuts-open-steps')!;
+  const showOpenKey = async () => {
+    const key = await openGalleryKey();
+    openState.replaceChildren();
+    if (key !== '') {
+      const kbd = document.createElement('kbd');
+      kbd.className = 'shortcut-key';
+      kbd.textContent = key;
+      openState.append('지금 키 ', kbd, ' — 어느 탭에서든 누르면 갤러리가 열립니다. 바꾸려면 크롬 설정에서 바꿉니다.');
+    } else {
+      openState.textContent = '아직 키가 없습니다. 세 단계면 됩니다:';
+    }
+    openSteps.hidden = key !== '';
+  };
+  // Back from Chrome's settings tab: show the key just set.
+  window.addEventListener('focus', () => {
+    if (dialog.open) void showOpenKey();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (dialog.open && document.visibilityState === 'visible') void showOpenKey();
+  });
   dialog.addEventListener('close', () => {
     capturing = undefined;
     status.textContent = '';
@@ -193,6 +227,7 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
     if (dialog.open) return;
     shortcuts = readShortcuts();
     render();
+    void showOpenKey();
     dialog.showModal();
     list.querySelector<HTMLElement>('.shortcut-change')?.focus();
   };

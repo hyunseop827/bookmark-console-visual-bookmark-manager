@@ -1,13 +1,11 @@
 // Captures the page shown in a tab as the thumbnail of its bookmark (037): from the page's right-click
-// menu or a keyboard shortcut (set in chrome://extensions/shortcuts). Either one grants the
-// activeTab permission for that tab, which lets the extension capture what it shows; no install
+// menu (its keyboard shortcut went in 049). The menu grants the activeTab permission for that tab, which lets the extension capture what it shows; no install
 // warning, no request to any site. The image is kept on this PC like an uploaded photo (photo-store.ts).
 import { flattenBookmarks } from '../gallery/bookmarks';
 import { preparePhoto, storePhoto } from '../gallery/photo-store';
 import { urlKey } from '../storage/url-key';
 
 export const CAPTURE_MENU_ID = 'capture-thumbnail';
-export const CAPTURE_COMMAND = 'capture-thumbnail';
 export const CAPTURE_TITLE = '이 화면을 북마크 썸네일로 쓰기';
 
 /** What the toolbar badge shows after a capture, and for how long. */

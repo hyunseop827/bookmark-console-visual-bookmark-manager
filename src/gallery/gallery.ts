@@ -25,7 +25,7 @@ import { categoryTarget, tileTarget } from './keyboard-nav';
 import { CATEGORIES, WHEEL_SIZE, duplicatesOf, isCategory, newestFirst, startShowing, turnWheel, wheelWindow, type Category } from './rail';
 import { startDock } from './dock';
 import { startPalette } from './palette';
-import { startShortcuts } from './shortcuts-window';
+import { openGalleryKey, startShortcuts } from './shortcuts-window';
 import { PhotoStore, preparePhoto } from './photo-store';
 import { PlaylistThumbnails } from './playlist-thumbnails';
 import {
@@ -236,6 +236,30 @@ const dock = startDock({
   },
 });
 
+/** Where this PC keeps that the shortcut hint was shown (049). */
+const SHORTCUT_HINT_KEY = 'gallery.shortcutHint';
+
+/**
+ * Once on this PC, when no key opens the gallery from anywhere (049): a toast offering to set one,
+ * whose button opens the shortcuts window with the steps.
+ */
+function offerShortcut(): void {
+  try {
+    if (localStorage.getItem(SHORTCUT_HINT_KEY) !== null) return;
+  } catch {
+    return;
+  }
+  void openGalleryKey().then((key) => {
+    if (key !== '') return;
+    try {
+      localStorage.setItem(SHORTCUT_HINT_KEY, 'shown');
+    } catch {
+      return;
+    }
+    showStatus('단축키 하나로 어느 탭에서든 갤러리를 열 수 있습니다.', 'info', { label: '설정하기', run: () => shortcutsWindow.open() });
+  });
+}
+
 /** The clock and date in the status row at the top right (048), kept to the minute. */
 function startClock(): void {
   const time = document.getElementById('clock')!;
@@ -282,6 +306,7 @@ async function load(): Promise<void> {
   // The dock's height follows where it starts, which the first drawing set (045).
   syncDockTop();
   document.body.dataset.ready = 'true';
+  offerShortcut();
   requestPlaylistThumbnails();
   requestWebPreviews();
 }
@@ -1774,7 +1799,7 @@ viewSelect.addEventListener('change', () => {
 // The palette: choosing the theme and the backdrop while seeing them (palette.ts).
 startPalette();
 // Keyboard shortcuts of the page, changeable in their window (shortcuts.ts).
-startShortcuts({
+const shortcutsWindow = startShortcuts({
   ready: () => !editing,
   run: (action) => {
     if (action === 'search') {

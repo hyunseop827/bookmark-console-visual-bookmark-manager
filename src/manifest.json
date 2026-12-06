@@ -34,10 +34,10 @@
   },
   "commands": {
     "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+B"
+      },
       "description": "북마크 갤러리 열기"
-    },
-    "capture-thumbnail": {
-      "description": "지금 화면을 북마크 썸네일로 쓰기"
     }
   }
 }

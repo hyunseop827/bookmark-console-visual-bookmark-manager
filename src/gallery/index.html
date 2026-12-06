@@ -159,14 +159,28 @@
     </dialog>
     <dialog id="shortcuts-dialog" class="confirm-dialog shortcuts-dialog" aria-labelledby="shortcuts-title">
       <h2 id="shortcuts-title" class="shortcuts-title">단축키</h2>
+      <section class="shortcuts-open" aria-labelledby="shortcuts-open-title">
+        <h3 id="shortcuts-open-title" class="shortcuts-open-title">어디서든 갤러리 열기</h3>
+        <p id="shortcuts-open-state" class="shortcuts-open-state"></p>
+        <ol id="shortcuts-open-steps" class="shortcuts-open-steps" hidden>
+          <li>아래 <strong>크롬 단축키 설정 열기</strong>를 누릅니다.</li>
+          <li>‘Bookmark Tile Gallery’의 <strong>북마크 갤러리 열기</strong> 줄에서 연필(✎)을 누르고, 쓸 키를 누릅니다(예: Alt+Shift+B).</li>
+          <li>이 탭으로 돌아오면 정한 키가 여기에 보입니다.</li>
+        </ol>
+        <div class="confirm-actions shortcuts-open-actions">
+          <button id="shortcuts-chrome" type="button" class="confirm-create">크롬 단축키 설정 열기</button>
+        </div>
+      </section>
+      <h3 class="shortcuts-subtitle">이 페이지에서</h3>
       <table class="shortcuts-table">
         <tbody id="shortcuts-list"></tbody>
       </table>
       <p id="shortcuts-status" class="shortcuts-status" role="status" aria-live="polite"></p>
-      <h3 class="shortcuts-subtitle">바꿀 수 없는 키</h3>
-      <dl id="shortcuts-fixed" class="shortcuts-fixed"></dl>
+      <details class="shortcuts-more">
+        <summary class="shortcuts-subtitle">바꿀 수 없는 키</summary>
+        <dl id="shortcuts-fixed" class="shortcuts-fixed"></dl>
+      </details>
       <div class="confirm-actions shortcuts-actions">
-        <button id="shortcuts-chrome" type="button" class="confirm-cancel">크롬 단축키 설정 (툴바 열기·화면 캡처)</button>
         <button id="shortcuts-reset" type="button" class="confirm-cancel">처음 키로</button>
         <button id="shortcuts-close" type="button" class="confirm-create">닫기</button>
       </div>
