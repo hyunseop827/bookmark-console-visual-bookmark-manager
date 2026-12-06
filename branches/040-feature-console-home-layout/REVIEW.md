@@ -1,5 +1,5 @@
 # 040 콘솔 홈 레이아웃
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -22,14 +22,29 @@
   - 실행·검증 명령: §17의 build·typecheck·test·test:e2e·check·icons·package·screenshots가 package.json·`scripts/`에 있음, 빠지거나 미정 없음(실행은 check만). `ls scripts`·`git status --short` → 4개, 깨끗함.
 - 발행한 ISSUE: ISSUE-001(권고, 독의 폴더 경로), ISSUE-002(권고, 휠 버튼 포커스)
 
+## A 2차
+
+- 대상 커밋: a21cf07 (리뷰: 서브 에이전트)
+- 다시 하는 리뷰: 이전 대상 be2d04f, 볼 것 ISSUE-001·002
+- ISSUE별: ISSUE-001 예(`describe`가 `folder.parentId`부터 `rootId` 앞까지 거슬러 `folderName`을 앞에 붙임; L1 → `북마크바`, 그 아래 → `북마크바 › L1`, 3단계 → `북마크바 › L1 › 이름 없는 폴더`, 다른 북마크 아래 → `기타 북마크`·`기타 북마크 › 기타`, 최상위 폴더 → 빈 값·줄 숨음). ISSUE-002 예(‹ 누르면 포커스가 ‹에 남음, Enter로 한 칸 더, 태그가 4개로 줄면 버튼 숨고 `전체`로, 카테고리 포커스 되살리기 그대로).
+- R별 판정: R4 참, R6 참, R8 참(전체 시험), R9 참. 그 밖의 R은 이번 diff가 건드리지 않음.
+- 실행한 확인:
+  - 다시 읽기: ISSUES·FIXES·IMPLEMENTATION 읽음, IMPLEMENTATION 변경 표·달라진 점이 실제와 맞음.
+  - diff: `git diff be2d04f...a21cf07 --stat`·`git diff be2d04f...a21cf07` → 5개(IMPLEMENTATION.md, ISSUES.md, docs/HANDOFF.md 134→135, src/gallery/gallery.ts, tests/e2e/home.spec.ts), +49 −7. `git diff --stat a21cf07 80ff38f`·`git status --short` → 대상 뒤는 FIXES·REVIEW만, 깨끗함.
+  - 빌드·시험: `npm run check` → 0, tsc 통과, 26 files·306/306, 135 passed (4.4m).
+  - 경계 값: `npx playwright test -c <scratchpad>/e2e/playwright.config.ts edge.spec.ts` → 2 passed(처음 파일 이름 없이 돌려 옛 edge2~4가 함께 돌고 edge2가 `#sound` 없음으로 실패, 무관). 폴더 경로·휠 버튼 경계는 위 ISSUE별과 같음. 최상위 폴더 경로 → (정하지 않음) → 빈 값(북마크도 최상위 위 경로 없음). 버튼 포커스 중 ArrowRight → (정하지 않음) → 아무 일 없음.
+  - 실행·검증 명령: `sed -n '/실행·검증 명령/,/^## /p' .workflow/PROJECT_CONTEXT.md` → 절 있음(볼 것 아님).
+  - A 확인: `git diff --name-only a21cf07 HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: ISSUE-003(권고), ISSUE-004(권고) — 둘 다 반박해 철회(FIXES).
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: a21cf07
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
