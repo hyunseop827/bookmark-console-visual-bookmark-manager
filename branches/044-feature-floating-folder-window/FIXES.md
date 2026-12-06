@@ -11,3 +11,6 @@
 
 ## ISSUE-004
 - 수정: `--shadow-side` 정의를 지우고 `docs/HANDOFF.md`의 세 줄을 044 이후 상태로 고침. 커밋 3684afb.
+
+## ISSUE-005
+- 수정: 크게 할 때 지금 크기를 창 자신의 크기로 삼지 않는다. 창 자신의 자리는 4px 넘게 움직인 끌기와 모서리 크기 조절로만 생기고, 없으면 기억 값은 크게 여부뿐(크게도 아니면 지움)이다. `readSaved`는 자리와 크게 여부를 따로 읽는다(`src/gallery/folder-window.ts` `save`·`toggleMaximized`·`stop`·`readSaved`). DESIGN R5·설계와 이유에 적고, 크게/되돌리기와 움직이지 않은 누르기 뒤 처음 자리·기억 없음을 브라우저 시험에, 자리 없는 크게 읽기를 단위 시험에 더함. 커밋 a0e02be.
