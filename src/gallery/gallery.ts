@@ -74,6 +74,7 @@ const folderWindow = document.getElementById('folder-window') as HTMLDialogEleme
 const folderPath = document.getElementById('folder-path')!;
 const folderCards = document.getElementById('folder-cards')!;
 const dockAside = document.getElementById('dock')!;
+const homeMain = document.querySelector<HTMLElement>('.home-main')!;
 // The folder window floats over the gallery (044); it opens and grows in the room left of the dock.
 const folderFrame = frameFolderWindow(
   folderWindow,
@@ -570,7 +571,9 @@ function rememberFocus(): () => void {
  * while scrolling, so it does not change size then.
  */
 function syncDockTop(): void {
-  const top = Math.max(16, Math.round(dockAside.getBoundingClientRect().top + window.scrollY));
+  // Measured by the column beside it, which starts where it does but is not sticky: the dock itself
+  // sits 16px from the top of the screen once scrolled.
+  const top = Math.max(16, Math.round(homeMain.getBoundingClientRect().top + window.scrollY));
   document.documentElement.style.setProperty('--dock-top', `${top}px`);
 }
 

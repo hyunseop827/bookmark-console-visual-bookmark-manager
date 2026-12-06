@@ -31,7 +31,7 @@
 
 - R1: 검색할 때마다 카드를 새로 만들므로 차례 등장이 입력을 늦게 보이게 한다. 검색 중 목록에 `cards--instant`를 붙여 CSS로 움직임을 끈다. 첫 화면의 등장은 콘솔 감성으로 남기되 짧게 줄인다(마지막 지연 864ms → 336ms).
 - R2: 042부터 마우스 올리기는 고르지 않으므로 안내를 실제 규칙에 맞춘다. 꽉 찬 링은 고른 타일만의 표시로 남기고, 마우스를 올린 타일은 옅은 테두리와 기존 떠오름만 준다. 고른 타일에 마우스를 올려도 고른 모양(떠오름·링)이 그대로이도록 마우스 올리기 규칙에서 고른 타일을 뺀다.
-- R3: 독은 머리글 아래(약 185px)에서 시작하는데 높이는 창 높이 - 32px이라 맨 위에서 아래 버튼이 화면 밖이었다. 독이 페이지에서 시작하는 위치를 `--dock-top`으로 두고(`gallery.ts` `syncDockTop`: 처음 그린 뒤, 창 크기·머리글·페이지 크기 변화 때) 높이를 정한다. 스크롤 위치는 쓰지 않아 042의 "독 크기 고정"(스크롤해도 같은 크기)을 지킨다. 그래도 낮으면 그림이 먼저 줄어든다. 240px보다 작게는 하지 않는다(안이 스크롤됨).
+- R3: 독은 머리글 아래(약 185px)에서 시작하는데 높이는 창 높이 - 32px이라 맨 위에서 아래 버튼이 화면 밖이었다. 독이 페이지에서 시작하는 위치를 `--dock-top`으로 두고(`gallery.ts` `syncDockTop`: 처음 그린 뒤, 창 크기·머리글·페이지 크기 변화 때) 높이를 정한다. 독은 sticky라 스크롤하면 화면 위 16px에 붙으므로, 위치는 sticky가 아닌 옆 칸(`.home-main`, 같은 곳에서 시작)으로 잰다(리뷰 ISSUE-001). 스크롤 위치는 쓰지 않아 042의 "독 크기 고정"(스크롤해도 같은 크기)을 지킨다. 그래도 낮으면 그림이 먼저 줄어든다. 240px보다 작게는 하지 않는다(안이 스크롤됨).
 - R4: 목록 전체를 live region으로 두면 다시 그릴 때마다 타일 내용을 읽는다. 결과 개수만 알리는 숨은 상태 영역을 두고, 입력 중에는 400ms를 기다린다.
 - R5: 다크에서 밝은 그림(안개 숲·노을)의 위쪽이 회청색이 되어 시계·레일 글자 대비가 낮다. 덮개 위쪽을 진하게 하고 글자 그림자를 더한다. 라이트 테마 덮개는 그대로다.
 - R6: 칩이 범위를 `태그`로 바꾸고 이 PC에 기억해, 나중에 제목 검색이 고장 난 것처럼 보였다. `#낱말`은 `전체`에서도 태그에서만 찾으므로(029) 범위를 바꾸지 않고 같은 결과를 낸다. 칩이 눌린 상태는 기존 `isTagQuery` 규칙대로다.
@@ -44,7 +44,7 @@
 
 - R1: `home.spec` "search results show at once…"(움직임을 켠 뒤 첫 화면은 움직임 있음, 검색 결과는 없음), `theme.spec` "tiles come in…"(0.44s, 0·0.028·0.056s).
 - R2: `home.spec` "a tile the pointer is on gets a light edge…"(링 굵기, 강조색 이름, 안내 문구).
-- R3: `home.spec` "the dock keeps one size…", "in a low window…"(스크롤해도 같은 높이), "at the top of the page all of the dock…"(1280×720).
+- R3: `home.spec` "the dock keeps one size…", "in a low window…"(북마크 60개 더해 300·600·2000px 스크롤과 맨 위로 돌아와도 같은 높이), "at the top of the page all of the dock…"(1280×720).
 - R4: `home.spec` "search results show at once…"(`aria-live` 없음, `#result-status` 문구).
 - R5: `backdrop.spec`(덮개), 눈으로 확인.
 - R6: `tags.spec` "the 전체 scope finds…"(칩 `#서울`, 범위 그대로, `전체에서 찾기`), "tags saved earlier with a space…"(`#lo #fi`), "filters cards by tag…"(태그 범위의 칩).

@@ -472,11 +472,19 @@ test('in a low window the dock fits the window and scrolls inside, the same for 
   await expect.poll(height).toBe(expected);
   await page.locator('#cards .card .card-link').first().click();
   expect(await height()).toBe(expected);
-  // The same while scrolled.
-  await page.mouse.wheel(0, 400);
-  await page.waitForTimeout(100);
+  // The same while scrolled, with tiles drawn as they come into view, and back at the top (045).
+  await serviceWorker.evaluate(async () => {
+    for (let i = 0; i < 60; i += 1) await chrome.bookmarks.create({ parentId: '1', title: `S${i}`, url: `https://s${i}.example/` });
+  });
+  await expect.poll(() => page.locator('#cards .card').count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(60);
+  for (const y of [300, 600, 2000]) {
+    await page.evaluate((y) => window.scrollTo(0, y), y);
+    await page.waitForTimeout(150);
+    expect(await height()).toBe(expected);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(150);
   expect(await height()).toBe(expected);
-  await page.mouse.wheel(0, -400);
   // Its last button is reached by scrolling the dock.
   const last = dock.locator('.dock-action').last();
   await last.scrollIntoViewIfNeeded();
