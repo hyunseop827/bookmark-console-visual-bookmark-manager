@@ -788,6 +788,11 @@ test('a press on the background lets the chosen tile go; a press on a tile, the 
   const list = (await page.locator('#cards').boundingBox())!;
   await page.mouse.click(list.x + 20, list.y + list.height - 30);
   await expect(page.locator('.tile--selected')).toHaveCount(0);
+  // The key guide lets a press through to the page under it: the background too.
+  await a.locator('.card-link').click();
+  const guide = (await page.locator('#key-legend .key-legend-item').first().boundingBox())!;
+  await page.mouse.click(guide.x + 4, guide.y + guide.height / 2);
+  await expect(page.locator('.tile--selected')).toHaveCount(0);
   await expect(page.locator('#dock-library')).toBeVisible();
   // A folder too, and the header's empty part.
   await page.locator('#cards .folder-open').first().click();
@@ -804,7 +809,7 @@ test('the tag wheel keeps its width and its arrows stay put while it turns, each
 }) => {
   await seed(serviceWorker);
   await setTags(serviceWorker, {
-    'https://a.example/': ['ㅁㄴㅇ', '메이플', '미국', 'ㅌ', '아주아주아주아주긴태그이름', 'lofi'],
+    'https://a.example/': ['ㅁㄴㅇ', '메이플', '미국', 'ㅌ', '아주아주아주아주긴태그이름', 'lofi', '🎵🎵🎵'],
   });
   const page = await context.newPage();
   await openGallery(page, extensionId);
@@ -813,10 +818,10 @@ test('the tag wheel keeps its width and its arrows stay put while it turns, each
   const arrows = async () => {
     const back = (await page.locator('.tag-wheel-turn[data-turn="-1"]').boundingBox())!;
     const next = (await page.locator('.tag-wheel-turn[data-turn="1"]').boundingBox())!;
-    return [Math.round(back.x), Math.round(next.x)];
+    return [Math.round(back.x), Math.round(back.y), Math.round(next.x), Math.round(next.y), Math.round((await page.locator('#tag-bar').boundingBox())!.height)];
   };
   const first = await arrows();
-  for (let turn = 0; turn < 6; turn += 1) {
+  for (let turn = 0; turn < 7; turn += 1) {
     await page.locator('.tag-wheel-turn[data-turn="1"]').click();
     expect(await arrows()).toEqual(first);
   }
@@ -824,7 +829,7 @@ test('the tag wheel keeps its width and its arrows stay put while it turns, each
   const long = page.locator('#tag-bar .tag-chip', { hasText: '#아주' });
   await expect(long).toHaveAttribute('title', '#아주아주아주아주긴태그이름 (1)');
   // In a narrow window the tags are narrower, still one width, and nothing goes past the screen.
-  for (const width of [600, 400]) {
+  for (const width of [600, 400, 300]) {
     await page.setViewportSize({ width, height: 900 });
     const narrow = await page.locator('#tag-bar .tag-chip:not([hidden])').evaluateAll((chips) => chips.map((chip) => Math.round(chip.getBoundingClientRect().width)));
     expect(new Set(narrow).size).toBe(1);

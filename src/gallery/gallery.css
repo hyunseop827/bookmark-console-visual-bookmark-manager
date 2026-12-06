@@ -745,6 +745,10 @@ body {
 .tag-wheel-window .tag-chip {
   width: 112px;
   min-width: 0;
+  /* One height too, whatever the letters (an emoji's line is taller): the rail does not move. */
+  height: 38px;
+  line-height: 20px;
+  overflow: hidden;
 }
 
 .tag-wheel-window .tag-chip-name {
@@ -765,7 +769,7 @@ body {
   }
 
   .tag-wheel-window .tag-chip {
-    width: clamp(56px, calc((100vw - 150px) / 4 - 10px), 112px);
+    width: clamp(40px, calc((100vw - 150px) / 4 - 10px), 112px);
   }
 }
 

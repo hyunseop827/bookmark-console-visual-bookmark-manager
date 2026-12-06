@@ -215,13 +215,13 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
   });
 
   // A plain press on the page's background (not a tile, a control, a field, the dock or a window's
-  // title bar) lets the chosen tile go (050).
+  // title bar) lets the chosen tile go (050). The key guide lets presses through to what is under it.
   document.addEventListener('click', (event) => {
     const target = event.target as Element | null;
     if (chosen === undefined || !target || event.button !== 0) return;
     if (!target.isConnected) return;
     const kept =
-      '.card, .folder-card, #dock, button, a, input, select, textarea, label, summary, [contenteditable], .palette, .tag-bar, .folder-window-header, .gallery-status, .key-legend, dialog:not(#folder-window)';
+      '.card, .folder-card, #dock, button, a, input, select, textarea, label, summary, [contenteditable], .palette, .tag-bar, .folder-window-header, .gallery-status, dialog:not(#folder-window)';
     if (target.closest(kept)) return;
     chosen = undefined;
     chosenList = undefined;
