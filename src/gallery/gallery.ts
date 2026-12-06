@@ -44,7 +44,7 @@ import {
 } from './render';
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { startTagEdit } from './tag-editor';
-import { TERM_SEPARATORS } from './tags';
+import { TERM_SEPARATORS, fold } from './tags';
 import { startThumbnailEditor } from './thumbnail-editor';
 import { frameFolderWindow } from './folder-window';
 import { VIEWS, alongTile, isView, readView, saveView, type View } from './view';
@@ -710,6 +710,21 @@ function tagCounts(): { tag: string; count: number }[] {
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
+/**
+ * Tags to offer in the tag editor (047): as tagCounts, but spellings that differ only in case are one
+ * tag (they are the same tag, metadata-store), counted together, shown as its most used spelling.
+ */
+function suggestedTags(): string[] {
+  const merged = new Map<string, { tag: string; count: number }>();
+  for (const { tag, count } of tagCounts()) {
+    const key = fold(tag);
+    const known = merged.get(key);
+    if (known) known.count += count;
+    else merged.set(key, { tag, count });
+  }
+  return [...merged.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).map((entry) => entry.tag);
+}
+
 /** A tag chip shows as pressed when the search is exactly that tag (its words, in order), in tags. */
 function isChipActive(tag: string, terms: ReturnType<typeof parseSearch>): boolean {
   return isTagQuery(tag, terms, searchMode);
@@ -1259,7 +1274,7 @@ async function openEditor(action: EditAction): Promise<void> {
       const key = keysByUrl.get(item.url)!;
       startTagEdit(card, {
         tags: store.getTags(key),
-        suggestions: tagCounts().map((entry) => entry.tag),
+        suggestions: suggestedTags(),
         returnFocusTo: opener,
         save: (tags) => store.setTags(key, tags),
         end,

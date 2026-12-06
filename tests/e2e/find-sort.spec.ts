@@ -192,9 +192,19 @@ test('the tag field offers tags in use, most used first, narrowed by what is typ
   await expect(other.locator('.card-tags-form-input')).toBeFocused();
   await other.locator('.card-tags-form-input').press('Escape');
 
-  // Tags differing only in case are one tag: offered once, and not to a card that has it.
+  // Tags differing only in case are one tag: offered once, counted together, and not to a card that
+  // has it. lofi + Lofi + LOFI is 3 uses, as many as 재즈 and 힙합 (then by name: Latin first), while
+  // each spelling alone is 1.
   await tagCard(page, 'A', 'lofi');
   await tagCard(page, 'B', 'Lofi');
+  await tagCard(page, 'D', 'LOFI');
+  const counted = tile(page, 'E');
+  await counted.hover();
+  await counted.locator('.card-tags-edit').click();
+  await expect
+    .poll(async () => (await counted.locator('.card-tags-suggestion').allTextContents()).map((text) => text.toLowerCase()))
+    .toEqual(['#lofi', '#재즈', '#힙합', '#새것']);
+  await counted.locator('.card-tags-form-input').press('Escape');
   for (const [title, expected] of [
     ['E', 1],
     ['A', 0],
