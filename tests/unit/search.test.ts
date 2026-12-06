@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSearchMode, isTagQuery, matchesSearch, parseSearch, type Searchable } from '../../src/gallery/search';
+import { isSearchMode, isTagQuery, matchesSearch, parseSearch, searchScore, type Searchable } from '../../src/gallery/search';
 
 const bookmark = (fields: Partial<Searchable> = {}): Searchable => ({
   title: 'Lo-fi 작업 음악',
@@ -96,5 +96,28 @@ describe('isSearchMode', () => {
     expect(isSearchMode('all')).toBe(true);
     expect(isSearchMode('tags')).toBe(true);
     for (const value of ['', 'title', null, undefined, 1]) expect(isSearchMode(value)).toBe(false);
+  });
+});
+
+describe('searchScore', () => {
+  const page = (title: string, more: Partial<Searchable> = {}): Searchable => ({ title, url: 'https://x.example/', host: 'x.example', folders: [], tags: [], ...more });
+  const score = (target: Searchable, query: string, mode: 'all' | 'tags' = 'all') => searchScore(target, parseSearch(query), mode);
+
+  it('ranks a title starting with the term, then holding it, then a tag, the site, the address or folder', () => {
+    const starts = score(page('Jazz bar'), 'jazz');
+    const holds = score(page('My jazz'), 'jazz');
+    const tagged = score(page('A', { tags: ['jazz'] }), 'jazz');
+    const tagPart = score(page('A', { tags: ['acid jazz'] }), 'jazz');
+    const site = score(page('A', { host: 'jazz.example', url: 'https://jazz.example/' }), 'jazz');
+    const folder = score(page('A', { folders: ['jazz'] }), 'jazz');
+    expect([starts, holds, tagged, tagPart, site, folder]).toEqual([5, 4, 3, 2, 1.5, 1]);
+  });
+
+  it('adds each term, is 0 when it does not match, and counts only tags for "#" terms and in 태그', () => {
+    expect(score(page('Jazz piano', { tags: ['piano'] }), 'jazz piano')).toBe(9);
+    expect(score(page('Rock'), 'jazz')).toBe(0);
+    expect(score(page('Jazz', { tags: ['jazz'] }), '#jazz')).toBe(3);
+    expect(score(page('Jazz', { tags: ['jazzy'] }), 'jazz', 'tags')).toBe(2);
+    expect(score(page('Jazz'), '')).toBe(0);
   });
 });

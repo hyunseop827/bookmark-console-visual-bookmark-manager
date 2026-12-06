@@ -48,7 +48,8 @@ import { TERM_SEPARATORS } from './tags';
 import { startThumbnailEditor } from './thumbnail-editor';
 import { frameFolderWindow } from './folder-window';
 import { VIEWS, alongTile, isView, readView, saveView, type View } from './view';
-import { SEARCH_MODES, isSearchMode, isTagQuery, matchesSearch, parseSearch, type SearchMode } from './search';
+import { SEARCH_MODES, isSearchMode, isTagQuery, matchesSearch, parseSearch, searchScore, type SearchMode } from './search';
+import { RECENT_FOLDERS_KEY, filterChoices, folderChoices, readRecent, withRecent, type FolderChoice } from './move-picker';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
 import { parseYouTubeUrl, playlistOnlyId } from './youtube';
 
@@ -222,6 +223,7 @@ const dock = startDock({
     const kind = video?.videoId ? '유튜브 영상' : video ? '유튜브 재생목록' : '북마크';
     return { kind, title: displayTitle(item), sub: displayHost(item.url) || item.url, path: item.folderPath.join(' › '), tags: tagsOf(item) };
   },
+  move: (tile) => void moveToFolder(tile),
   stats: async () => {
     const folders = [...nodesById.values()].filter((node) => node.url === undefined && node.id !== rootId).length;
     let storage = 0;
@@ -537,8 +539,11 @@ function render(): void {
   // The outer list takes drops into the bookmark bar only while it shows the bookmark bar (drag.ts).
   if (barId === undefined || searching || category !== 'all') delete cards.dataset.folderId;
   else cards.dataset.folderId = barId;
-  if (searching) renderCards(cards, sorted(items, itemKey), tagsOf);
-  else if (category === 'folders') renderTiles(cards, sorted(tilesOf(allFolders()), tileKey), tagsOf, emptyText());
+  if (searching) {
+    renderCards(cards, sorted(items, itemKey), tagsOf);
+    // The chosen sort, which equal matches keep (applyFilter orders by how well they match, 047).
+    cards.querySelectorAll<HTMLElement>('.card').forEach((card, at) => (card.dataset.searchOrder = String(at)));
+  } else if (category === 'folders') renderTiles(cards, sorted(tilesOf(allFolders()), tileKey), tagsOf, emptyText());
   else if (category === 'recent') renderTiles(cards, bookmarkTiles(newestFirst(items, (item) => nodesById.get(item.id)?.dateAdded ?? 0)), tagsOf, emptyText());
   else if (category === 'untagged') renderTiles(cards, bookmarkTiles(sorted(items.filter((item) => tagsOf(item).length === 0), itemKey)), tagsOf, emptyText());
   // Each page's bookmarks together, so the copies sit side by side.
@@ -816,11 +821,24 @@ function applyFilter(): void {
     return;
   }
   let shown = 0;
-  for (const card of searching ? cards.querySelectorAll<HTMLElement>('.card') : []) {
+  const scored: { card: HTMLElement; score: number; at: number }[] = [];
+  const all = searching ? [...cards.querySelectorAll<HTMLElement>('.card')] : [];
+  all.forEach((card, at) => {
     const item = itemsById.get(card.dataset.id ?? '');
     const visible = item !== undefined && matchesSearch(searchableOf(item), terms, searchMode);
     card.hidden = !visible;
-    if (visible) shown += 1;
+    if (visible) {
+      shown += 1;
+      scored.push({ card, score: searchScore(searchableOf(item), terms, searchMode), at: Number(card.dataset.searchOrder ?? at) });
+    }
+  });
+  // The best matches first (047), the chosen sort among equals; hidden cards after, as they were.
+  if (searching) {
+    const ordered = [
+      ...scored.sort((a, b) => b.score - a.score || a.at - b.at).map((entry) => entry.card),
+      ...all.filter((card) => card.hidden).sort((a, b) => Number(a.dataset.searchOrder) - Number(b.dataset.searchOrder)),
+    ];
+    if (ordered.some((card, index) => all[index] !== card)) cards.append(...ordered);
   }
   const total = items.length.toLocaleString('ko-KR');
   count.textContent = terms.length === 0 ? `북마크 ${total}개` : `북마크 ${total}개 중 ${shown.toLocaleString('ko-KR')}개`;
@@ -1241,6 +1259,7 @@ async function openEditor(action: EditAction): Promise<void> {
       const key = keysByUrl.get(item.url)!;
       startTagEdit(card, {
         tags: store.getTags(key),
+        suggestions: tagCounts().map((entry) => entry.tag),
         returnFocusTo: opener,
         save: (tags) => store.setTags(key, tags),
         end,
@@ -1323,6 +1342,138 @@ async function restoreDeleted(node: BookmarkNode): Promise<void> {
     showStatus('되돌렸습니다.');
   } catch (error) {
     showStatus(`되돌리지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
+  }
+}
+
+/**
+ * Asks which folder to move `title` to (047): a field narrowing `choices` by name or path, ↑↓ to mark
+ * one (the first at first), Enter or a press to take it. Resolves the folder's id, or undefined on
+ * cancel or Escape.
+ */
+function askMoveTarget(title: string, choices: readonly FolderChoice[]): Promise<string | undefined> {
+  const dialog = document.getElementById('move-dialog') as HTMLDialogElement;
+  const filter = document.getElementById('move-filter') as HTMLInputElement;
+  const list = document.getElementById('move-list')!;
+  document.getElementById('move-title')!.textContent = `‘${title}’ 옮길 폴더`;
+  let shown: FolderChoice[] = [];
+  let active = 0;
+  const mark = (index: number) => {
+    active = index;
+    list.querySelectorAll<HTMLElement>('.move-option').forEach((option, i) => {
+      option.setAttribute('aria-selected', String(i === index));
+      if (i === index) option.scrollIntoView({ block: 'nearest' });
+    });
+    if (shown[index]) filter.setAttribute('aria-activedescendant', `move-option-${index}`);
+    else filter.removeAttribute('aria-activedescendant');
+  };
+  const draw = () => {
+    shown = filterChoices(choices, filter.value);
+    list.replaceChildren(
+      ...shown.map((choice, index) => {
+        const option = document.createElement('li');
+        option.className = 'move-option';
+        option.id = `move-option-${index}`;
+        option.setAttribute('role', 'option');
+        option.dataset.folderId = choice.id;
+        const name = document.createElement('span');
+        name.className = 'move-option-name';
+        name.textContent = choice.name;
+        option.append(name);
+        if (choice.path !== '') {
+          const path = document.createElement('span');
+          path.className = 'move-option-path';
+          path.textContent = choice.path;
+          option.append(path);
+        }
+        return option;
+      }),
+    );
+    if (shown.length === 0) {
+      const empty = document.createElement('li');
+      empty.className = 'move-empty';
+      empty.textContent = '맞는 폴더가 없습니다.';
+      list.append(empty);
+    }
+    mark(0);
+  };
+  filter.value = '';
+  draw();
+  dialog.returnValue = '';
+  dialog.showModal();
+  filter.focus();
+  return new Promise((resolve) => {
+    let picked: string | undefined;
+    const onInput = () => draw();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.isComposing) return;
+      if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && shown.length > 0) {
+        event.preventDefault();
+        mark((active + (event.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        if (!shown[active]) return;
+        picked = shown[active]!.id;
+        dialog.close('move');
+      }
+    };
+    const onClick = (event: MouseEvent) => {
+      const id = (event.target as Element | null)?.closest<HTMLElement>('.move-option')?.dataset.folderId;
+      if (id === undefined) return;
+      picked = id;
+      dialog.close('move');
+    };
+    filter.addEventListener('input', onInput);
+    filter.addEventListener('keydown', onKey);
+    list.addEventListener('click', onClick);
+    dialog.addEventListener(
+      'close',
+      () => {
+        filter.removeEventListener('input', onInput);
+        filter.removeEventListener('keydown', onKey);
+        list.removeEventListener('click', onClick);
+        resolve(dialog.returnValue === 'move' ? picked : undefined);
+      },
+      { once: true },
+    );
+  });
+}
+
+/**
+ * Moves the bookmark or folder of `tile` to a folder chosen in the move dialog (047), to its end;
+ * the toast can put it back where it was. The folders moved to last are offered first.
+ */
+async function moveToFolder(tile: HTMLElement): Promise<void> {
+  const id = tile.dataset.folderId ?? tile.dataset.id;
+  const node = id === undefined ? undefined : nodesById.get(id);
+  if (!node || node.parentId === undefined || node.parentId === rootId || editing) return;
+  const name = node.url !== undefined ? displayTitle(itemsById.get(node.id) ?? { url: node.url, title: node.title }) : folderName(node.title);
+  let recent: string[] = [];
+  try {
+    recent = readRecent(localStorage.getItem(RECENT_FOLDERS_KEY));
+  } catch {
+    // Without storage, no folders are offered first.
+  }
+  const target = await askMoveTarget(name, folderChoices(nodesById, rootId, node.id, recent));
+  if (target === undefined) return;
+  const from = { parentId: node.parentId, index: node.index };
+  try {
+    await chrome.bookmarks.move(node.id, { parentId: target });
+    try {
+      localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(withRecent(recent, target)));
+    } catch {
+      // Not kept: it is offered in its place next time.
+    }
+    const folder = folderName(nodesById.get(target)?.title ?? '');
+    showStatus(`‘${name}’을(를) ‘${folder}’ 폴더로 옮겼습니다.`, 'info', {
+      label: '되돌리기',
+      run: () =>
+        void chrome.bookmarks.move(node.id, from).then(
+          () => showStatus('되돌렸습니다.'),
+          (error: unknown) => showStatus(`되돌리지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error'),
+        ),
+    });
+  } catch (error) {
+    showStatus(`옮기지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
   }
 }
 
@@ -1500,8 +1651,15 @@ function moveBetweenCategories(event: KeyboardEvent): void {
 
 /** ArrowDown in the search field goes to the first tile shown (the first result while searching). */
 function searchToTiles(event: KeyboardEvent): void {
-  if (!isPlainKey(event) || event.key !== 'ArrowDown') return;
-  if (focusTile(focusableTiles(cards)[0])) event.preventDefault();
+  if (!isPlainKey(event) || event.isComposing) return;
+  if (event.key === 'ArrowDown' && focusTile(focusableTiles(cards)[0])) event.preventDefault();
+  // Enter opens the first (best) result, as Enter on it would (047).
+  if (event.key === 'Enter' && searching) {
+    const first = focusableTiles(cards)[0]?.querySelector<HTMLElement>('a.card-link');
+    if (!first) return;
+    event.preventDefault();
+    first.click();
+  }
 }
 
 /**

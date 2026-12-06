@@ -70,3 +70,27 @@ export function isTagQuery(tag: string, terms: readonly SearchTerm[], mode: Sear
     tagTerms.every((term, i) => term.text === terms[i]!.text && (mode === 'tags' || terms[i]!.tag))
   );
 }
+
+/**
+ * How well `target` matches the terms, for ordering the results (047), higher first; 0 when it does
+ * not match. Each term adds where it is found best: the title starting with it 5, the title holding
+ * it 4, a tag being it 3 (holding it 2), the site 1.5, the address or a folder 1. Terms with "#",
+ * and every term in 태그, count only in tags.
+ */
+export function searchScore(target: Searchable, terms: readonly SearchTerm[], mode: SearchMode): number {
+  if (terms.length === 0 || !matchesSearch(target, terms, mode)) return 0;
+  const title = fold(target.title);
+  const tags = target.tags.map(fold);
+  const host = fold(target.host);
+  const rest = fold([target.url, decoded(target.url), ...target.folders].join('\n'));
+  let score = 0;
+  for (const { text, tag } of terms) {
+    const inTags = tags.includes(text) ? 3 : tags.some((name) => name.includes(text)) ? 2 : 0;
+    if (tag || mode === 'tags') {
+      score += inTags;
+      continue;
+    }
+    score += Math.max(title.startsWith(text) ? 5 : title.includes(text) ? 4 : 0, inTags, host.includes(text) ? 1.5 : 0, rest.includes(text) ? 1 : 0);
+  }
+  return score;
+}

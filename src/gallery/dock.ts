@@ -24,14 +24,20 @@ export interface DockStats {
 export interface DockHooks {
   /** What `tile` is (undefined when it is not known any more). */
   describe: (tile: HTMLElement) => DockInfo | undefined;
+  /** Moves `tile`'s bookmark or folder to another folder (047). */
+  move: (tile: HTMLElement) => void;
   stats: () => Promise<DockStats>;
 }
 
-/** A dock action: its label, the key shown beside it, and the tile's own control it presses. */
+/**
+ * A dock action: its label, the key shown beside it, and the tile's own control it presses (or, for
+ * `move`, the control whose presence says the tile can be moved; the dock moves it itself).
+ */
 interface DockAction {
   label: string;
   key: string;
   control: string;
+  move?: true;
 }
 
 /** What a bookmark tile and a folder tile can do, in the dock's order (only those the tile has). */
@@ -40,11 +46,13 @@ const BOOKMARK_ACTIONS: readonly DockAction[] = [
   { label: '이름 바꾸기', key: 'F2', control: '.card-edit' },
   { label: '태그', key: '', control: '.card-tags-edit' },
   { label: '썸네일 바꾸기', key: '', control: '.card-thumb-edit' },
+  { label: '폴더로 옮기기', key: '', control: '.card-delete', move: true },
   { label: '지우기', key: 'Del', control: '.card-delete' },
 ];
 const FOLDER_ACTIONS: readonly DockAction[] = [
   { label: '열기', key: '⏎', control: '.folder-open' },
   { label: '이름 바꾸기', key: 'F2', control: '.card-edit' },
+  { label: '폴더로 옮기기', key: '', control: '.card-delete', move: true },
   { label: '지우기', key: 'Del', control: '.card-delete' },
 ];
 
@@ -147,6 +155,7 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
           button.type = 'button';
           button.className = index === 0 ? 'dock-action dock-action--main' : 'dock-action';
           button.dataset.control = action.control;
+          if (action.move) button.dataset.move = 'true';
           const label = document.createElement('span');
           label.textContent = action.label;
           button.append(label);
@@ -204,10 +213,12 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
 
   // A dock button presses the chosen tile's own control.
   actions.addEventListener('click', (event) => {
-    const control = (event.target as Element | null)?.closest<HTMLElement>('.dock-action')?.dataset.control;
+    const button = (event.target as Element | null)?.closest<HTMLElement>('.dock-action');
+    const control = button?.dataset.control;
     const tile = chosen === undefined ? null : tileOf(chosen);
     if (!control || !tile) return;
-    tile.querySelector<HTMLElement>(control)?.click();
+    if (button?.dataset.move === 'true') hooks.move(tile);
+    else tile.querySelector<HTMLElement>(control)?.click();
   });
 
   // Escape in the dock goes back to the tile it shows (046; Shift+F10 on a tile comes here, gallery.ts).
