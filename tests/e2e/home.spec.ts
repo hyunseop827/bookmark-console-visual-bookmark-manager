@@ -1,7 +1,7 @@
 // The console home (040): clock and status, the rail of categories and the tag wheel, the section
 // heading, the dock and the key guide.
 import type { Page, Worker } from '@playwright/test';
-import { expect, installModule, test } from './fixtures';
+import { expect, installModule, placeFolderWindow, test } from './fixtures';
 
 async function seed(worker: Worker) {
   return worker.evaluate(async () => {
@@ -480,7 +480,10 @@ test('a tile of the panel that also shows in the gallery is the one chosen, and 
 }) => {
   const { music } = await seed(serviceWorker);
   const page = await context.newPage();
+  // The folder window below the gallery's tiles, so both are in reach.
+  await page.setViewportSize({ width: 1280, height: 1100 });
   await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 40, y: 720, width: 820, height: 340 });
   // 폴더 shows every folder: 재즈 모음 is both in the gallery and in the panel of 음악.
   await page.locator('#tag-bar .rail-category', { hasText: /^폴더$/ }).click();
   await page.locator(`#cards .folder-card[data-folder-id="${music}"] .folder-open`).dblclick();
@@ -562,22 +565,23 @@ test('a tile chosen in the panel, the panel moved to another folder: the dock fo
   await expect(page.locator('#dock-title')).toHaveText('재즈 라디오');
 });
 
-test('the panel beside the dock shows two tiles across once it is wide enough, whatever the tile size', async ({
-  context,
-  extensionId,
-  serviceWorker,
-}) => {
+test('the tiles of the folder window follow the chosen tile size', async ({ context, extensionId, serviceWorker }) => {
   const { music } = await seed(serviceWorker);
   await serviceWorker.evaluate(async (music) => {
-    for (const title of ['P1', 'P2', 'P3']) await chrome.bookmarks.create({ parentId: music, title, url: `https://${title}.example/` });
+    for (const title of ['P1', 'P2', 'P3', 'P4', 'P5']) await chrome.bookmarks.create({ parentId: music, title, url: `https://${title}.example/` });
   }, music);
   const page = await context.newPage();
+  await page.setViewportSize({ width: 1440, height: 900 });
   await openGallery(page, extensionId);
   await page.locator('#cards .folder-open').dblclick();
   const columns = () =>
     page.locator('#folder-cards').evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(' ').length);
+  const counts: number[] = [];
   for (const view of ['small', 'medium', 'large']) {
     await page.locator('#view').selectOption(view);
-    await expect.poll(columns).toBe(2);
+    await expect.poll(columns).toBeGreaterThan(0);
+    counts.push(await columns());
   }
+  expect(counts[0]).toBeGreaterThan(counts[1]!);
+  expect(counts[1]).toBeGreaterThan(counts[2]!);
 });

@@ -1,5 +1,5 @@
 import type { Locator, Page, Worker } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, placeFolderWindow, test } from './fixtures';
 
 /**
  * Bookmark bar: A, B, C, 음악/[M1, 재즈/[J1]], 공부 (empty). Other bookmarks: O1. Each is created a
@@ -213,7 +213,10 @@ test('sorting by name, recent or shuffle changes the view only, and is remembere
 test('while sorted, tiles cannot be reordered, but can still go into a folder', async ({ context, extensionId, serviceWorker }) => {
   const { a, b, m1, music } = await seed(serviceWorker);
   const page = await context.newPage();
+  // The folder window below the gallery's tiles, so both are in reach.
+  await page.setViewportSize({ width: 1400, height: 1200 });
   await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 40, y: 800, width: 900, height: 380 });
   await page.locator('#sort').selectOption('name');
 
   // Beside a tile of its own folder: not moved, and said why.
@@ -242,43 +245,135 @@ async function dragToPoint(page: Page, source: Locator, x: number, y: number, du
   await page.mouse.up();
 }
 
-test('the folder opens as a panel beside the gallery, which stays visible and usable', async ({ context, extensionId, serviceWorker }) => {
+test('the folder opens in a window of its own over the gallery, moved by its title bar, resized, made large, and kept', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
   const { music, study } = await seed(serviceWorker);
   const page = await context.newPage();
   await page.setViewportSize({ width: 1280, height: 800 });
   await openGallery(page, extensionId);
+  const listBefore = (await page.locator('#cards').boundingBox())!;
   await tile(page, music).locator('.folder-open').dblclick();
 
   const panel = page.locator('#folder-window');
   await expect(panel).toBeVisible();
   expect(await panel.evaluate((dialog) => dialog.matches(':modal'))).toBe(false);
-  // Measured once it has slid in.
-  await panel.evaluate((dialog) => Promise.all(dialog.getAnimations().map((animation) => animation.finished)));
-  const panelBox = (await panel.boundingBox())!;
-  // Wide enough for the dock (043): the panel is a column between the gallery and the dock, all of it
-  // on the screen, and the dock stays where it was.
-  const dockBox = (await page.locator('#dock').boundingBox())!;
-  await expect(page.locator('#dock')).toBeVisible();
+  const settled = () => panel.evaluate((dialog) => Promise.all(dialog.getAnimations().map((animation) => animation.finished)));
+  await settled();
+  const box = async () => {
+    const rect = (await panel.boundingBox())!;
+    return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) };
+  };
+  // First opened: 800 × 600 at most, in the middle of the room left of the dock, which stays where it is.
+  const dock = page.locator('#dock');
+  await expect(dock).toBeVisible();
+  const dockBox = (await dock.boundingBox())!;
   expect(Math.round(dockBox.x + dockBox.width)).toBe(1280 - 48);
-  expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(dockBox.x - 23);
-  expect(panelBox.y).toBeGreaterThanOrEqual(16);
-  // Down to above the key guide.
-  expect(Math.round(panelBox.y + panelBox.height)).toBe(800 - 64);
-  const guideBox = (await page.locator('#key-legend').boundingBox())!;
-  expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(guideBox.y + 18);
-  // The gallery is laid out left of the panel, not under it.
-  const listBox = (await page.locator('#cards').boundingBox())!;
-  expect(listBox.x + listBox.width).toBeLessThanOrEqual(panelBox.x + 1);
-  // Scrolled down, it stays on the screen 16px from the top, still above the key guide.
-  await page.mouse.move(listBox.x + 20, listBox.y + 20);
-  await page.mouse.wheel(0, 2000);
-  await expect.poll(async () => Math.round((await panel.boundingBox())!.y)).toBe(16);
-  await expect.poll(async () => Math.round((await panel.boundingBox())!.height)).toBe(800 - 16 - 64);
-  await page.mouse.wheel(0, -2000);
-  // Its tiles still work: another folder tile switches the panel to that folder.
-  await tile(page, study).locator('.folder-open').dblclick();
+  const first = await box();
+  expect(first.width).toBe(Math.min(800, Math.round(dockBox.x) - 48));
+  expect(first.height).toBe(600);
+  expect(Math.abs(first.x + first.width / 2 - dockBox.x / 2)).toBeLessThanOrEqual(1);
+  expect(first.y).toBe(80);
+  // The gallery under it is not laid out again.
+  expect((await page.locator('#cards').boundingBox())!.width).toBe(listBefore.width);
+
+  // Moved by its title bar (not by its path or buttons), and kept on the screen.
+  const bar = page.locator('#folder-window-bar');
+  const barBox = (await bar.boundingBox())!;
+  const grab = { x: barBox.x + barBox.width / 2, y: barBox.y + barBox.height / 2 };
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x - 30, grab.y + 40, { steps: 5 });
+  await page.mouse.up();
+  expect(await box()).toEqual({ ...first, x: first.x - 30, y: first.y + 40 });
+  // Pressed on one of its buttons, it is not moved.
+  const current = (await page.locator('#folder-new').boundingBox())!;
+  await page.mouse.move(current.x + 4, current.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(current.x + 200, current.y + 200, { steps: 5 });
+  await page.mouse.up();
+  expect(await box()).toEqual({ ...first, x: first.x - 30, y: first.y + 40 });
+  await page.mouse.move(grab.x - 30, grab.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(grab.x - 2000, grab.y + 2000, { steps: 5 });
+  await page.mouse.up();
+  expect(await box()).toEqual({ ...first, x: 8, y: 800 - 8 - first.height });
+
+  // Resized from its lower right corner, no smaller than 360 × 280.
+  let now = await box();
+  await page.mouse.move(now.x + now.width - 3, now.y + now.height - 3);
+  await page.mouse.down();
+  await page.mouse.move(now.x + now.width - 303, now.y + now.height - 103, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(box).toEqual({ ...now, width: now.width - 300, height: now.height - 100 });
+  now = await box();
+  await page.mouse.move(now.x + now.width - 3, now.y + now.height - 3);
+  await page.mouse.down();
+  await page.mouse.move(now.x, now.y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(box).toEqual({ ...now, width: 360, height: 280 });
+
+  // Made large by its button: the room left of the dock, above the key guide; and back.
+  const small = await box();
+  const maximize = page.locator('#folder-maximize');
+  await maximize.click();
+  await expect(maximize).toHaveAttribute('aria-pressed', 'true');
+  expect(await box()).toEqual({ x: 16, y: 16, width: Math.round(dockBox.x) - 32, height: 800 - 16 - 64 });
+  await expect(panel).toHaveCSS('resize', 'none');
+  await maximize.click();
+  await expect(maximize).toHaveAttribute('aria-pressed', 'false');
+  expect(await box()).toEqual(small);
+  // A double press on the title bar does the same.
+  await bar.dblclick({ position: { x: 300, y: 20 } });
+  await expect(maximize).toHaveAttribute('aria-pressed', 'true');
+  await bar.dblclick({ position: { x: 300, y: 20 } });
+  expect(await box()).toEqual(small);
+  // Large, then moved by its title bar: back to its size under the pointer.
+  await maximize.click();
+  await page.mouse.move(400, 36);
+  await page.mouse.down();
+  await page.mouse.move(400, 236, { steps: 5 });
+  await page.mouse.up();
+  await expect(maximize).toHaveAttribute('aria-pressed', 'false');
+  const moved = await box();
+  expect([moved.width, moved.height]).toEqual([small.width, small.height]);
+  expect(moved.y).toBe(216);
+  expect(moved.x <= 400 && 400 <= moved.x + moved.width).toBe(true);
+
+  // A press on the gallery does not close it, and its tiles still work: another folder tile
+  // switches the window to that folder.
+  await page.mouse.click(1000, 30);
+  await expect(panel).toBeVisible();
+  await placeAway(page);
+  await tile(page.locator('#cards'), study).locator('.folder-open').dblclick();
   await expect(page.locator('#folder-path .folder-path-current')).toHaveText('공부');
+
+  // Closed and opened again, after a reload too: where it was, as large as it was.
+  const kept = await box();
+  await page.locator('#folder-close').click();
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await tile(page, music).locator('.folder-open').dblclick();
+  await settled();
+  expect(await box()).toEqual(kept);
+  // A smaller screen keeps it on the screen.
+  await page.setViewportSize({ width: 900, height: 500 });
+  await expect.poll(async () => {
+    const rect = await box();
+    return rect.x >= 8 && rect.y >= 8 && rect.x + rect.width <= 900 - 8 && rect.y + rect.height <= 500 - 8;
+  }).toBe(true);
 });
+
+/** Moves the folder window by its title bar to the lower left, out of the way of the gallery's first row. */
+async function placeAway(page: Page) {
+  const bar = (await page.locator('#folder-window-bar').boundingBox())!;
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(0, 2000, { steps: 4 });
+  await page.mouse.up();
+}
 
 test('tiles move out of the panel into the gallery, and from the gallery into the panel', async ({
   context,
@@ -287,10 +382,11 @@ test('tiles move out of the panel into the gallery, and from the gallery into th
 }) => {
   const { a, b, c, music, m1, jazz, study } = await seed(serviceWorker);
   const page = await context.newPage();
-  // Tall enough for the room below the last row to be on the screen under the clock and rail; no
-  // dock, so the panel is laid over the right edge and the gallery keeps its width.
+  // Tall enough for the room below the last row to be on the screen under the clock and rail, with
+  // the folder window below that.
   await page.setViewportSize({ width: 1000, height: 1300 });
   await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 20, y: 860, width: 960, height: 420 });
   await tile(page, music).locator('.folder-open').dblclick();
   const panel = page.locator('#folder-cards');
   const outer = page.locator('#cards');
@@ -344,8 +440,9 @@ test('a drop in the gap between tiles lands beside the nearest one, and the plac
 }) => {
   const { a, b, c, music } = await seed(serviceWorker);
   const page = await context.newPage();
-  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.setViewportSize({ width: 1400, height: 1200 });
   await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 40, y: 800, width: 900, height: 380 });
 
   // In the gap just right of B (nearer B than C): after B.
   const boxB = (await tile(page, b).boundingBox())!;
@@ -478,16 +575,17 @@ test('while dragging, the tile leaves an empty slot that moves where it will go,
 test('the slot moves into the panel too, and the tile drops there in its place', async ({ context, extensionId, serviceWorker }) => {
   const { a, b, c, music, m1, jazz, study } = await seed(serviceWorker);
   const page = await context.newPage();
-  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.setViewportSize({ width: 1400, height: 1200 });
   await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 40, y: 800, width: 900, height: 380 });
   await tile(page, music).locator('.folder-open').dblclick();
   const panel = page.locator('#folder-cards');
 
   // Right half of M1 in the panel: the slot leaves the gallery (which closes up) for the panel, after M1.
   const boxM = (await tile(panel, m1).boundingBox())!;
   await pickUp(page, tile(page.locator('#cards'), a), boxM.x + boxM.width * 0.75, boxM.y + boxM.height / 3);
-  // Coming in from the left, the slot first takes M1's place (M1 slides right); on M1's right half it goes after it.
-  await expect.poll(() => orderIn(page, '#folder-cards')).toEqual([a, m1, jazz]);
+  // Coming in from above onto M1's right half, it goes after M1.
+  await expect.poll(() => orderIn(page, '#folder-cards')).toEqual([m1, a, jazz]);
   await page.waitForTimeout(250);
   const movedM = (await tile(panel, m1).boundingBox())!;
   await dragMove(page, movedM.x + movedM.width * 0.75, movedM.y + movedM.height / 3);
@@ -502,6 +600,10 @@ test('the slot moves into the panel too, and the tile drops there in its place',
   // Back from the panel to the gallery, after C, and released at once on the slot.
   const boxC = (await tile(page.locator('#cards'), c).boundingBox())!;
   await pickUp(page, tile(panel, m1), boxC.x + boxC.width * 0.75, boxC.y + boxC.height / 3);
+  // Coming in from below, the slot may first take C's place: on C's right half (where C now is) it goes after it.
+  await page.waitForTimeout(250);
+  const movedC = (await tile(page.locator('#cards'), c).boundingBox())!;
+  await dragMove(page, movedC.x + movedC.width * 0.75, movedC.y + movedC.height / 3);
   await expect.poll(() => orderIn(page, '#cards')).toEqual([b, c, m1, music, study, expect.any(String)]);
   const back = (await tile(page.locator('#cards'), m1).boundingBox())!;
   await page.mouse.move(back.x + back.width / 2, back.y + back.height / 3);

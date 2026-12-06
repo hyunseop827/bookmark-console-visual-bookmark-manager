@@ -45,6 +45,7 @@ import {
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { startTagEdit } from './tag-editor';
 import { startThumbnailEditor } from './thumbnail-editor';
+import { frameFolderWindow } from './folder-window';
 import { VIEWS, alongTile, isView, readView, saveView, type View } from './view';
 import { SEARCH_MODES, isSearchMode, isTagQuery, matchesSearch, parseSearch, type SearchMode } from './search';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
@@ -71,6 +72,17 @@ const cards = document.getElementById('cards')!;
 const folderWindow = document.getElementById('folder-window') as HTMLDialogElement;
 const folderPath = document.getElementById('folder-path')!;
 const folderCards = document.getElementById('folder-cards')!;
+const dockAside = document.getElementById('dock')!;
+// The folder window floats over the gallery (044); it opens and grows in the room left of the dock.
+const folderFrame = frameFolderWindow(
+  folderWindow,
+  document.getElementById('folder-window-bar')!,
+  document.getElementById('folder-maximize') as HTMLButtonElement,
+  () => {
+    const dockBox = dockAside.getBoundingClientRect();
+    return { x: 0, width: dockBox.width > 0 ? dockBox.left : window.innerWidth };
+  },
+);
 const confirmDialog = document.getElementById('confirm') as HTMLDialogElement;
 const confirmMessage = document.getElementById('confirm-message')!;
 const nameDialog = document.getElementById('folder-name-dialog') as HTMLDialogElement;
@@ -584,15 +596,15 @@ function renderFolderWindow(): void {
 }
 
 /**
- * Shows `id` in the folder panel, opening it if needed. The panel is not modal, so the gallery
- * beside it stays usable: tiles can be dragged between the two.
+ * Shows `id` in the folder window, opening it where it was if needed. The window is not modal, so
+ * the gallery under it stays usable: tiles can be dragged between the two.
  */
 function openFolder(id: string): void {
   openFolderId = id;
   renderFolderWindow();
   if (!folderWindow.open) {
+    folderFrame.place();
     folderWindow.show();
-    document.body.classList.add('folder-panel-open');
   }
   folderCards.scrollTop = 0;
 }
@@ -606,16 +618,6 @@ function closePanelOnEscape(event: KeyboardEvent): void {
   if (editing || confirmDialog.open || nameDialog.open) return;
   if ((event.target as Element | null)?.closest('input, textarea, select')) return;
   closingByKeyboard = folderWindow.contains(document.activeElement);
-  folderWindow.close();
-}
-
-/** A single press on an empty part of the gallery (not a tile, control, dialog, the palette or the dock) closes the panel. */
-function closePanelOnEmptyPress(event: MouseEvent): void {
-  const target = event.target as Element | null;
-  // The second press of a double press that opened the panel lands where the gallery moved to.
-  if (event.detail > 1) return;
-  if (!folderWindow.open || editing || !target || folderWindow.contains(target)) return;
-  if (target.closest('button, a, input, select, textarea, label, .card, .folder-card, .tag-bar, dialog, .palette, .dock')) return;
   folderWindow.close();
 }
 
@@ -1473,7 +1475,6 @@ document.getElementById('folder-close')!.addEventListener('click', (event) => {
   folderWindow.close();
 });
 document.addEventListener('keydown', closePanelOnEscape);
-document.addEventListener('click', closePanelOnEmptyPress);
 folderWindow.addEventListener('close', () => {
   // Closed from the keyboard, focus goes back to the outer folder tile the panel was opened from.
   const opener = panelOpenerId === undefined ? null : tileOf(panelOpenerId, 'folder');
@@ -1483,7 +1484,6 @@ folderWindow.addEventListener('close', () => {
   openFolderId = undefined;
   delete folderCards.dataset.folderId;
   folderCards.replaceChildren();
-  document.body.classList.remove('folder-panel-open');
   // A tile chosen in the panel is gone: the dock moves to the same one in the gallery, else the library.
   dock.refresh();
 });
@@ -1511,22 +1511,6 @@ tagBar.addEventListener(
   { passive: false },
 );
 startClock();
-// Where the home's columns start on the screen (16px at least, where the folder panel and the dock
-// stick): the panel is as tall as the room from there to the bottom (gallery.css).
-const home = document.querySelector<HTMLElement>('.home-main')!;
-let homeTopFrame = 0;
-const syncHomeTop = () => {
-  homeTopFrame = 0;
-  const top = Math.max(16, Math.round(home.getBoundingClientRect().top));
-  document.documentElement.style.setProperty('--home-top', `${top}px`);
-};
-const scheduleHomeTop = () => {
-  if (homeTopFrame === 0) homeTopFrame = requestAnimationFrame(syncHomeTop);
-};
-window.addEventListener('scroll', scheduleHomeTop, { passive: true });
-window.addEventListener('resize', scheduleHomeTop);
-new ResizeObserver(scheduleHomeTop).observe(header);
-syncHomeTop();
 // A page captured as a thumbnail (037, by the service worker): read its photo and show it.
 chrome.runtime.onMessage.addListener((message: unknown) => {
   const changed = message as Partial<PhotosChanged> | null;
