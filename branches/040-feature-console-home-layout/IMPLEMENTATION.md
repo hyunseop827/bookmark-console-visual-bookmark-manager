@@ -12,7 +12,7 @@
 | `src/gallery/shortcuts.ts` | 수정 | 동작마다 키 안내용 짧은 이름 `legend` | R7 |
 | `src/gallery/shortcuts-window.ts` | 수정 | 키 안내 그리기(`renderLegend`, `shortcuts-window.ts:41`~), 다른 탭 변경에도 다시 그림 | R7 |
 | `tests/unit/rail.test.ts` | 생성 | 카테고리·휠·새것 먼저·`percent` | R2, R4, R6 |
-| `tests/e2e/home.spec.ts` | 생성 | 머리글, 카테고리, 태그 휠, 독, 독이 라이브러리로, 키 안내, 좁은 창 | R1~R8 |
+| `tests/e2e/home.spec.ts` | 생성 | 머리글, 카테고리, 태그 휠(누른 버튼 포커스 유지 포함), 독(폴더 경로 포함), 독이 라이브러리로, 키 안내, 좁은 창, 폴더 안 폴더의 경로 | R1~R8 |
 | `tests/e2e/keyboard.spec.ts` | 수정 | 레일 순서(카테고리 넷 뒤 태그), 태그가 없을 때 ↑ → `전체` | R8 |
 | `tests/e2e/tags.spec.ts` | 수정 | 태그 줄 숨김 대신 칩 0개, 첫 카테고리 `전체`, 다시 그리기 확인을 `#cards` 안으로(독의 그림 복사 제외) | R8 |
 | `tests/e2e/rename.spec.ts` | 수정 | 밖을 누르는 곳을 숨긴 h1 대신 구역 제목 | R8 |
@@ -23,4 +23,5 @@
 
 ## 설계와 달라진 점
 
+- 리뷰 ISSUE-001·002로 고침: 독의 폴더 경로를 북마크처럼 위에서부터(북마크바 포함), 휠 버튼을 누르면 포커스가 그 버튼에 남음.
 - 요청의 "시안 바꾸고"에 따라 시안 문서(`design/console-ui/README.md`)의 기본값 표기를 B로 고치려 했으나, 그 동작이 허락되지 않았고 앞선 지시("시안은 냅두고")와도 맞아 고치지 않았다.

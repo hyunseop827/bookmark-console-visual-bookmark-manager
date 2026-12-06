@@ -122,6 +122,8 @@ test('the tag wheel shows four tags and turns with its arrows, the mouse wheel a
 
   await page.locator('.tag-wheel-turn[data-turn="1"]').click();
   expect(await shown()).toEqual(['#t2', '#t3', '#t4', '#t5']);
+  // Focus stays on the button pressed.
+  await expect(page.locator('.tag-wheel-turn[data-turn="1"]')).toBeFocused();
   await page.locator('.tag-wheel-turn[data-turn="-1"]').click();
   await page.locator('.tag-wheel-turn[data-turn="-1"]').click();
   // Round: the last comes in at the start.
@@ -194,6 +196,8 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await expect(dock.locator('#dock-kind')).toHaveText('폴더');
   await expect(dock.locator('#dock-title')).toHaveText('음악');
   await expect(dock.locator('#dock-sub')).toHaveText('폴더 1');
+  // Its path, from the top like a bookmark's.
+  await expect(dock.locator('#dock-path')).toHaveText('북마크바');
   await expect(dock.locator('.dock-action > span')).toHaveText(['열기', '이름 바꾸기', '지우기']);
   await dock.locator('.dock-action', { hasText: '열기' }).click();
   await expect(page.locator('#folder-window')).toBeVisible();
@@ -233,4 +237,14 @@ test('a narrow window has no dock and no sideways scrolling', async ({ context, 
     await expect(page.locator('#dock')).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+});
+
+test('the dock gives a folder inside a folder its whole path', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#tag-bar .rail-category', { hasText: '폴더' }).click();
+  await page.locator('#cards .folder-card').filter({ has: page.locator('.card-title', { hasText: '재즈 모음' }) }).hover();
+  await expect(page.locator('#dock-title')).toHaveText('재즈 모음');
+  await expect(page.locator('#dock-path')).toHaveText('북마크바 › 음악');
 });

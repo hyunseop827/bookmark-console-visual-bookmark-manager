@@ -190,7 +190,13 @@ const dock = startDock({
       if (!folder) return undefined;
       const inside = countContents(folder);
       const parts = [inside.bookmarks > 0 ? `북마크 ${inside.bookmarks.toLocaleString('ko-KR')}` : '', inside.folders > 0 ? `폴더 ${inside.folders.toLocaleString('ko-KR')}` : ''].filter(Boolean);
-      const trail = folderTrail(nodesById, folder.id, barId).slice(0, -1).map((node) => folderName(node.title));
+      // The folders above it from the top, as a bookmark's path is (북마크바 › 음악).
+      const trail: string[] = [];
+      for (let parent = folder.parentId; parent !== undefined && parent !== rootId; parent = nodesById.get(parent)?.parentId) {
+        const node = nodesById.get(parent);
+        if (!node) break;
+        trail.unshift(folderName(node.title));
+      }
       return { kind: '폴더', title: folderName(folder.title), sub: parts.length > 0 ? parts.join(' · ') : '비어 있음', path: trail.join(' › '), tags: [] };
     }
     const item = itemsById.get(tile.dataset.id ?? '');
@@ -643,7 +649,8 @@ function isChipActive(tag: string, terms: ReturnType<typeof parseSearch>): boole
 function renderTagBar(): void {
   // The category or tag with focus (a press, or a move by the keyboard) keeps it in the new row.
   const active = document.activeElement;
-  const focused = active instanceof HTMLElement && tagBar.contains(active) ? { category: active.dataset.category, tag: active.dataset.tag } : undefined;
+  const focused =
+    active instanceof HTMLElement && tagBar.contains(active) ? { category: active.dataset.category, tag: active.dataset.tag, turn: active.dataset.turn } : undefined;
   const terms = parseSearch(search.value);
   const all = tagCounts();
   tagBar.hidden = false;
@@ -708,10 +715,13 @@ function renderTagBar(): void {
   }
   tagBar.replaceChildren(...parts);
   if (focused === undefined) return;
+  // A press on ‹ or › leaves focus on that button, so the next press turns the wheel again.
   const again =
-    focused.tag !== undefined
-      ? [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tag === focused.tag && !chip.hidden)
-      : tagBar.querySelector<HTMLElement>(`.rail-category[data-category="${focused.category ?? 'all'}"]`);
+    focused.turn !== undefined
+      ? tagBar.querySelector<HTMLElement>(`.tag-wheel-turn[data-turn="${focused.turn}"]:not([hidden])`)
+      : focused.tag !== undefined
+        ? [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tag === focused.tag && !chip.hidden)
+        : tagBar.querySelector<HTMLElement>(`.rail-category[data-category="${focused.category ?? 'all'}"]`);
   // A tag no longer listed (or turned out of the wheel) hands focus to 전체.
   (again ?? tagBar.querySelector<HTMLElement>('.tag-all'))?.focus({ preventScroll: true });
 }
