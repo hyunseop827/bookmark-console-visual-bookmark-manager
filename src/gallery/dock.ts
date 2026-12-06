@@ -73,12 +73,20 @@ export function startDock(hooks: DockHooks): { refresh: () => void } {
   const actions = document.getElementById('dock-actions')!;
   /** The chosen tile's key, while one is chosen. */
   let chosen: string | undefined;
+  /** The list it was chosen in (`cards` or `folder-cards`): the same bookmark or folder can show in
+      both (최근 추가, a search, 폴더) while the folder panel is open (043). */
+  let chosenList: string | undefined;
   let statsSeq = 0;
 
+  const listOf = (tile: HTMLElement) => tile.closest('#cards, #folder-cards')?.id;
+  /** The chosen tile: in the list it was chosen in, else (that list redrawn without it) anywhere. */
   const tileOf = (key: string): HTMLElement | null => {
     const id = CSS.escape(key.slice(1));
-    return document.querySelector<HTMLElement>(key.startsWith('f') ? `.folder-card[data-folder-id="${id}"]` : `.card[data-id="${id}"]`);
+    const selector = key.startsWith('f') ? `.folder-card[data-folder-id="${id}"]` : `.card[data-id="${id}"]`;
+    const list = chosenList === undefined ? null : document.getElementById(chosenList);
+    return list?.querySelector<HTMLElement>(selector) ?? document.querySelector<HTMLElement>(selector);
   };
+  const isChosen = (tile: HTMLElement) => chosen !== undefined && tileKey(tile) === chosen && listOf(tile) === chosenList;
 
   const showLibrary = () => {
     item.hidden = true;
@@ -99,10 +107,13 @@ export function startDock(hooks: DockHooks): { refresh: () => void } {
     for (const shown of document.querySelectorAll('.tile--selected')) if (shown !== tile) shown.classList.remove('tile--selected');
     if (!tile || !info) {
       chosen = undefined;
+      chosenList = undefined;
       showLibrary();
       return;
     }
     tile.classList.add('tile--selected');
+    // Found in another list (its own was redrawn without it): chosen there from now on.
+    chosenList = listOf(tile);
     statsSeq += 1;
     library.hidden = true;
     item.hidden = false;
@@ -153,8 +164,9 @@ export function startDock(hooks: DockHooks): { refresh: () => void } {
   /** Chooses `tile` (when it is a tile the dock knows). */
   const choose = (tile: HTMLElement | null) => {
     const key = tile ? tileKey(tile) : undefined;
-    if (key === undefined || key === chosen) return;
+    if (!tile || key === undefined || isChosen(tile)) return;
     chosen = key;
+    chosenList = listOf(tile);
     refresh();
   };
 
@@ -167,7 +179,7 @@ export function startDock(hooks: DockHooks): { refresh: () => void } {
     const list = document.getElementById(id)!;
     list.addEventListener('pointerdown', (event) => {
       const tile = tileAt(event);
-      pressedChosen = tile !== null && chosen !== undefined && tileKey(tile) === chosen;
+      pressedChosen = tile !== null && isChosen(tile);
     }, true);
     // Before the gallery's own handlers (this listens while the press comes down to the tile): a
     // plain press on a tile that was not chosen only chooses it, and does not open it.

@@ -109,7 +109,7 @@ let editDone: Promise<void> = Promise.resolve();
 /** Bookmark id of the card being edited. */
 let editingId: string | undefined;
 /** The card action pressed last; only it opens once the previous edit ends. */
-let requested: { id: string; kind: EditKind } | undefined;
+let requested: EditAction | undefined;
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
 let usageTimer: ReturnType<typeof setTimeout> | undefined;
 let items: BookmarkItem[] = [];
@@ -579,6 +579,8 @@ function renderFolderWindow(): void {
     }),
   );
   renderTiles(folderCards, sorted(tilesOf(folder.children ?? []), tileKey), tagsOf, '빈 폴더입니다.');
+  // A tile chosen in the panel may be gone (another folder shown): the dock follows (043).
+  dock.refresh();
 }
 
 /**
@@ -607,13 +609,13 @@ function closePanelOnEscape(event: KeyboardEvent): void {
   folderWindow.close();
 }
 
-/** A single press on an empty part of the gallery (not a tile, control, dialog or the palette) closes the panel. */
+/** A single press on an empty part of the gallery (not a tile, control, dialog, the palette or the dock) closes the panel. */
 function closePanelOnEmptyPress(event: MouseEvent): void {
   const target = event.target as Element | null;
   // The second press of a double press that opened the panel lands where the gallery moved to.
   if (event.detail > 1) return;
   if (!folderWindow.open || editing || !target || folderWindow.contains(target)) return;
-  if (target.closest('button, a, input, select, textarea, label, .card, .folder-card, .tag-bar, dialog, .palette')) return;
+  if (target.closest('button, a, input, select, textarea, label, .card, .folder-card, .tag-bar, dialog, .palette, .dock')) return;
   folderWindow.close();
 }
 
@@ -972,18 +974,24 @@ function onThumbnailsChanged(keys: string[]): void {
 }
 
 /** The edit a card or folder button starts (deleting is not an edit: see deleteFromButton). */
-function actionFromEvent(event: Event): { id: string; kind: EditKind } | undefined {
+function actionFromEvent(event: Event): EditAction | undefined {
   const button = (event.target as Element | null)?.closest('.card-action');
   if (!button || button.classList.contains('card-delete')) return undefined;
-  const folderId = button.closest<HTMLElement>('.folder-card')?.dataset.folderId;
-  if (folderId !== undefined) return { id: folderId, kind: 'folder' };
-  const id = button.closest<HTMLElement>('.card')?.dataset.id;
-  if (!id) return undefined;
-  if (button.classList.contains('card-thumb-edit')) return { id, kind: 'thumb' };
-  return { id, kind: button.classList.contains('card-edit') ? 'rename' : 'tags' };
+  const folderTile = button.closest<HTMLElement>('.folder-card');
+  const folderId = folderTile?.dataset.folderId;
+  if (folderTile && folderId !== undefined) return { id: folderId, kind: 'folder', tile: folderTile };
+  const card = button.closest<HTMLElement>('.card');
+  const id = card?.dataset.id;
+  if (!card || !id) return undefined;
+  if (button.classList.contains('card-thumb-edit')) return { id, kind: 'thumb', tile: card };
+  return { id, kind: button.classList.contains('card-edit') ? 'rename' : 'tags', tile: card };
 }
 
-/** The card or folder tile of `id` (a bookmark or folder is shown at most once on the page). */
+/** An edit asked for from a tile's button: the tile pressed (the same bookmark or folder can show
+    in the gallery and in the folder panel at once, 043), or else the first one shown. */
+type EditAction = { id: string; kind: EditKind; tile?: HTMLElement };
+
+/** The first card or folder tile of `id` on the page. */
 function tileOf(id: string, kind: EditKind): HTMLElement | null {
   const selector = kind === 'folder' ? `.folder-card[data-folder-id="${CSS.escape(id)}"]` : `.card[data-id="${CSS.escape(id)}"]`;
   return document.querySelector<HTMLElement>(selector);
@@ -1005,13 +1013,13 @@ function editFromButton(event: MouseEvent): void {
  * first saves and closes that field (it loses focus), then opens the new one. If several buttons
  * are pressed while a save is still running, the last one pressed opens.
  */
-async function openEditor(action: { id: string; kind: EditKind }): Promise<void> {
+async function openEditor(action: EditAction): Promise<void> {
   requested = action;
   await editDone;
   if (requested !== action) return;
   requested = undefined;
   const { id, kind } = action;
-  const card = tileOf(id, kind);
+  const card = action.tile?.isConnected ? action.tile : tileOf(id, kind);
   const item = itemsById.get(id);
   const folder = nodesById.get(id);
   const forFolder = kind === 'folder';
@@ -1476,6 +1484,8 @@ folderWindow.addEventListener('close', () => {
   delete folderCards.dataset.folderId;
   folderCards.replaceChildren();
   document.body.classList.remove('folder-panel-open');
+  // A tile chosen in the panel is gone: the dock moves to the same one in the gallery, else the library.
+  dock.refresh();
 });
 search.addEventListener('input', applyFilter);
 search.addEventListener('keydown', searchToTiles);
@@ -1501,6 +1511,22 @@ tagBar.addEventListener(
   { passive: false },
 );
 startClock();
+// Where the home's columns start on the screen (16px at least, where the folder panel and the dock
+// stick): the panel is as tall as the room from there to the bottom (gallery.css).
+const home = document.querySelector<HTMLElement>('.home-main')!;
+let homeTopFrame = 0;
+const syncHomeTop = () => {
+  homeTopFrame = 0;
+  const top = Math.max(16, Math.round(home.getBoundingClientRect().top));
+  document.documentElement.style.setProperty('--home-top', `${top}px`);
+};
+const scheduleHomeTop = () => {
+  if (homeTopFrame === 0) homeTopFrame = requestAnimationFrame(syncHomeTop);
+};
+window.addEventListener('scroll', scheduleHomeTop, { passive: true });
+window.addEventListener('resize', scheduleHomeTop);
+new ResizeObserver(scheduleHomeTop).observe(header);
+syncHomeTop();
 // A page captured as a thumbnail (037, by the service worker): read its photo and show it.
 chrome.runtime.onMessage.addListener((message: unknown) => {
   const changed = message as Partial<PhotosChanged> | null;

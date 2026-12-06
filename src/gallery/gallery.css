@@ -789,9 +789,10 @@ body {
 }
 
 /* The home: the tiles, and the dock beside them. */
+/* No stacking of its own, so the folder panel inside it (laid over the right edge in a narrow
+   window) still comes over the header. */
 .home {
   position: relative;
-  z-index: 1;
   display: flex;
   flex: 1;
   gap: 24px;
@@ -881,18 +882,40 @@ body {
   display: block;
 }
 
-/* While the dock is there, its buttons stand for the bar of buttons over the tiles of the gallery
-   (the folder panel and narrow windows, where there is no dock, keep the bar). */
+/* While the dock is there (1001px and wider, with the folder panel open too, 043), its buttons stand
+   for the bar of buttons over the tiles; narrow windows, where there is no dock, keep the bar. */
 @media (min-width: 1001px) {
-  body:not(.folder-panel-open) #cards .card-actions {
+  .home .card-actions {
     display: none;
   }
 }
 
-/* The chosen tile keeps its ring while another has the pointer. */
+/* The chosen tile stands out (043): lifted a little, with a glowing ring, its name bright, and the
+   other tiles of its list a little dim while the pointer is not on them. */
+.card.tile--selected,
+.folder-card.tile--selected {
+  z-index: 2;
+  transform: translateY(-4px) scale(1.04);
+}
+
 .card.tile--selected .card-thumb,
 .folder-card.tile--selected .card-thumb {
-  box-shadow: 0 0 0 3px var(--ring), 0 0 10px 2px var(--ring-glow), var(--shadow-lift);
+  box-shadow: 0 0 0 3px var(--ring), 0 0 24px 4px var(--ring-glow), var(--shadow-lift);
+}
+
+.card.tile--selected .card-title,
+.folder-card.tile--selected .card-title {
+  color: var(--text);
+}
+
+.cards:has(> .tile--selected) > :is(.card, .folder-card) {
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 200ms ease;
+}
+
+.cards:has(> .tile--selected) > :is(.card, .folder-card):not(.tile--selected):not(:hover):not(:focus-within) {
+  opacity: 0.72;
 }
 
 .dock-preview {
@@ -1108,11 +1131,7 @@ kbd {
   margin-right: var(--panel-width);
 }
 
-/* The panel takes the dock's place, and a narrow window has no room for the dock. */
-.folder-panel-open .dock {
-  display: none;
-}
-
+/* A narrow window has no room for the dock: the folder panel is laid over the right edge there. */
 @media (max-width: 1000px) {
   .dock {
     display: none;
@@ -1785,6 +1804,38 @@ kbd {
   }
 }
 
+/* In a window wide enough for the dock (043), the panel is a column of the home between the tiles
+   and the dock, which stays where it is; the header is not covered and keeps its width. */
+@media (min-width: 1001px) {
+  :root {
+    --panel-width: clamp(300px, 30vw, 480px);
+  }
+
+  .folder-window {
+    position: sticky;
+    inset: 16px auto auto;
+    align-self: flex-start;
+    flex: 0 0 var(--panel-width);
+    /* From where it starts on the screen (below the header, or 16px once that has scrolled away,
+       --home-top from gallery.ts) down to above the key guide: all of it is on the screen. */
+    height: calc(100vh - var(--home-top, 16px) - 64px);
+    border: 1px solid var(--line-strong);
+    border-radius: 18px;
+    box-shadow: var(--shadow-panel);
+  }
+
+  .folder-panel-open .gallery-header,
+  .folder-panel-open .home {
+    margin-right: 0;
+  }
+
+  /* Smaller tiles in the narrower panel, whatever the tile size (more specific than the views):
+     two across once it is 370px wide (a window of about 1234px), one below that. */
+  .folder-window .cards.folder-window-cards {
+    --tile-min: 170px;
+  }
+}
+
 .folder-window-header {
   display: flex;
   align-items: center;
@@ -2253,7 +2304,9 @@ kbd {
   .card:not(.card--disabled):hover,
   .card:not(.card--disabled):focus-within,
   .folder-card:hover,
-  .folder-card:focus-within {
+  .folder-card:focus-within,
+  .card.tile--selected,
+  .folder-card.tile--selected {
     transform: none;
   }
 }

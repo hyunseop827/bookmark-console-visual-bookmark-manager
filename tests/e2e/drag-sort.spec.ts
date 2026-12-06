@@ -255,11 +255,26 @@ test('the folder opens as a panel beside the gallery, which stays visible and us
   // Measured once it has slid in.
   await panel.evaluate((dialog) => Promise.all(dialog.getAnimations().map((animation) => animation.finished)));
   const panelBox = (await panel.boundingBox())!;
-  expect(Math.round(panelBox.x + panelBox.width)).toBe(1280);
-  expect(panelBox.height).toBe(800);
+  // Wide enough for the dock (043): the panel is a column between the gallery and the dock, all of it
+  // on the screen, and the dock stays where it was.
+  const dockBox = (await page.locator('#dock').boundingBox())!;
+  await expect(page.locator('#dock')).toBeVisible();
+  expect(Math.round(dockBox.x + dockBox.width)).toBe(1280 - 48);
+  expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(dockBox.x - 23);
+  expect(panelBox.y).toBeGreaterThanOrEqual(16);
+  // Down to above the key guide.
+  expect(Math.round(panelBox.y + panelBox.height)).toBe(800 - 64);
+  const guideBox = (await page.locator('#key-legend').boundingBox())!;
+  expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(guideBox.y + 18);
   // The gallery is laid out left of the panel, not under it.
   const listBox = (await page.locator('#cards').boundingBox())!;
   expect(listBox.x + listBox.width).toBeLessThanOrEqual(panelBox.x + 1);
+  // Scrolled down, it stays on the screen 16px from the top, still above the key guide.
+  await page.mouse.move(listBox.x + 20, listBox.y + 20);
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(async () => Math.round((await panel.boundingBox())!.y)).toBe(16);
+  await expect.poll(async () => Math.round((await panel.boundingBox())!.height)).toBe(800 - 16 - 64);
+  await page.mouse.wheel(0, -2000);
   // Its tiles still work: another folder tile switches the panel to that folder.
   await tile(page, study).locator('.folder-open').dblclick();
   await expect(page.locator('#folder-path .folder-path-current')).toHaveText('공부');
@@ -272,8 +287,9 @@ test('tiles move out of the panel into the gallery, and from the gallery into th
 }) => {
   const { a, b, c, music, m1, jazz, study } = await seed(serviceWorker);
   const page = await context.newPage();
-  // Tall enough for the room below the last row to be on the screen under the clock and rail.
-  await page.setViewportSize({ width: 1400, height: 1100 });
+  // Tall enough for the room below the last row to be on the screen under the clock and rail; no
+  // dock, so the panel is laid over the right edge and the gallery keeps its width.
+  await page.setViewportSize({ width: 1000, height: 1300 });
   await openGallery(page, extensionId);
   await tile(page, music).locator('.folder-open').dblclick();
   const panel = page.locator('#folder-cards');

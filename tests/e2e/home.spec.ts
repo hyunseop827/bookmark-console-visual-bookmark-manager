@@ -209,8 +209,55 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await expect(dock.locator('.dock-action > span')).toHaveText(['열기', '이름 바꾸기', '지우기']);
   await dock.locator('.dock-action', { hasText: '열기' }).click();
   await expect(page.locator('#folder-window')).toBeVisible();
-  // The folder panel takes the dock's place.
-  await expect(dock).toBeHidden();
+  // The dock stays where it was beside the folder panel (043), and a tile of the panel shows in it.
+  await expect(dock).toBeVisible();
+  const panelBox = (await page.locator('#folder-window').boundingBox())!;
+  const dockBox = (await dock.boundingBox())!;
+  expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(dockBox.x);
+  expect(Math.round(dockBox.x + dockBox.width)).toBe(1440 - 48);
+  // Opened from the dock (as from the keyboard), focus went to the panel's first tile, which is chosen.
+  await expect(page.locator('#folder-cards .folder-card .folder-open')).toBeFocused();
+  await expect(page.locator('#folder-cards .folder-card')).toHaveClass(/tile--selected/);
+  await expect(dock.locator('#dock-kind')).toHaveText('폴더');
+  await expect(dock.locator('#dock-title')).toHaveText('재즈 모음');
+  await expect(dock.locator('#dock-path')).toHaveText('북마크바 › 음악');
+  // Its 열기 opens it in the panel.
+  await dock.locator('.dock-action', { hasText: '열기' }).click();
+  await expect(page.locator('#folder-path .folder-path-current')).toHaveText('재즈 모음');
+  await page.locator('#folder-cards .card .card-link').click();
+  await expect(dock.locator('#dock-title')).toHaveText('재즈 라디오');
+  await expect(dock.locator('#dock-kind')).toHaveText('유튜브 영상');
+  // Its own bar is not shown: the dock's buttons stand for it there too.
+  await page.locator('#folder-cards .card').hover();
+  await expect(page.locator('#folder-cards .card .card-actions')).toBeHidden();
+  // A press on the dock does not close the panel.
+  await dock.locator('#dock-title').click();
+  await expect(page.locator('#folder-window')).toBeVisible();
+});
+
+test('the chosen tile stands out: lifted with a ring, the others of its list dim', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openGallery(page, extensionId);
+  const a = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) });
+  const b = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^B$/ }) });
+  const look = (tile: typeof a) =>
+    tile.evaluate((element) => ({ transform: getComputedStyle(element).transform, opacity: getComputedStyle(element).opacity }));
+  // Once the tiles came in.
+  await expect.poll(() => look(b)).toEqual({ transform: 'none', opacity: '1' });
+  await a.locator('.card-link').click();
+  await page.mouse.move(5, 990);
+  await expect(a).toHaveClass(/tile--selected/);
+  await expect.poll(async () => (await look(a)).transform).not.toBe('none');
+  await expect.poll(async () => (await look(b)).opacity).toBe('0.72');
+  expect(await a.locator('.card-thumb').evaluate((thumb) => getComputedStyle(thumb).boxShadow)).toContain('0px 0px 0px 3px');
+  // The pointer on another brings it back.
+  await b.hover();
+  await expect.poll(async () => (await look(b)).opacity).toBe('1');
+  // With reduced motion it is not lifted, only ringed.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(async () => (await look(a)).transform).toBe('none');
 });
 
 test('the dock goes back to the library when its tile is gone', async ({ context, extensionId, serviceWorker }) => {
@@ -364,9 +411,17 @@ test('the dock keeps one size for a bookmark, a folder and the library, and the 
   // The dock's buttons stand for the tile's own bar, which is not shown.
   await page.locator('#cards .card').first().hover();
   await expect(page.locator('#cards .card').first().locator('.card-actions')).toBeHidden();
-  // In the folder panel, where there is no dock, tiles keep their bar.
+  // A tile of the folder panel: the same size, and no bar of its own either (043).
   await page.locator('#cards .folder-open').click();
   await expect(page.locator('#folder-window')).toBeVisible();
+  await page.locator('#folder-cards .folder-card .folder-open').click();
+  await expect(page.locator('#dock-title')).toHaveText('재즈 모음');
+  expect(await size()).toEqual(library);
+  await page.locator('#folder-cards .folder-card').hover();
+  await expect(page.locator('#folder-cards .folder-card .card-actions')).toBeHidden();
+  // A narrow window has no dock: the panel's tiles keep their bar.
+  await page.setViewportSize({ width: 1000, height: 1000 });
+  await expect(page.locator('#dock')).toBeHidden();
   await page.locator('#folder-cards .folder-card').hover();
   await expect(page.locator('#folder-cards .folder-card .card-actions')).toBeVisible();
 });
@@ -416,4 +471,113 @@ test('in a low window the dock fits the window and scrolls inside, the same for 
   await last.scrollIntoViewIfNeeded();
   const box = (await last.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(560);
+});
+
+test('a tile of the panel that also shows in the gallery is the one chosen, and the dock works on it', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  // 폴더 shows every folder: 재즈 모음 is both in the gallery and in the panel of 음악.
+  await page.locator('#tag-bar .rail-category', { hasText: /^폴더$/ }).click();
+  await page.locator(`#cards .folder-card[data-folder-id="${music}"] .folder-open`).dblclick();
+  await expect(page.locator('#folder-window')).toBeVisible();
+  const inPanel = page.locator('#folder-cards .folder-card');
+  const outside = page.locator('#cards .folder-card', { has: page.locator('.card-title', { hasText: '재즈 모음' }) });
+  await inPanel.locator('.folder-open').click();
+  await expect(inPanel).toHaveClass(/tile--selected/);
+  await expect(outside).not.toHaveClass(/tile--selected/);
+  await page.locator('#dock .dock-action', { hasText: '이름 바꾸기' }).click();
+  await expect(inPanel.locator('.card-rename-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  // Pressing the same folder in the gallery chooses that one (it is not opened: it was not chosen there).
+  await outside.locator('.folder-open').click();
+  await expect(outside).toHaveClass(/tile--selected/);
+  await expect(inPanel).not.toHaveClass(/tile--selected/);
+  await expect(page.locator('#folder-path .folder-path-current')).toHaveText('음악');
+  // Chosen in the panel, then the panel closed: the dock and the tile shown as chosen stay as one
+  // (here focus goes back to 음악, the folder the panel was opened from, which chooses it).
+  await inPanel.locator('.folder-open').click();
+  await expect(inPanel).toHaveClass(/tile--selected/);
+  await page.locator('#folder-close').click();
+  await expect(page.locator('#folder-window')).toBeHidden();
+  await expect(page.locator('.tile--selected')).toHaveCount(1);
+  await expect(page.locator('#dock-title')).toHaveText((await page.locator('.tile--selected .card-title').textContent())!);
+});
+
+test('a tile chosen in the panel, the panel closed: the dock moves to the same one in the gallery', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#cards .folder-open').dblclick();
+  await page.locator('#folder-cards .folder-open').dblclick();
+  await expect(page.locator('#folder-path .folder-path-current')).toHaveText('재즈 모음');
+  // 최근 추가 shows 재즈 라디오 too (and no folder the panel was opened from).
+  await page.locator('#tag-bar .rail-category', { hasText: /^최근 추가$/ }).click();
+  const inPanel = page.locator('#folder-cards .card');
+  const outside = page.locator('#cards .card', { has: page.locator('.card-title', { hasText: '재즈 라디오' }) });
+  await inPanel.locator('.card-link').click();
+  await expect(inPanel).toHaveClass(/tile--selected/);
+  await page.locator('#folder-close').click();
+  await expect(page.locator('#folder-window')).toBeHidden();
+  await expect(outside).toHaveClass(/tile--selected/);
+  await expect(page.locator('.tile--selected')).toHaveCount(1);
+  await expect(page.locator('#dock-title')).toHaveText('재즈 라디오');
+  // Its buttons press that one.
+  await page.locator('#dock .dock-action', { hasText: '이름 바꾸기' }).click();
+  await expect(outside.locator('.card-rename-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+});
+
+test('a tile chosen in the panel, the panel moved to another folder: the dock follows', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#cards .folder-open').dblclick();
+  await page.locator('#folder-cards .folder-open').dblclick();
+  await page.locator('#folder-cards .card .card-link').click();
+  await expect(page.locator('#dock-title')).toHaveText('재즈 라디오');
+  // Up to 음악 by the path: 재즈 라디오 is shown nowhere now, so the dock shows the library.
+  await page.locator('#folder-path .folder-path-step', { hasText: '음악' }).click();
+  await expect(page.locator('#folder-path .folder-path-current')).toHaveText('음악');
+  await expect(page.locator('.tile--selected')).toHaveCount(0);
+  await expect(page.locator('#dock-library')).toBeVisible();
+
+  // In 최근 추가 it shows in the gallery too: the dock moves there.
+  await page.locator('#folder-cards .folder-open').dblclick();
+  await page.locator('#tag-bar .rail-category', { hasText: /^최근 추가$/ }).click();
+  await page.locator('#folder-cards .card .card-link').click();
+  await expect(page.locator('#folder-cards .card')).toHaveClass(/tile--selected/);
+  await page.locator('#folder-path .folder-path-step', { hasText: '음악' }).click();
+  const outside = page.locator('#cards .card', { has: page.locator('.card-title', { hasText: '재즈 라디오' }) });
+  await expect(outside).toHaveClass(/tile--selected/);
+  await expect(page.locator('.tile--selected')).toHaveCount(1);
+  await expect(page.locator('#dock-title')).toHaveText('재즈 라디오');
+});
+
+test('the panel beside the dock shows two tiles across once it is wide enough, whatever the tile size', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music } = await seed(serviceWorker);
+  await serviceWorker.evaluate(async (music) => {
+    for (const title of ['P1', 'P2', 'P3']) await chrome.bookmarks.create({ parentId: music, title, url: `https://${title}.example/` });
+  }, music);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#cards .folder-open').dblclick();
+  const columns = () =>
+    page.locator('#folder-cards').evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(' ').length);
+  for (const view of ['small', 'medium', 'large']) {
+    await page.locator('#view').selectOption(view);
+    await expect.poll(columns).toBe(2);
+  }
 });
