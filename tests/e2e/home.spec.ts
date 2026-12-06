@@ -825,6 +825,8 @@ test('the tag wheel keeps its width and its arrows stay put while it turns, each
     await page.locator('.tag-wheel-turn[data-turn="1"]').click();
     expect(await arrows()).toEqual(first);
   }
+  // Not clipped: a pressed chip's glowing underline shows whole.
+  expect(await page.locator('#tag-bar .tag-chip:not([hidden])').first().evaluate((chip) => getComputedStyle(chip).overflow)).toBe('visible');
   // A long name is cut, and whole in the chip's title.
   const long = page.locator('#tag-bar .tag-chip', { hasText: '#아주' });
   await expect(long).toHaveAttribute('title', '#아주아주아주아주긴태그이름 (1)');
