@@ -44,8 +44,8 @@ describe('readSaved', () => {
     expect(readSaved('{"x":1,"y":2,"width":300,"height":400}')).toEqual({ x: 1, y: 2, width: 300, height: 400, maximized: false });
   });
 
-  it('reads nothing from what is not a place', () => {
-    for (const text of [null, '', 'not json', 'null', '[]', '{"x":1,"y":2,"width":"300","height":400}', '{"x":1,"y":2,"width":1e999,"height":400}']) {
+  it('reads nothing from what is not a place, or a size of 0 or less', () => {
+    for (const text of [null, '', 'not json', 'null', '[]', '{"x":1,"y":2,"width":"300","height":400}', '{"x":1,"y":2,"width":1e999,"height":400}', '{"x":1,"y":2,"width":0,"height":400}', '{"x":1,"y":2,"width":300,"height":-1}']) {
       expect(readSaved(text)).toBeUndefined();
     }
   });

@@ -53,7 +53,7 @@ export function maximizedRect(area: { x: number; width: number }, screenHeight: 
 
 type Saved = Rect & { maximized: boolean };
 
-/** The place this PC kept, or undefined when there is none or what is kept is not one. */
+/** The place this PC kept, or undefined when there is none or what is kept is not one (a size of 0 or less too). */
 export function readSaved(text: string | null): Saved | undefined {
   if (!text) return undefined;
   try {
@@ -61,6 +61,7 @@ export function readSaved(text: string | null): Saved | undefined {
     const numbers = [value?.x, value?.y, value?.width, value?.height];
     if (!numbers.every((number) => typeof number === 'number' && Number.isFinite(number))) return undefined;
     const [x, y, width, height] = numbers as number[];
+    if (width! <= 0 || height! <= 0) return undefined;
     return { x: x!, y: y!, width: width!, height: height!, maximized: value?.maximized === true };
   } catch {
     return undefined;
@@ -89,14 +90,20 @@ export function frameFolderWindow(
   let maximized = false;
   let moving: { pointerId: number; startX: number; startY: number; from: Rect } | undefined;
   let saveFrame = 0;
+  /** The size given last here: a size observed other than this is one the corner made. */
+  let applied: Rect | undefined;
 
   const screen = () => ({ width: window.innerWidth, height: window.innerHeight });
-  const current = (): Rect => {
-    const box = dialog.getBoundingClientRect();
-    return { x: box.left, y: box.top, width: box.width, height: box.height };
-  };
+  // Its laid-out place and size, not the box on the screen, which the opening animation scales.
+  const current = (): Rect => ({
+    x: parseFloat(dialog.style.left) || 0,
+    y: parseFloat(dialog.style.top) || 0,
+    width: dialog.offsetWidth,
+    height: dialog.offsetHeight,
+  });
   const apply = (rect: Rect) => {
     const kept = clampRect(rect, screen());
+    applied = kept;
     dialog.style.left = `${kept.x}px`;
     dialog.style.top = `${kept.y}px`;
     dialog.style.width = `${kept.width}px`;
@@ -120,7 +127,8 @@ export function frameFolderWindow(
   };
 
   const toggleMaximized = () => {
-    if (!maximized) normal = current();
+    // Its own size (which a smaller screen may only show smaller).
+    if (!maximized) normal ??= current();
     maximized = !maximized;
     show();
     save();
@@ -165,20 +173,22 @@ export function frameFolderWindow(
   });
   maximize.addEventListener('click', toggleMaximized);
 
-  // Resized from its corner (the style sheet's `resize`): kept on the screen and remembered.
+  // Resized from its corner (the style sheet's `resize`): kept on the screen and remembered. Sizes
+  // given here (opening, a smaller screen) are not remembered as the window's own.
   new ResizeObserver(() => {
     if (!dialog.open || maximized || moving || saveFrame !== 0) return;
     saveFrame = requestAnimationFrame(() => {
       saveFrame = 0;
       if (!dialog.open || maximized) return;
       const rect = current();
-      const kept = clampRect(rect, screen());
-      if (kept.width !== Math.round(rect.width) || kept.height !== Math.round(rect.height)) apply(kept);
-      normal = clampRect(current(), screen());
+      if (applied && rect.width === applied.width && rect.height === applied.height) return;
+      apply(rect);
+      normal = applied;
       save();
     });
   }).observe(dialog);
-  // A smaller screen keeps the window on it; a large one follows the room.
+  // A smaller screen shows the window smaller, on it (its own size kept for a larger screen again);
+  // a large one follows the room.
   window.addEventListener('resize', () => {
     if (dialog.open) show();
   });

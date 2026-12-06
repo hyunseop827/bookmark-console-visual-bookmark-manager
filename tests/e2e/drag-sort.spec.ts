@@ -358,12 +358,25 @@ test('the folder opens in a window of its own over the gallery, moved by its tit
   await tile(page, music).locator('.folder-open').dblclick();
   await settled();
   expect(await box()).toEqual(kept);
-  // A smaller screen keeps it on the screen.
+  // Opened again with its animation (not reduced): the same place and size each time.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (let time = 0; time < 3; time += 1) {
+    await page.locator('#folder-close').click();
+    await tile(page, music).locator('.folder-open').dblclick();
+    await settled();
+    expect(await box()).toEqual(kept);
+  }
+  await page.waitForTimeout(100);
+  // A smaller screen keeps it on the screen; larger again, it is its own size again, which is what is kept.
   await page.setViewportSize({ width: 900, height: 500 });
   await expect.poll(async () => {
     const rect = await box();
     return rect.x >= 8 && rect.y >= 8 && rect.x + rect.width <= 900 - 8 && rect.y + rect.height <= 500 - 8;
   }).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(box).toEqual(kept);
+  await page.waitForTimeout(100);
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('gallery.folderWindow')))!)).toEqual({ ...kept, maximized: false });
 });
 
 /** Moves the folder window by its title bar to the lower left, out of the way of the gallery's first row. */
