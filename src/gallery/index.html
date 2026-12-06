@@ -87,6 +87,14 @@
         <p id="no-results" class="search-empty" hidden></p>
         <main id="cards" class="cards" aria-live="polite"></main>
       </section>
+      <dialog id="folder-window" class="folder-window" aria-labelledby="folder-window-title">
+        <header class="folder-window-header">
+          <nav id="folder-path" class="folder-path" aria-label="폴더 경로"></nav>
+          <button id="folder-new" class="new-folder tool-button" type="button">새 폴더</button>
+          <button id="folder-close" class="folder-close" type="button" aria-label="폴더 창 닫기"></button>
+        </header>
+        <div id="folder-cards" class="cards folder-window-cards" data-drag-scroll></div>
+      </dialog>
       <aside id="dock" class="dock" aria-label="고른 항목">
         <div id="dock-item" class="dock-item" hidden>
           <div id="dock-preview" class="dock-preview" aria-hidden="true"></div>
@@ -110,14 +118,6 @@
       </aside>
     </div>
     <div id="key-legend" class="key-legend" aria-label="키 안내"></div>
-    <dialog id="folder-window" class="folder-window" aria-labelledby="folder-window-title">
-      <header class="folder-window-header">
-        <nav id="folder-path" class="folder-path" aria-label="폴더 경로"></nav>
-        <button id="folder-new" class="new-folder tool-button" type="button">새 폴더</button>
-        <button id="folder-close" class="folder-close" type="button" aria-label="폴더 창 닫기"></button>
-      </header>
-      <div id="folder-cards" class="cards folder-window-cards" data-drag-scroll></div>
-    </dialog>
     <dialog id="confirm" class="confirm-dialog" aria-labelledby="confirm-message">
       <form method="dialog">
         <p id="confirm-message" class="confirm-message"></p>

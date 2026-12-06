@@ -607,13 +607,13 @@ function closePanelOnEscape(event: KeyboardEvent): void {
   folderWindow.close();
 }
 
-/** A single press on an empty part of the gallery (not a tile, control, dialog or the palette) closes the panel. */
+/** A single press on an empty part of the gallery (not a tile, control, dialog, the palette or the dock) closes the panel. */
 function closePanelOnEmptyPress(event: MouseEvent): void {
   const target = event.target as Element | null;
   // The second press of a double press that opened the panel lands where the gallery moved to.
   if (event.detail > 1) return;
   if (!folderWindow.open || editing || !target || folderWindow.contains(target)) return;
-  if (target.closest('button, a, input, select, textarea, label, .card, .folder-card, .tag-bar, dialog, .palette')) return;
+  if (target.closest('button, a, input, select, textarea, label, .card, .folder-card, .tag-bar, dialog, .palette, .dock')) return;
   folderWindow.close();
 }
 
@@ -1501,6 +1501,22 @@ tagBar.addEventListener(
   { passive: false },
 );
 startClock();
+// Where the home's columns start on the screen (16px at least, where the folder panel and the dock
+// stick): the panel is as tall as the room from there to the bottom (gallery.css).
+const home = document.querySelector<HTMLElement>('.home-main')!;
+let homeTopFrame = 0;
+const syncHomeTop = () => {
+  homeTopFrame = 0;
+  const top = Math.max(16, Math.round(home.getBoundingClientRect().top));
+  document.documentElement.style.setProperty('--home-top', `${top}px`);
+};
+const scheduleHomeTop = () => {
+  if (homeTopFrame === 0) homeTopFrame = requestAnimationFrame(syncHomeTop);
+};
+window.addEventListener('scroll', scheduleHomeTop, { passive: true });
+window.addEventListener('resize', scheduleHomeTop);
+new ResizeObserver(scheduleHomeTop).observe(header);
+syncHomeTop();
 // A page captured as a thumbnail (037, by the service worker): read its photo and show it.
 chrome.runtime.onMessage.addListener((message: unknown) => {
   const changed = message as Partial<PhotosChanged> | null;

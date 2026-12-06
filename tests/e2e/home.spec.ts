@@ -209,8 +209,53 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await expect(dock.locator('.dock-action > span')).toHaveText(['열기', '이름 바꾸기', '지우기']);
   await dock.locator('.dock-action', { hasText: '열기' }).click();
   await expect(page.locator('#folder-window')).toBeVisible();
-  // The folder panel takes the dock's place.
-  await expect(dock).toBeHidden();
+  // The dock stays where it was beside the folder panel (043), and a tile of the panel shows in it.
+  await expect(dock).toBeVisible();
+  const panelBox = (await page.locator('#folder-window').boundingBox())!;
+  const dockBox = (await dock.boundingBox())!;
+  expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(dockBox.x);
+  expect(Math.round(dockBox.x + dockBox.width)).toBe(1440 - 48);
+  await page.locator('#folder-cards .folder-card .folder-open').click();
+  await expect(dock.locator('#dock-kind')).toHaveText('폴더');
+  await expect(dock.locator('#dock-title')).toHaveText('재즈 모음');
+  await expect(dock.locator('#dock-path')).toHaveText('북마크바 › 음악');
+  // Its 열기 opens it in the panel.
+  await dock.locator('.dock-action', { hasText: '열기' }).click();
+  await expect(page.locator('#folder-path .folder-path-current')).toHaveText('재즈 모음');
+  await page.locator('#folder-cards .card .card-link').click();
+  await expect(dock.locator('#dock-title')).toHaveText('재즈 라디오');
+  await expect(dock.locator('#dock-kind')).toHaveText('유튜브 영상');
+  // Its own bar is not shown: the dock's buttons stand for it there too.
+  await page.locator('#folder-cards .card').hover();
+  await expect(page.locator('#folder-cards .card .card-actions')).toBeHidden();
+  // A press on the dock does not close the panel.
+  await dock.locator('#dock-title').click();
+  await expect(page.locator('#folder-window')).toBeVisible();
+});
+
+test('the chosen tile stands out: lifted with a ring, the others of its list dim', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openGallery(page, extensionId);
+  const a = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) });
+  const b = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^B$/ }) });
+  const look = (tile: typeof a) =>
+    tile.evaluate((element) => ({ transform: getComputedStyle(element).transform, opacity: getComputedStyle(element).opacity }));
+  // Once the tiles came in.
+  await expect.poll(() => look(b)).toEqual({ transform: 'none', opacity: '1' });
+  await a.locator('.card-link').click();
+  await page.mouse.move(5, 990);
+  await expect(a).toHaveClass(/tile--selected/);
+  await expect.poll(async () => (await look(a)).transform).not.toBe('none');
+  await expect.poll(async () => (await look(b)).opacity).toBe('0.72');
+  expect(await a.locator('.card-thumb').evaluate((thumb) => getComputedStyle(thumb).boxShadow)).toContain('0px 0px 0px 3px');
+  // The pointer on another brings it back.
+  await b.hover();
+  await expect.poll(async () => (await look(b)).opacity).toBe('1');
+  // With reduced motion it is not lifted, only ringed.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(async () => (await look(a)).transform).toBe('none');
 });
 
 test('the dock goes back to the library when its tile is gone', async ({ context, extensionId, serviceWorker }) => {
@@ -364,9 +409,17 @@ test('the dock keeps one size for a bookmark, a folder and the library, and the 
   // The dock's buttons stand for the tile's own bar, which is not shown.
   await page.locator('#cards .card').first().hover();
   await expect(page.locator('#cards .card').first().locator('.card-actions')).toBeHidden();
-  // In the folder panel, where there is no dock, tiles keep their bar.
+  // A tile of the folder panel: the same size, and no bar of its own either (043).
   await page.locator('#cards .folder-open').click();
   await expect(page.locator('#folder-window')).toBeVisible();
+  await page.locator('#folder-cards .folder-card .folder-open').click();
+  await expect(page.locator('#dock-title')).toHaveText('재즈 모음');
+  expect(await size()).toEqual(library);
+  await page.locator('#folder-cards .folder-card').hover();
+  await expect(page.locator('#folder-cards .folder-card .card-actions')).toBeHidden();
+  // A narrow window has no dock: the panel's tiles keep their bar.
+  await page.setViewportSize({ width: 1000, height: 1000 });
+  await expect(page.locator('#dock')).toBeHidden();
   await page.locator('#folder-cards .folder-card').hover();
   await expect(page.locator('#folder-cards .folder-card .card-actions')).toBeVisible();
 });
