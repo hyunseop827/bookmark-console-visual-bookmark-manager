@@ -66,10 +66,12 @@ test('backdrop swatches show how each backdrop looks in the theme shown now', as
   await expect.poll(() => color(page, navy)).toBe('rgb(11, 18, 41)');
   await chooseTheme(page, 'light');
   await expect.poll(() => color(page, navy)).toBe('rgb(230, 235, 247)');
-  // The default backdrop's swatch has the glows.
-  expect(
-    await page.locator('.palette-backdrop[data-backdrop="default"] .palette-swatch').evaluate((swatch) => getComputedStyle(swatch).backgroundImage),
-  ).toContain('radial-gradient');
+  // A picture's swatch shows its picture under the veil.
+  const swatch = await page
+    .locator('.palette-backdrop[data-backdrop="picture-ocean"] .palette-swatch')
+    .evaluate((swatch) => getComputedStyle(swatch).backgroundImage);
+  expect(swatch).toContain('linear-gradient');
+  expect(swatch).toContain('backdrops/ocean.svg');
 });
 
 test('the arrow keys move along the themes and backdrops, choosing as they go', async ({ context, extensionId }) => {

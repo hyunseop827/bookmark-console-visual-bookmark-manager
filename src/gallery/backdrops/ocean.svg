@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <!-- 밤바다: a moon over layered waves at night. Original artwork. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a1230"/>
+      <stop offset="0.55" stop-color="#1b2f63"/>
+      <stop offset="1" stop-color="#0c1838"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="0.68" cy="0.3" r="0.35">
+      <stop offset="0" stop-color="#cfe0ff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#cfe0ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="path" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dbe7ff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#dbe7ff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <rect width="1600" height="900" fill="url(#moonGlow)"/>
+  <circle cx="1088" cy="270" r="46" fill="#eef3ff"/>
+  <path d="M1040 520 L 1136 520 L 1220 900 L 960 900 Z" fill="url(#path)"/>
+  <path d="M0 520 C 200 500 400 540 600 515 S 1000 490 1200 515 S 1500 530 1600 510 L 1600 900 L 0 900 Z" fill="#14285a" opacity="0.95"/>
+  <path d="M0 600 C 240 570 460 625 700 590 S 1160 560 1400 600 S 1560 610 1600 595 L 1600 900 L 0 900 Z" fill="#0f2150"/>
+  <path d="M0 690 C 280 650 520 720 820 675 S 1300 640 1600 690 L 1600 900 L 0 900 Z" fill="#0b1a40"/>
+  <path d="M0 790 C 300 760 640 820 960 780 S 1400 760 1600 790 L 1600 900 L 0 900 Z" fill="#07122d"/>
+  <g stroke="#9fb8ff" stroke-opacity="0.35" stroke-width="2" fill="none">
+    <path d="M120 615 q 40 -12 80 0"/><path d="M520 660 q 50 -14 100 0"/><path d="M1260 640 q 46 -12 92 0"/><path d="M820 740 q 54 -14 108 0"/>
+  </g>
+</svg>

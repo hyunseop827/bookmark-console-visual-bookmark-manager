@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <!-- 노을: a low sun over rolling hills at dusk. Original artwork. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b1b5a"/>
+      <stop offset="0.45" stop-color="#9b3f7a"/>
+      <stop offset="0.75" stop-color="#f0846a"/>
+      <stop offset="1" stop-color="#ffc58a"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="0.42" cy="0.66" r="0.4">
+      <stop offset="0" stop-color="#ffe2a8" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffe2a8" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="cloud" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <rect width="1600" height="900" fill="url(#sunGlow)"/>
+  <circle cx="672" cy="600" r="70" fill="#fff1cf"/>
+  <g fill="#ffd9c2" opacity="0.3" filter="url(#cloud)">
+    <ellipse cx="300" cy="260" rx="220" ry="18"/><ellipse cx="1160" cy="200" rx="260" ry="16"/><ellipse cx="980" cy="330" rx="180" ry="12"/>
+  </g>
+  <path d="M0 640 C 220 580 420 620 640 600 S 1060 560 1300 600 S 1520 630 1600 610 L 1600 900 L 0 900 Z" fill="#6b2c62"/>
+  <path d="M0 710 C 260 660 520 720 800 690 S 1260 650 1600 700 L 1600 900 L 0 900 Z" fill="#4a1f52"/>
+  <path d="M0 800 C 320 760 680 820 1000 785 S 1420 770 1600 800 L 1600 900 L 0 900 Z" fill="#2e143d"/>
+</svg>

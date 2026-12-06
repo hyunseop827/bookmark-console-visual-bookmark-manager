@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <!-- 성운: deep space with soft violet and blue clouds and stars. Original artwork. -->
+  <defs>
+    <radialGradient id="space" cx="0.5" cy="0.5" r="0.8">
+      <stop offset="0" stop-color="#140c33"/>
+      <stop offset="1" stop-color="#04030f"/>
+    </radialGradient>
+    <filter id="cloud" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="60"/></filter>
+    <filter id="twinkle"><feGaussianBlur stdDeviation="1"/></filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#space)"/>
+  <g filter="url(#cloud)">
+    <ellipse cx="520" cy="380" rx="360" ry="200" fill="#7b3fe0" opacity="0.55"/>
+    <ellipse cx="900" cy="480" rx="380" ry="170" fill="#2f6bff" opacity="0.45"/>
+    <ellipse cx="1180" cy="300" rx="240" ry="150" fill="#e0468f" opacity="0.35"/>
+    <ellipse cx="760" cy="420" rx="160" ry="90" fill="#9ad8ff" opacity="0.35"/>
+  </g>
+  <g fill="#ffffff" filter="url(#twinkle)">
+    <circle cx="90" cy="120" r="1.4"/><circle cx="260" cy="740" r="1.6"/><circle cx="400" cy="90" r="1.1"/>
+    <circle cx="640" cy="810" r="1.3"/><circle cx="830" cy="160" r="1.7"/><circle cx="1020" cy="760" r="1.2"/>
+    <circle cx="1250" cy="110" r="1.4"/><circle cx="1400" cy="640" r="1.8"/><circle cx="1520" cy="260" r="1.1"/>
+    <circle cx="180" cy="460" r="1"/><circle cx="1330" cy="430" r="1"/><circle cx="560" cy="600" r="1.1"/>
+    <circle cx="960" cy="260" r="2.2"/><circle cx="700" cy="330" r="1.2"/><circle cx="1110" cy="560" r="1.3"/>
+  </g>
+</svg>

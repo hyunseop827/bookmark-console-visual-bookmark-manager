@@ -1,14 +1,13 @@
 /* Two themes, light and dark: <html data-theme> (theme.ts: the user's choice, or the system's,
    that is Chrome's appearance setting). Every color is a token here; the rest of the sheet uses
-   only the tokens (the icon and ribbon masks are drawn in
+   only the tokens (the icon masks are drawn in
    black, but a mask only gives shape: their color is the token they are filled with). */
 :root,
 .palette-scope[data-preview='light'] {
   color-scheme: light;
   --bg: #edf1f8;
-  --bg-glow-a: rgba(110, 155, 255, 0.38);
-  --bg-glow-b: rgba(185, 150, 255, 0.3);
-  --wave: rgba(60, 105, 205, 0.3);
+  /* Over a picture backdrop: lightens it so dark text reads on it. */
+  --backdrop-veil: linear-gradient(rgba(237, 241, 248, 0.58), rgba(237, 241, 248, 0.74));
   --header-bg: rgba(237, 241, 248, 0.72);
   --text: #161d36;
   --text-dim: #586180;
@@ -57,9 +56,7 @@
 .palette-scope[data-preview='dark'] {
   color-scheme: dark;
   --bg: #060914;
-  --bg-glow-a: rgba(36, 86, 220, 0.42);
-  --bg-glow-b: rgba(118, 58, 200, 0.32);
-  --wave: rgba(150, 190, 255, 0.24);
+  --backdrop-veil: linear-gradient(rgba(6, 9, 20, 0.3), rgba(6, 9, 20, 0.6));
   --header-bg: rgba(6, 9, 20, 0.6);
   --text: #eef1ff;
   --text-dim: #9aa3c4;
@@ -110,43 +107,38 @@ body {
 }
 
 /* The backdrop (backdrop.ts): its color (--backdrop-color, per theme) and a layer over it, by
-   <html data-backdrop-layer>. The default layer, ribbon: two soft glows and slow light ribbons. */
+   <html data-backdrop-layer>. The picture layer (041): an image of the extension (--backdrop-image)
+   drifting slowly, under a veil of the theme's color (--backdrop-veil) so text keeps its contrast. */
 .backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
-  background:
-    radial-gradient(60vw 50vh at 12% 8%, var(--bg-glow-a), transparent 70%),
-    radial-gradient(55vw 55vh at 92% 96%, var(--bg-glow-b), transparent 70%),
-    var(--backdrop-color, var(--bg));
+  background: var(--backdrop-color, var(--bg));
   pointer-events: none;
 }
 
-/* No layer: the color alone. */
-:root[data-backdrop-layer='none'] .backdrop {
-  background: var(--backdrop-color, var(--bg));
-}
-
-:root[data-backdrop-layer='none'] .backdrop::before {
-  display: none;
-}
-
-.backdrop::before {
+:root[data-backdrop-layer='picture'] .backdrop::before {
   content: '';
   position: absolute;
-  inset: 0 -30%;
-  background: var(--wave);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='none'%3E%3Cpath fill='black' fill-opacity='.42' d='M0 540C300 440 620 640 920 540S1420 450 1600 510V575C1420 515 1170 640 920 600S320 520 0 610Z'/%3E%3Cpath fill='black' fill-opacity='.26' d='M0 620C360 530 720 700 1020 610S1460 550 1600 600V625C1460 585 1210 705 1010 655S360 575 0 650Z'/%3E%3Cpath fill='none' stroke='black' stroke-opacity='.7' stroke-width='1.6' d='M0 500C400 410 820 640 1220 510S1520 460 1600 480'/%3E%3Cpath fill='none' stroke='black' stroke-opacity='.45' stroke-width='1.2' d='M0 690C380 600 760 760 1120 660S1500 620 1600 640'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  animation: backdrop-drift 38s ease-in-out infinite alternate;
+  inset: -4%;
+  background: var(--backdrop-image) center / cover no-repeat;
+  animation: backdrop-drift 60s ease-in-out infinite alternate;
+}
+
+:root[data-backdrop-layer='picture'] .backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--backdrop-veil);
 }
 
 @keyframes backdrop-drift {
   from {
-    transform: translateX(-8%) translateY(2%);
+    transform: scale(1) translate(0, 0);
   }
   to {
-    transform: translateX(8%) translateY(-3%);
+    transform: scale(1.05) translate(-1.5%, -1%);
   }
 }
 
@@ -346,7 +338,7 @@ body {
   font-size: 0.72rem;
 }
 
-/* A backdrop swatch: its color as it shows in the theme shown now, with glows for the ribbon layer. */
+/* A backdrop swatch: its color as it shows in the theme shown now, with its picture under the veil. */
 .palette-swatch {
   height: 34px;
   border-radius: 6px;
@@ -354,11 +346,8 @@ body {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
-.palette-swatch[data-layer='ribbon'] {
-  background:
-    radial-gradient(60% 70% at 15% 10%, var(--bg-glow-a), transparent 70%),
-    radial-gradient(60% 70% at 90% 95%, var(--bg-glow-b), transparent 70%),
-    var(--swatch-color, var(--bg));
+.palette-swatch[data-layer='picture'] {
+  background: var(--backdrop-veil), var(--swatch-image) center / cover no-repeat, var(--swatch-color, var(--bg));
 }
 
 /* Icons are masks filled with the text color, picked by each button's class. */
@@ -2194,7 +2183,7 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .backdrop::before,
+  :root[data-backdrop-layer] .backdrop::before,
   .card,
   .folder-card,
   .folder-window[open],
