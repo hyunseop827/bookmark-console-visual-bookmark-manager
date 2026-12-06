@@ -1,5 +1,5 @@
 # 043 패널과 함께 보이는 독
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -50,14 +50,29 @@
   - A 확인: ISSUE-005를 고쳐 대상 커밋이 바뀜. 고친 뒤 `npm run check` → 0, 단위 306, 브라우저 149 (4.9m).
 - 발행한 ISSUE: ISSUE-005(차단)
 
+## A 4차
+
+- 대상 커밋: 0a1eee2 (리뷰: 서브 에이전트)
+- 다시 하는 리뷰: 이전 대상 49030f3, 볼 것 ISSUE-005
+- ISSUE별: ISSUE-005 예(`gallery.ts:582-583` `renderFolderWindow` 끝 `dock.refresh()`, 경로 이동·`openFolder`·`render()` 모두 지남; `dock.ts:104-118` 고른 목록 → 문서 → 라이브러리; 시험 "a tile chosen in the panel, the panel moved to another folder…" 통과; DESIGN·IMPLEMENTATION·변경 표가 diff와 맞음, "the dock shows the library…"의 바뀐 부분이 실제 동작과 맞음).
+- R별 판정: R2 참(다른 폴더를 보여도 선택·독이 맞음, 같은 타일이 남으면 패널 쪽 유지, 독 `열기`·버튼). R5 참(선택 0이나 1, 독과 같음). R6·R7 참(`npm run check` 0, 브라우저 149). R1·R3·R4는 diff가 건드리지 않음, 전체 시험 통과.
+- 실행한 확인:
+  - 다시 읽기: `git rev-parse HEAD` → 7867877, `git diff 0a1eee2 HEAD --stat` → FIXES·REVIEW만. DESIGN·IMPLEMENTATION·ISSUES·FIXES 읽음.
+  - diff: `git diff --stat 49030f3...0a1eee2` → 8개(gallery.ts +2, home.spec.ts +30 −1, HANDOFF 148→149, 기록 문서). `git diff 49030f3...0a1eee2 -- src tests docs`, `git diff 49030f3...0a1eee2 -- branches/043-feature-dock-with-panel/DESIGN.md branches/043-feature-dock-with-panel/IMPLEMENTATION.md` → 확인. `git diff --name-status main...0a1eee2` → 14개, 변경 표 9개 모두 있음.
+  - 빌드·시험: `npm run build` → built dist/. `npm run check` → 0, 브라우저 149 passed (4.9m).
+  - 경계 값: `npx playwright test --config <스크래치패드>/r4/playwright.config.ts`(처음 package.json 없어 "No tests found", 더해 다시; E6·E10은 스크립트 실수로 실패 뒤 `-g "E6|E10"`, `-g "E6b"`로 통과). E1 전체, 패널 `재즈 모음` 두 번 눌러 엶 → 라이브러리·선택 0 → 같음. E2 폴더 카테고리 같은 조작 → 바깥 `재즈 모음` → 같음. E3 최근 추가 패널 선택 뒤 다른 곳 북마크 생성 → 패널 쪽 유지 → 같음. E4 그 북마크를 다른 곳에서 지움 → 라이브러리 → 같음. E5a·E5b 검색 `재즈`·`zzzz` → 패널 쪽 유지 → 같음. E6 바깥 B 고른 뒤 패널 폴더 두 번 → 라이브러리 → 같음. E6b 바깥 B 고른 뒤 경로 `음악` → B 유지 → 같음. E7 폴더 통째 지움(패널 닫힘) → 라이브러리 → 같음. E8 패널 `재즈 모음` 고르고 독 `열기` → 포커스로 `재즈 라디오` 선택 → 같음. E9 경로 단추 Enter → (정하지 않음) → 포커스가 첫 타일 `재즈 모음`, 선택 1·독 같음. E10 독 이름 바꾸기 `재즈 방송` → 패널 쪽 유지·새 이름 → 같음.
+  - 실행·검증 명령: 범위 밖.
+  - A 확인: `git diff --name-only 0a1eee2 HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: 없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 0a1eee2
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
