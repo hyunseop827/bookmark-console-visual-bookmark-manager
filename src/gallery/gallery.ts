@@ -579,6 +579,8 @@ function renderFolderWindow(): void {
     }),
   );
   renderTiles(folderCards, sorted(tilesOf(folder.children ?? []), tileKey), tagsOf, '빈 폴더입니다.');
+  // A tile chosen in the panel may be gone (another folder shown): the dock follows (043).
+  dock.refresh();
 }
 
 /**
