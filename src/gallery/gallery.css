@@ -206,7 +206,7 @@ body {
 
 .palette-themes {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 14px;
 }
@@ -843,12 +843,17 @@ body {
 }
 
 /* The dock: what the chosen tile is and what can be done with it, or the library. */
+/* One size whatever it shows (a bookmark, a folder, the library), so it does not jump about. */
 .dock {
   position: sticky;
   top: 16px;
   align-self: flex-start;
-  flex: 1 1 300px;
-  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 340px;
+  width: 340px;
+  height: 620px;
+  overflow: hidden;
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: 22px;
@@ -858,10 +863,33 @@ body {
 }
 
 .dock-item[hidden],
-.dock-library[hidden],
+.dock-library[hidden] {
+  display: none;
+}
+
+/* An empty path or tag row keeps its room (it is only not seen). */
 .dock-path[hidden],
 .dock-tags[hidden] {
-  display: none;
+  display: flex;
+  visibility: hidden;
+}
+
+.dock-path[hidden] {
+  display: block;
+}
+
+/* While the dock is there, its buttons stand for the bar of buttons over the tiles of the gallery
+   (the folder panel and narrow windows, where there is no dock, keep the bar). */
+@media (min-width: 1001px) {
+  body:not(.folder-panel-open) #cards .card-actions {
+    display: none;
+  }
+}
+
+/* The chosen tile keeps its ring while another has the pointer. */
+.card.tile--selected .card-thumb,
+.folder-card.tile--selected .card-thumb {
+  box-shadow: 0 0 0 3px var(--ring), 0 0 10px 2px var(--ring-glow), var(--shadow-lift);
 }
 
 .dock-preview {
@@ -888,19 +916,33 @@ body {
   margin-top: 0;
 }
 
+/* Each line keeps its room whatever it holds: two lines of name, one of address, of path, of tags. */
 .dock-title {
+  display: -webkit-box;
+  height: calc(2 * 1.3em);
   margin: 4px 0 0;
+  overflow: hidden;
   font-size: 19px;
   font-weight: 500;
   line-height: 1.3;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.dock-sub,
+.dock-path {
+  height: 1.45em;
+  overflow: hidden;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dock-sub {
   margin: 4px 0 0;
   color: var(--text-dim);
   font-size: 13px;
-  overflow-wrap: anywhere;
 }
 
 .dock-path {
@@ -911,11 +953,17 @@ body {
 
 .dock-tags {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
+  height: 24px;
   margin: 12px 0 0;
   padding: 0;
+  overflow: hidden;
   list-style: none;
+}
+
+.dock-tag {
+  flex: none;
 }
 
 .dock-tag {

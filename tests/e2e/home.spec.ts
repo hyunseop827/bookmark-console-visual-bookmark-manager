@@ -53,7 +53,7 @@ test('the header shows the time, the date, the sync line and the count', async (
   await expect(page.locator('#count')).toHaveText('북마크 4개');
 });
 
-test('the categories show the bookmark bar, every folder, the YouTube links, and the newest bookmarks', async ({
+test('the categories show the bookmark bar, every folder, the newest bookmarks, those without tags and the copies', async ({
   context,
   extensionId,
   serviceWorker,
@@ -62,7 +62,7 @@ test('the categories show the bookmark bar, every folder, the YouTube links, and
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const category = (name: string) => page.locator('#tag-bar .rail-category', { hasText: new RegExp(`^${name}$`) });
-  await expect(page.locator('#tag-bar .rail-category')).toHaveText(['전체', '폴더', '유튜브', '최근 추가']);
+  await expect(page.locator('#tag-bar .rail-category')).toHaveText(['전체', '폴더', '최근 추가', '태그 없음', '중복']);
   await expect(category('전체')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#section-name')).toHaveText('전체 북마크');
   expect(await titles(page)).toEqual(['음악', 'A', '영상', 'B']);
@@ -75,10 +75,6 @@ test('the categories show the bookmark bar, every folder, the YouTube links, and
   await expect.poll(() => titles(page)).toContain('재즈 모음');
   expect(await titles(page)).toEqual(expect.arrayContaining(['음악', '재즈 모음']));
   await expect(page.locator('#section-count')).toHaveText(String(await page.locator('#cards .folder-card').count()));
-
-  await category('유튜브').click();
-  expect(await titles(page)).toEqual(['재즈 라디오', '영상']);
-  await expect(page.locator('#section-count')).toHaveText('2');
 
   await category('최근 추가').click();
   expect(await titles(page)).toEqual(['B', '영상', 'A', '재즈 라디오']);
@@ -94,6 +90,16 @@ test('the categories show the bookmark bar, every folder, the YouTube links, and
   await page.locator('#search').fill('');
   await expect(category('최근 추가')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#section-name')).toHaveText('최근 추가');
+
+  // 태그 없음: every bookmark has none yet; 중복: none share a page yet.
+  await category('태그 없음').click();
+  await expect(page.locator('#section-crumb')).toHaveText('정리');
+  await expect(page.locator('#section-name')).toHaveText('태그 없는 북마크');
+  // In Chrome's order (the sort chosen), the folder's bookmark first.
+  expect(await titles(page)).toEqual(['재즈 라디오', 'A', '영상', 'B']);
+  await category('중복').click();
+  await expect(page.locator('#section-name')).toHaveText('중복된 북마크');
+  await expect(page.locator('#cards .cards-empty')).toHaveText('중복된 북마크가 없습니다.');
 
   // 전체 again: the bookmark bar, which takes drops.
   await category('전체').click();
@@ -146,7 +152,7 @@ test('the tag wheel shows four tags and turns with its arrows, the mouse wheel a
 
   // Right from the categories to the first tag (the wheel turns to it), and Enter presses it:
   // its bookmarks show, the heading says the tag.
-  for (let step = 0; step < 4; step += 1) await page.keyboard.press('ArrowRight');
+  for (let step = 0; step < 5; step += 1) await page.keyboard.press('ArrowRight');
   await expect(page.locator('#tag-bar .tag-chip', { hasText: '#t1' })).toBeFocused();
   // The wheel showed t3..t6; t1 is one step on (round), so it comes in at the end.
   expect(await shown()).toEqual(['#t4', '#t5', '#t6', '#t1']);
@@ -171,9 +177,11 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await expect(dock.locator('#stat-tags')).toHaveText('1');
   await expect(dock.locator('#stat-storage')).toHaveText(/^\d+%$/);
 
-  // The pointer resting on a bookmark chooses it.
+  // A press on a bookmark chooses it (the pointer resting on it does not).
   const a = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) });
   await a.hover();
+  await expect(dock.locator('#dock-library')).toBeVisible();
+  await a.locator('.card-link').click();
   await expect(dock.locator('#dock-item')).toBeVisible();
   await expect(dock.locator('#dock-library')).toBeHidden();
   await expect(dock.locator('#dock-kind')).toHaveText('북마크');
@@ -209,7 +217,7 @@ test('the dock goes back to the library when its tile is gone', async ({ context
   await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  await page.locator('#cards .card').first().hover();
+  await page.locator('#cards .card .card-link').first().click();
   await expect(page.locator('#dock-item')).toBeVisible();
   // A search that hides it.
   await page.locator('#search').fill('없는 말');
@@ -244,7 +252,147 @@ test('the dock gives a folder inside a folder its whole path', async ({ context,
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await page.locator('#tag-bar .rail-category', { hasText: '폴더' }).click();
-  await page.locator('#cards .folder-card').filter({ has: page.locator('.card-title', { hasText: '재즈 모음' }) }).hover();
+  await page.locator('#cards .folder-card').filter({ has: page.locator('.card-title', { hasText: '재즈 모음' }) }).locator('.folder-open').click();
   await expect(page.locator('#dock-title')).toHaveText('재즈 모음');
   await expect(page.locator('#dock-path')).toHaveText('북마크바 › 음악');
+});
+
+test('태그 없음 drops a bookmark once it is tagged, and 중복 lists the bookmarks of the same page together', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  // Copies of A: the same page, another way of writing it, and in a folder.
+  await serviceWorker.evaluate(async () => {
+    await chrome.bookmarks.create({ parentId: '1', title: 'A 사본', url: 'https://www.a.example/?utm_source=x' });
+    await chrome.bookmarks.create({ parentId: '2', title: 'A 다른 곳', url: 'https://a.example/' });
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const category = (name: string) => page.locator('#tag-bar .rail-category', { hasText: new RegExp(`^${name}$`) });
+  await category('중복').click();
+  // The page's bookmarks together, in Chrome's order: the bar's, then the other bookmarks'.
+  expect(await titles(page)).toEqual(['A', 'A 사본', 'A 다른 곳']);
+  await expect(page.locator('#section-count')).toHaveText('3');
+
+  await category('태그 없음').click();
+  await expect.poll(() => titles(page)).toContain('B');
+  await setTags(serviceWorker, { 'https://b.example/': ['메모'] });
+  await expect.poll(() => titles(page)).not.toContain('B');
+  // The copies of A share their tags (the same page): tagged once, all three leave.
+  await setTags(serviceWorker, { 'https://a.example/': ['메모'] });
+  await expect.poll(() => titles(page)).toEqual(['재즈 라디오', '영상']);
+});
+
+test('a press on a tile chooses it; a press on the chosen tile opens it', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  await context.route('https://a.example/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>A</title>' }));
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const a = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) });
+  let opened = 0;
+  context.on('page', () => (opened += 1));
+
+  // The first press chooses: the dock shows it, nothing opens.
+  await a.locator('.card-link').click();
+  await expect(page.locator('#dock-title')).toHaveText('A');
+  await expect(a).toHaveClass(/tile--selected/);
+  await page.waitForTimeout(300);
+  expect(opened).toBe(0);
+  // The second opens it in a new tab.
+  const tab = context.waitForEvent('page');
+  await a.locator('.card-link').click();
+  expect((await tab).url()).toContain('a.example');
+
+  // Another tile: chosen first again. A folder opens the same way.
+  const folder = page.locator('#cards .folder-open');
+  await folder.click();
+  await expect(page.locator('#dock-title')).toHaveText('음악');
+  await expect(page.locator('#folder-window')).toBeHidden();
+  await folder.click();
+  await expect(page.locator('#folder-window')).toBeVisible();
+});
+
+test('Enter, a middle press and a press with Ctrl or Cmd open at once', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  await context.route('https://a.example/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>A</title>' }));
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const link = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) }).locator('.card-link');
+  let tab = context.waitForEvent('page');
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await tab;
+  await page.bringToFront();
+  // Pressing elsewhere first, so A is not the chosen one.
+  await page.locator('#cards .folder-open').focus();
+  tab = context.waitForEvent('page');
+  await link.click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
+  await tab;
+  await page.bringToFront();
+  await page.locator('#cards .folder-open').focus();
+  tab = context.waitForEvent('page');
+  await link.click({ button: 'middle' });
+  await tab;
+});
+
+test('the dock keeps one size for a bookmark, a folder and the library, and the tiles lose their own buttons', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  await setTags(serviceWorker, { 'https://a.example/': ['아주 긴 태그 이름 하나', '둘', '셋', '넷', '다섯', '여섯'] });
+  await serviceWorker.evaluate(() =>
+    chrome.bookmarks.create({ parentId: '1', title: '아주 긴 이름 '.repeat(12), url: `https://${'long'.repeat(20)}.example/${'path/'.repeat(30)}` }),
+  );
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const size = () => page.locator('#dock').evaluate((dock) => [dock.getBoundingClientRect().width, dock.getBoundingClientRect().height]);
+  const library = await size();
+  expect(library).toEqual([340, 620]);
+  for (const target of [
+    page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) }),
+    page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^아주 긴/ }) }),
+    page.locator('#cards .folder-card'),
+  ]) {
+    await target.locator('.card-link').click();
+    await expect(page.locator('#dock-item')).toBeVisible();
+    expect(await size()).toEqual(library);
+  }
+  // The dock's buttons stand for the tile's own bar, which is not shown.
+  await page.locator('#cards .card').first().hover();
+  await expect(page.locator('#cards .card').first().locator('.card-actions')).toBeHidden();
+  // In the folder panel, where there is no dock, tiles keep their bar.
+  await page.locator('#cards .folder-open').click();
+  await expect(page.locator('#folder-window')).toBeVisible();
+  await page.locator('#folder-cards .folder-card').hover();
+  await expect(page.locator('#folder-cards .folder-card .card-actions')).toBeVisible();
+});
+
+test('a double press opens once, whether the tile was chosen or not', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  await context.route('https://a.example/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>A</title>' }));
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  let opened = 0;
+  context.on('page', () => (opened += 1));
+  const link = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) }).locator('.card-link');
+  await link.dblclick();
+  await expect.poll(() => opened).toBe(1);
+  await page.bringToFront();
+  // Now chosen: a double press still opens one tab.
+  await link.dblclick();
+  await expect.poll(() => opened).toBe(2);
+  await page.waitForTimeout(300);
+  expect(opened).toBe(2);
+
+  // A chosen folder: the panel opens and stays open (the second press lands where the gallery moved).
+  const folder = page.locator('#cards .folder-open');
+  await folder.click();
+  await folder.dblclick();
+  await expect(page.locator('#folder-window')).toBeVisible();
+  await page.waitForTimeout(200);
+  await expect(page.locator('#folder-window')).toBeVisible();
 });

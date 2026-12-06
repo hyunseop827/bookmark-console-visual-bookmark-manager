@@ -40,7 +40,8 @@ test('the palette lists five pictures and the plain colors, grouped, 오로라 f
     '단색 · 장미',
     '단색 · 먹색',
   ]);
-  expect(await painted(page)).toEqual({ color: 'rgb(237, 241, 248)', picture: 'aurora', veil: true });
+  // Over 다크, the theme at first.
+  expect(await painted(page)).toEqual({ color: 'rgb(6, 9, 20)', picture: 'aurora', veil: true });
 });
 
 test('every picture is a file of the extension that loads, and shows when chosen', async ({ context, extensionId }) => {

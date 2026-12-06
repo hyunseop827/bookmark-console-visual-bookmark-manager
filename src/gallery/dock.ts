@@ -1,7 +1,9 @@
-// The dock beside the tiles: the tile chosen last (by the pointer resting on it, or by focus) shown
-// large, with its kind, name, address, folder and tags, and buttons for what can be done with it,
-// which press the tile's own buttons (so the tile's editors open as before). With no tile chosen,
-// it shows the library: how many bookmarks, folders and tags, and how full the synced storage is.
+// The dock beside the tiles: the tile chosen last (by a press on it, or by focus) shown large, with
+// its kind, name, address, folder and tags, and buttons for what can be done with it, which press
+// the tile's own buttons (so the tile's editors open as before). With no tile chosen, it shows the
+// library: how many bookmarks, folders and tags, and how full the synced storage is.
+// A press on a tile only chooses it (042); a press on the chosen tile opens it, as Enter, a middle
+// press or a press with Ctrl, Cmd, Shift or Alt do at once.
 
 export interface DockInfo {
   kind: string;
@@ -94,11 +96,13 @@ export function startDock(hooks: DockHooks): { refresh: () => void } {
   const refresh = () => {
     const tile = chosen === undefined ? null : tileOf(chosen);
     const info = tile && !tile.hidden ? hooks.describe(tile) : undefined;
+    for (const shown of document.querySelectorAll('.tile--selected')) if (shown !== tile) shown.classList.remove('tile--selected');
     if (!tile || !info) {
       chosen = undefined;
       showLibrary();
       return;
     }
+    tile.classList.add('tile--selected');
     statsSeq += 1;
     library.hidden = true;
     item.hidden = false;
@@ -154,10 +158,36 @@ export function startDock(hooks: DockHooks): { refresh: () => void } {
     refresh();
   };
 
+  const tileAt = (event: Event) => (event.target as Element | null)?.closest<HTMLElement>('.card, .folder-card') ?? null;
+  /** Whether the tile pressed was chosen before the press (the press focuses it, which chooses it). */
+  let pressedChosen = false;
+  /** Whether the first press of the presses going on (a double press) already opened its tile. */
+  let opened = false;
   for (const id of ['cards', 'folder-cards']) {
     const list = document.getElementById(id)!;
-    list.addEventListener('pointerover', (event) => choose((event.target as Element | null)?.closest<HTMLElement>('.card, .folder-card') ?? null));
-    list.addEventListener('focusin', (event) => choose((event.target as Element | null)?.closest<HTMLElement>('.card, .folder-card') ?? null));
+    list.addEventListener('pointerdown', (event) => {
+      const tile = tileAt(event);
+      pressedChosen = tile !== null && chosen !== undefined && tileKey(tile) === chosen;
+    }, true);
+    // Before the gallery's own handlers (this listens while the press comes down to the tile): a
+    // plain press on a tile that was not chosen only chooses it, and does not open it.
+    list.addEventListener('click', (event) => {
+      const tile = tileAt(event);
+      if (!tile) return;
+      const opener = (event.target as Element | null)?.closest('a.card-link, .folder-open');
+      const plain = event.detail !== 0 && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+      if (event.detail <= 1) opened = false;
+      // A double press opens once: on its second press when the tile was not chosen, else on its first.
+      if (opener && plain && (!pressedChosen || opened)) {
+        event.preventDefault();
+        event.stopPropagation();
+      } else if (opener && plain) {
+        opened = true;
+      }
+      pressedChosen = false;
+      choose(tile);
+    }, true);
+    list.addEventListener('focusin', (event) => choose(tileAt(event)));
   }
 
   // A dock button presses the chosen tile's own control.

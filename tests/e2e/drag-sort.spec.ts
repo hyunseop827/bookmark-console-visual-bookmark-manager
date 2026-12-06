@@ -96,7 +96,7 @@ test('dragging onto the middle of a folder moves it inside; a folder path step t
   await expect.poll(() => childTitles(serviceWorker, '2')).toEqual(['O1', 'A']);
 
   // In the folder window: reorder, into a subfolder, and up to a folder on the path.
-  await tile(page, music).locator('.folder-open').click();
+  await tile(page, music).locator('.folder-open').dblclick();
   const dialog = page.locator('#folder-window');
   await drag(tile(dialog, c), tile(dialog, m1), 0.2);
   await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['C', 'M1', '재즈', '공부']);
@@ -105,7 +105,7 @@ test('dragging onto the middle of a folder moves it inside; a folder path step t
   await drag(tile(dialog, c), tile(dialog, jazz), 0.5);
   await expect.poll(() => childTitles(serviceWorker, jazz)).toEqual(['J1', 'C']);
   await expect.poll(() => titlesIn(page, '#folder-cards')).toEqual(['M1', '재즈', '공부']);
-  await tile(dialog, jazz).locator('.folder-open').click();
+  await tile(dialog, jazz).locator('.folder-open').dblclick();
   await expect(page.locator('#folder-path .folder-path-current')).toHaveText('재즈');
   await tile(dialog, j1).dragTo(page.locator('#folder-path .folder-path-step', { hasText: '음악' }));
   await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['M1', '재즈', '공부', 'J1']);
@@ -181,7 +181,7 @@ test('sorting by name, recent or shuffle changes the view only, and is remembere
   await sort.selectOption('recent');
   expect(await titlesIn(page, '#cards')).toEqual(['공부', '음악', 'C', 'B', 'A', otherTitle]);
   // The folder window is sorted too.
-  await tile(page, music).locator('.folder-open').click();
+  await tile(page, music).locator('.folder-open').dblclick();
   expect(await titlesIn(page, '#folder-cards')).toEqual(['재즈', 'M1']);
   await page.keyboard.press('Escape');
 
@@ -224,7 +224,7 @@ test('while sorted, tiles cannot be reordered, but can still go into a folder', 
   await drag(tile(page, a), tile(page, music), 0.1);
   await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['M1', '재즈', 'A']);
   // Beside a tile of another folder (panel to gallery): to the end of that folder.
-  await tile(page, music).locator('.folder-open').click();
+  await tile(page, music).locator('.folder-open').dblclick();
   // The panel lists A once the move above has been redrawn (M1 shifts then); drag after that.
   await expect(tile(page.locator('#folder-cards'), a)).toBeVisible();
   await drag(tile(page.locator('#folder-cards'), m1), tile(page.locator('#cards'), b), 0.2);
@@ -247,7 +247,7 @@ test('the folder opens as a panel beside the gallery, which stays visible and us
   const page = await context.newPage();
   await page.setViewportSize({ width: 1280, height: 800 });
   await openGallery(page, extensionId);
-  await tile(page, music).locator('.folder-open').click();
+  await tile(page, music).locator('.folder-open').dblclick();
 
   const panel = page.locator('#folder-window');
   await expect(panel).toBeVisible();
@@ -261,7 +261,7 @@ test('the folder opens as a panel beside the gallery, which stays visible and us
   const listBox = (await page.locator('#cards').boundingBox())!;
   expect(listBox.x + listBox.width).toBeLessThanOrEqual(panelBox.x + 1);
   // Its tiles still work: another folder tile switches the panel to that folder.
-  await tile(page, study).locator('.folder-open').click();
+  await tile(page, study).locator('.folder-open').dblclick();
   await expect(page.locator('#folder-path .folder-path-current')).toHaveText('공부');
 });
 
@@ -275,7 +275,7 @@ test('tiles move out of the panel into the gallery, and from the gallery into th
   // Tall enough for the room below the last row to be on the screen under the clock and rail.
   await page.setViewportSize({ width: 1400, height: 1100 });
   await openGallery(page, extensionId);
-  await tile(page, music).locator('.folder-open').click();
+  await tile(page, music).locator('.folder-open').dblclick();
   const panel = page.locator('#folder-cards');
   const outer = page.locator('#cards');
 
@@ -344,7 +344,7 @@ test('a drop in the gap between tiles lands beside the nearest one, and the plac
   await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['B', 'A', 'C', '음악', '공부']);
 
   // Dragging over the panel's empty space marks the whole list.
-  await tile(page, music).locator('.folder-open').click();
+  await tile(page, music).locator('.folder-open').dblclick();
   const panelBox = (await page.locator('#folder-cards').boundingBox())!;
   await dragToPoint(page, tile(page, c), panelBox.x + panelBox.width / 2, panelBox.y + panelBox.height - 20, async () => {
     await expect(page.locator('#folder-cards')).toHaveClass(/drop-into/);
@@ -361,7 +361,7 @@ test('a folder cannot be dropped beside the tiles of its own panel or of a folde
   const page = await context.newPage();
   await page.setViewportSize({ width: 1400, height: 900 });
   await openGallery(page, extensionId);
-  await tile(page, music).locator('.folder-open').click();
+  await tile(page, music).locator('.folder-open').dblclick();
   const panel = page.locator('#folder-cards');
 
   // Beside M1, in the panel showing 음악 itself: no mark, and nothing happens.
@@ -370,7 +370,7 @@ test('a folder cannot be dropped beside the tiles of its own panel or of a folde
     await expect(page.locator('.drop-before, .drop-after, .drop-into')).toHaveCount(0);
   });
   // In the gap beside J1, in the panel showing 재즈 (inside 음악).
-  await tile(panel, jazz).locator('.folder-open').click();
+  await tile(panel, jazz).locator('.folder-open').dblclick();
   const boxJ1 = (await tile(panel, j1).boundingBox())!;
   await dragToPoint(page, tile(page.locator('#cards'), music), boxJ1.x + boxJ1.width + 8, boxJ1.y + boxJ1.height / 2, async () => {
     await expect(page.locator('.drop-before, .drop-after, .drop-into')).toHaveCount(0);
@@ -401,7 +401,7 @@ test('dragging near the bottom edge scrolls the gallery and the panel', async ({
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
   await page.evaluate(() => window.scrollTo(0, 0));
-  await tile(page, music).locator('.folder-open').click();
+  await tile(page, music).locator('.folder-open').dblclick();
   const panelBox = (await page.locator('#folder-cards').boundingBox())!;
   const bottom = panelBox.y + panelBox.height - 5;
   await dragToPoint(page, page.locator('#folder-cards .card').first(), panelBox.x + 100, bottom, () => rest(panelBox.x + 100, bottom));
@@ -464,7 +464,7 @@ test('the slot moves into the panel too, and the tile drops there in its place',
   const page = await context.newPage();
   await page.setViewportSize({ width: 1400, height: 900 });
   await openGallery(page, extensionId);
-  await tile(page, music).locator('.folder-open').click();
+  await tile(page, music).locator('.folder-open').dblclick();
   const panel = page.locator('#folder-cards');
 
   // Right half of M1 in the panel: the slot leaves the gallery (which closes up) for the panel, after M1.

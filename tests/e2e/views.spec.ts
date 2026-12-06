@@ -102,7 +102,8 @@ test('a narrow window narrows every tile size alike, and in the list the buttons
     expect(await minimum()).toBe('160px');
   }
 
-  await page.setViewportSize({ width: 1400, height: 900 });
+  // Wide, but without the dock, so the rows keep their buttons.
+  await page.setViewportSize({ width: 1000, height: 900 });
   await page.locator('#view').selectOption('list');
   const first = page.locator('#cards .card').first();
   await first.hover();

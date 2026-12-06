@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { CATEGORIES, isCategory, newestFirst, startShowing, turnWheel, wheelWindow } from '../../src/gallery/rail';
+import { CATEGORIES, duplicatesOf, isCategory, newestFirst, startShowing, turnWheel, wheelWindow } from '../../src/gallery/rail';
 import { percent } from '../../src/gallery/dock';
 
 describe('categories', () => {
-  it('are 전체, 폴더, 유튜브, 최근 추가 in that order', () => {
-    expect(CATEGORIES.map((entry) => entry.label)).toEqual(['전체', '폴더', '유튜브', '최근 추가']);
-    for (const value of ['all', 'folders', 'youtube', 'recent']) expect(isCategory(value)).toBe(true);
-    for (const value of ['', 'tags', 'All', null, undefined]) expect(isCategory(value)).toBe(false);
+  it('are 전체, 폴더, 최근 추가, 태그 없음, 중복 in that order', () => {
+    expect(CATEGORIES.map((entry) => entry.label)).toEqual(['전체', '폴더', '최근 추가', '태그 없음', '중복']);
+    for (const value of ['all', 'folders', 'recent', 'untagged', 'duplicates']) expect(isCategory(value)).toBe(true);
+    // 040's 유튜브 is gone.
+    for (const value of ['', 'tags', 'All', 'youtube', null, undefined]) expect(isCategory(value)).toBe(false);
   });
 });
 
@@ -67,5 +68,22 @@ describe('percent', () => {
     expect(percent(1.5)).toBe('100%');
     expect(percent(-0.2)).toBe('0%');
     expect(percent(Number.NaN)).toBe('0%');
+  });
+});
+
+describe('duplicatesOf', () => {
+  it('keeps the entries whose page another entry shares, each page together, in order', () => {
+    const entries = [
+      { id: 'a1', key: 'A' },
+      { id: 'b', key: 'B' },
+      { id: 'c1', key: 'C' },
+      { id: 'a2', key: 'A' },
+      { id: 'x', key: undefined },
+      { id: 'c2', key: 'C' },
+      { id: 'a3', key: 'A' },
+    ];
+    expect(duplicatesOf(entries, (entry) => entry.key).map((entry) => entry.id)).toEqual(['a1', 'a2', 'a3', 'c1', 'c2']);
+    expect(duplicatesOf([{ key: 'A' }], (entry) => entry.key)).toEqual([]);
+    expect(duplicatesOf([], () => 'A')).toEqual([]);
   });
 });

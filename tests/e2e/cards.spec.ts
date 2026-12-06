@@ -61,7 +61,7 @@ test('opens browser-internal URLs that a plain link cannot open', async ({ conte
 
   for (const [index, url] of ['chrome://settings/', 'data:text/html,hi', 'file:///tmp/'].entries()) {
     const opened = context.waitForEvent('page');
-    await page.locator('.card-link').nth(index).click();
+    await page.locator('.card-link').nth(index).dblclick();
     expect((await opened).url()).toBe(url);
   }
   expect(page.url()).toBe(`chrome-extension://${extensionId}/gallery/index.html`);

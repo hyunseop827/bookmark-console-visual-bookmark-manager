@@ -106,7 +106,7 @@ test('a folder tile is rebuilt when what it shows changes, and kept otherwise', 
   expect(await keptBeforeAdd()).toEqual([a, b, c, 'new']);
 
   // The folder window updates the same way.
-  await page.locator(`.folder-card[data-folder-id="${music}"] .folder-open`).click();
+  await page.locator(`.folder-card[data-folder-id="${music}"] .folder-open`).dblclick();
   const keptInWindow = await markTiles(page);
   await serviceWorker.evaluate((id) => chrome.bookmarks.update(id, { title: 'M2b' }), m1);
   await expect(page.locator('#folder-cards .card-title')).toHaveText(['M2b', '안', 'M3']);

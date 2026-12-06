@@ -108,8 +108,8 @@ test('up from the first row goes to the categories, which move with the arrows a
   await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
-  // Right along the categories (전체 폴더 유튜브 최근 추가), then to the first tag.
-  for (const name of ['폴더', '유튜브', '최근 추가']) {
+  // Right along the categories (전체 폴더 최근 추가 태그 없음 중복), then to the first tag.
+  for (const name of ['폴더', '최근 추가', '태그 없음', '중복']) {
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('#tag-bar .rail-category', { hasText: name })).toBeFocused();
   }
@@ -215,8 +215,9 @@ test('arrow keys typed in a card field edit the text, not the tiles', async ({ c
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const card = page.locator('#cards .card').first();
-  await card.hover();
-  await card.locator('.card-edit').click();
+  // The window is wide enough for the dock: choose the card, then 이름 바꾸기 there.
+  await card.locator('.card-link').click();
+  await page.locator('.dock-action', { hasText: '이름 바꾸기' }).click();
   const input = card.locator('.card-rename-input');
   await expect(input).toBeFocused();
   await page.keyboard.press('ArrowRight');

@@ -34,6 +34,9 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
       channel: 'chromium',
       // Tiles come in with a short animation; tests measure and press them where they end up.
       reducedMotion: 'reduce',
+      // Narrow enough that the home has no dock (042): tiles keep their own bar of buttons, which
+      // most tests press. Tests of the dock make the window wider.
+      viewport: { width: 1000, height: 800 },
       args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
     });
     await use(context);
