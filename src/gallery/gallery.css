@@ -1829,8 +1829,9 @@ kbd {
     margin-right: 0;
   }
 
-  /* Two tiles across in the narrower panel, whatever the tile size. */
-  .folder-window .cards {
+  /* Smaller tiles in the narrower panel, whatever the tile size (more specific than the views):
+     two across once it is 370px wide (a window of about 1234px), one below that. */
+  .folder-window .cards.folder-window-cards {
     --tile-min: 170px;
   }
 }

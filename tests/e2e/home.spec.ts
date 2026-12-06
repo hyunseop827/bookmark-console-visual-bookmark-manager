@@ -470,3 +470,50 @@ test('in a low window the dock fits the window and scrolls inside, the same for 
   const box = (await last.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(560);
 });
+
+test('a tile of the panel that also shows in the gallery is the one chosen, and the dock works on it', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  // 폴더 shows every folder: 재즈 모음 is both in the gallery and in the panel of 음악.
+  await page.locator('#tag-bar .rail-category', { hasText: /^폴더$/ }).click();
+  await page.locator(`#cards .folder-card[data-folder-id="${music}"] .folder-open`).dblclick();
+  await expect(page.locator('#folder-window')).toBeVisible();
+  const inPanel = page.locator('#folder-cards .folder-card');
+  const outside = page.locator('#cards .folder-card', { has: page.locator('.card-title', { hasText: '재즈 모음' }) });
+  await inPanel.locator('.folder-open').click();
+  await expect(inPanel).toHaveClass(/tile--selected/);
+  await expect(outside).not.toHaveClass(/tile--selected/);
+  await page.locator('#dock .dock-action', { hasText: '이름 바꾸기' }).click();
+  await expect(inPanel.locator('.card-rename-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  // Pressing the same folder in the gallery chooses that one (it is not opened: it was not chosen there).
+  await outside.locator('.folder-open').click();
+  await expect(outside).toHaveClass(/tile--selected/);
+  await expect(inPanel).not.toHaveClass(/tile--selected/);
+  await expect(page.locator('#folder-path .folder-path-current')).toHaveText('음악');
+});
+
+test('the panel beside the dock shows two tiles across once it is wide enough, whatever the tile size', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music } = await seed(serviceWorker);
+  await serviceWorker.evaluate(async (music) => {
+    for (const title of ['P1', 'P2', 'P3']) await chrome.bookmarks.create({ parentId: music, title, url: `https://${title}.example/` });
+  }, music);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#cards .folder-open').dblclick();
+  const columns = () =>
+    page.locator('#folder-cards').evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(' ').length);
+  for (const view of ['small', 'medium', 'large']) {
+    await page.locator('#view').selectOption(view);
+    await expect.poll(columns).toBe(2);
+  }
+});
