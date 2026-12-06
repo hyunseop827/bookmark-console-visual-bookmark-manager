@@ -11,7 +11,7 @@ Bookmark Tile Gallery(이하 "확장")는 크롬 북마크를 썸네일 타일�
 | 북마크(제목, 주소, 폴더) | 크롬 북마크 | 갤러리에 보이고, 사용자가 이름 바꾸기·폴더 만들기·옮기기·지우기를 할 때만 바꿉니다. 크롬의 북마크 동기화를 따릅니다. |
 | 태그, 직접 지정한 썸네일 이미지 주소 | `chrome.storage.sync` | 사용자의 구글 계정으로 크롬이 동기화합니다. |
 | 웹 미리보기·유튜브 재생목록 썸네일 주소 캐시 | `chrome.storage.local` | 이 PC에만 있습니다. |
-| 사용자가 고른 썸네일 사진, 사용자가 캡처한 페이지 화면 | 확장의 IndexedDB | 이 PC에만 있고 동기화하지 않습니다. 줄인 사본만 저장합니다. 화면은 사용자가 그 페이지의 우클릭 메뉴나 단축키로 요청할 때만, 북마크한 페이지일 때만 찍습니다. |
+| 사용자가 고른 썸네일 사진, 사용자가 캡처한 페이지 화면 | 확장의 IndexedDB | 이 PC에만 있고 동기화하지 않습니다. 줄인 사본만 저장합니다. 화면은 사용자가 그 페이지의 우클릭 메뉴로 요청할 때만, 북마크한 페이지일 때만 찍습니다. |
 | 화면 설정(정렬 방식, 검색 범위, 보기, 테마, 배경, 단축키) | 확장 페이지의 localStorage | 이 PC에만 있습니다. |
 
 ## 네트워크 요청
@@ -43,7 +43,7 @@ Bookmark Tile Gallery ("the extension") shows your Chrome bookmarks as thumbnail
 | Bookmarks (titles, URLs, folders) | Chrome bookmarks | Shown in the gallery; changed only when you rename, create folders, move or delete. Synced by Chrome's own bookmark sync. |
 | Tags, thumbnail image URLs you set | `chrome.storage.sync` | Synced by Chrome through your Google account. |
 | Cached web preview and YouTube playlist thumbnail URLs | `chrome.storage.local` | This computer only. |
-| Thumbnail photos you choose, page screens you capture | The extension's IndexedDB | This computer only, not synced; a reduced copy is stored. A page is captured only when you ask from its right-click menu or shortcut, and only if it is bookmarked. |
+| Thumbnail photos you choose, page screens you capture | The extension's IndexedDB | This computer only, not synced; a reduced copy is stored. A page is captured only when you ask from its right-click menu, and only if it is bookmarked. |
 | Display settings (sort order, search scope, view, theme, backdrop, shortcuts) | The extension page's localStorage | This computer only. |
 
 ## Network requests

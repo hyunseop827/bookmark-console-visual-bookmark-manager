@@ -2096,6 +2096,55 @@ kbd {
   flex-wrap: wrap;
 }
 
+/* The key that opens the gallery from anywhere (049): a card first in the window. */
+.shortcuts-open {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.shortcuts-open-title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.shortcuts-open-state {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.shortcuts-open-steps {
+  margin: 0;
+  padding-left: 1.3em;
+  color: var(--text);
+  font-size: 0.86rem;
+  line-height: 1.7;
+}
+
+.shortcuts-open-steps[hidden] {
+  display: none;
+}
+
+.shortcuts-open-actions {
+  margin: 4px 0 0;
+}
+
+/* The keys that cannot change, folded away. */
+.shortcuts-more > summary {
+  cursor: pointer;
+}
+
+.shortcuts-more > summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 .tool-shortcuts {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='6' width='19' height='12' rx='2.5'/%3E%3Cpath d='M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7.5 14h9'/%3E%3C/svg%3E");
 }

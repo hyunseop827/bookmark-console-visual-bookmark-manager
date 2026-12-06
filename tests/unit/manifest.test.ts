@@ -14,16 +14,15 @@ describe('manifest', () => {
     expect(manifest.minimum_chrome_version).toBe('114');
   });
 
-  it('registers the action and capture shortcuts without default keys', () => {
+  it('suggests a key for opening the gallery, and has no capture shortcut (049)', () => {
     expect(manifest.commands).toEqual({
-      _execute_action: { description: '북마크 갤러리 열기' },
-      'capture-thumbnail': { description: '지금 화면을 북마크 썸네일로 쓰기' },
+      _execute_action: { suggested_key: { default: 'Alt+Shift+B' }, description: '북마크 갤러리 열기' },
     });
   });
 
   it('requests only permissions without install warnings beyond bookmarks, and no host permissions at install', () => {
     // unlimitedStorage (020, thumbnail photos), activeTab and contextMenus (037, capturing the page
-    // from its menu or shortcut) add no install warning.
+    // from its menu) add no install warning.
     expect(manifest.permissions).toEqual(['activeTab', 'bookmarks', 'contextMenus', 'storage', 'unlimitedStorage']);
     expect(manifest).not.toHaveProperty('host_permissions');
   });
