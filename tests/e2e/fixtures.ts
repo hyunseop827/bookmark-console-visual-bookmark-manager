@@ -57,7 +57,7 @@ async function openPalette(page: Page): Promise<void> {
   if (await page.locator('#palette').isHidden()) await page.locator('#palette-button').click();
 }
 
-/** Chooses a theme (`system`, `light`, `dark`) in the palette. */
+/** Chooses a theme (`light`, `dark`) in the palette. */
 export async function chooseTheme(page: Page, value: string): Promise<void> {
   await openPalette(page);
   await page.locator(`.palette-theme[data-choice="${value}"]`).click();

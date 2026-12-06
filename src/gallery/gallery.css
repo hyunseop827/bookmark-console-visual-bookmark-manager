@@ -1,5 +1,5 @@
-/* Two themes, light and dark: <html data-theme> (theme.ts: the user's choice, or the system's,
-   that is Chrome's appearance setting). Every color is a token here; the rest of the sheet uses
+/* Two themes, light and dark: <html data-theme> (theme.ts: the user's choice in the palette; 042
+   no longer follows the system's appearance). Every color is a token here; the rest of the sheet uses
    only the tokens (the icon masks are drawn in
    black, but a mask only gives shape: their color is the token they are filled with). */
 :root,
@@ -852,8 +852,11 @@ body {
   flex-direction: column;
   flex: 0 0 340px;
   width: 340px;
-  height: 620px;
-  overflow: hidden;
+  /* 620px, or the window's height when lower (the same for everything it shows): its buttons stay
+     on the screen, and what does not fit scrolls inside. */
+  height: min(620px, calc(100vh - 32px));
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: 22px;

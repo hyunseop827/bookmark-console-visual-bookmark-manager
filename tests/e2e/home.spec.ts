@@ -396,3 +396,24 @@ test('a double press opens once, whether the tile was chosen or not', async ({ c
   await page.waitForTimeout(200);
   await expect(page.locator('#folder-window')).toBeVisible();
 });
+
+test('in a low window the dock fits the window and scrolls inside, the same for everything it shows', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.setViewportSize({ width: 1280, height: 560 });
+  const dock = page.locator('#dock');
+  const height = () => dock.evaluate((element) => element.getBoundingClientRect().height);
+  expect(await height()).toBe(528);
+  await page.locator('#cards .card .card-link').first().click();
+  expect(await height()).toBe(528);
+  // Its last button is reached by scrolling the dock.
+  const last = dock.locator('.dock-action').last();
+  await last.scrollIntoViewIfNeeded();
+  const box = (await last.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(560);
+});

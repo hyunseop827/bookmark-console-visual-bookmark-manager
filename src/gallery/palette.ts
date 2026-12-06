@@ -229,7 +229,7 @@ export function startPalette(): void {
   };
   panel.addEventListener('focusout', leaveOnFocusOut);
   button.addEventListener('focusout', leaveOnFocusOut);
-  // The page's theme or backdrop changed (a choice here, the system, another tab): show it.
+  // The page's theme or backdrop changed (a choice here, another tab): show it.
   new MutationObserver(show).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['data-theme', 'data-theme-choice', 'data-backdrop'],
