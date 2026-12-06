@@ -550,15 +550,30 @@ function render(): void {
   restoreFocus();
 }
 
-/**
- * Notes which tile button has focus, and returns a function that puts focus back on the same
- * button of the redrawn tile, so a redraw (a change made here or elsewhere) does not drop it.
- */
 /** The tile of bookmark or folder `id` in `list`, if it shows there. */
 function tileIn(list: Element, id: string, kind: EditKind): HTMLElement | null {
   return list.querySelector<HTMLElement>(kind === 'folder' ? `.folder-card[data-folder-id="${CSS.escape(id)}"]` : `.card[data-id="${CSS.escape(id)}"]`);
 }
 
+/**
+ * The tile to put focus on for bookmark or folder `id`, once `list` (where it was, at `index`) may
+ * have been drawn again: the same one in that list, else the tile now in its place there (the one
+ * before when it was the last), all within that list (046). Only when the list itself is gone, the
+ * same one anywhere.
+ */
+function focusTarget(list: HTMLElement | null, index: number, id: string, kind: EditKind): HTMLElement | undefined {
+  if (!list?.isConnected) return tileOf(id, kind) ?? undefined;
+  const same = tileIn(list, id, kind);
+  if (same && !same.hidden) return same;
+  if (index < 0) return undefined;
+  const left = focusableTiles(list);
+  return left[Math.min(index, left.length - 1)];
+}
+
+/**
+ * Notes which tile button has focus, and returns a function that puts focus back on the same
+ * button of the redrawn tile, so a redraw (a change made here or elsewhere) does not drop it.
+ */
 function rememberFocus(): () => void {
   const active = document.activeElement;
   // Focus on a dock button stands for the tile the dock shows (046).
@@ -575,17 +590,13 @@ function rememberFocus(): () => void {
     // From the dock, focus may still be on its button, which is hidden now that the tile is gone.
     const lost = document.activeElement === document.body || document.activeElement === null || (inDock && dockAside.contains(document.activeElement));
     if (id === undefined || !lost) return;
-    // In its own list first: the same item can show in the gallery and in the folder window.
-    const again = (list?.isConnected ? tileIn(list, id, kind) : null) ?? tileOf(id, kind);
-    if (again && !again.hidden) {
-      if (inDock) return;
-      again.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
-      return;
-    }
-    // Gone (deleted, or out of 태그 없음 once tagged): the tile now in its place, else the one before (046).
-    if (!list?.isConnected || index < 0) return;
-    const left = focusableTiles(list);
-    focusTile(left[Math.min(index, left.length - 1)]);
+    // In its own list: the same item can show in the gallery and in the folder window. Gone (deleted,
+    // or out of 태그 없음 once tagged): the tile now in its place.
+    const target = focusTarget(list, index, id, kind);
+    if (!target || target.hidden) return;
+    const same = (target.dataset.folderId ?? target.dataset.id) === id;
+    if (same && !inDock) target.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    else if (!same) focusTile(target);
   };
 }
 
@@ -1177,13 +1188,9 @@ async function openEditor(action: EditAction): Promise<void> {
       // Focus dropped with the editor (a saved name redraws the tile): back to the tile (046).
       // Gone from the list (태그 없음 once tagged): the tile now in its place, else the one before.
       if (document.activeElement === document.body || document.activeElement === null) {
-        // The tile edited, else (redrawn) the same one in its list, else anywhere.
-        const again = card.isConnected ? card : ((list ? tileIn(list, id, kind) : null) ?? tileOf(id, kind));
+        // The tile edited, else (redrawn or gone) the one for it in its list.
+        const again = card.isConnected && !card.hidden ? card : focusTarget(list, place, id, kind);
         if (again && !again.hidden) focusTile(again);
-        else if (list?.isConnected && place >= 0) {
-          const left = focusableTiles(list);
-          focusTile(left[Math.min(place, left.length - 1)]);
-        }
       }
       resolve();
     };

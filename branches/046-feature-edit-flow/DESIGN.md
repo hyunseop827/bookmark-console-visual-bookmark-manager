@@ -28,7 +28,7 @@
 
 - R1: 상태 줄이 머리글 안에 있어 메시지가 뜨고 사라질 때마다 타일이 밀렸다. `#status`를 머리글 밖(키 안내 뒤)으로 옮기고 고정 알림으로 그린다. `showStatus(message, kind, action)`으로 종류와 버튼을 받고, 실패 메시지(…못했습니다)만 `error`로 부른다.
 - R2: 크롬 북마크 API에는 휴지통이 없다. 지우기 전에 `getSubTree`로 그 북마크·폴더를 통째로 받아 두고, 되돌리기는 `create`로 같은 부모·같은 index에 다시 만든 뒤 안의 것들을 차례로 만든다. index가 맞지 않아 실패하면 index 없이(끝에) 만든다. 다시 만든 북마크는 새 id를 받는다. 되돌리기는 이 알림이 떠 있는 동안만 할 수 있다.
-- R3·R4: 다시 그릴 때 포커스를 지키던 `rememberFocus`가 같은 타일만 찾았다. 그 타일이 없으면 같은 목록의 같은 자리 타일로 포커스를 준다(포커스가 고르기도 하므로 독도 따라감). 독 버튼에 포커스가 있었으면 독이 보인 타일을 기준으로 한다. 편집이 끝날 때 포커스가 사라졌으면(브라우저가 숨은 버튼으로 돌려주지 못함) 편집한 타일, 없으면 같은 자리 타일로 준다. 같은 항목이 바깥 목록과 폴더 창에 함께 보일 수 있으므로, 다시 그린 뒤 포커스를 돌려줄 타일은 원래 있던 목록에서 먼저 찾는다(리뷰 ISSUE-001).
+- R3·R4: 다시 그릴 때 포커스를 지키던 `rememberFocus`가 같은 타일만 찾았다. 그 타일이 없으면 같은 목록의 같은 자리 타일로 포커스를 준다(포커스가 고르기도 하므로 독도 따라감). 독 버튼에 포커스가 있었으면 독이 보인 타일을 기준으로 한다. 편집이 끝날 때 포커스가 사라졌으면(브라우저가 숨은 버튼으로 돌려주지 못함) 편집한 타일, 없으면 같은 자리 타일로 준다. 같은 항목이 바깥 목록과 폴더 창에 함께 보일 수 있으므로, 다시 그린 뒤 포커스를 돌려줄 타일은 원래 있던 목록 안에서만 찾는다(같은 타일, 없으면 같은 자리 타일; 목록 자체가 없어졌을 때만 문서 전체에서 같은 타일, 리뷰 ISSUE-001·002).
 - R5: 넓은 창에서는 타일 버튼 막대가 숨고 독이 대신하는데, 독은 DOM에서 타일 목록 뒤라 Tab으로 멀다. 자주 쓰는 두 동작은 흔한 키(F2·Delete)로, 나머지(태그·썸네일)는 Shift+F10(윈도우의 문맥 메뉴 키)으로 독에 가서 고른다. 키는 타일 자신의 버튼을 누르므로 좁은 창에서도 같다.
 - R6: 새 키가 사용자 단축키와 겹치지 않게 예약한다. 단축키 검사는 수식키를 떼고 보므로 Shift+F2 같은 조합도 정할 수 없게 된다. 전에 이런 키를 정해 둔 사람은 그 동작의 단축키가 없음으로 돌아간다(기존 예약 키와 같은 처리).
 
@@ -41,7 +41,7 @@
 - R1: `edit-flow.spec` "a message about a problem…"(경고색, 시계를 돌려 6초 뒤 사라짐), "a deleted bookmark…"(`position: fixed`, 보통 색).
 - R2: `edit-flow.spec` "a deleted bookmark or folder can be put back…"(북마크·하위 폴더가 있는 폴더, 트리 비교).
 - R3: `edit-flow.spec` "F2 renames…"(북마크·폴더), "a folder renamed in the folder window…"(다시 그린 뒤에도 폴더 창 타일), `home.spec` "a tile of the panel that also shows in the gallery…"(취소 뒤 패널 타일 유지).
-- R4: `edit-flow.spec` "Delete deletes…"(같은 자리, 마지막이면 앞, 독의 지우기), "in 태그 없음…".
+- R4: `edit-flow.spec` "Delete deletes…"(같은 자리, 마지막이면 앞, 독의 지우기), "in 태그 없음…", "in 태그 없음 with the folder window open…".
 - R5: `edit-flow.spec` "Shift+F10 goes…", "F2 renames…", "Delete deletes…".
 - R6: 단위 `shortcuts.test`(예약 키), `shortcuts.spec`(바꿀 수 없는 키 7줄).
 - R7: `npm run check`.

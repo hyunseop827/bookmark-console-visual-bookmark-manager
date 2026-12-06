@@ -190,3 +190,28 @@ test('a folder renamed in the folder window keeps focus there, even once redrawn
   await page.waitForTimeout(1200);
   await expect(renamed.locator('.folder-open')).toBeFocused();
 });
+
+test('in 태그 없음 with the folder window open, a tile tagged leaves focus in 태그 없음, on the tile now in its place', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await tile(page, '음악').locator('.folder-open').dblclick();
+  await page.locator('#tag-bar .rail-category', { hasText: /^태그 없음$/ }).click();
+  // M1 is in 태그 없음 and in the window of 음악.
+  const outside = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^M1$/ }) });
+  const list = page.locator('#cards .card .card-title');
+  const titles = await list.allTextContents();
+  const next = titles[titles.indexOf('M1') + 1]!;
+  await outside.locator('.card-link').focus();
+  await page.locator('#dock .dock-action', { hasText: '태그' }).click();
+  await page.locator('.card-tags-form-input').fill('정리 ');
+  await page.locator('.card-tags-form-input').press('Enter');
+  const after = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: new RegExp(`^${next}$`) }) });
+  await expect(after.locator('.card-link')).toBeFocused();
+  await page.waitForTimeout(1200);
+  await expect(after.locator('.card-link')).toBeFocused();
+});
