@@ -108,6 +108,11 @@ test('up from the first row goes to the categories, which move with the arrows a
   await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
+  // Right along the categories (전체 폴더 유튜브 최근 추가), then to the first tag.
+  for (const name of ['폴더', '유튜브', '최근 추가']) {
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#tag-bar .rail-category', { hasText: name })).toBeFocused();
+  }
   await page.keyboard.press('ArrowRight');
   const chip = page.locator('#tag-bar .tag-chip').first();
   await expect(chip).toBeFocused();
@@ -130,14 +135,14 @@ test('up from the first row goes to the categories, which move with the arrows a
   await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
 });
 
-test('without tags, up from the first row stays on the tile', async ({ context, extensionId, serviceWorker }) => {
+test('without tags, up from the first row goes to the pressed category', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker, ['A', 'B']);
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  await expect(page.locator('#tag-bar')).toBeHidden();
+  await expect(page.locator('#tag-bar .tag-chip')).toHaveCount(0);
   await link(page, 'B').focus();
   await page.keyboard.press('ArrowUp');
-  expect((await focused(page))?.title).toBe('B');
+  await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
 });
 
 test('down in the search field goes to the first result, skipping hidden cards', async ({ context, extensionId, serviceWorker }) => {

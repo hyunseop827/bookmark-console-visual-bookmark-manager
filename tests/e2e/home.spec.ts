@@ -1,0 +1,250 @@
+// The console home (040): clock and status, the rail of categories and the tag wheel, the section
+// heading, the dock and the key guide.
+import type { Page, Worker } from '@playwright/test';
+import { expect, installModule, test } from './fixtures';
+
+async function seed(worker: Worker) {
+  return worker.evaluate(async () => {
+    // A little apart, so each bookmark has its own time added (최근 추가 orders by it).
+    const add = async (title: string, url: string, parentId = '1') => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return chrome.bookmarks.create({ parentId, title, url });
+    };
+    const music = await chrome.bookmarks.create({ parentId: '1', title: '음악' });
+    const inner = await chrome.bookmarks.create({ parentId: music.id, title: '재즈 모음' });
+    await add('재즈 라디오', 'https://www.youtube.com/watch?v=aaaaaaaaaaa', inner.id);
+    await add('A', 'https://a.example/');
+    await add('영상', 'https://www.youtube.com/watch?v=bbbbbbbbbbb');
+    await add('B', 'https://b.example/');
+    return { music: music.id, inner: inner.id };
+  });
+}
+
+async function openGallery(page: Page, extensionId: string) {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+}
+
+/** Saves tags for urls from the service worker, as another PC would. */
+async function setTags(worker: Worker, tags: Record<string, string[]>) {
+  await installModule(worker, 'src/storage/metadata-store.ts', 'storeModule');
+  await installModule(worker, 'src/storage/url-key.ts', 'urlKeyModule');
+  await worker.evaluate(async (tags) => {
+    const g = globalThis as unknown as {
+      storeModule: typeof import('../../src/storage/metadata-store');
+      urlKeyModule: typeof import('../../src/storage/url-key');
+    };
+    const store = await g.storeModule.MetadataStore.open();
+    for (const [url, list] of Object.entries(tags)) store.setTags(await g.urlKeyModule.urlKey(url), list);
+    await store.flush();
+  }, tags);
+}
+
+const titles = (page: Page) => page.locator('#cards :is(.card, .folder-card):not([hidden]) .card-title').allTextContents();
+
+test('the header shows the time, the date, the sync line and the count', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await expect(page.locator('#clock')).toHaveText(/\d{1,2}:\d{2}/);
+  await expect(page.locator('#clock-date')).toHaveText(/\d+월 \d+일 .요일/);
+  await expect(page.locator('#sync-state')).toHaveText('동기화됨');
+  await expect(page.locator('#count')).toHaveText('북마크 4개');
+});
+
+test('the categories show the bookmark bar, every folder, the YouTube links, and the newest bookmarks', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const category = (name: string) => page.locator('#tag-bar .rail-category', { hasText: new RegExp(`^${name}$`) });
+  await expect(page.locator('#tag-bar .rail-category')).toHaveText(['전체', '폴더', '유튜브', '최근 추가']);
+  await expect(category('전체')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#section-name')).toHaveText('전체 북마크');
+  expect(await titles(page)).toEqual(['음악', 'A', '영상', 'B']);
+
+  await category('폴더').click();
+  await expect(category('폴더')).toHaveAttribute('aria-pressed', 'true');
+  await expect(category('전체')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#section-name')).toHaveText('폴더');
+  // Every folder below the root: the bookmark bar itself, its folder and the one inside it, and the others.
+  await expect.poll(() => titles(page)).toContain('재즈 모음');
+  expect(await titles(page)).toEqual(expect.arrayContaining(['음악', '재즈 모음']));
+  await expect(page.locator('#section-count')).toHaveText(String(await page.locator('#cards .folder-card').count()));
+
+  await category('유튜브').click();
+  expect(await titles(page)).toEqual(['재즈 라디오', '영상']);
+  await expect(page.locator('#section-count')).toHaveText('2');
+
+  await category('최근 추가').click();
+  expect(await titles(page)).toEqual(['B', '영상', 'A', '재즈 라디오']);
+  // Not Chrome's order: tiles here are not dragged.
+  expect(await page.locator('#cards .card').first().getAttribute('draggable')).toBe('true');
+  await expect(page.locator('#cards')).not.toHaveAttribute('data-folder-id');
+
+  // A search looks through everything; clearing it comes back to the category.
+  await page.locator('#search').fill('a.example');
+  await expect(page.locator('#section-crumb')).toHaveText('검색');
+  await expect(page.locator('#section-name')).toHaveText('‘a.example’');
+  await expect(category('최근 추가')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#search').fill('');
+  await expect(category('최근 추가')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#section-name')).toHaveText('최근 추가');
+
+  // 전체 again: the bookmark bar, which takes drops.
+  await category('전체').click();
+  expect(await titles(page)).toEqual(['음악', 'A', '영상', 'B']);
+  await expect(page.locator('#cards')).toHaveAttribute('data-folder-id', '1');
+});
+
+test('the tag wheel shows four tags and turns with its arrows, the mouse wheel and the keyboard', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  // Six tags, most used first: t1 (3), then t2..t6 by name.
+  await setTags(serviceWorker, {
+    'https://a.example/': ['t1', 't2', 't3'],
+    'https://b.example/': ['t1', 't4', 't5'],
+    'https://www.youtube.com/watch?v=bbbbbbbbbbb': ['t1', 't6'],
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const shown = () => page.locator('#tag-bar .tag-chip:not([hidden]) .tag-chip-name').allTextContents();
+  await expect.poll(shown).toEqual(['#t1', '#t2', '#t3', '#t4']);
+  await expect(page.locator('#tag-bar .tag-chip')).toHaveCount(6);
+  await expect(page.locator('.tag-wheel')).toHaveAttribute('aria-label', '태그 6개');
+
+  await page.locator('.tag-wheel-turn[data-turn="1"]').click();
+  expect(await shown()).toEqual(['#t2', '#t3', '#t4', '#t5']);
+  // Focus stays on the button pressed.
+  await expect(page.locator('.tag-wheel-turn[data-turn="1"]')).toBeFocused();
+  await page.locator('.tag-wheel-turn[data-turn="-1"]').click();
+  await page.locator('.tag-wheel-turn[data-turn="-1"]').click();
+  // Round: the last comes in at the start.
+  expect(await shown()).toEqual(['#t6', '#t1', '#t2', '#t3']);
+
+  // The mouse wheel over it.
+  await page.locator('.tag-wheel-window').hover();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(shown).toEqual(['#t1', '#t2', '#t3', '#t4']);
+
+  // The keyboard: moving past the shown tags turns the wheel to the tag moved to.
+  await page.locator('#tag-bar .tag-chip', { hasText: '#t4' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#tag-bar .tag-chip', { hasText: '#t5' })).toBeFocused();
+  expect(await shown()).toEqual(['#t2', '#t3', '#t4', '#t5']);
+  await page.keyboard.press('End');
+  await expect(page.locator('#tag-bar .tag-chip', { hasText: '#t6' })).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
+
+  // Right from the categories to the first tag (the wheel turns to it), and Enter presses it:
+  // its bookmarks show, the heading says the tag.
+  for (let step = 0; step < 4; step += 1) await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#tag-bar .tag-chip', { hasText: '#t1' })).toBeFocused();
+  // The wheel showed t3..t6; t1 is one step on (round), so it comes in at the end.
+  expect(await shown()).toEqual(['#t4', '#t5', '#t6', '#t1']);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#section-crumb')).toHaveText('태그');
+  await expect(page.locator('#section-name')).toHaveText('#t1');
+  await expect(page.locator('#section-count')).toHaveText('3');
+});
+
+test('the dock shows the library, then the tile chosen, and its buttons press the tile’s own', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  await setTags(serviceWorker, { 'https://a.example/': ['메모'] });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const dock = page.locator('#dock');
+  await expect(dock.locator('#dock-library')).toBeVisible();
+  await expect(dock.locator('#stat-bookmarks')).toHaveText('4');
+  await expect(dock.locator('#stat-tags')).toHaveText('1');
+  await expect(dock.locator('#stat-storage')).toHaveText(/^\d+%$/);
+
+  // The pointer resting on a bookmark chooses it.
+  const a = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) });
+  await a.hover();
+  await expect(dock.locator('#dock-item')).toBeVisible();
+  await expect(dock.locator('#dock-library')).toBeHidden();
+  await expect(dock.locator('#dock-kind')).toHaveText('북마크');
+  await expect(dock.locator('#dock-title')).toHaveText('A');
+  await expect(dock.locator('#dock-sub')).toHaveText('a.example');
+  await expect(dock.locator('#dock-path')).toHaveText('북마크바');
+  await expect(dock.locator('.dock-tag')).toHaveText(['#메모']);
+  await expect(dock.locator('.dock-preview .card-initial')).toHaveText('A');
+  await expect(dock.locator('.dock-action > span')).toHaveText(['새 탭에서 열기', '이름 바꾸기', '태그', '썸네일 바꾸기', '지우기']);
+
+  // 이름 바꾸기 opens the tile's own name field.
+  await dock.locator('.dock-action', { hasText: '이름 바꾸기' }).click();
+  await expect(a.locator('.card-rename-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  // Focus chooses too: a YouTube video, then a folder (whose buttons are its own).
+  await page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: '영상' }) }).locator('.card-link').focus();
+  await expect(dock.locator('#dock-kind')).toHaveText('유튜브 영상');
+  await page.locator('#cards .folder-open').focus();
+  await expect(dock.locator('#dock-kind')).toHaveText('폴더');
+  await expect(dock.locator('#dock-title')).toHaveText('음악');
+  await expect(dock.locator('#dock-sub')).toHaveText('폴더 1');
+  // Its path, from the top like a bookmark's.
+  await expect(dock.locator('#dock-path')).toHaveText('북마크바');
+  await expect(dock.locator('.dock-action > span')).toHaveText(['열기', '이름 바꾸기', '지우기']);
+  await dock.locator('.dock-action', { hasText: '열기' }).click();
+  await expect(page.locator('#folder-window')).toBeVisible();
+  // The folder panel takes the dock's place.
+  await expect(dock).toBeHidden();
+});
+
+test('the dock goes back to the library when its tile is gone', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#cards .card').first().hover();
+  await expect(page.locator('#dock-item')).toBeVisible();
+  // A search that hides it.
+  await page.locator('#search').fill('없는 말');
+  await expect(page.locator('#dock-library')).toBeVisible();
+});
+
+test('the key guide lists the keys, and follows a changed shortcut', async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const guide = page.locator('#key-legend');
+  await expect(guide).toBeVisible();
+  await expect(guide.locator('.key-legend-item')).toHaveText([/⏎\s*열기/, /←\s*↑\s*↓\s*→\s*이동/, /\/\s*검색/, /T\s*테마/, /V\s*보기/, /N\s*새 폴더/, /\?\s*단축키/, /Esc\s*닫기/]);
+  await page.locator('#shortcuts-button').click();
+  await page.locator('#shortcuts-list tr[data-action="view"] .shortcut-clear').click();
+  await expect(guide.locator('.key-legend-item')).toHaveCount(7);
+  await expect(guide).not.toContainText('보기');
+});
+
+test('a narrow window has no dock and no sideways scrolling', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  for (const width of [900, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator('#dock')).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
+test('the dock gives a folder inside a folder its whole path', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#tag-bar .rail-category', { hasText: '폴더' }).click();
+  await page.locator('#cards .folder-card').filter({ has: page.locator('.card-title', { hasText: '재즈 모음' }) }).hover();
+  await expect(page.locator('#dock-title')).toHaveText('재즈 모음');
+  await expect(page.locator('#dock-path')).toHaveText('북마크바 › 음악');
+});

@@ -37,7 +37,27 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
   /** The action waiting for its new key, while one is. */
   let capturing: ShortcutAction | undefined;
 
+  /** The key guide along the bottom of the page: moving and opening, then the shortcuts that have keys. */
+  const legend = document.getElementById('key-legend');
+  const renderLegend = () => {
+    if (!legend) return;
+    const entry = (keys: string[], label: string) => {
+      const item = document.createElement('span');
+      item.className = 'key-legend-item';
+      for (const key of keys) {
+        const kbd = document.createElement('kbd');
+        kbd.textContent = key;
+        item.append(kbd, ' ');
+      }
+      item.append(label);
+      return item;
+    };
+    const shown = SHORTCUT_ACTIONS.filter(({ action }) => shortcuts[action] !== '').map(({ action, legend: label }) => entry([showKey(shortcuts[action])], label));
+    legend.replaceChildren(entry(['⏎'], '열기'), entry(['←', '↑', '↓', '→'], '이동'), ...shown, entry(['Esc'], '닫기'));
+  };
+
   const render = () => {
+    renderLegend();
     list.replaceChildren(
       ...SHORTCUT_ACTIONS.map(({ action, label }) => {
         const row = document.createElement('tr');
@@ -192,7 +212,7 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
   window.addEventListener('storage', (event) => {
     if (event.key !== SHORTCUTS_KEY && event.key !== null) return;
     shortcuts = readShortcuts();
-    if (dialog.open && !capturing) render();
+    if (!capturing) render();
   });
   render();
   return { open };

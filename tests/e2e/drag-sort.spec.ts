@@ -272,7 +272,8 @@ test('tiles move out of the panel into the gallery, and from the gallery into th
 }) => {
   const { a, b, c, music, m1, jazz, study } = await seed(serviceWorker);
   const page = await context.newPage();
-  await page.setViewportSize({ width: 1400, height: 900 });
+  // Tall enough for the room below the last row to be on the screen under the clock and rail.
+  await page.setViewportSize({ width: 1400, height: 1100 });
   await openGallery(page, extensionId);
   await tile(page, music).locator('.folder-open').click();
   const panel = page.locator('#folder-cards');
@@ -298,14 +299,14 @@ test('tiles move out of the panel into the gallery, and from the gallery into th
   await drag(tile(panel, a), tile(outer, study), 0.5);
   await expect.poll(() => childTitles(serviceWorker, study)).toEqual(['A']);
   await expect.poll(() => titlesIn(page, '#folder-cards')).toEqual(['C']);
-  // The gallery's list fills the page below the header, so there is empty space below its last row.
-  // Once in the gallery, the slot takes a place there (the rows may grow), so the last row is
-  // measured after it came in.
-  const listBox = (await outer.boundingBox())!;
+  // The gallery's list fills the page below the header and keeps room below its last row.
+  // Once in the gallery, the slot takes a place there (the rows may grow), so the list and its last
+  // row are measured after it came in.
   const firstBox = (await tile(outer, m1).boundingBox())!;
   await pickUp(page, tile(panel, c), firstBox.x + firstBox.width * 0.75, firstBox.y + firstBox.height / 3);
   await expect(outer.locator('.tile--dragging')).toHaveCount(1);
   await page.waitForTimeout(250);
+  const listBox = (await outer.boundingBox())!;
   const lastBox = (await outer.locator('.card, .folder-card').last().boundingBox())!;
   expect(listBox.y + listBox.height).toBeGreaterThan(lastBox.y + lastBox.height + 100);
   await dragMove(page, listBox.x + 60, lastBox.y + lastBox.height + 60);
