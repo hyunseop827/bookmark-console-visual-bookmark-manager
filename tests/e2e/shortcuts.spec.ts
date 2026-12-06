@@ -72,7 +72,7 @@ test('the window lists the keys, changes one by pressing it, refuses taken and r
     '단축키 보기·바꾸기',
   ]);
   await expect(page.locator('#shortcuts-list .shortcut-key')).toHaveText(['/', 'T', 'V', 'N', '?']);
-  await expect(page.locator('#shortcuts-fixed dt')).toHaveCount(5);
+  await expect(page.locator('#shortcuts-fixed dt')).toHaveCount(7);
 
   // Change: press 바꾸기, then the new key.
   await row(page, 'search').locator('.shortcut-change').click();

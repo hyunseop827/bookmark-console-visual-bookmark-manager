@@ -19,7 +19,9 @@ export const FIXED_KEYS: readonly { keys: string; label: string }[] = [
   { keys: 'Enter', label: '타일 열기' },
   { keys: 'Esc', label: '패널·창 닫기, 검색 지우기' },
   { keys: 'Tab', label: '다음 단추로' },
-  { keys: 'Space · Backspace · Delete · PageUp · PageDown', label: '누르기·지우기·스크롤' },
+  { keys: 'F2 · Delete', label: '고른 타일 이름 바꾸기·지우기' },
+  { keys: 'Shift+F10', label: '고른 타일에서 독 버튼으로 (Esc로 돌아옴)' },
+  { keys: 'Space · Backspace · PageUp · PageDown', label: '누르기·지우기·스크롤' },
 ];
 
 /** Where this PC keeps the keys (localStorage of the gallery page). */
@@ -33,7 +35,7 @@ export function defaultShortcuts(): Shortcuts {
 }
 
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Fn', 'OS']);
-const RESERVED = new Set(['Escape', 'Tab', 'Enter', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Backspace', 'Delete', 'PageUp', 'PageDown']);
+const RESERVED = new Set(['Escape', 'Tab', 'Enter', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Backspace', 'Delete', 'PageUp', 'PageDown', 'F2', 'F10', 'ContextMenu']);
 
 /**
  * The name of a key press as shortcuts store it: Ctrl, Alt and Cmd (Meta) first, then the key; a

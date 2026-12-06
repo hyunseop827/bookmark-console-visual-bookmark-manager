@@ -37,15 +37,15 @@ interface DockAction {
 /** What a bookmark tile and a folder tile can do, in the dock's order (only those the tile has). */
 const BOOKMARK_ACTIONS: readonly DockAction[] = [
   { label: '새 탭에서 열기', key: '⏎', control: 'a.card-link' },
-  { label: '이름 바꾸기', key: '', control: '.card-edit' },
+  { label: '이름 바꾸기', key: 'F2', control: '.card-edit' },
   { label: '태그', key: '', control: '.card-tags-edit' },
   { label: '썸네일 바꾸기', key: '', control: '.card-thumb-edit' },
-  { label: '지우기', key: '', control: '.card-delete' },
+  { label: '지우기', key: 'Del', control: '.card-delete' },
 ];
 const FOLDER_ACTIONS: readonly DockAction[] = [
   { label: '열기', key: '⏎', control: '.folder-open' },
-  { label: '이름 바꾸기', key: '', control: '.card-edit' },
-  { label: '지우기', key: '', control: '.card-delete' },
+  { label: '이름 바꾸기', key: 'F2', control: '.card-edit' },
+  { label: '지우기', key: 'Del', control: '.card-delete' },
 ];
 
 /** "b<id>" for a bookmark card, "f<id>" for a folder tile (as render.ts keys tiles). */
@@ -61,7 +61,7 @@ export function percent(ratio: number): string {
   return `${value}%`;
 }
 
-export function startDock(hooks: DockHooks): { refresh: () => void } {
+export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: () => HTMLElement | null } {
   const item = document.getElementById('dock-item')!;
   const library = document.getElementById('dock-library')!;
   const preview = document.getElementById('dock-preview')!;
@@ -210,6 +210,16 @@ export function startDock(hooks: DockHooks): { refresh: () => void } {
     tile.querySelector<HTMLElement>(control)?.click();
   });
 
+  // Escape in the dock goes back to the tile it shows (046; Shift+F10 on a tile comes here, gallery.ts).
+  actions.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    const tile = chosen === undefined ? null : tileOf(chosen);
+    const target = tile?.querySelector<HTMLElement>('a.card-link, .folder-open');
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  });
+
   showLibrary();
-  return { refresh };
+  return { refresh, chosenTile: () => (chosen === undefined ? null : tileOf(chosen)) };
 }

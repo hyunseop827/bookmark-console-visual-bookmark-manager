@@ -60,7 +60,9 @@ describe('isReserved and showKey', () => {
     for (const name of ['Escape', 'Tab', 'Enter', 'Space', 'ArrowUp', 'Home', 'End', 'Shift+Tab', 'Backspace', 'Ctrl+Enter', 'Cmd+Enter', 'Alt+ArrowLeft', 'Ctrl+Shift+Tab', 'Ctrl+Space']) {
       expect(isReserved(name)).toBe(true);
     }
-    for (const name of ['T', '/', 'Ctrl+K', 'Shift+F2', 'Alt+K']) expect(isReserved(name)).toBe(false);
+    // The keys of the chosen tile (046): F2, Delete, Shift+F10 and the menu key, with any modifier.
+    for (const name of ['F2', 'Shift+F2', 'Delete', 'F10', 'Shift+F10', 'ContextMenu']) expect(isReserved(name)).toBe(true);
+    for (const name of ['T', '/', 'Ctrl+K', 'Shift+F3', 'F9', 'Alt+K']) expect(isReserved(name)).toBe(false);
   });
 
   it('shows no key as 없음, and Cmd as ⌘', () => {
@@ -123,7 +125,7 @@ describe('parseShortcuts', () => {
     for (const value of [' ', 't', 'ctrl+enter', 'Ctrl+k', 'Shift+T', 'Alt+Ctrl+K', '', 'Ctrl+']) {
       expect(parseShortcuts(JSON.stringify({ search: value })).search).toBe('');
     }
-    for (const value of ['Ctrl+K', 'Alt+Cmd+K', 'Shift+F2', 'F5', '?', 'ㅅ', 'Ctrl++', 'Cmd+#']) {
+    for (const value of ['Ctrl+K', 'Alt+Cmd+K', 'Shift+F3', 'F5', '?', 'ㅅ', 'Ctrl++', 'Cmd+#']) {
       expect(parseShortcuts(JSON.stringify({ search: value })).search).toBe(value);
     }
   });
