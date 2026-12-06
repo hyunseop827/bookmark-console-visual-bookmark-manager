@@ -1,6 +1,28 @@
 # 046 편집 흐름 다듬기
 상태: A 작업
 
+## A 1차
+
+대상 커밋: 11c2f0c (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1 참: `#status` `position: fixed`, 머리글 밖 키 안내 뒤(index.html:122, gallery.css:618). 메시지가 떠도 타일 위치 그대로(E2, 폭 1440·1001), 알림 아래 끝이 키 안내 글자보다 위(942.8/944 < 967). 실패는 `gallery-status--error`, 지운 알림은 보통 색. 6초 뒤 사라짐, 되돌리기가 있으면 6.5초 남고 8.5초 사라짐(E1).
+- R2 참: 북마크·하위 폴더가 있는 폴더 트리가 같게 돌아옴, 폴더 안 index 1 같은 자리(E3), 원래 폴더가 지워졌으면 북마크바 끝(E3), index가 범위를 넘으면 끝(E4), 태그도 돌아옴(E5), "되돌렸습니다.".
+- R3 거짓: 바깥 목록 북마크·폴더 F2 저장, F2 뒤 Esc(폭 1440 card-link, 1000 card-edit), 폴더 창의 북마크 M1은 맞으나 폴더 창에서 바꾼 폴더 이름은 다시 그린 뒤 바깥 목록으로 포커스가 감(ISSUE-001).
+- R4 참: Delete로 같은 자리·마지막이면 앞, 독 따라감, 독의 `지우기`, `태그 없음`, 폴더 창 안 Delete(M2), 폭 1000 Delete → B(E9).
+- R5 참: F2·Delete·Shift+F10·ContextMenu, 독 Esc → 타일, `F2`·`Del` 표시, Ctrl/Alt/Meta와 함께는 무시(E8), Delete 확인 창 Esc 취소 뒤 타일 유지(E9).
+- R6 참: F2·F10·Shift+F10·ContextMenu·Delete 단축키 창에서 거절(E11), 바꿀 수 없는 키 7줄, 단위 시험 통과.
+- R7 참: `npm run check` 통과(단위 316, 브라우저 158).
+
+실행한 확인:
+- 다시 읽기: DESIGN.md·IMPLEMENTATION.md, §17과 package.json(일치), docs/DECISIONS.md·HANDOFF.md(시험 수 158 맞음)
+- diff: `git diff --name-status main...11c2f0c` → 14개 파일, 변경 표 11개 모두 포함, 줄 참조 일치. `git diff main...11c2f0c -- . ':!branches' | head -c 200000 | wc -c; git diff main...11c2f0c`(46128바이트, 전체 53.5KB는 파일로), `git diff main...11c2f0c -- src`, `git diff main...11c2f0c -- tests docs`로 나눠 읽음
+- 빌드·시험: `npm run check 2>&1 | tail -40` → 종료 코드 0, 브라우저 158 passed(6.2m). `npm run typecheck 2>&1 | tail -3` → 오류 없음. `npm test 2>&1 | grep -E "Test Files|Tests "` → 27 passed, 316 passed
+- 경계 값: `npx playwright test --config <scratchpad>/pw/pw.config.mjs` → 12개 중 11 passed, E7 1 failed(`-g E7` 다시 실행, 포커스 위치 로그). E1 되돌리기 알림 6.5초·8.5초 → 남음·사라짐(일치). E2 실패 메시지 폭 1440·1001 → 타일 그대로·키 안내와 안 겹침(일치). E3 폴더 창 재즈(index 1) Delete 뒤 되돌리기 → 같은 자리·포커스 M2(일치), 부모를 지운 뒤 되돌리기 → 북마크바 끝 `{재즈:[J1]}`(일치). E4 마지막 C를 지우고 A·B를 다른 곳에서 지운 뒤 되돌리기 → 끝(일치). E5 태그 붙은 B → 태그도(일치). E6 F2 → Esc → 그 타일(일치). E7 폴더 창 안 폴더 이름 바꾸기 → 창 타일에 남음 → 다시 그린 뒤 바깥 목록(불일치), 북마크는 일치. E8 Ctrl·Alt·Meta+F2/Delete → 무시(일치), Shift+F2·Shift+Delete·Ctrl/Alt+Shift+F10·F10 → 아무 일 없음. E9 ContextMenu → 독, Esc → 타일(일치), Delete 뒤 취소 → 타일 유지(일치), 폭 1000 Shift+F10 → 아무 일 없음. E10 폴더 창의 하나뿐인 타일 Delete → 포커스 body(이 작업 전과 같음), 되돌리기 정상. E11 단축키 창 F2·F10·Shift+F10·ContextMenu·Delete → 거절(일치). E12 태그 편집이 열린 채 B로 옮겨 F2 → 앞 편집이 끝난 뒤 B 이름 편집
+- 실행·검증 명령: §17 명령이 package.json과 모두 맞음
+
+발행한 ISSUE: ISSUE-001(차단). 작업 밖 원인: Windows의 메뉴 키 keyup 문맥 메뉴는 macOS라 확인 못 함(합성 키로 독 이동만 확인). E7의 기본 브랜치 비교는 브랜치를 옮기지 않아 확인 안 함(main에는 F2가 없어 같은 경로 없음).
+
 ## 최종 확인
 
 대상 커밋: 없음
