@@ -397,8 +397,11 @@ test('the dock keeps one size for a bookmark, a folder and the library, and the 
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const size = () => page.locator('#dock').evaluate((dock) => [dock.getBoundingClientRect().width, dock.getBoundingClientRect().height]);
+  // 620px high, or less so that all of it is on the screen above the key guide at the top of the page (045).
+  const top = await page.locator('#dock').evaluate((dock) => dock.getBoundingClientRect().top);
+  const room = await page.evaluate(() => window.innerHeight);
+  await expect.poll(size).toEqual([340, Math.min(620, room - Math.round(top) - 64)]);
   const library = await size();
-  expect(library).toEqual([340, 620]);
   for (const target of [
     page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) }),
     page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^아주 긴/ }) }),
@@ -463,9 +466,25 @@ test('in a low window the dock fits the window and scrolls inside, the same for 
   await page.setViewportSize({ width: 1280, height: 560 });
   const dock = page.locator('#dock');
   const height = () => dock.evaluate((element) => element.getBoundingClientRect().height);
-  expect(await height()).toBe(528);
+  // Down to the key guide at the top of the page (045), 240px at least.
+  const top = await dock.evaluate((element) => element.getBoundingClientRect().top);
+  const expected = Math.max(240, Math.min(620, 560 - top - 64));
+  await expect.poll(height).toBe(expected);
   await page.locator('#cards .card .card-link').first().click();
-  expect(await height()).toBe(528);
+  expect(await height()).toBe(expected);
+  // The same while scrolled, with tiles drawn as they come into view, and back at the top (045).
+  await serviceWorker.evaluate(async () => {
+    for (let i = 0; i < 60; i += 1) await chrome.bookmarks.create({ parentId: '1', title: `S${i}`, url: `https://s${i}.example/` });
+  });
+  await expect.poll(() => page.locator('#cards .card').count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(60);
+  for (const y of [300, 600, 2000]) {
+    await page.evaluate((y) => window.scrollTo(0, y), y);
+    await page.waitForTimeout(150);
+    expect(await height()).toBe(expected);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(150);
+  expect(await height()).toBe(expected);
   // Its last button is reached by scrolling the dock.
   const last = dock.locator('.dock-action').last();
   await last.scrollIntoViewIfNeeded();
@@ -584,4 +603,63 @@ test('the tiles of the folder window follow the chosen tile size', async ({ cont
   }
   expect(counts[0]).toBeGreaterThan(counts[1]!);
   expect(counts[1]).toBeGreaterThan(counts[2]!);
+});
+
+test('at the top of the page all of the dock is on the screen, its last button above the key guide', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.locator('#cards .card .card-link').first().click();
+  const last = (await page.locator('#dock .dock-action').last().boundingBox())!;
+  const guide = (await page.locator('#key-legend').boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual(guide.y + 18);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('a tile the pointer is on gets a light edge; the chosen one keeps its ring and accent name', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const tiles = page.locator('#cards .card');
+  await tiles.first().evaluate((tile) => Promise.all(tile.getAnimations().map((animation) => animation.finished)));
+  const ring = (index: number) => tiles.nth(index).locator('.card-thumb').evaluate((thumb) => getComputedStyle(thumb).boxShadow);
+  await tiles.nth(1).hover();
+  await expect.poll(() => ring(1)).not.toContain('3px');
+  await tiles.nth(0).locator('.card-link').click();
+  await tiles.nth(0).hover();
+  await expect.poll(() => ring(0)).toContain('0px 0px 0px 3px');
+  const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
+  const title = await tiles.nth(0).locator('.card-title').evaluate((element) => getComputedStyle(element).color);
+  const probe = await page.evaluate((color) => {
+    const element = document.createElement('span');
+    element.style.color = color;
+    document.body.append(element);
+    const value = getComputedStyle(element).color;
+    element.remove();
+    return value;
+  }, accent);
+  expect(title).toBe(probe);
+  await expect(page.locator('.dock-hint')).toContainText('한 번 더 누르면 열립니다');
+});
+
+test('search results show at once, and their number is said once typing pauses, not the tiles', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await expect(page.locator('#cards')).not.toHaveAttribute('aria-live', /.+/);
+  // With the entrance on (the tests reduce motion otherwise), the first view's tiles have it.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  expect(await page.locator('#cards .card').first().evaluate((tile) => getComputedStyle(tile).animationName)).not.toBe('none');
+  await page.locator('#search').fill('a');
+  const animations = await page.locator('#cards .card:not([hidden])').evaluateAll((tiles) => tiles.map((tile) => getComputedStyle(tile).animationName));
+  expect(animations.length).toBeGreaterThan(0);
+  expect(new Set(animations)).toEqual(new Set(['none']));
+  const status = page.locator('#result-status');
+  await expect(status).toHaveAttribute('role', 'status');
+  await expect(status).toHaveText((await page.locator('#count').textContent())!);
+  await page.locator('#search').fill('zzzz-nothing');
+  await expect(status).toHaveText('‘zzzz-nothing’에 맞는 북마크가 없습니다.');
+  await page.locator('#search').fill('');
+  await expect(status).toHaveText('');
 });

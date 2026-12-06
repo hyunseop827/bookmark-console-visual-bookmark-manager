@@ -167,7 +167,7 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
 
   await search.fill('재즈');
   expect(await visibleTitles()).toEqual([]);
-  await expect(page.locator('#no-results')).toHaveText('‘재즈’ 태그가 붙은 북마크가 없습니다.');
+  await expect(page.locator('#no-results')).toHaveText('‘재즈’ 태그가 붙은 북마크가 없습니다.전체에서 찾기');
 
   await search.fill('');
   expect(await visibleTitles()).toEqual(['A', 'B', 'C']);
@@ -262,7 +262,8 @@ test('tags saved earlier with a space still show, filter by their chip, and can 
   const visibleTitles = () => page.locator('.card:not([hidden]) .card-title').allTextContents();
   const spaced = page.locator('.tag-chip', { hasText: '#lo fi' });
   await spaced.click();
-  await expect(page.locator('#search')).toHaveValue('lo fi');
+  // In 전체, each of its words looked for in tags.
+  await expect(page.locator('#search')).toHaveValue('#lo #fi');
   await expect(spaced).toHaveAttribute('aria-pressed', 'true');
   expect(await visibleTitles()).toEqual(['A']);
   await spaced.click();
@@ -823,7 +824,7 @@ test('a tag longer than the box is cut short with an ellipsis and keeps its × i
   expect(await editorChips(page, 0)).toEqual(['#b']);
 });
 
-test('the 전체 scope finds titles, addresses, folders and tags; chips switch to 태그; the scope is remembered', async ({
+test('the 전체 scope finds titles, addresses, folders and tags; chips keep the scope; the scope is remembered', async ({
   context,
   extensionId,
   serviceWorker,
@@ -860,7 +861,7 @@ test('the 전체 scope finds titles, addresses, folders and tags; chips switch t
   await search.fill('작업');
   await scope('tags').click();
   expect(await visibleTitles()).toEqual([]);
-  await expect(page.locator('#no-results')).toHaveText('‘작업’ 태그가 붙은 북마크가 없습니다.');
+  await expect(page.locator('#no-results')).toHaveText('‘작업’ 태그가 붙은 북마크가 없습니다.전체에서 찾기');
   await scope('all').click();
   expect(await visibleTitles()).toEqual(['Lo-fi 작업 음악']);
 
@@ -875,12 +876,23 @@ test('the 전체 scope finds titles, addresses, folders and tags; chips switch t
   await expect(scope('all')).toBeFocused();
   await expect(scope('all')).toHaveAttribute('aria-checked', 'true');
 
-  // A tag chip searches in tags, switching the scope.
+  // A tag chip searches in tags and keeps the scope (045): in 전체 its words go in with "#".
   await search.fill('');
-  await page.locator('.tag-chip', { hasText: '#서울' }).click();
-  await expect(scope('tags')).toHaveAttribute('aria-checked', 'true');
-  await expect(search).toHaveValue('서울');
+  const chip = page.locator('.tag-chip', { hasText: '#서울' });
+  await chip.click();
+  await expect(scope('all')).toHaveAttribute('aria-checked', 'true');
+  await expect(search).toHaveValue('#서울');
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
   expect(await visibleTitles()).toEqual(['날씨']);
+  await chip.click();
+  await expect(search).toHaveValue('');
+  // In 태그, a search that finds nothing offers to look everywhere.
+  await scope('tags').click();
+  await search.fill('작업');
+  await page.locator('#no-results .search-empty-all').click();
+  await expect(scope('all')).toHaveAttribute('aria-checked', 'true');
+  expect(await visibleTitles()).toEqual(['Lo-fi 작업 음악']);
+  await scope('tags').click();
 
   // Remembered on this PC.
   await page.reload();

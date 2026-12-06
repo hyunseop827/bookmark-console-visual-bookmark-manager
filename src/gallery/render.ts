@@ -96,7 +96,7 @@ function actionBar(doc: Document, buttons: HTMLButtonElement[]): HTMLElement {
 
 /**
  * Tiles built in one go come in one after another: this numbers them for the style sheet (`--i`;
- * from the 25th on they share the last delay). A tile comes in once per page: when its entrance
+ * from the 13th on they share the last delay, 045). A tile comes in once per page: when its entrance
  * ends its bookmark or folder is remembered, and a tile built for it again (the outer view drawn
  * anew after a search, a folder reopened) or shown again after a filter is marked shown at once.
  */
@@ -110,7 +110,7 @@ function markEntrance(tile: HTMLElement, key: string): void {
     return;
   }
   if (entranceReset === 0) entranceReset = requestAnimationFrame(() => ((entrance = 0), (entranceReset = 0)));
-  tile.style.setProperty('--i', String(Math.min(entrance, 24)));
+  tile.style.setProperty('--i', String(Math.min(entrance, 12)));
   entrance += 1;
   const shown = (event: AnimationEvent) => {
     if (event.target !== tile) return; // an animation inside the tile

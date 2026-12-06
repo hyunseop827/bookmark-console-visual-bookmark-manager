@@ -44,6 +44,7 @@ import {
 } from './render';
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { startTagEdit } from './tag-editor';
+import { TERM_SEPARATORS } from './tags';
 import { startThumbnailEditor } from './thumbnail-editor';
 import { frameFolderWindow } from './folder-window';
 import { VIEWS, alongTile, isView, readView, saveView, type View } from './view';
@@ -73,6 +74,7 @@ const folderWindow = document.getElementById('folder-window') as HTMLDialogEleme
 const folderPath = document.getElementById('folder-path')!;
 const folderCards = document.getElementById('folder-cards')!;
 const dockAside = document.getElementById('dock')!;
+const homeMain = document.querySelector<HTMLElement>('.home-main')!;
 // The folder window floats over the gallery (044); it opens and grows in the room left of the dock.
 const folderFrame = frameFolderWindow(
   folderWindow,
@@ -93,6 +95,7 @@ const status = document.getElementById('status')!;
 const search = document.getElementById('search') as HTMLInputElement;
 const tagBar = document.getElementById('tag-bar')!;
 const noResults = document.getElementById('no-results')!;
+const resultStatus = document.getElementById('result-status')!;
 const storageWarning = document.getElementById('storage-warning')!;
 const sortSelect = document.getElementById('sort') as HTMLSelectElement;
 const searchModes = document.getElementById('search-modes')!;
@@ -272,6 +275,8 @@ async function load(): Promise<void> {
   barTiles = tilesOf(bar?.children ?? []);
   otherTiles = tilesOf(others);
   render();
+  // The dock's height follows where it starts, which the first drawing set (045).
+  syncDockTop();
   document.body.dataset.ready = 'true';
   requestPlaylistThumbnails();
   requestWebPreviews();
@@ -526,6 +531,7 @@ async function dropTile(id: string, target: HTMLElement, placement: Placement): 
 function render(): void {
   const restoreFocus = rememberFocus();
   searching = parseSearch(search.value).length > 0;
+  cards.classList.toggle('cards--instant', searching);
   // The outer list takes drops into the bookmark bar only while it shows the bookmark bar (drag.ts).
   if (barId === undefined || searching || category !== 'all') delete cards.dataset.folderId;
   else cards.dataset.folderId = barId;
@@ -558,6 +564,17 @@ function rememberFocus(): () => void {
     if (id === undefined || document.activeElement !== document.body) return;
     tileOf(id, kind)?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   };
+}
+
+/**
+ * Where the dock starts on the page (below the header), for its height (gallery.css, 045): kept
+ * while scrolling, so it does not change size then.
+ */
+function syncDockTop(): void {
+  // Measured by the column beside it, which starts where it does but is not sticky: the dock itself
+  // sits 16px from the top of the screen once scrolled.
+  const top = Math.max(16, Math.round(homeMain.getBoundingClientRect().top + window.scrollY));
+  document.documentElement.style.setProperty('--dock-top', `${top}px`);
 }
 
 /** Draws the open folder's path and tiles; closes the window when the folder is gone. */
@@ -777,6 +794,15 @@ function applyFilter(): void {
   noResults.hidden = !empty;
   const query = search.value.trim();
   noResults.textContent = !empty ? '' : searchMode === 'tags' ? `‘${query}’ 태그가 붙은 북마크가 없습니다.` : `‘${query}’에 맞는 북마크가 없습니다.`;
+  // Nothing in 태그: the same words can be looked for everywhere (045).
+  if (empty && searchMode === 'tags') {
+    const everywhere = document.createElement('button');
+    everywhere.type = 'button';
+    everywhere.className = 'search-empty-all';
+    everywhere.textContent = '전체에서 찾기';
+    noResults.append(everywhere);
+  }
+  announceResult(terms.length > 0 ? (empty ? noResults.firstChild?.textContent ?? '' : count.textContent ?? '') : '');
   for (const chip of tagBar.querySelectorAll<HTMLElement>('.tag-chip')) {
     chip.setAttribute('aria-pressed', String(isChipActive(chip.dataset.tag ?? '', terms)));
   }
@@ -785,6 +811,27 @@ function applyFilter(): void {
   }
   showSection(terms, shown);
   dock.refresh();
+}
+
+let announceTimer = 0;
+let announced = '';
+
+/**
+ * Tells a screen reader the result of a search once typing pauses (045), instead of the tiles: the
+ * count, or that nothing matched. Nothing is said for an empty search.
+ */
+function announceResult(text: string): void {
+  window.clearTimeout(announceTimer);
+  if (text === '') {
+    announced = '';
+    resultStatus.textContent = '';
+    return;
+  }
+  announceTimer = window.setTimeout(() => {
+    if (text === announced) return;
+    announced = text;
+    resultStatus.textContent = text;
+  }, 400);
 }
 
 /** The heading over the tiles: what they are (the category, the tag or the search) and how many. */
@@ -1157,11 +1204,11 @@ function filterByChip(event: MouseEvent): void {
   const chip = (event.target as Element | null)?.closest<HTMLElement>('.tag-chip');
   const tag = chip?.dataset.tag;
   if (tag === undefined) return;
-  // A chip looks in tags: it switches the scope to 태그.
+  // A chip looks in tags without changing the scope (045): in 전체 its words go in with "#" (tags only).
   const pressed = chip?.getAttribute('aria-pressed') === 'true';
-  search.value = pressed ? '' : tag;
-  if (searchMode !== 'tags') setSearchMode('tags');
-  else applyFilter();
+  const words = tag.split(TERM_SEPARATORS).filter((word) => word !== '');
+  search.value = pressed ? '' : searchMode === 'tags' ? tag : words.map((word) => `#${word}`).join(' ');
+  applyFilter();
 }
 
 function chooseSearchMode(event: MouseEvent): void {
@@ -1459,6 +1506,9 @@ startShortcuts({
   },
 });
 searchModes.addEventListener('click', chooseSearchMode);
+noResults.addEventListener('click', (event) => {
+  if ((event.target as Element | null)?.closest('.search-empty-all')) setSearchMode('all');
+});
 searchModes.addEventListener('keydown', moveSearchMode);
 showSearchMode();
 nameInput.addEventListener('input', () => (nameCreate.disabled = nameInput.value.trim() === ''));
@@ -1511,6 +1561,13 @@ tagBar.addEventListener(
   { passive: false },
 );
 startClock();
+// Where the dock starts on the page, again when it may have moved.
+window.addEventListener('resize', syncDockTop);
+// The header grows once the bookmarks and tags are in; the page grows and shrinks with the tiles.
+const dockObserver = new ResizeObserver(syncDockTop);
+dockObserver.observe(header);
+dockObserver.observe(document.body);
+syncDockTop();
 // A page captured as a thumbnail (037, by the service worker): read its photo and show it.
 chrome.runtime.onMessage.addListener((message: unknown) => {
   const changed = message as Partial<PhotosChanged> | null;
