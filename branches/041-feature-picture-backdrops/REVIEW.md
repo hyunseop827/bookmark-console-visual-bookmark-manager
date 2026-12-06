@@ -1,5 +1,5 @@
 # 041 기본 배경 그림 5장
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -21,14 +21,29 @@
   - 실행·검증 명령: §17이 package.json scripts와 모두 맞음.
 - 발행한 ISSUE: ISSUE-001(차단, DESIGN의 SVG 크기), ISSUE-002(권고, DECISIONS의 SVG 크기)
 
+## A 2차
+
+- 대상 커밋: 5842245 (리뷰: 서브 에이전트)
+- 다시 하는 리뷰: 이전 대상 ca65b63, 볼 것 ISSUE-001·002
+- ISSUE별: ISSUE-001 예(DESIGN.md:29 "장마다 약 1.5~2.3KB", 실제 1495~2297바이트, `dist/gallery/backdrops/` 크기도 같음). ISSUE-002 예(`docs/DECISIONS.md:187` "SVG, 장마다 약 1.5~2.3KB", IMPLEMENTATION 변경 표에도 적힘, "2~4KB"는 ISSUES.md의 인용에만 남음).
+- R별 판정: R2 참(이 ISSUE 범위), R8 참(`npm run check` 0). ca65b63...5842245는 소스·시험·SVG를 바꾸지 않아 R1, R3~R7은 그대로.
+- 실행한 확인:
+  - 다시 읽기: `ls branches/041-feature-picture-backdrops/ && cat …/DESIGN.md …/IMPLEMENTATION.md …/ISSUES.md …/FIXES.md` → 읽음.
+  - diff: `git diff ca65b63...5842245 --stat && git diff ca65b63...5842245 && git diff --name-status main...5842245 && wc -c src/gallery/backdrops/*.svg && git status --short && git rev-parse --short HEAD` → 4개(DESIGN, IMPLEMENTATION, ISSUES 새, docs/DECISIONS.md) 크기 표기만, 변경 표 파일 모두 있음, SVG aurora 2297·dusk 1495·mist 2145·nebula 1587·ocean 1779, 깨끗함, HEAD bdba3bd. `git grep -n -e '2~4KB' -e '2~4 KB' -e '1.5~2.3' 5842245 -- .` → "2~4KB"는 ISSUES.md 인용뿐, "1.5~2.3"은 DESIGN.md:29·IMPLEMENTATION.md:20·DECISIONS.md:187.
+  - 빌드·시험: `npm run build` → built dist/, `dist/` SVG 크기 같음(합 9303). `npm run check` → 0, 브라우저 138 passed (4.5m).
+  - 경계 값: dusk 1495바이트 → 약 1.5KB → 같음. aurora 2297바이트 → 약 2.3KB → 같음. KiB로 1.46~2.24도 "약"에 듦.
+  - 실행·검증 명령: 볼 것에 들지 않음.
+  - A 확인: `git diff --name-only 5842245 HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: 없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 5842245
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
