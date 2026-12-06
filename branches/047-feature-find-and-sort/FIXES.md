@@ -11,3 +11,6 @@
 
 ## ISSUE-004
 - 수정: 친 글 앞의 `#`를 떼고 거름. DESIGN에 적고 `find-sort.spec`에 `#재` 확인을 더함. 커밋 610f2eb.
+
+## ISSUE-005
+- 수정: 제안 목록을 `suggestedTags`로 만든다. 대소문자만 다른 철자를 하나로 합쳐 횟수를 더하고, 가장 많이 쓴 철자로 보이며, 합친 횟수로 정렬(`src/gallery/gallery.ts`). DESIGN에 적고 `find-sort.spec`에 lofi·Lofi·LOFI가 합쳐 앞에 오는 확인을 더함(고치기 전 코드에서 실패). 커밋 b9f6634.

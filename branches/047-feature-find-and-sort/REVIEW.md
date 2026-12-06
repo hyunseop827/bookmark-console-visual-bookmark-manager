@@ -25,6 +25,27 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(차단), ISSUE-003(권고), ISSUE-004(권고). 작업 밖 원인 없음.
 
+## A 2차
+
+대상 커밋: 610f2eb (리뷰: 서브 에이전트)
+
+R별 판정:
+- R4 참: `#move-filter` `type="text"`(index.html:148). 글을 친 채('공'·'zzz'·공백) Esc 한 번에 창이 닫히고 안 옮겨짐, 다시 열면 빈 입력란.
+- R6 거짓: 제안·붙이기·Tab·Enter·`#` 무시·이미 붙은 태그 빼기는 맞으나, 대소문자만 다른 태그를 합친 뒤 순서를 철자별 개수로 정함(ISSUE-005).
+- ISSUE-001 고쳐짐: submit 끝 `drawSuggestions()`(:270). 'new' Enter → "", ["#new"], ["#힙합"], 이어 ↓ Enter → 열린 채 ["#new","#힙합"].
+- ISSUE-002 고쳐짐: 위 R4, DESIGN에 적힘.
+- ISSUE-003 고쳐짐(보고된 증상 기준): Lofi 카드에 lofi 제안 없음(빈 칸 ["#jazz"], 'lo' []), 빈 입력란에 lofi·Lofi가 함께 안 나옴.
+- ISSUE-004 고쳐짐: `#`·`##`를 떼고 거름(:187), '#roc'·'##roc'·'#OC' → ["#rock"], '#roc' Tab → #rock.
+
+실행한 확인:
+- 다시 읽기: DESIGN.md·IMPLEMENTATION.md·ISSUES.md·FIXES.md, PROJECT_CONTEXT.md 실행·검증 명령 절, package.json
+- diff: `git log --oneline -5`, `git status --short` → HEAD 72ae3f9, 깨끗함. `git diff --stat f64099b...610f2eb && git diff f64099b...610f2eb` → 5개 파일 +52/-10. `git diff --name-status main...610f2eb` → 변경 표 파일 모두 포함. `git diff main...610f2eb -- src/gallery/gallery.ts | grep -n "tagCounts"`, `git show main:src/gallery/gallery.ts | grep -n "function tagCounts"` → `tagCounts`는 main에 있던 함수, 이 작업이 `suggestions`로 씀(gallery.ts:1262)
+- 빌드·시험: `npm run build` → exit 0. `npm run check` → typecheck 통과, 단위 28개 파일 325개, 브라우저 164 통과·1 실패(`web-previews.spec.ts:163` "while the browser is offline, no page is fetched", `Tearing down "context" exceeded the test timeout of 30000ms`), exit 1. `npx playwright test tests/e2e/web-previews.spec.ts --repeat-each=3` → 12개 통과. `npm run test:e2e`(다시) → 165개 통과, exit 0. 이 작업이 건드리지 않은 시험의 브라우저 닫기 시간 초과로, 다시 나오지 않아 일시적 실패로 봄
+- 경계 값: `…/node_modules/.bin/playwright test --config pw.config.mjs boundary.spec.ts`(scratchpad/e2e, 4개 통과). 1) 'new' Enter → "", ["#힙합"](맞음), ↓ Enter → ["#new","#힙합"] 열림(맞음), 26자 Enter → 남음·제안 []·숨김(맞음), 빈 칸 Enter → 닫힘(맞음), '#' → ["#힙합","#new"](맞음), '#' Enter → 정하지 않음, "" 칩 [] 열린 채(main과 같은 submit 경로). 2) '공'/'zzz'/'   ' Esc → 닫힘·안 옮김, 다시 열기 → ""(맞음). 3) lofi 2·Lofi 2·jazz 3, 빈 카드 → 기대 ["#lofi", "#jazz"] → ["#jazz","#lofi"](틀림), 'LO' → ["#lofi"], Tab → ["#lofi"]·["#jazz"](맞음), Lofi 카드 빈 칸 ["#jazz"]·'lo' [](맞음). 4) '#roc'/'##roc'/'#OC' → ["#rock"], '#zz' → [], '#' → ["#pop","#rock"], '#roc' Tab → #rock, '#po' Enter → ["#rock","#po"]·["#pop"](모두 맞음)
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+
+발행한 ISSUE: ISSUE-005(차단). ISSUE-001~004 확인됨. 작업 밖 원인 없음(web-previews 일시 실패는 다시 나오지 않음).
+
 ## 최종 확인
 
 대상 커밋: 없음
