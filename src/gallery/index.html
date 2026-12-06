@@ -29,9 +29,16 @@
           </span>
         </div>
         <div class="gallery-tools">
-          <p class="home-clock" aria-hidden="true"><span id="clock" class="home-clock-time"></span><span id="clock-date" class="home-clock-date"></span></p>
-          <p class="home-sync"><span id="sync-dot" class="home-sync-dot" aria-hidden="true"></span><span id="sync-state">동기화됨</span></p>
-          <p id="count" class="gallery-count"></p>
+          <div class="home-status">
+            <p class="home-clock" aria-hidden="true"><span id="clock" class="home-clock-time"></span><span id="clock-date" class="home-clock-date"></span></p>
+            <p class="home-sync"><span id="sync-dot" class="home-sync-dot" aria-hidden="true"></span><span id="sync-state">동기화됨</span></p>
+            <p class="home-stats">
+              <span id="count" class="gallery-count"></span>
+              <span class="home-stat">폴더 <b id="stat-folders">0</b></span>
+              <span class="home-stat">태그 <b id="stat-tags">0</b></span>
+              <span class="home-stat">저장 공간 <b id="stat-storage">0%</b></span>
+            </p>
+          </div>
           <button id="shortcuts-button" class="tool-button tool-shortcuts" type="button" aria-haspopup="dialog">단축키</button>
           <div class="palette-box">
             <button
@@ -105,12 +112,6 @@
         </div>
         <div id="dock-library" class="dock-library">
           <p class="dock-kind">라이브러리</p>
-          <dl class="dock-stats">
-            <div class="dock-stat"><dt>북마크</dt><dd id="stat-bookmarks">0</dd></div>
-            <div class="dock-stat"><dt>폴더</dt><dd id="stat-folders">0</dd></div>
-            <div class="dock-stat"><dt>태그</dt><dd id="stat-tags">0</dd></div>
-            <div class="dock-stat"><dt>동기화 저장 공간</dt><dd id="stat-storage">0%</dd></div>
-          </dl>
           <p class="dock-hint">타일을 누르거나 방향키로 고르면 여기에 이름, 주소, 태그와 할 수 있는 일이 보입니다. 고른 타일을 한 번 더 누르면 열립니다.</p>
         </div>
       </aside>

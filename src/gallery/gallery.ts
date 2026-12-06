@@ -22,8 +22,8 @@ import { enableDrag, gapPlacement, placementAt, type Placement } from './drag';
 import { folderName } from './folder-name';
 import { startInlineEdit } from './inline-edit';
 import { categoryTarget, tileTarget } from './keyboard-nav';
-import { CATEGORIES, WHEEL_SIZE, duplicatesOf, isCategory, newestFirst, startShowing, turnWheel, wheelWindow, type Category } from './rail';
-import { startDock } from './dock';
+import { CATEGORIES, WHEEL_SIZE, duplicatesOf, isCategory, startShowing, turnWheel, wheelWindow, type Category } from './rail';
+import { percent, startDock } from './dock';
 import { startPalette } from './palette';
 import { openGalleryKey, startShortcuts } from './shortcuts-window';
 import { PhotoStore, preparePhoto } from './photo-store';
@@ -224,17 +224,27 @@ const dock = startDock({
     return { kind, title: displayTitle(item), sub: displayHost(item.url) || item.url, path: item.folderPath.join(' › '), tags: tagsOf(item) };
   },
   move: (tile) => void moveToFolder(tile),
-  stats: async () => {
-    const folders = [...nodesById.values()].filter((node) => node.url === undefined && node.id !== rootId).length;
-    let storage = 0;
-    try {
-      storage = (await store.usage()).ratio;
-    } catch {
-      // Unknown usage shows as 0%.
-    }
-    return { bookmarks: items.length, folders, tags: tagCounts().length, storage };
-  },
 });
+
+let statsSeq = 0;
+/**
+ * The library's numbers in the header's status row (050, before in the dock): folders, tags and
+ * how full the synced storage is (the bookmarks are the count beside them).
+ */
+function showStats(): void {
+  const folders = [...nodesById.values()].filter((node) => node.url === undefined && node.id !== rootId).length;
+  document.getElementById('stat-folders')!.textContent = folders.toLocaleString('ko-KR');
+  document.getElementById('stat-tags')!.textContent = tagCounts().length.toLocaleString('ko-KR');
+  const seq = ++statsSeq;
+  void store.usage().then(
+    (usage) => {
+      if (seq === statsSeq) document.getElementById('stat-storage')!.textContent = percent(usage.ratio);
+    },
+    () => {
+      // Unknown usage shows as it was.
+    },
+  );
+}
 
 /** Where this PC keeps that the shortcut hint was shown (049). */
 const SHORTCUT_HINT_KEY = 'gallery.shortcutHint';
@@ -569,7 +579,6 @@ function render(): void {
     // The chosen sort, which equal matches keep (applyFilter orders by how well they match, 047).
     cards.querySelectorAll<HTMLElement>('.card').forEach((card, at) => (card.dataset.searchOrder = String(at)));
   } else if (category === 'folders') renderTiles(cards, sorted(tilesOf(allFolders()), tileKey), tagsOf, emptyText());
-  else if (category === 'recent') renderTiles(cards, bookmarkTiles(newestFirst(items, (item) => nodesById.get(item.id)?.dateAdded ?? 0)), tagsOf, emptyText());
   else if (category === 'untagged') renderTiles(cards, bookmarkTiles(sorted(items.filter((item) => tagsOf(item).length === 0), itemKey)), tagsOf, emptyText());
   // Each page's bookmarks together, so the copies sit side by side.
   else if (category === 'duplicates') renderTiles(cards, bookmarkTiles(duplicatesOf(sorted(items, itemKey), (item) => keysByUrl.get(item.url))), tagsOf, emptyText());
@@ -797,6 +806,8 @@ function renderTagBar(): void {
       const name = document.createElement('span');
       name.className = 'tag-chip-name';
       name.textContent = `#${tag}`;
+      // Each chip is as wide as the others (050); a long name is cut, and shown whole here.
+      chip.title = `#${tag} (${uses})`;
       const number = document.createElement('span');
       number.className = 'tag-chip-count';
       number.textContent = String(uses);
@@ -828,6 +839,7 @@ function renderTagBar(): void {
     parts.push(separator, wheel);
   }
   tagBar.replaceChildren(...parts);
+  showStats();
   if (focused === undefined) return;
   // A press on ‹ or › leaves focus on that button, so the next press turns the wheel again.
   const again =
@@ -881,7 +893,10 @@ function applyFilter(): void {
     if (ordered.some((card, index) => all[index] !== card)) cards.append(...ordered);
   }
   const total = items.length.toLocaleString('ko-KR');
-  count.textContent = terms.length === 0 ? `북마크 ${total}개` : `북마크 ${total}개 중 ${shown.toLocaleString('ko-KR')}개`;
+  // Always the whole library (050): a search does not change the header's width; the number found
+  // is in the section heading and told to a screen reader.
+  count.textContent = `북마크 ${total}개`;
+  const found = `북마크 ${total}개 중 ${shown.toLocaleString('ko-KR')}개`;
   const empty = terms.length > 0 && shown === 0 && items.length > 0;
   noResults.hidden = !empty;
   const query = search.value.trim();
@@ -894,7 +909,7 @@ function applyFilter(): void {
     everywhere.textContent = '전체에서 찾기';
     noResults.append(everywhere);
   }
-  announceResult(terms.length > 0 ? (empty ? noResults.firstChild?.textContent ?? '' : count.textContent ?? '') : '');
+  announceResult(terms.length > 0 ? (empty ? noResults.firstChild?.textContent ?? '' : found) : '');
   for (const chip of tagBar.querySelectorAll<HTMLElement>('.tag-chip')) {
     chip.setAttribute('aria-pressed', String(isChipActive(chip.dataset.tag ?? '', terms)));
   }

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CATEGORIES, duplicatesOf, isCategory, newestFirst, startShowing, turnWheel, wheelWindow } from '../../src/gallery/rail';
+import { CATEGORIES, duplicatesOf, isCategory, startShowing, turnWheel, wheelWindow } from '../../src/gallery/rail';
 import { percent } from '../../src/gallery/dock';
 
 describe('categories', () => {
-  it('are 전체, 폴더, 최근 추가, 태그 없음, 중복 in that order', () => {
-    expect(CATEGORIES.map((entry) => entry.label)).toEqual(['전체', '폴더', '최근 추가', '태그 없음', '중복']);
-    for (const value of ['all', 'folders', 'recent', 'untagged', 'duplicates']) expect(isCategory(value)).toBe(true);
+  it('are 전체, 폴더, 태그 없음, 중복 in that order (최근 추가 went in 050)', () => {
+    expect(CATEGORIES.map((entry) => entry.label)).toEqual(['전체', '폴더', '태그 없음', '중복']);
+    for (const value of ['all', 'folders', 'untagged', 'duplicates']) expect(isCategory(value)).toBe(true);
+    expect(isCategory('recent')).toBe(false);
     // 040's 유튜브 is gone.
     for (const value of ['', 'tags', 'All', 'youtube', null, undefined]) expect(isCategory(value)).toBe(false);
   });
@@ -42,21 +43,6 @@ describe('the tag wheel', () => {
     // Out of range or few tags: unchanged.
     expect(startShowing(10, 3, 12)).toBe(3);
     expect(startShowing(3, 0, 2)).toBe(0);
-  });
-});
-
-describe('newestFirst', () => {
-  it('lists the newest first, keeps the order of equal times, and stops at the limit', () => {
-    const entries = [
-      { id: 'a', added: 10 },
-      { id: 'b', added: 30 },
-      { id: 'c', added: 20 },
-      { id: 'd', added: 30 },
-    ];
-    expect(newestFirst(entries, (entry) => entry.added).map((entry) => entry.id)).toEqual(['b', 'd', 'c', 'a']);
-    expect(newestFirst(entries, (entry) => entry.added, 2).map((entry) => entry.id)).toEqual(['b', 'd']);
-    expect(newestFirst(entries, (entry) => entry.added, 0)).toEqual([]);
-    expect(newestFirst([], () => 0)).toEqual([]);
   });
 });
 

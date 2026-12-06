@@ -157,7 +157,9 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
 
   await search.fill('힙합');
   expect(await visibleTitles()).toEqual(['A', 'C']);
-  await expect(page.locator('#count')).toHaveText('북마크 3개 중 2개');
+  // The header keeps the whole count (050); the section heading has the number found.
+  await expect(page.locator('#count')).toHaveText('북마크 3개');
+  await expect(page.locator('#section-count')).toHaveText('2');
 
   await search.fill('#hiphop');
   expect(await visibleTitles()).toEqual(['B']);
@@ -596,10 +598,10 @@ test('changing tags does not redraw the cards or reload their thumbnails', async
   // The search result follows the change without a redraw either. (Starting a search switches to
   // the search view, which is drawn once; mark its cards again.)
   await page.locator('#search').fill('힙합');
-  await expect(page.locator('#count')).toHaveText('북마크 3개 중 1개');
+  await expect(page.locator('#section-count')).toHaveText('1');
   await mark();
   await setTags(page, 0, '공부');
-  await expect(page.locator('#count')).toHaveText('북마크 3개 중 0개');
+  await expect(page.locator('#section-count')).toHaveText('0');
   expect(await allKept()).toBe(true);
 });
 
