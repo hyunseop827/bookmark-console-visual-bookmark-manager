@@ -1,5 +1,5 @@
 # 046 편집 흐름 다듬기
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -41,14 +41,35 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-002(차단), ISSUE-003(권고), ISSUE-004(권고). ISSUE-001 확인됨. 작업 밖 원인: 새 시험이 고치기 전 코드에서 실패하는지는 커밋을 옮기지 않아 확인 안 함.
 
+## A 3차
+
+대상 커밋: add56c3 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R3 참: `focusTarget`(gallery.ts:564)이 원래 목록 안에서만 찾고(같은 타일, 없으면 같은 자리) 목록이 없어졌을 때만 `tileOf`. `rememberFocus` 복원(:595)과 편집 끝(:1192)이 함께 씀. 바깥 F2 뒤 Esc·저장은 그 타일, 폴더 창이 열린 채여도 같음(B7). 폴더 창 폴더 이름 시험 통과.
+- R4 참: `태그 없음`에서 창을 연 채 바깥 M1 태그 → `#cards` J1(새 시험, B3), 마지막이면 앞(B2), 창 타일 태그는 창 M1(B4), Delete는 같은 자리(B6), 1.2초 뒤에도 같음.
+- ISSUE-002 고쳐짐: 목록이 문서에 있으면 `tileOf`로 넘어가지 않음(:565–570), 다시 그리기(B3)·편집 끝(새 시험, B2) 모두 `#cards`.
+- ISSUE-003 고쳐짐: `tileIn`(:553), `focusTarget`(:558–563), `rememberFocus`(:573–576) 설명이 제자리.
+- ISSUE-004 고쳐짐: gallery.ts 줄 번호 대신 함수 이름, 남은 줄 번호(css :618·:656, html :122) 맞음, 변경 표 11개 파일 모두 diff에 있음, 시험 수 160 맞음.
+
+실행한 확인:
+- 다시 읽기: `ls branches/046-feature-edit-flow/ && cat … DESIGN.md IMPLEMENTATION.md ISSUES.md FIXES.md` → 읽음
+- diff: `git diff c5f9bb4...add56c3 --stat && git diff c5f9bb4...add56c3 && sed -n '/실행·검증 명령/,/^## /p' .workflow/PROJECT_CONTEXT.md` → 8개 파일(기록 밖은 gallery.ts, edit-flow.spec.ts, docs/HANDOFF.md). `git diff --stat add56c3 ae0b397` → 기록 문서 3개만. `git diff --name-status main...add56c3` → 16개 파일, 변경 표 11개 포함. grep·sed로 코드와 줄 번호 확인
+- 빌드·시험: `git rev-parse --short HEAD && git status --short && npm run check > <scratchpad>/check.log 2>&1; echo "exit $?"` → ae0b397, 깨끗함, exit 0(타입 검사 오류 없음, 단위 27개 파일 316개, 브라우저 160개 5.3m)
+- 경계 값: `npx playwright test --config <scratchpad>/pw2/pw.config.mjs` → 7 passed(17.3s). B1 창을 연 채 `태그 없음`이 [M1] 하나, M1 태그 → 창 M1로 가지 않음 → body(R이 정하지 않은 경우, 창으로 가지 않음). B2 [A, B, M1] 마지막 M1 태그 → `#cards` B(일치). B3 [M1, J1, A, B, C] 바깥 M1, 서비스 워커가 태그 저장 → `#cards` J1(일치). B4 창 안 M1에 독으로 태그 → 창 M1(일치). B5 `전체`에서 창을 연 채 바깥 A, 서비스 워커가 A를 음악으로 → `#cards` B(일치). B6 바깥 M1 Delete → J1(일치). B7 바깥 M1 F2 → Esc, F2 → M9 → Enter → 바깥 M1, 바깥 M9(일치)
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+
+발행한 ISSUE: 없음. ISSUE-002·003·004 확인됨. 작업 밖 원인 없음(목록 자체가 없어지는 분기는 화면 조작으로 만들 수 없어 코드로 확인).
+A 확인: `git diff --name-only add56c3 HEAD -- . ':!branches/'` → 비어 있음.
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: add56c3
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
