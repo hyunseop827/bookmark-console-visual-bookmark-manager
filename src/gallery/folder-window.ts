@@ -1,0 +1,223 @@
+// The folder window (044): a window of its own floating over the gallery, like a folder window of
+// the desktop. It is moved by its title bar, resized from its lower right corner, made as large as
+// the room left of the dock (and back) by its button or a double press on the title bar, and keeps
+// where it was on this PC.
+
+export type Rect = { x: number; y: number; width: number; height: number };
+
+/** Where this PC keeps the window's place and size (localStorage of the gallery page). */
+export const FOLDER_WINDOW_KEY = 'gallery.folderWindow';
+
+/** The smallest the window is made (smaller still in a window too small for that). */
+export const MIN_WIDTH = 360;
+export const MIN_HEIGHT = 280;
+/** How far the window stays inside the edges of the screen. */
+export const EDGE = 8;
+/** Room kept under a large window for the key guide. */
+export const GUIDE_ROOM = 64;
+
+/**
+ * `rect` kept on a screen of `width` × `height`: no smaller than the least size (when the screen has
+ * room for it), no larger than the screen less its edges, and all of it on the screen.
+ */
+export function clampRect(rect: Rect, screen: { width: number; height: number }): Rect {
+  const roomX = Math.max(0, screen.width - 2 * EDGE);
+  const roomY = Math.max(0, screen.height - 2 * EDGE);
+  const width = Math.round(Math.min(Math.max(rect.width, MIN_WIDTH), roomX));
+  const height = Math.round(Math.min(Math.max(rect.height, MIN_HEIGHT), roomY));
+  const x = Math.round(Math.min(Math.max(rect.x, EDGE), screen.width - EDGE - width));
+  const y = Math.round(Math.min(Math.max(rect.y, EDGE), screen.height - EDGE - height));
+  return { x, y, width, height };
+}
+
+/**
+ * Where the window first opens in `area` (the room left of the dock, or the whole screen without
+ * one) on a screen `screenHeight` high: 800 × 600 at most, in the middle of the area, a little above
+ * the middle of the screen.
+ */
+export function defaultRect(area: { x: number; width: number }, screenHeight: number): Rect {
+  const width = Math.min(800, area.width - 48);
+  const height = Math.min(600, screenHeight - 120);
+  return {
+    x: area.x + (area.width - width) / 2,
+    y: Math.max(16, (screenHeight - height) / 2 - 20),
+    width,
+    height,
+  };
+}
+
+/** The window made large: all of `area` 16px in from its edges, above the key guide. */
+export function maximizedRect(area: { x: number; width: number }, screenHeight: number): Rect {
+  return { x: area.x + 16, y: 16, width: area.width - 32, height: screenHeight - 16 - GUIDE_ROOM };
+}
+
+/** What this PC kept: the window's own place and size (none until it was moved or resized), and whether it is large. */
+export type Saved = { rect?: Rect; maximized: boolean };
+
+/**
+ * What this PC kept, or undefined when nothing is. A place that is not one (not numbers, a size of 0
+ * or less) is left out: the window opens where it first opens.
+ */
+export function readSaved(text: string | null): Saved | undefined {
+  if (!text) return undefined;
+  try {
+    const value = JSON.parse(text) as Partial<Rect & { maximized: unknown }> | null;
+    if (typeof value !== 'object' || value === null) return undefined;
+    const maximized = value.maximized === true;
+    const numbers = [value.x, value.y, value.width, value.height];
+    const valid =
+      numbers.every((number) => typeof number === 'number' && Number.isFinite(number)) && value.width! > 0 && value.height! > 0;
+    if (!valid) return maximized ? { maximized } : undefined;
+    return { rect: { x: value.x!, y: value.y!, width: value.width!, height: value.height! }, maximized };
+  } catch {
+    return undefined;
+  }
+}
+
+export type FolderWindowFrame = {
+  /** Places the window where it was (or first opens) before it is shown. */
+  place(): void;
+  /** Makes the window large, or back to its size. */
+  toggleMaximized(): void;
+  isMaximized(): boolean;
+};
+
+/**
+ * Lets `dialog` be moved by `bar` (but not from its buttons), resized from its corner, and made
+ * large by `maximize` or a double press on `bar`. `area` is the room the window opens and grows in.
+ */
+export function frameFolderWindow(
+  dialog: HTMLDialogElement,
+  bar: HTMLElement,
+  maximize: HTMLButtonElement,
+  area: () => { x: number; width: number },
+): FolderWindowFrame {
+  let normal: Rect | undefined;
+  let maximized = false;
+  let moving: { pointerId: number; startX: number; startY: number; from: Rect; moved: boolean } | undefined;
+  let saveFrame = 0;
+  /** The size given last here: a size observed other than this is one the corner made. */
+  let applied: Rect | undefined;
+
+  const screen = () => ({ width: window.innerWidth, height: window.innerHeight });
+  // Its laid-out place and size, not the box on the screen, which the opening animation scales.
+  const current = (): Rect => ({
+    x: parseFloat(dialog.style.left) || 0,
+    y: parseFloat(dialog.style.top) || 0,
+    width: dialog.offsetWidth,
+    height: dialog.offsetHeight,
+  });
+  const apply = (rect: Rect) => {
+    const kept = clampRect(rect, screen());
+    applied = kept;
+    dialog.style.left = `${kept.x}px`;
+    dialog.style.top = `${kept.y}px`;
+    dialog.style.width = `${kept.width}px`;
+    dialog.style.height = `${kept.height}px`;
+  };
+  const show = () => {
+    const room = area();
+    apply(maximized ? maximizedRect(room, screen().height) : (normal ?? defaultRect(room, screen().height)));
+    dialog.classList.toggle('folder-window--maximized', maximized);
+    maximize.setAttribute('aria-pressed', String(maximized));
+    maximize.setAttribute('aria-label', maximized ? '폴더 창 원래 크기로' : '폴더 창 크게');
+    maximize.title = maximized ? '원래 크기로' : '크게';
+  };
+  // Only its own place and size are kept: until it is moved or resized it has none, and opens
+  // where it first opens (which follows the room).
+  const save = () => {
+    try {
+      if (normal === undefined && !maximized) localStorage.removeItem(FOLDER_WINDOW_KEY);
+      else localStorage.setItem(FOLDER_WINDOW_KEY, JSON.stringify({ ...normal, maximized }));
+    } catch {
+      // Without storage, the window opens in the middle again next time.
+    }
+  };
+
+  // Back from large, it is its own size again (or where it first opens, without one).
+  const toggleMaximized = () => {
+    maximized = !maximized;
+    show();
+    save();
+  };
+
+  bar.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || (event.target as Element | null)?.closest('button, a, input')) return;
+    moving = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, from: current(), moved: false };
+    bar.setPointerCapture(event.pointerId);
+    dialog.classList.add('folder-window--moving');
+    event.preventDefault();
+  });
+  bar.addEventListener('pointermove', (event) => {
+    if (!moving || event.pointerId !== moving.pointerId) return;
+    // Only pressed (as by a double press, or a press that does not move), it stays as it is.
+    if (!moving.moved && Math.hypot(event.clientX - moving.startX, event.clientY - moving.startY) < 4) return;
+    moving.moved = true;
+    // Moved while large, it comes back to its size under the pointer, as a desktop window does.
+    if (maximized) {
+      const from = moving.from;
+      const size = normal ?? defaultRect(area(), screen().height);
+      const share = (moving.startX - from.x) / from.width;
+      maximized = false;
+      show();
+      apply({ ...size, x: moving.startX - size.width * share, y: from.y });
+      moving.from = current();
+    }
+    apply({ ...moving.from, x: moving.from.x + event.clientX - moving.startX, y: moving.from.y + event.clientY - moving.startY });
+  });
+  const stop = (event: PointerEvent) => {
+    if (!moving || event.pointerId !== moving.pointerId) return;
+    const moved = moving.moved;
+    moving = undefined;
+    dialog.classList.remove('folder-window--moving');
+    if (maximized || !moved) return;
+    normal = current();
+    save();
+  };
+  bar.addEventListener('pointerup', stop);
+  bar.addEventListener('pointercancel', stop);
+  bar.addEventListener('dblclick', (event) => {
+    if ((event.target as Element | null)?.closest('button, a, input')) return;
+    toggleMaximized();
+  });
+  maximize.addEventListener('click', toggleMaximized);
+
+  // Resized from its corner (the style sheet's `resize`): kept on the screen and remembered. Sizes
+  // given here (opening, a smaller screen) are not remembered as the window's own.
+  new ResizeObserver(() => {
+    if (!dialog.open || maximized || moving || saveFrame !== 0) return;
+    saveFrame = requestAnimationFrame(() => {
+      saveFrame = 0;
+      if (!dialog.open || maximized) return;
+      const rect = current();
+      if (applied && rect.width === applied.width && rect.height === applied.height) return;
+      apply(rect);
+      normal = applied;
+      save();
+    });
+  }).observe(dialog);
+  // A smaller screen shows the window smaller, on it (its own size kept for a larger screen again);
+  // a large one follows the room.
+  window.addEventListener('resize', () => {
+    if (dialog.open) show();
+  });
+
+  return {
+    place() {
+      const saved = (() => {
+        try {
+          return readSaved(localStorage.getItem(FOLDER_WINDOW_KEY));
+        } catch {
+          return undefined;
+        }
+      })();
+      if (normal === undefined && saved) {
+        normal = saved.rect;
+        maximized = saved.maximized;
+      }
+      show();
+    },
+    toggleMaximized,
+    isMaximized: () => maximized,
+  };
+}

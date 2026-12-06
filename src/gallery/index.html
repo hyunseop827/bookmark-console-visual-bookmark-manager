@@ -88,10 +88,11 @@
         <main id="cards" class="cards" aria-live="polite"></main>
       </section>
       <dialog id="folder-window" class="folder-window" aria-labelledby="folder-window-title">
-        <header class="folder-window-header">
+        <header id="folder-window-bar" class="folder-window-header">
           <nav id="folder-path" class="folder-path" aria-label="폴더 경로"></nav>
           <button id="folder-new" class="new-folder tool-button" type="button">새 폴더</button>
-          <button id="folder-close" class="folder-close" type="button" aria-label="폴더 창 닫기"></button>
+          <button id="folder-maximize" class="folder-close folder-maximize" type="button" aria-label="폴더 창 크게" aria-pressed="false" title="크게"></button>
+          <button id="folder-close" class="folder-close" type="button" aria-label="폴더 창 닫기" title="닫기"></button>
         </header>
         <div id="folder-cards" class="cards folder-window-cards" data-drag-scroll></div>
       </dialog>

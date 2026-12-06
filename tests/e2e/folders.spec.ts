@@ -63,7 +63,7 @@ test('the outer view shows the bookmark bar opened, then other non-empty top-lev
   await expect(folderTile(page, '음악').locator('.folder-open')).toHaveAttribute('aria-label', '폴더 열기: 음악');
 });
 
-test('a folder opens in a window over the gallery: subfolders open inside, the path goes back, three ways close it', async ({
+test('a folder opens in a window over the gallery: subfolders open inside, the path goes back, Escape and its close button close it', async ({
   context,
   extensionId,
   serviceWorker,
@@ -93,9 +93,11 @@ test('a folder opens in a window over the gallery: subfolders open inside, the p
   await openFolder(page, '음악');
   await page.locator('#folder-close').click();
   await expect(dialog).toBeHidden();
+  // Like a window of the desktop, a press outside it leaves it open.
   await openFolder(page, '음악');
   await page.mouse.click(4, 4);
-  await expect(dialog).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await page.locator('#folder-close').click();
   // Escape in the search field clears the search only.
   await openFolder(page, '음악');
   await page.locator('#search').fill('x');

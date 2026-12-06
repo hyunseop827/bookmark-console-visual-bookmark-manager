@@ -74,3 +74,12 @@ export const checkedTheme = (page: Page) => page.locator('.palette-theme[aria-ch
 
 /** The checked backdrop of the palette (its data-backdrop holds the id). */
 export const checkedBackdrop = (page: Page) => page.locator('.palette-backdrop[aria-checked="true"]');
+
+/**
+ * Keeps a place and size for the folder window (044) on this PC, so it opens there (call before the
+ * window first opens on `page`): tests that drag between it and the gallery keep the gallery's
+ * tiles out from under it.
+ */
+export async function placeFolderWindow(page: Page, rect: { x: number; y: number; width: number; height: number }): Promise<void> {
+  await page.evaluate((rect) => localStorage.setItem('gallery.folderWindow', JSON.stringify({ ...rect, maximized: false })), rect);
+}

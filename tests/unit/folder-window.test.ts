@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { EDGE, MIN_HEIGHT, MIN_WIDTH, clampRect, defaultRect, maximizedRect, readSaved } from '../../src/gallery/folder-window';
+
+describe('clampRect', () => {
+  const screen = { width: 1280, height: 800 };
+
+  it('keeps a rect that fits as it is', () => {
+    expect(clampRect({ x: 100, y: 50, width: 600, height: 400 }, screen)).toEqual({ x: 100, y: 50, width: 600, height: 400 });
+  });
+
+  it('keeps all of it on the screen, its edges in from the screen edges', () => {
+    expect(clampRect({ x: -500, y: -20, width: 600, height: 400 }, screen)).toEqual({ x: EDGE, y: EDGE, width: 600, height: 400 });
+    expect(clampRect({ x: 5000, y: 5000, width: 600, height: 400 }, screen)).toEqual({ x: 1280 - EDGE - 600, y: 800 - EDGE - 400, width: 600, height: 400 });
+  });
+
+  it('is no smaller than the least size, and no larger than the screen', () => {
+    expect(clampRect({ x: 10, y: 10, width: 0, height: -5 }, screen)).toEqual({ x: 10, y: 10, width: MIN_WIDTH, height: MIN_HEIGHT });
+    expect(clampRect({ x: 0, y: 0, width: 9999, height: 9999 }, screen)).toEqual({ x: EDGE, y: EDGE, width: 1280 - 2 * EDGE, height: 800 - 2 * EDGE });
+  });
+
+  it('on a screen smaller than the least size, takes the screen less its edges', () => {
+    expect(clampRect({ x: 0, y: 0, width: 500, height: 500 }, { width: 300, height: 200 })).toEqual({ x: EDGE, y: EDGE, width: 300 - 2 * EDGE, height: 200 - 2 * EDGE });
+  });
+
+  it('rounds to whole pixels', () => {
+    expect(clampRect({ x: 10.4, y: 20.6, width: 400.5, height: 300.2 }, screen)).toEqual({ x: 10, y: 21, width: 401, height: 300 });
+  });
+});
+
+describe('defaultRect and maximizedRect', () => {
+  it('opens 800 × 600 at most in the middle of the room, a little above the middle of the screen', () => {
+    expect(defaultRect({ x: 0, width: 892 }, 800)).toEqual({ x: 46, y: 80, width: 800, height: 600 });
+    expect(defaultRect({ x: 0, width: 700 }, 500)).toEqual({ x: 24, y: 40, width: 652, height: 380 });
+  });
+
+  it('made large, fills the room 16px in, above the key guide', () => {
+    expect(maximizedRect({ x: 0, width: 892 }, 800)).toEqual({ x: 16, y: 16, width: 860, height: 720 });
+  });
+});
+
+describe('readSaved', () => {
+  it('reads a kept place', () => {
+    expect(readSaved('{"x":1,"y":2,"width":300,"height":400,"maximized":true}')).toEqual({ rect: { x: 1, y: 2, width: 300, height: 400 }, maximized: true });
+    expect(readSaved('{"x":1,"y":2,"width":300,"height":400}')).toEqual({ rect: { x: 1, y: 2, width: 300, height: 400 }, maximized: false });
+  });
+
+  it('reads a large window that has no place of its own yet', () => {
+    expect(readSaved('{"maximized":true}')).toEqual({ maximized: true });
+    expect(readSaved('{"x":1,"y":2,"width":0,"height":400,"maximized":true}')).toEqual({ maximized: true });
+  });
+
+  it('reads nothing from what is not a place, or a size of 0 or less', () => {
+    for (const text of [null, '', 'not json', 'null', '[]', '7', '{"maximized":"true"}', '{"x":1,"y":2,"width":"300","height":400}', '{"x":1,"y":2,"width":1e999,"height":400}', '{"x":1,"y":2,"width":0,"height":400}', '{"x":1,"y":2,"width":300,"height":-1}']) {
+      expect(readSaved(text)).toBeUndefined();
+    }
+  });
+});
