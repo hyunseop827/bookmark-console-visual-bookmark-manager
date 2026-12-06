@@ -1,7 +1,7 @@
 # 045 ISSUES
 
 ## ISSUE-001 (차단) 스크롤 뒤 독 높이가 줄고 돌아오지 않음
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R3, R7
 - 위치: `src/gallery/gallery.ts` 572~575(`syncDockTop`), 1561~1567(body와 머리글 ResizeObserver, resize). `src/gallery/gallery.css` 846~857(`.dock`은 `position: sticky; top: 16px`)
 - 기대: 독 높이는 독이 페이지에서 시작하는 위치(약 185px)로 정하고 스크롤해도 바뀌지 않음.
@@ -9,7 +9,7 @@
 - 근거: R3 경계 값(120개 1280×720 맨 위 471, 스크롤 2000 → 240, `--dock-top` 2016px 등). `home.spec` "in a low window…"는 북마크 4개라 못 잡음.
 
 ## ISSUE-002 (권고) HANDOFF의 독 크기 설명이 옛 값
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: 없음
 - 위치: `docs/HANDOFF.md` 8행
 - 기대: 045의 독 높이 규칙(DECISIONS 045 절)과 맞는 설명.
