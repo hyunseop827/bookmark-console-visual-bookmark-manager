@@ -31,7 +31,7 @@
 - 근거: 경계 값.
 
 ## ISSUE-005 (차단) 대소문자만 다른 태그를 하나로 합쳐 보이면서 순서는 철자별 개수로 정함
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R6(ISSUE-003의 수정)
 - 위치: `src/gallery/tag-editor.ts:178-185`(pool에서 대소문자 중복 빼기), `src/gallery/gallery.ts:703-711` `tagCounts`(철자별로 셈), `:1262`(`suggestions`)
 - 기대: 대소문자 없이 같은 태그로 보고 하나만 제안하며 R6 "많이 쓴 순"이면, lofi 2 + Lofi 2 = 4번 쓴 lofi가 3번 쓴 jazz보다 앞.

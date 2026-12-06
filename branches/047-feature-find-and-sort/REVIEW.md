@@ -1,5 +1,5 @@
 # 047 찾기와 정리 돕기
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -46,14 +46,33 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-005(차단). ISSUE-001~004 확인됨. 작업 밖 원인 없음(web-previews 일시 실패는 다시 나오지 않음).
 
+## A 3차
+
+대상 커밋: b9f6634 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R6 참: `gallery.ts:713-726` `suggestedTags`가 `tagCounts`를 `fold` 열쇠로 묶어 횟수를 더하고, 처음 넣는 철자가 가장 많이 쓴 철자, 합친 횟수로 다시 정렬해 `suggestions: suggestedTags()`(`:1277`)로 넘김. 편집기는 붙은 태그를 대소문자 없이 빼고 `#`를 떼고 거름(`tag-editor.ts:177-191`). `find-sort.spec` 새 확인 통과.
+- R9 참: 전체 시험 통과(나머지 R은 볼 것이 아니어서 다시 판정하지 않음, 바뀐 소스는 `suggestedTags`와 `fold` import뿐).
+- ISSUE-005 고쳐짐: E1(lofi 2 + Lofi 2, jazz 3) → `["#lofi","#jazz"]`(고치기 전 `["#jazz","#lofi"]`), E2·E3·E5도 기대대로, DESIGN·IMPLEMENTATION·FIXES 맞음, 변경 표 파일 모두 diff에 있음.
+
+실행한 확인:
+- 다시 읽기: `ls branches/047-feature-find-and-sort/ && git log --oneline -6 && git status --short` → 문서 5개, HEAD b6fa184, 깨끗함. `cat DESIGN.md IMPLEMENTATION.md ISSUES.md FIXES.md` → 읽음
+- diff: `git diff 610f2eb...b9f6634 --stat && git diff 610f2eb...b9f6634` → 7개 파일 +99 −6(gallery.ts +19 −2, find-sort.spec.ts +12 −1, 나머지 기록). `git diff --name-status main...b9f6634` → 20개 항목, 변경 표와 맞음. `git rev-parse --short HEAD` → b6fa184, `git diff b9f6634 HEAD --stat` → 기록 폴더 3개만
+- 빌드·시험: `npm run check` → exit 0(단위 28개 파일 325개, 브라우저 165개 4.2m)
+- 경계 값: `npx playwright test --config <scratchpad>/edge/pw.config.ts`(첫 실행은 `__dirname` 오류, `testDir` 절대 경로로 다시 → 3 passed). E1 lofi×2·Lofi×2·jazz×3 → lofi 먼저 → `["#lofi","#jazz"]`. E4 "LO" → `["#lofi"]`. E4b "#lo" → `["#lofi"]`. E2 Lofi×3·lofi×1·jazz×3 → `["#Lofi","#jazz"]`. E3 LOFI가 붙은 카드 → `["#jazz"]`. E3b 다른 카드 → `["#Lofi","#jazz"]`. E5 a1~a5 각 2·zed·ZED·Zed 각 1 → `["#zed","#a1","#a2","#a3","#a4"]`. E5b a1~a5가 붙은 카드 → `["#zed"]`. 모두 기대와 같음(같은 횟수 철자 중 보이는 철자는 tagCounts 이름 순)
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+
+발행한 ISSUE: 없음. ISSUE-005 확인됨. 작업 밖 원인 없음.
+A 확인: `git diff --name-only b9f6634 HEAD -- . ':!branches/'` → 비어 있음.
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: b9f6634
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
