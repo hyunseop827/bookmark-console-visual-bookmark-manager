@@ -200,7 +200,9 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
   // The filter stays applied when tags change while searching.
   await search.fill('힙합');
   await expect(everything).toHaveAttribute('aria-pressed', 'false');
-  await setTags(page, 2, '재즈');
+  // C is second now: the results come first, by how well they match (047), B hidden after them.
+  await expect(page.locator('.card .card-title').nth(1)).toHaveText('C');
+  await setTags(page, 1, '재즈');
   expect(await visibleTitles()).toEqual(['A']);
 });
 

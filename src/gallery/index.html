@@ -139,6 +139,27 @@
         </div>
       </form>
     </dialog>
+    <dialog id="move-dialog" class="confirm-dialog move-dialog" aria-labelledby="move-title">
+      <form method="dialog">
+        <p id="move-title" class="confirm-message"></p>
+        <input
+          id="move-filter"
+          class="folder-name-input move-filter"
+          type="text"
+          placeholder="폴더 이름으로 찾기"
+          autocomplete="off"
+          spellcheck="false"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="move-list"
+          aria-label="폴더 이름으로 찾기"
+        />
+        <ul id="move-list" class="move-list" role="listbox" aria-label="옮길 폴더"></ul>
+        <div class="confirm-actions">
+          <button value="cancel" class="confirm-cancel">취소</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="shortcuts-dialog" class="confirm-dialog shortcuts-dialog" aria-labelledby="shortcuts-title">
       <h2 id="shortcuts-title" class="shortcuts-title">단축키</h2>
       <table class="shortcuts-table">

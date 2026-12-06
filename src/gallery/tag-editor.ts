@@ -8,7 +8,7 @@
 // text still in the field as tags (when they fit).
 import { MAX_TAG_LENGTH, MAX_TAGS, isTooLong, uniqueTags } from '../storage/metadata-store';
 import { lockCard } from './inline-edit';
-import { splitTypedTags, tagOfWord, tagWords } from './tags';
+import { fold, splitTypedTags, tagOfWord, tagWords } from './tags';
 
 /** How long a warning bubble stays visible. */
 const WARNING_MS = 3000;
@@ -19,6 +19,8 @@ const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 export interface TagEditOptions {
   /** The card's current tags. */
   tags: readonly string[];
+  /** Tags already in use, most used first: offered while typing (047). */
+  suggestions?: readonly string[];
   /** Element that gets focus back when the editor is closed with Escape (the button that opened it). */
   returnFocusTo?: HTMLElement | null;
   /** Saves the card's tags. Called after each change, only when the tags differ. */
@@ -52,7 +54,16 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
   input.autocomplete = 'off';
   input.spellcheck = false;
   field.append(list, input);
-  form.append(field);
+  // Tags in use that fit what is typed (the most used ones while nothing is): a press, or ↑↓ then
+  // Enter, or Tab, adds one (047).
+  const offer = doc.createElement('div');
+  offer.className = 'card-tags-suggestions';
+  offer.id = `tag-suggestions-${Math.random().toString(36).slice(2)}`;
+  offer.setAttribute('role', 'listbox');
+  offer.setAttribute('aria-label', '쓰던 태그');
+  input.setAttribute('aria-controls', offer.id);
+  input.setAttribute('aria-autocomplete', 'list');
+  form.append(field, offer);
 
   // The bubble sits on the card above the box (outside the form, whose scrolling would clip it).
   const bubble = doc.createElement('p');
@@ -68,8 +79,13 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
   /** Puts the bubble just above the box (which grows upward from the card's bottom), inside the card. */
   const placeBubble = () => {
     if (bubble.hidden) return;
-    const above = form.offsetHeight + 6;
-    bubble.style.bottom = `${Math.max(0, Math.min(above, card.clientHeight - bubble.offsetHeight - 4))}px`;
+    // From the box's top in the card's layout (the form sits at the card's bottom; the suggestions
+    // under the box, 047): 6px above it when there is room, else at the card's top (047, which also
+    // keeps it off the box when the box almost fills the card).
+    const fieldTop = card.clientHeight - form.offsetHeight + field.offsetTop - form.scrollTop;
+    const room = fieldTop - 6 >= bubble.offsetHeight + 4;
+    const bottom = room ? card.clientHeight - fieldTop + 6 : card.clientHeight - bubble.offsetHeight - 4;
+    bubble.style.bottom = `${Math.max(0, bottom)}px`;
   };
   /** Shows `message` in the bubble and turns the box's border red, for WARNING_MS. */
   const warn = (message: string) => {
@@ -120,6 +136,7 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
     tags = next;
     committed = true;
     drawChips();
+    if (offer.isConnected) drawSuggestions();
     // The box may have grown or shrunk under a bubble still showing.
     placeBubble();
     options.save(tags);
@@ -147,7 +164,67 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
     input.value = [...addWords(words, true), rest].filter(Boolean).join(' ');
   };
 
+  /** The suggestions shown, and the one marked by ↑↓ (-1: none). */
+  let offered: string[] = [];
+  let active = -1;
+  const SUGGESTIONS = 5;
+  const markActive = (index: number) => {
+    active = index;
+    offer.querySelectorAll<HTMLElement>('.card-tags-suggestion').forEach((option, i) => option.setAttribute('aria-selected', String(i === index)));
+    if (index >= 0) input.setAttribute('aria-activedescendant', `${offer.id}-${index}`);
+    else input.removeAttribute('aria-activedescendant');
+  };
+  const drawSuggestions = () => {
+    // Tags are the same whatever their case (metadata-store): one of each, none already on the card.
+    const taken = new Set(tags.map(fold));
+    const pool = (options.suggestions ?? []).filter((tag) => {
+      const key = fold(tag);
+      if (taken.has(key)) return false;
+      taken.add(key);
+      return true;
+    });
+    // "#" typed in front is not part of the tag (tagOfWord).
+    const query = fold(input.value.trim().replace(/^#+/, ''));
+    offered = (
+      query === ''
+        ? pool
+        : [...pool.filter((tag) => fold(tag).startsWith(query)), ...pool.filter((tag) => !fold(tag).startsWith(query) && fold(tag).includes(query))]
+    ).slice(0, SUGGESTIONS);
+    offer.replaceChildren(
+      ...offered.map((tag, index) => {
+        const option = doc.createElement('button');
+        option.type = 'button';
+        option.className = 'card-tags-suggestion';
+        option.id = `${offer.id}-${index}`;
+        option.setAttribute('role', 'option');
+        option.tabIndex = -1;
+        option.dataset.tag = tag;
+        option.textContent = `#${tag}`;
+        return option;
+      }),
+    );
+    offer.hidden = offered.length === 0;
+    markActive(-1);
+    placeBubble();
+  };
+  /** Adds the suggested `tag` (whole, spaces and all) and clears what was typed. */
+  const takeSuggestion = (tag: string) => {
+    const all = uniqueTags([...tags, tag]);
+    setTags(all.slice(0, MAX_TAGS));
+    if (all.length > MAX_TAGS) warn(`태그는 ${MAX_TAGS}개까지 붙일 수 있습니다.`);
+    input.value = '';
+    drawSuggestions();
+    input.focus();
+  };
+  // The press does not take focus from the field (which would close the editor).
+  offer.addEventListener('mousedown', (event) => event.preventDefault());
+  offer.addEventListener('click', (event) => {
+    const tag = (event.target as Element | null)?.closest<HTMLElement>('.card-tags-suggestion')?.dataset.tag;
+    if (tag !== undefined) takeSuggestion(tag);
+  });
+
   drawChips();
+  drawSuggestions();
   const unlock = lockCard(card, input);
   card.append(form, bubble);
   input.focus();
@@ -166,6 +243,7 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
   input.addEventListener('input', (event) => {
     mark(false);
     if (!composing && !(event as InputEvent).isComposing) takeTyped();
+    drawSuggestions();
   });
 
   let finished = false;
@@ -189,9 +267,27 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
       return;
     }
     input.value = addWords(tagWords(input.value), true).join(' ');
+    drawSuggestions();
   });
   input.addEventListener('keydown', (event) => {
     if (composing || event.isComposing) return;
+    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && offered.length > 0) {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      markActive(active < 0 ? (step > 0 ? 0 : offered.length - 1) : (active + step + offered.length) % offered.length);
+      return;
+    }
+    if (event.key === 'Enter' && active >= 0 && offered[active] !== undefined) {
+      event.preventDefault();
+      takeSuggestion(offered[active]!);
+      return;
+    }
+    // Tab completes what is typed with the marked suggestion, else the first.
+    if (event.key === 'Tab' && !event.shiftKey && input.value.trim() !== '' && offered.length > 0) {
+      event.preventDefault();
+      takeSuggestion(offered[Math.max(active, 0)]!);
+      return;
+    }
     if (event.key === 'Backspace' && input.value === '' && tags.length > 0) {
       event.preventDefault();
       // A held key repeats; it only marks, so holding Backspace to clear the text stops at the chips.

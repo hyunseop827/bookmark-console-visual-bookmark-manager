@@ -190,7 +190,7 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await expect(dock.locator('#dock-path')).toHaveText('북마크바');
   await expect(dock.locator('.dock-tag')).toHaveText(['#메모']);
   await expect(dock.locator('.dock-preview .card-initial')).toHaveText('A');
-  await expect(dock.locator('.dock-action > span')).toHaveText(['새 탭에서 열기', '이름 바꾸기', '태그', '썸네일 바꾸기', '지우기']);
+  await expect(dock.locator('.dock-action > span')).toHaveText(['새 탭에서 열기', '이름 바꾸기', '태그', '썸네일 바꾸기', '폴더로 옮기기', '지우기']);
 
   // 이름 바꾸기 opens the tile's own name field.
   await dock.locator('.dock-action', { hasText: '이름 바꾸기' }).click();
@@ -206,7 +206,7 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await expect(dock.locator('#dock-sub')).toHaveText('폴더 1');
   // Its path, from the top like a bookmark's.
   await expect(dock.locator('#dock-path')).toHaveText('북마크바');
-  await expect(dock.locator('.dock-action > span')).toHaveText(['열기', '이름 바꾸기', '지우기']);
+  await expect(dock.locator('.dock-action > span')).toHaveText(['열기', '이름 바꾸기', '폴더로 옮기기', '지우기']);
   await dock.locator('.dock-action', { hasText: '열기' }).click();
   await expect(page.locator('#folder-window')).toBeVisible();
   // The dock stays where it was beside the folder panel (043), and a tile of the panel shows in it.
@@ -662,4 +662,19 @@ test('search results show at once, and their number is said once typing pauses, 
   await expect(status).toHaveText('‘zzzz-nothing’에 맞는 북마크가 없습니다.');
   await page.locator('#search').fill('');
   await expect(status).toHaveText('');
+});
+
+test('with reduced motion a tile the pointer is on does not lift, chosen or not', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const tiles = page.locator('#cards .card');
+  const transform = (index: number) => tiles.nth(index).evaluate((tile) => getComputedStyle(tile).transform);
+  await tiles.nth(1).hover();
+  expect(await transform(1)).toBe('none');
+  await tiles.nth(1).locator('.card-link').click();
+  await tiles.nth(1).hover();
+  expect(await transform(1)).toBe('none');
+  await page.locator('#cards .folder-card').first().hover();
+  expect(await page.locator('#cards .folder-card').first().evaluate((tile) => getComputedStyle(tile).transform)).toBe('none');
 });
