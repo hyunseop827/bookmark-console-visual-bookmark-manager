@@ -8,3 +8,6 @@
 
 ## ISSUE-003
 - 수정: 720px 이하 칩 폭 최소를 56px에서 40px로(`gallery.css`). `home.spec`에 300px 창에서 넘치지 않는지 더함. DESIGN에 적음. 커밋 03e500d.
+
+## ISSUE-004
+- 수정: 휠 칩의 `overflow: hidden`을 빼 눌린 칩의 밑줄 빛이 잘리지 않게 함(`src/gallery/gallery.css`, 이름 말줄임은 `.tag-chip-name`). DESIGN에 적고 `home.spec`에 칩 `overflow`가 `visible`인지 더함. 커밋 d5702dd.

@@ -23,6 +23,26 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(차단), ISSUE-003(권고). 작업 밖 원인 없음(main 비교는 checkout 금지로 안 함, 실제 크롬 대신 Playwright Chromium).
 
+## A 2차
+
+대상 커밋: 03e500d (리뷰: 서브 에이전트)
+
+R별 판정:
+- R3 참: 휠 칩은 모든 폭에서 한 폭·높이 38px(1440·721·720px 112x38, 500px 78x38, 340·320·300px 40x38). 앞 10번·뒤 3번 넘기는 동안 화살표 x·y, 레일 높이, 구역 제목 y가 같음(이모지·국기·가족 ZWJ·티베트어·데바나가리·아랍어·태국어 결합·Zalgo·긴 한글). 300px 이상 scrollWidth가 창 폭과 같음(300px 휠 오른쪽 278). title은 전체 이름과 개수(`#🎵 (1)`). 근거 `gallery.css:745-752`, `:771-773`, `home.spec` 통과.
+- R4 참: 키 안내는 배경으로 정의, 키 안내 자리 누르면 `elementFromPoint` `MAIN#cards`, 고른 것 1→0, `#dock-library` 보임, 폴더도 같음(`dock.ts:217-229`에서 `.key-legend` 빠짐, `home.spec` 통과).
+- ISSUE-001 고쳐짐: 이모지가 있어도 화살표 y(108)·레일 높이(56) 그대로, 글자 y113-131이 칩(106-144) 안, 시험이 x·y·레일 높이 비교.
+- ISSUE-002 고쳐짐: 문서를 바꿔 해결, 쓰이지 않던 선택자 지움, 동작과 문서가 맞음.
+- ISSUE-003 고쳐짐: 300·320·340px scrollWidth 300·320·340, 시험에 300px 더함.
+
+실행한 확인:
+- 다시 읽기: `ls branches/050-feature-calm-header-rail/ && git log --oneline -5 && git status --short` → 문서 5개, HEAD 5351a2c, 깨끗함. `cat DESIGN.md IMPLEMENTATION.md ISSUES.md FIXES.md` → 읽음
+- diff: `git diff c61dfcf...03e500d --stat && git diff c61dfcf...03e500d` → 5개 파일 +23 −14. `git diff c61dfcf..03e500d --name-status; git diff main...03e500d --name-status` → 변경 표 파일 모두 있음. `grep … docs/DECISIONS.md` → 050 절에 낡은 값 없음
+- 빌드·시험: `npm run build 2>&1 | tail -5 && npm run check 2>&1 | tail -30` → built dist/, check exit 0, 브라우저 172 passed(4.4m). `npm run typecheck` → exit 0. `npm test` → 28 files, 324 tests
+- 경계 값: `…/node_modules/.bin/playwright test -c edge.config.mjs`(scratchpad/edge) → 10 passed. 1440px 섞인 문자 10개 태그 앞 10·뒤 3 → 112x38, 화살표 (293,108)/(853,108), 레일 56, 구역 제목 166 늘 같음. 721px → 112x38·레일 98. 720px → 112x38·scroll 720. 500px → 78x38·scroll 500. 340·320·300px → 40x38·scroll 창 폭·휠 오른쪽 278. 태그 1·3개 → 정하지 않음, 112x38·화살표 안 보임·레일 56(이 작업이 바꾼 동작 아님). 이모지 title → `#🎵 (1)`. 스택 글자 → 칩 안. 키 안내 마지막 항목 → 풀림·라이브러리. 폴더도 풀림
+- 실행·검증 명령: `grep -n -A15 "실행·검증 명령" .workflow/PROJECT_CONTEXT.md | head -40; grep -n '"scripts"' -A20 package.json` → 맞음
+
+발행한 ISSUE: ISSUE-004(권고). ISSUE-001~003 확인됨. 작업 밖 원인 없음.
+
 ## 최종 확인
 
 대상 커밋: 없음
