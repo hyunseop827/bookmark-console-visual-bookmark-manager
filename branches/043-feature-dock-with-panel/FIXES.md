@@ -15,3 +15,7 @@
 ## ISSUE-004
 
 - 수정: `docs/DECISIONS.md` 043 첫 줄 괄호에서 "타일 두 줄"을 빼 같은 줄 뒤의 조건부 문구만 남김. 커밋 49030f3.
+
+## ISSUE-005
+
+- 수정: `renderFolderWindow` 끝에서 `dock.refresh()`를 불러 패널을 다시 그릴 때마다(다른 폴더·경로·변경) 독을 맞춤(`gallery.ts`). 시험: home "a tile chosen in the panel, the panel moved to another folder…"(`전체`는 라이브러리, `최근 추가`는 바깥 `재즈 라디오` 선택 하나·독 같음). 이로써 "the dock shows the library…"가 낡은 독에 기대어 통과하던 부분(독 `열기` 뒤 포커스로 골라진 패널 첫 타일을 한 번 눌러 열던 것)을 실제 동작대로 고치고 DESIGN에 적음. 커밋 0a1eee2.
