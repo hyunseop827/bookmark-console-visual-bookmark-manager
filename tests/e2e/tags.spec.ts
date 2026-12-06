@@ -187,7 +187,7 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
 
   // "전체" leads the bar: pressed while not searching, and pressing it clears the search.
   const everything = page.locator('#tag-bar .tag-all');
-  await expect(page.locator('#tag-bar > *').first()).toHaveText('전체');
+  await expect(page.locator('#tag-bar .rail-category').first()).toHaveText('전체');
   await expect(everything).toHaveAttribute('aria-pressed', 'true');
   await chip.click();
   await expect(everything).toHaveAttribute('aria-pressed', 'false');
@@ -212,7 +212,7 @@ test('removing every tag clears the card and the tag bar', async ({ context, ext
   await expect(page.locator('#tag-bar')).toBeVisible();
   await setTags(page, 0, ' , ');
   expect(await chipTexts(page, 0)).toEqual([]);
-  await expect(page.locator('#tag-bar')).toBeHidden();
+  await expect(page.locator('#tag-bar .tag-chip')).toHaveCount(0);
 });
 
 test('tags saved on another PC show up live, and an open tag field is not wiped out', async ({
@@ -440,7 +440,7 @@ test('Backspace in the empty field marks the last chip and removes it on a secon
   await expect(marked).toHaveCount(0);
   await input.press('Enter');
   expect(await chipTexts(page, 0)).toEqual([]);
-  await expect(page.locator('#tag-bar')).toBeHidden();
+  await expect(page.locator('#tag-bar .tag-chip')).toHaveCount(0);
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual([]);
 });
 
@@ -569,12 +569,12 @@ test('changing tags does not redraw the cards or reload their thumbnails', async
   // Mark every card and thumbnail element; a redraw would replace them with unmarked ones.
   const mark = () =>
     page.evaluate(() => {
-      for (const el of document.querySelectorAll('.card, .card-image, .card-thumb')) (el as unknown as { kept: boolean }).kept = true;
+      for (const el of document.querySelectorAll('#cards :is(.card, .card-image, .card-thumb)')) (el as unknown as { kept: boolean }).kept = true;
       return document.querySelectorAll('.card-image').length;
     });
   const allKept = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll('.card, .card-image, .card-thumb')].every((el) => (el as unknown as { kept?: boolean }).kept),
+      [...document.querySelectorAll('#cards :is(.card, .card-image, .card-thumb)')].every((el) => (el as unknown as { kept?: boolean }).kept),
     );
   expect(await mark()).toBe(2);
 

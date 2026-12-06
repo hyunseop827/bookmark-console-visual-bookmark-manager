@@ -22,6 +22,8 @@ import { enableDrag, gapPlacement, placementAt, type Placement } from './drag';
 import { folderName } from './folder-name';
 import { startInlineEdit } from './inline-edit';
 import { categoryTarget, tileTarget } from './keyboard-nav';
+import { CATEGORIES, WHEEL_SIZE, isCategory, newestFirst, startShowing, turnWheel, wheelWindow, type Category } from './rail';
+import { startDock } from './dock';
 import { startPalette } from './palette';
 import { startShortcuts } from './shortcuts-window';
 import { PhotoStore, preparePhoto } from './photo-store';
@@ -84,6 +86,11 @@ const sortSelect = document.getElementById('sort') as HTMLSelectElement;
 const searchModes = document.getElementById('search-modes')!;
 const viewSelect = document.getElementById('view') as HTMLSelectElement;
 const header = document.querySelector<HTMLElement>('.gallery-header')!;
+const sectionCrumb = document.getElementById('section-crumb')!;
+const sectionName = document.getElementById('section-name')!;
+const sectionCount = document.getElementById('section-count')!;
+const syncDot = document.getElementById('sync-dot')!;
+const syncState = document.getElementById('sync-state')!;
 
 /** The part of a tile that takes focus: a card's link, or a folder tile's open button. */
 const TILE_FOCUS = 'a.card-link, .folder-open';
@@ -127,6 +134,10 @@ let panelOpenerId: string | undefined;
 let closingByKeyboard = false;
 /** True while the cards are the search view (every bookmark) rather than the outer view. */
 let searching = false;
+/** The category the rail shows while not searching (rail.ts). */
+let category: Category = 'all';
+/** The first tag the tag wheel shows. */
+let wheelStart = 0;
 /** Metadata key of each bookmark URL (see url-key.ts), computed once per URL. */
 const keysByUrl = new Map<string, string>();
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -170,6 +181,49 @@ setCustomThumbnail((url) => {
   return [photos.get(key), thumbnailStore.get(key)].filter((src) => src !== undefined);
 });
 
+/** The dock beside the tiles (dock.ts): what the chosen tile is, and what can be done with it. */
+const dock = startDock({
+  describe: (tile) => {
+    const folderId = tile.dataset.folderId;
+    if (folderId !== undefined) {
+      const folder = nodesById.get(folderId);
+      if (!folder) return undefined;
+      const inside = countContents(folder);
+      const parts = [inside.bookmarks > 0 ? `북마크 ${inside.bookmarks.toLocaleString('ko-KR')}` : '', inside.folders > 0 ? `폴더 ${inside.folders.toLocaleString('ko-KR')}` : ''].filter(Boolean);
+      const trail = folderTrail(nodesById, folder.id, barId).slice(0, -1).map((node) => folderName(node.title));
+      return { kind: '폴더', title: folderName(folder.title), sub: parts.length > 0 ? parts.join(' · ') : '비어 있음', path: trail.join(' › '), tags: [] };
+    }
+    const item = itemsById.get(tile.dataset.id ?? '');
+    if (!item) return undefined;
+    const video = parseYouTubeUrl(item.url);
+    const kind = video?.videoId ? '유튜브 영상' : video ? '유튜브 재생목록' : '북마크';
+    return { kind, title: displayTitle(item), sub: displayHost(item.url) || item.url, path: item.folderPath.join(' › '), tags: tagsOf(item) };
+  },
+  stats: async () => {
+    const folders = [...nodesById.values()].filter((node) => node.url === undefined && node.id !== rootId).length;
+    let storage = 0;
+    try {
+      storage = (await store.usage()).ratio;
+    } catch {
+      // Unknown usage shows as 0%.
+    }
+    return { bookmarks: items.length, folders, tags: tagCounts().length, storage };
+  },
+});
+
+/** The clock and date at the top left, kept to the minute. */
+function startClock(): void {
+  const time = document.getElementById('clock')!;
+  const date = document.getElementById('clock-date')!;
+  const show = () => {
+    const now = new Date();
+    time.textContent = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' }).format(now);
+    date.textContent = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }).format(now);
+  };
+  show();
+  setInterval(show, 15_000);
+}
+
 function tagsOf(item: BookmarkItem): string[] {
   const key = keysByUrl.get(item.url);
   return key ? store.getTags(key) : [];
@@ -197,9 +251,6 @@ async function load(): Promise<void> {
   rootId = tree[0]?.id;
   const { bar, others } = topLevel(tree);
   barId = bar?.id;
-  // The outer list takes drops into the bookmark bar (drag.ts).
-  if (barId === undefined) delete cards.dataset.folderId;
-  else cards.dataset.folderId = barId;
   barTiles = tilesOf(bar?.children ?? []);
   otherTiles = tilesOf(others);
   render();
@@ -246,6 +297,33 @@ function tilesOf(nodes: readonly BookmarkNode[]): Tile[] {
     };
     return [{ kind: 'folder', folder }];
   });
+}
+
+function bookmarkTiles(list: readonly BookmarkItem[]): Tile[] {
+  return list.map((item): Tile => ({ kind: 'bookmark', item }));
+}
+
+/** Every folder below the root (bookmark bar, other bookmarks and the folders in them), in tree order. */
+function allFolders(): BookmarkNode[] {
+  const folders: BookmarkNode[] = [];
+  const visit = (node: BookmarkNode) => {
+    for (const child of node.children ?? []) {
+      if (child.url !== undefined) continue;
+      folders.push(child);
+      visit(child);
+    }
+  };
+  const root = rootId === undefined ? undefined : nodesById.get(rootId);
+  if (root) visit(root);
+  return folders;
+}
+
+/** Shows category `value`: its tiles, with any search cleared. */
+function setCategory(value: Category): void {
+  if (value === category && !searching) return;
+  category = value;
+  search.value = '';
+  render();
 }
 
 /** The search scope this PC chose last (전체 when none, or when storage is unavailable). */
@@ -351,6 +429,8 @@ function draggableId(tile: HTMLElement): string | undefined {
   const id = tile.dataset.folderId ?? tile.dataset.id;
   const node = id === undefined ? undefined : nodesById.get(id);
   if (searching || editing || !node || !isChangeable(node, rootId)) return undefined;
+  // The other categories list tiles from all over, not one folder in Chrome's order.
+  if (category !== 'all' && cards.contains(tile)) return undefined;
   return id;
 }
 
@@ -423,7 +503,13 @@ async function dropTile(id: string, target: HTMLElement, placement: Placement): 
 function render(): void {
   const restoreFocus = rememberFocus();
   searching = parseSearch(search.value).length > 0;
+  // The outer list takes drops into the bookmark bar only while it shows the bookmark bar (drag.ts).
+  if (barId === undefined || searching || category !== 'all') delete cards.dataset.folderId;
+  else cards.dataset.folderId = barId;
   if (searching) renderCards(cards, sorted(items, itemKey), tagsOf);
+  else if (category === 'folders') renderTiles(cards, sorted(tilesOf(allFolders()), tileKey), tagsOf, '폴더가 없습니다.');
+  else if (category === 'youtube') renderTiles(cards, bookmarkTiles(sorted(items.filter((item) => parseYouTubeUrl(item.url) !== null), itemKey)), tagsOf, '유튜브 북마크가 없습니다.');
+  else if (category === 'recent') renderTiles(cards, bookmarkTiles(newestFirst(items, (item) => nodesById.get(item.id)?.dateAdded ?? 0)), tagsOf, '북마크가 없습니다.');
   else renderTiles(cards, [...sorted(barTiles, tileKey), ...otherTiles], tagsOf, '북마크가 없습니다.');
   renderFolderWindow();
   renderTagBar();
@@ -550,24 +636,38 @@ function isChipActive(tag: string, terms: ReturnType<typeof parseSearch>): boole
 }
 
 /**
- * The tag bar, a row of categories under the header: "전체" (every bookmark, pressed while not
- * searching), then a chip per tag with its number of uses.
+ * The rail under the header (rail.ts): the categories (pressed while not searching), then the tags
+ * as a wheel that shows WHEEL_SIZE of them, each with its number of uses; ‹ and › (or the mouse
+ * wheel over it) turn it.
  */
 function renderTagBar(): void {
-  // The category with focus (a press, or a move by the keyboard) keeps it in the new row.
+  // The category or tag with focus (a press, or a move by the keyboard) keeps it in the new row.
   const active = document.activeElement;
-  const focusedTag = active instanceof HTMLElement && tagBar.contains(active) ? (active.dataset.tag ?? '') : undefined;
+  const focused = active instanceof HTMLElement && tagBar.contains(active) ? { category: active.dataset.category, tag: active.dataset.tag } : undefined;
   const terms = parseSearch(search.value);
   const all = tagCounts();
-  tagBar.hidden = all.length === 0;
-  const everything = document.createElement('button');
-  everything.type = 'button';
-  everything.className = 'tag-all';
-  everything.textContent = '전체';
-  everything.setAttribute('aria-pressed', String(terms.length === 0));
-  tagBar.replaceChildren(
-    everything,
-    ...all.map(({ tag, count: uses }) => {
+  tagBar.hidden = false;
+  const categories = document.createElement('div');
+  categories.className = 'rail-categories';
+  categories.setAttribute('role', 'group');
+  categories.setAttribute('aria-label', '카테고리');
+  categories.append(
+    ...CATEGORIES.map(({ value, label }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      // 전체 keeps the class it had as the tag bar's first button.
+      button.className = value === 'all' ? 'rail-category tag-all' : 'rail-category';
+      button.dataset.category = value;
+      button.textContent = label;
+      button.setAttribute('aria-pressed', String(terms.length === 0 && category === value));
+      return button;
+    }),
+  );
+  const parts: HTMLElement[] = [categories];
+  if (all.length > 0) {
+    wheelStart = turnWheel(all.length, wheelStart, 0);
+    const shown = wheelWindow(all.length, wheelStart);
+    const chips = all.map(({ tag, count: uses }) => {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'tag-chip';
@@ -581,12 +681,49 @@ function renderTagBar(): void {
       number.textContent = String(uses);
       chip.append(name, ' ', number);
       return chip;
-    }),
-  );
-  if (focusedTag === undefined) return;
-  const again = focusedTag === '' ? everything : [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tag === focusedTag);
-  // A tag no longer listed hands focus to 전체.
-  (again ?? everything).focus({ preventScroll: true });
+    });
+    // The shown tags in the wheel's order (it turns round), the others hidden after them.
+    const window = document.createElement('div');
+    window.className = 'tag-wheel-window';
+    window.append(...shown.map((index) => chips[index]!), ...chips.filter((_, index) => !shown.includes(index)).map((chip) => ((chip.hidden = true), chip)));
+    const wheel = document.createElement('div');
+    wheel.className = 'tag-wheel';
+    wheel.setAttribute('role', 'group');
+    wheel.setAttribute('aria-label', `태그 ${all.length}개`);
+    const turn = (steps: number, label: string) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tag-wheel-turn';
+      button.dataset.turn = String(steps);
+      button.tabIndex = -1;
+      button.setAttribute('aria-label', label);
+      button.hidden = all.length <= WHEEL_SIZE;
+      return button;
+    };
+    wheel.append(turn(-1, '이전 태그'), window, turn(1, '다음 태그'));
+    const separator = document.createElement('span');
+    separator.className = 'rail-separator';
+    separator.setAttribute('aria-hidden', 'true');
+    parts.push(separator, wheel);
+  }
+  tagBar.replaceChildren(...parts);
+  if (focused === undefined) return;
+  const again =
+    focused.tag !== undefined
+      ? [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tag === focused.tag && !chip.hidden)
+      : tagBar.querySelector<HTMLElement>(`.rail-category[data-category="${focused.category ?? 'all'}"]`);
+  // A tag no longer listed (or turned out of the wheel) hands focus to 전체.
+  (again ?? tagBar.querySelector<HTMLElement>('.tag-all'))?.focus({ preventScroll: true });
+}
+
+/** Turns the tag wheel by `steps` tags. */
+function turnTagWheel(steps: number): void {
+  const total = tagBar.querySelectorAll('.tag-chip').length;
+  const next = turnWheel(total, wheelStart, steps);
+  if (next === wheelStart) return;
+  wheelStart = next;
+  renderTagBar();
+  tagBar.querySelector('.tag-wheel')?.classList.add(steps > 0 ? 'tag-wheel--next' : 'tag-wheel--back');
 }
 
 /**
@@ -615,7 +752,22 @@ function applyFilter(): void {
   for (const chip of tagBar.querySelectorAll<HTMLElement>('.tag-chip')) {
     chip.setAttribute('aria-pressed', String(isChipActive(chip.dataset.tag ?? '', terms)));
   }
-  tagBar.querySelector('.tag-all')?.setAttribute('aria-pressed', String(terms.length === 0));
+  for (const button of tagBar.querySelectorAll<HTMLElement>('.rail-category')) {
+    button.setAttribute('aria-pressed', String(terms.length === 0 && button.dataset.category === category));
+  }
+  showSection(terms, shown);
+  dock.refresh();
+}
+
+/** The heading over the tiles: what they are (the category, the tag or the search) and how many. */
+function showSection(terms: ReturnType<typeof parseSearch>, shown: number): void {
+  const pressedTag = [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.getAttribute('aria-pressed') === 'true')?.dataset.tag;
+  const current = CATEGORIES.find((entry) => entry.value === category)!;
+  const query = search.value.trim();
+  sectionCrumb.textContent = terms.length === 0 ? current.crumb : pressedTag !== undefined ? '태그' : '검색';
+  sectionName.textContent = terms.length === 0 ? current.title : pressedTag !== undefined ? `#${pressedTag}` : `‘${query}’`;
+  const tiles = terms.length > 0 ? shown : cards.querySelectorAll('.card, .folder-card').length;
+  sectionCount.textContent = tiles.toLocaleString('ko-KR');
 }
 
 function scheduleReload(): void {
@@ -663,6 +815,9 @@ function showStorageWarnings(): void {
   const messages = [...storageProblems.values()];
   storageWarning.hidden = messages.length === 0;
   storageWarning.textContent = messages.join(' ');
+  // The header's sync line: fine, or a problem the warning above explains.
+  syncState.textContent = messages.length === 0 ? '동기화됨' : '저장 확인 필요';
+  syncDot.classList.toggle('home-sync-dot--warning', messages.length > 0);
 }
 
 async function checkUsage(): Promise<void> {
@@ -954,9 +1109,15 @@ async function openEditor(action: { id: string; kind: EditKind }): Promise<void>
 }
 
 function filterByChip(event: MouseEvent): void {
-  if ((event.target as Element | null)?.closest('.tag-all')) {
-    search.value = '';
-    applyFilter();
+  const target = event.target as Element | null;
+  const turn = target?.closest<HTMLElement>('.tag-wheel-turn')?.dataset.turn;
+  if (turn !== undefined) {
+    turnTagWheel(Number(turn));
+    return;
+  }
+  const chosen = target?.closest<HTMLElement>('.rail-category')?.dataset.category;
+  if (isCategory(chosen)) {
+    setCategory(chosen);
     return;
   }
   const chip = (event.target as Element | null)?.closest<HTMLElement>('.tag-chip');
@@ -1069,12 +1230,14 @@ function focusTile(tile: HTMLElement | undefined): boolean {
   return true;
 }
 
-/** Focuses the category the search shows (전체 when no tag is pressed). False when the row is not shown. */
+/** Focuses the category or tag the tiles show (전체 when none is pressed). False when the rail has none. */
 function focusCategory(): boolean {
-  if (tagBar.hidden) return false;
-  const category = tagBar.querySelector<HTMLElement>('.tag-chip[aria-pressed="true"]') ?? tagBar.querySelector<HTMLElement>('.tag-all');
-  category?.focus();
-  return category !== null;
+  const pressed =
+    tagBar.querySelector<HTMLElement>('.tag-chip[aria-pressed="true"]:not([hidden])') ??
+    tagBar.querySelector<HTMLElement>('.rail-category[aria-pressed="true"]') ??
+    tagBar.querySelector<HTMLElement>('.tag-all');
+  pressed?.focus();
+  return pressed !== null;
 }
 
 /** True for a key press the arrow keys of the gallery leave alone (with a modifier, or while composing). */
@@ -1108,20 +1271,34 @@ function moveBetweenTiles(event: KeyboardEvent): void {
   }
 }
 
-/** In the categories, ArrowLeft/ArrowRight, Home and End move along them, ArrowDown goes to the first tile. */
+/** In the rail, ArrowLeft/ArrowRight, Home and End move along the categories and tags, ArrowDown goes to the first tile. */
 function moveBetweenCategories(event: KeyboardEvent): void {
   if (!isPlainKey(event) || !MOVE_KEYS.has(event.key)) return;
   const target = event.target as Element | null;
-  if (!target?.matches('.tag-all, .tag-chip')) return;
-  const categories = [...tagBar.querySelectorAll<HTMLElement>('.tag-all, .tag-chip')];
-  const to = categoryTarget(categories.length, categories.indexOf(target as HTMLElement), event.key);
+  if (!target?.matches('.rail-category, .tag-chip')) return;
+  // The categories, then every tag in its order (the wheel turns to show the one moved to).
+  const tags = tagCounts().map(({ tag }) => tag);
+  const buttons = [...tagBar.querySelectorAll<HTMLElement>('.rail-category')];
+  const current = target.matches('.tag-chip') ? buttons.length + tags.indexOf((target as HTMLElement).dataset.tag ?? '') : buttons.indexOf(target as HTMLElement);
+  const to = categoryTarget(buttons.length + tags.length, current, event.key);
   if (to === undefined) {
     if (event.key !== 'ArrowUp') event.preventDefault();
     return;
   }
   event.preventDefault();
-  if (to === 'below') focusTile(focusableTiles(cards)[0]);
-  else categories[to]?.focus();
+  if (to === 'below') {
+    focusTile(focusableTiles(cards)[0]);
+  } else if (to < buttons.length) {
+    buttons[to]?.focus();
+  } else {
+    const tag = tags[to - buttons.length]!;
+    const next = startShowing(tags.length, wheelStart, to - buttons.length);
+    if (next !== wheelStart) {
+      wheelStart = next;
+      renderTagBar();
+    }
+    [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tag === tag)?.focus();
+  }
 }
 
 /** ArrowDown in the search field goes to the first tile shown (the first result while searching). */
@@ -1285,6 +1462,21 @@ folderCards.addEventListener('keydown', moveBetweenTiles);
 
 store.onChange(onTagsChanged);
 thumbnailStore.onChange(onThumbnailsChanged);
+// The mouse wheel over the tag wheel turns it.
+tagBar.addEventListener(
+  'wheel',
+  (event) => {
+    if (!(event.target as Element | null)?.closest('.tag-wheel')) return;
+    const total = tagBar.querySelectorAll('.tag-chip').length;
+    if (total <= WHEEL_SIZE) return;
+    const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+    if (delta === 0) return;
+    event.preventDefault();
+    turnTagWheel(delta > 0 ? 1 : -1);
+  },
+  { passive: false },
+);
+startClock();
 // A page captured as a thumbnail (037, by the service worker): read its photo and show it.
 chrome.runtime.onMessage.addListener((message: unknown) => {
   const changed = message as Partial<PhotosChanged> | null;

@@ -62,7 +62,7 @@ test('Escape cancels and leaving the field saves', async ({ context, extensionId
   const second = page.locator('.card').nth(1);
   await second.locator('.card-edit').click();
   await second.locator('.card-rename-input').fill('밖을 눌러 저장');
-  await page.locator('h1').click();
+  await page.locator('#section-title').click();
   await expect(second.locator('.card-title')).toHaveText('밖을 눌러 저장');
   expect(await bookmarkTitle(serviceWorker, ids[1]!)).toBe('밖을 눌러 저장');
 });
@@ -264,7 +264,7 @@ test('presses anywhere on the card being renamed, other than its field, change n
   expect(await bookmarkTitle(serviceWorker, ids[0]!)).toBe('원래');
 
   // A press outside the card saves and closes; then the button works again.
-  await page.locator('h1').click();
+  await page.locator('#section-title').click();
   await expect(card.locator('.card-title')).toHaveText('바뀐 값');
   await expect(card.locator('.card-edit')).toBeEnabled();
   await card.locator('.card-edit').focus();

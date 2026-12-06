@@ -4,13 +4,13 @@
 
 export type ShortcutAction = 'search' | 'palette' | 'view' | 'newFolder' | 'help';
 
-/** The actions, in the order the window lists them, with their names and first keys. */
-export const SHORTCUT_ACTIONS: readonly { action: ShortcutAction; label: string; key: string }[] = [
-  { action: 'search', label: '검색창으로', key: '/' },
-  { action: 'palette', label: '테마 팔레트 열기', key: 'T' },
-  { action: 'view', label: '보기 바꾸기 (작은·보통·큰 타일·목록 차례로)', key: 'V' },
-  { action: 'newFolder', label: '새 폴더 (열린 폴더 패널, 없으면 북마크바)', key: 'N' },
-  { action: 'help', label: '단축키 보기·바꾸기', key: '?' },
+/** The actions, in the order the window lists them, with their names (long, and short for the key guide) and first keys. */
+export const SHORTCUT_ACTIONS: readonly { action: ShortcutAction; label: string; legend: string; key: string }[] = [
+  { action: 'search', label: '검색창으로', legend: '검색', key: '/' },
+  { action: 'palette', label: '테마 팔레트 열기', legend: '테마', key: 'T' },
+  { action: 'view', label: '보기 바꾸기 (작은·보통·큰 타일·목록 차례로)', legend: '보기', key: 'V' },
+  { action: 'newFolder', label: '새 폴더 (열린 폴더 패널, 없으면 북마크바)', legend: '새 폴더', key: 'N' },
+  { action: 'help', label: '단축키 보기·바꾸기', legend: '단축키', key: '?' },
 ];
 
 /** Keys that keep their own job (moving, opening, closing, typing) and cannot be shortcuts, alone or with modifiers. */
