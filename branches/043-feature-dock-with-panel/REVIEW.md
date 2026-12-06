@@ -20,6 +20,21 @@
   - 실행·검증 명령: §17이 package.json·`scripts/*.mjs`·vitest 설정·`tests/unit`·`tests/e2e`와 맞음.
 - 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(차단)
 
+## A 2차
+
+- 대상 커밋: 6746674 (리뷰: 서브 에이전트)
+- 다시 하는 리뷰: 이전 대상 6446674, 볼 것 ISSUE-001·002
+- ISSUE별: ISSUE-001 예(`dock.ts:76-89` `chosenList`·`isChosen`, `gallery.ts` `EditAction.tile`; B1~B6 기대대로). ISSUE-002 예(`.folder-window .cards.folder-window-cards` 0,3,0이 `[data-view='large'] .cards` 0,2,0을 이김; B7 모든 폭·보기에서 설계와 같음, B8 1000px은 걸리지 않음; DESIGN·DECISIONS·주석 맞춤).
+- R별 판정: R2 참(B1·B2·B3·B4·B6 패널 쪽 고르기·편집기·저장, 바깥 쪽 누르면 바깥 쪽·링크 안 열림). R3 참(B4 처음 고르기만, 다시 누르면 엶). R5 참(B1·B3·B5 선택 늘 하나). R6·R7 참. R1·R4는 범위 밖(전체 시험 통과).
+- 실행한 확인:
+  - 다시 읽기: DESIGN·IMPLEMENTATION·ISSUES·FIXES 읽음. `git rev-parse --short HEAD && git diff 6746674 HEAD --stat && grep ... src/gallery/dock.ts; grep -n "tileOf(" src/gallery/gallery.ts` → HEAD 292a1e1, 대상 뒤는 FIXES·REVIEW만.
+  - diff: `git diff 6446674...6746674 --stat && git diff 6446674...6746674 && sed -n '/실행·검증 명령/,/^## [^실]/p' .workflow/PROJECT_CONTEXT.md` → 9개, +111 −27. `git diff --name-status main...6746674` → 변경 표 파일 모두 있음(dock.ts 포함). `git show 6746674:src/gallery/gallery.css | sed -n 1830,1836p`, `git show 6746674:docs/DECISIONS.md | grep -n "타일 두 줄"`, `grep -n -- "--tile-min" src/gallery/gallery.css`(`:2276`은 좁은 창 미디어 쿼리).
+  - 빌드·시험: `npm run check` → 0, 단위 306, 브라우저 147(HANDOFF와 같음).
+  - 경계 값: `npx playwright test -c <scratchpad>/e2e/playwright.config.ts`(첫 실행에 예전 edge*.spec.ts가 섞여 버림), `... boundary.spec.ts` → 10 통과·4 실패(시험 순서 잘못: `최근 추가`에서 폴더를 열려 함), 고쳐 `... -g "B1|B3|B5|B6"` → 4 통과, `... -g "B9"` → 2 통과. B1 `최근 추가` 패널 `재즈 라디오` → 독 이름·태그·썸네일 → 패널 쪽에만 → 같음; 바깥 쪽 누르기 → 바깥 쪽 선택·링크 안 열림 → 같음. B2 검색 `재즈` 패널 이름 바꾸기 `재즈 라디오 2` → 둘·크롬 모두 새 이름 → 같음. B3 포커스 바깥→패널 → 패널 쪽 하나 → 같음. B4 `폴더` 바깥 고른 뒤 패널 쪽 두 번 → 고르기·열기 → 같음. B5 패널 선택 뒤 다시 그림 → 유지 → 같음. B6 1000px 패널 이름·태그 버튼 → 패널 쪽 → 같음. B7 1001/1233/1234/1440/1600·1920·2560 → 1/1/2/2/2 → 같음(패널 폭 300.3/369.9/370.2/432/480). B8 1000px → 보기 규칙 그대로 → small 2열·medium 1·large 1. B9 패널 쪽 고른 뒤 닫기 → (정하지 않음) → `전체`는 포커스가 음악으로 돌아가 독 `음악`, `최근 추가`는 독 `재즈 라디오`·강조 0개(권고).
+  - 실행·검증 명령: 범위 밖.
+  - A 확인: 권고 둘을 고쳐 대상 커밋이 바뀜(아래 최종 확인). 고친 뒤 `npm run check` → 0, 단위 306, 브라우저 148(4.9m).
+- 발행한 ISSUE: ISSUE-003(권고, 닫은 뒤 독과 강조), ISSUE-004(권고, DECISIONS 문구)
+
 ## 최종 확인
 
 대상 커밋: 없음
