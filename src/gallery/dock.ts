@@ -1,7 +1,8 @@
 // The dock beside the tiles: the tile chosen last (by a press on it, or by focus) shown large, with
 // its kind, name, address, folder and tags, and buttons for what can be done with it, which press
-// the tile's own buttons (so the tile's editors open as before). With no tile chosen, it shows the
-// library: how many bookmarks, folders and tags, and how full the synced storage is.
+// the tile's own buttons (so the tile's editors open as before). With no tile chosen, it shows a hint
+// (the library's numbers moved to the header in 050). A press on the page's background lets the
+// chosen tile go (050).
 // A press on a tile only chooses it (042); a press on the chosen tile opens it, as Enter, a middle
 // press or a press with Ctrl, Cmd, Shift or Alt do at once.
 
@@ -13,20 +14,11 @@ export interface DockInfo {
   tags: readonly string[];
 }
 
-export interface DockStats {
-  bookmarks: number;
-  folders: number;
-  tags: number;
-  /** Synced storage in use, 0 to 1. */
-  storage: number;
-}
-
 export interface DockHooks {
   /** What `tile` is (undefined when it is not known any more). */
   describe: (tile: HTMLElement) => DockInfo | undefined;
   /** Moves `tile`'s bookmark or folder to another folder (047). */
   move: (tile: HTMLElement) => void;
-  stats: () => Promise<DockStats>;
 }
 
 /**
@@ -82,9 +74,8 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
   /** The chosen tile's key, while one is chosen. */
   let chosen: string | undefined;
   /** The list it was chosen in (`cards` or `folder-cards`): the same bookmark or folder can show in
-      both (최근 추가, a search, 폴더) while the folder panel is open (043). */
+      both (a search, 폴더) while the folder panel is open (043). */
   let chosenList: string | undefined;
-  let statsSeq = 0;
 
   const listOf = (tile: HTMLElement) => tile.closest('#cards, #folder-cards')?.id;
   /** The chosen tile: in the list it was chosen in, else (that list redrawn without it) anywhere. */
@@ -96,17 +87,10 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
   };
   const isChosen = (tile: HTMLElement) => chosen !== undefined && tileKey(tile) === chosen && listOf(tile) === chosenList;
 
+  // With no tile chosen: the hint (the library's numbers are in the header's status row since 050).
   const showLibrary = () => {
     item.hidden = true;
     library.hidden = false;
-    const seq = ++statsSeq;
-    void hooks.stats().then((stats) => {
-      if (seq !== statsSeq) return;
-      document.getElementById('stat-bookmarks')!.textContent = stats.bookmarks.toLocaleString('ko-KR');
-      document.getElementById('stat-folders')!.textContent = stats.folders.toLocaleString('ko-KR');
-      document.getElementById('stat-tags')!.textContent = stats.tags.toLocaleString('ko-KR');
-      document.getElementById('stat-storage')!.textContent = percent(stats.storage);
-    });
   };
 
   const refresh = () => {
@@ -122,7 +106,6 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
     tile.classList.add('tile--selected');
     // Found in another list (its own was redrawn without it): chosen there from now on.
     chosenList = listOf(tile);
-    statsSeq += 1;
     library.hidden = true;
     item.hidden = false;
     // The tile's own picture, copied: its thumbnail or fallback art, or the folder with its papers.
@@ -229,6 +212,20 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
     if (!target) return;
     event.preventDefault();
     target.focus();
+  });
+
+  // A plain press on the page's background (not a tile, a control, a field, the dock or a window's
+  // title bar) lets the chosen tile go (050). The key guide lets presses through to what is under it.
+  document.addEventListener('click', (event) => {
+    const target = event.target as Element | null;
+    if (chosen === undefined || !target || event.button !== 0) return;
+    if (!target.isConnected) return;
+    const kept =
+      '.card, .folder-card, #dock, button, a, input, select, textarea, label, summary, [contenteditable], .palette, .tag-bar, .folder-window-header, .gallery-status, dialog:not(#folder-window)';
+    if (target.closest(kept)) return;
+    chosen = undefined;
+    chosenList = undefined;
+    refresh();
   });
 
   showLibrary();

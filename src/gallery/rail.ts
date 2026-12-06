@@ -1,24 +1,20 @@
-// The rail under the header: categories of the gallery (전체, 폴더, 최근 추가, and two for tidying up:
-// 태그 없음 and 중복), then the tags
+// The rail under the header: categories of the gallery (전체, 폴더, and two for tidying up: 태그 없음
+// and 중복; 최근 추가 went in 050, the sort menu orders by it), then the tags
 // as a wheel that shows a few at a time and turns to show the others. The functions here only
 // decide; the gallery draws the rail and the tiles of a category.
 
-export type Category = 'all' | 'folders' | 'recent' | 'untagged' | 'duplicates';
+export type Category = 'all' | 'folders' | 'untagged' | 'duplicates';
 
 /** The categories, in the order the rail lists them. */
 export const CATEGORIES: readonly { value: Category; label: string; crumb: string; title: string; empty: string }[] = [
   { value: 'all', label: '전체', crumb: '라이브러리', title: '전체 북마크', empty: '북마크가 없습니다.' },
   { value: 'folders', label: '폴더', crumb: '라이브러리', title: '폴더', empty: '폴더가 없습니다.' },
-  { value: 'recent', label: '최근 추가', crumb: '라이브러리', title: '최근 추가', empty: '북마크가 없습니다.' },
   { value: 'untagged', label: '태그 없음', crumb: '정리', title: '태그 없는 북마크', empty: '모든 북마크에 태그가 있습니다.' },
   { value: 'duplicates', label: '중복', crumb: '정리', title: '중복된 북마크', empty: '중복된 북마크가 없습니다.' },
 ];
 
 /** How many tags the wheel shows at once. */
 export const WHEEL_SIZE = 4;
-
-/** How many bookmarks 최근 추가 shows, newest first. */
-export const RECENT_COUNT = 30;
 
 export function isCategory(value: unknown): value is Category {
   return CATEGORIES.some((category) => category.value === value);
@@ -71,13 +67,4 @@ export function duplicatesOf<T>(entries: readonly T[], keyOf: (entry: T) => stri
     else groups.set(key, [entry]);
   }
   return [...groups.values()].filter((group) => group.length > 1).flat();
-}
-
-/** The newest `limit` of `entries` by when they were added (newest first; equal times keep their order). */
-export function newestFirst<T>(entries: readonly T[], addedOf: (entry: T) => number, limit = RECENT_COUNT): T[] {
-  return entries
-    .map((entry, index) => ({ entry, index, added: addedOf(entry) }))
-    .sort((a, b) => b.added - a.added || a.index - b.index)
-    .slice(0, Math.max(0, limit))
-    .map(({ entry }) => entry);
 }

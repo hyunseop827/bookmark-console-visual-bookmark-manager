@@ -58,7 +58,8 @@ test('the header shows the time, the date, the sync line and the count', async (
   const sync = (await page.locator('#sync-state').boundingBox())!;
   expect(clock.x).toBeLessThan(sync.x);
   expect(Math.abs(clock.y - sync.y)).toBeLessThan(8);
-  expect(clock.x).toBeGreaterThan(1440 / 2);
+  const searchBox = (await page.locator('.gallery-search-box').boundingBox())!;
+  expect(clock.x).toBeGreaterThan(searchBox.x + searchBox.width);
 });
 
 test('tiles keep one width per tile size: wider windows hold more of them, and a smaller folder window fewer', async ({
@@ -109,7 +110,7 @@ test('the categories show the bookmark bar, every folder, the newest bookmarks, 
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const category = (name: string) => page.locator('#tag-bar .rail-category', { hasText: new RegExp(`^${name}$`) });
-  await expect(page.locator('#tag-bar .rail-category')).toHaveText(['전체', '폴더', '최근 추가', '태그 없음', '중복']);
+  await expect(page.locator('#tag-bar .rail-category')).toHaveText(['전체', '폴더', '태그 없음', '중복']);
   await expect(category('전체')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#section-name')).toHaveText('전체 북마크');
   expect(await titles(page)).toEqual(['음악', 'A', '영상', 'B']);
@@ -123,20 +124,18 @@ test('the categories show the bookmark bar, every folder, the newest bookmarks, 
   expect(await titles(page)).toEqual(expect.arrayContaining(['음악', '재즈 모음']));
   await expect(page.locator('#section-count')).toHaveText(String(await page.locator('#cards .folder-card').count()));
 
-  await category('최근 추가').click();
-  expect(await titles(page)).toEqual(['B', '영상', 'A', '재즈 라디오']);
-  // Not Chrome's order: tiles here are not dragged.
-  expect(await page.locator('#cards .card').first().getAttribute('draggable')).toBe('true');
+  // 최근 추가 is not a category (050): the sort menu orders by it.
+  await expect(category('최근 추가')).toHaveCount(0);
   await expect(page.locator('#cards')).not.toHaveAttribute('data-folder-id');
 
   // A search looks through everything; clearing it comes back to the category.
   await page.locator('#search').fill('a.example');
   await expect(page.locator('#section-crumb')).toHaveText('검색');
   await expect(page.locator('#section-name')).toHaveText('‘a.example’');
-  await expect(category('최근 추가')).toHaveAttribute('aria-pressed', 'false');
+  await expect(category('폴더')).toHaveAttribute('aria-pressed', 'false');
   await page.locator('#search').fill('');
-  await expect(category('최근 추가')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#section-name')).toHaveText('최근 추가');
+  await expect(category('폴더')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#section-name')).toHaveText('폴더');
 
   // 태그 없음: every bookmark has none yet; 중복: none share a page yet.
   await category('태그 없음').click();
@@ -197,9 +196,9 @@ test('the tag wheel shows four tags and turns with its arrows, the mouse wheel a
   await page.keyboard.press('Home');
   await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
 
-  // Right from the categories to the first tag (the wheel turns to it), and Enter presses it:
-  // its bookmarks show, the heading says the tag.
-  for (let step = 0; step < 5; step += 1) await page.keyboard.press('ArrowRight');
+  // Right from the categories (four since 050) to the first tag (the wheel turns to it), and Enter
+  // presses it: its bookmarks show, the heading says the tag.
+  for (let step = 0; step < 4; step += 1) await page.keyboard.press('ArrowRight');
   await expect(page.locator('#tag-bar .tag-chip', { hasText: '#t1' })).toBeFocused();
   // The wheel showed t3..t6; t1 is one step on (round), so it comes in at the end.
   expect(await shown()).toEqual(['#t4', '#t5', '#t6', '#t1']);
@@ -220,9 +219,12 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await openGallery(page, extensionId);
   const dock = page.locator('#dock');
   await expect(dock.locator('#dock-library')).toBeVisible();
-  await expect(dock.locator('#stat-bookmarks')).toHaveText('4');
-  await expect(dock.locator('#stat-tags')).toHaveText('1');
-  await expect(dock.locator('#stat-storage')).toHaveText(/^\d+%$/);
+  // The library's numbers are in the header's status row (050), not in the dock.
+  await expect(dock.locator('.dock-stats')).toHaveCount(0);
+  await expect(page.locator('.home-status #count')).toHaveText('북마크 4개');
+  await expect(page.locator('.home-status #stat-folders')).toHaveText(/^\d+$/);
+  await expect(page.locator('.home-status #stat-tags')).toHaveText('1');
+  await expect(page.locator('.home-status #stat-storage')).toHaveText(/^\d+%$/);
 
   // A press on a bookmark chooses it (the pointer resting on it does not).
   const a = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) });
@@ -588,8 +590,8 @@ test('a tile chosen in the panel, the panel closed: the dock moves to the same o
   await page.locator('#cards .folder-open').dblclick();
   await page.locator('#folder-cards .folder-open').dblclick();
   await expect(page.locator('#folder-path .folder-path-current')).toHaveText('재즈 모음');
-  // 최근 추가 shows 재즈 라디오 too (and no folder the panel was opened from).
-  await page.locator('#tag-bar .rail-category', { hasText: /^최근 추가$/ }).click();
+  // 태그 없음 shows 재즈 라디오 too (and no folder the panel was opened from).
+  await page.locator('#tag-bar .rail-category', { hasText: /^태그 없음$/ }).click();
   const inPanel = page.locator('#folder-cards .card');
   const outside = page.locator('#cards .card', { has: page.locator('.card-title', { hasText: '재즈 라디오' }) });
   await inPanel.locator('.card-link').click();
@@ -619,9 +621,9 @@ test('a tile chosen in the panel, the panel moved to another folder: the dock fo
   await expect(page.locator('.tile--selected')).toHaveCount(0);
   await expect(page.locator('#dock-library')).toBeVisible();
 
-  // In 최근 추가 it shows in the gallery too: the dock moves there.
+  // In 태그 없음 it shows in the gallery too: the dock moves there.
   await page.locator('#folder-cards .folder-open').dblclick();
-  await page.locator('#tag-bar .rail-category', { hasText: /^최근 추가$/ }).click();
+  await page.locator('#tag-bar .rail-category', { hasText: /^태그 없음$/ }).click();
   await page.locator('#folder-cards .card .card-link').click();
   await expect(page.locator('#folder-cards .card')).toHaveClass(/tile--selected/);
   await page.locator('#folder-path .folder-path-step', { hasText: '음악' }).click();
@@ -704,7 +706,7 @@ test('search results show at once, and their number is said once typing pauses, 
   expect(new Set(animations)).toEqual(new Set(['none']));
   const status = page.locator('#result-status');
   await expect(status).toHaveAttribute('role', 'status');
-  await expect(status).toHaveText((await page.locator('#count').textContent())!);
+  await expect(status).toHaveText(/^북마크 \d+개 중 \d+개$/);
   await page.locator('#search').fill('zzzz-nothing');
   await expect(status).toHaveText('‘zzzz-nothing’에 맞는 북마크가 없습니다.');
   await page.locator('#search').fill('');
@@ -724,4 +726,115 @@ test('with reduced motion a tile the pointer is on does not lift, chosen or not'
   expect(await transform(1)).toBe('none');
   await page.locator('#cards .folder-card').first().hover();
   expect(await page.locator('#cards .folder-card').first().evaluate((tile) => getComputedStyle(tile).transform)).toBe('none');
+});
+
+test('the header keeps its width while searching: the count is the whole library, the numbers fixed-width', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const status = page.locator('.home-status');
+  const before = (await status.boundingBox())!;
+  for (const query of ['a', 'zzzz', '영상']) {
+    await page.locator('#search').fill(query);
+    await expect(page.locator('#count')).toHaveText('북마크 4개');
+    const now = (await status.boundingBox())!;
+    expect([now.x, now.width]).toEqual([before.x, before.width]);
+  }
+  expect(await page.locator('.home-stats').evaluate((stats) => getComputedStyle(stats).fontVariantNumeric)).toBe('tabular-nums');
+});
+
+test('the dock, the status row and the folder window are nearly solid, not glass, in both themes', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#cards .folder-open').dblclick();
+  const alpha = (selector: string) =>
+    page.locator(selector).evaluate((element) => {
+      const style = getComputedStyle(element);
+      const parts = /rgba?\(([^)]+)\)/.exec(style.backgroundColor)![1]!.split(',').map(Number);
+      return { alpha: parts.length === 4 ? parts[3]! : 1, blur: style.backdropFilter };
+    });
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme);
+    for (const selector of ['#dock', '.home-status', '#folder-window']) {
+      const { alpha: value, blur } = await alpha(selector);
+      expect(value).toBeGreaterThanOrEqual(0.9);
+      expect(blur).toBe('none');
+    }
+  }
+});
+
+test('a press on the background lets the chosen tile go; a press on a tile, the dock or a control does not', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const a = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) });
+  await a.locator('.card-link').click();
+  await expect(a).toHaveClass(/tile--selected/);
+  await page.locator('#dock-title').click();
+  await expect(a).toHaveClass(/tile--selected/);
+  await page.locator('#view').click();
+  await page.keyboard.press('Escape');
+  await expect(a).toHaveClass(/tile--selected/);
+  // The empty room below the tiles.
+  const list = (await page.locator('#cards').boundingBox())!;
+  await page.mouse.click(list.x + 20, list.y + list.height - 30);
+  await expect(page.locator('.tile--selected')).toHaveCount(0);
+  // The key guide lets a press through to the page under it: the background too.
+  await a.locator('.card-link').click();
+  const guide = (await page.locator('#key-legend .key-legend-item').first().boundingBox())!;
+  await page.mouse.click(guide.x + 4, guide.y + guide.height / 2);
+  await expect(page.locator('.tile--selected')).toHaveCount(0);
+  await expect(page.locator('#dock-library')).toBeVisible();
+  // A folder too, and the header's empty part.
+  await page.locator('#cards .folder-open').first().click();
+  await expect(page.locator('#cards .folder-card')).toHaveClass(/tile--selected/);
+  const heading = (await page.locator('.section-heading').boundingBox())!;
+  await page.mouse.click(heading.x + heading.width + 20, heading.y + heading.height / 2);
+  await expect(page.locator('.tile--selected')).toHaveCount(0);
+});
+
+test('the tag wheel keeps its width and its arrows stay put while it turns, each tag as wide as the others', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  await setTags(serviceWorker, {
+    'https://a.example/': ['ㅁㄴㅇ', '메이플', '미국', 'ㅌ', '아주아주아주아주긴태그이름', 'lofi', '🎵🎵🎵'],
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const widths = await page.locator('#tag-bar .tag-chip:not([hidden])').evaluateAll((chips) => chips.map((chip) => Math.round(chip.getBoundingClientRect().width)));
+  expect(new Set(widths).size).toBe(1);
+  const arrows = async () => {
+    const back = (await page.locator('.tag-wheel-turn[data-turn="-1"]').boundingBox())!;
+    const next = (await page.locator('.tag-wheel-turn[data-turn="1"]').boundingBox())!;
+    return [Math.round(back.x), Math.round(back.y), Math.round(next.x), Math.round(next.y), Math.round((await page.locator('#tag-bar').boundingBox())!.height)];
+  };
+  const first = await arrows();
+  for (let turn = 0; turn < 7; turn += 1) {
+    await page.locator('.tag-wheel-turn[data-turn="1"]').click();
+    expect(await arrows()).toEqual(first);
+  }
+  // Not clipped: a pressed chip's glowing underline shows whole.
+  expect(await page.locator('#tag-bar .tag-chip:not([hidden])').first().evaluate((chip) => getComputedStyle(chip).overflow)).toBe('visible');
+  // A long name is cut, and whole in the chip's title.
+  const long = page.locator('#tag-bar .tag-chip', { hasText: '#아주' });
+  await expect(long).toHaveAttribute('title', '#아주아주아주아주긴태그이름 (1)');
+  // In a narrow window the tags are narrower, still one width, and nothing goes past the screen.
+  for (const width of [600, 400, 300]) {
+    await page.setViewportSize({ width, height: 900 });
+    const narrow = await page.locator('#tag-bar .tag-chip:not([hidden])').evaluateAll((chips) => chips.map((chip) => Math.round(chip.getBoundingClientRect().width)));
+    expect(new Set(narrow).size).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
 });

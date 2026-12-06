@@ -14,6 +14,8 @@
   --text-faint: #8a91a8;
   --surface: rgba(255, 255, 255, 0.66);
   --surface-strong: #ffffff;
+  /* Panels over the backdrop (050): nearly solid, so their words read on any picture. */
+  --panel-bg: rgba(246, 248, 252, 0.96);
   --surface-hover: rgba(255, 255, 255, 0.92);
   --line: rgba(22, 32, 72, 0.1);
   --line-strong: rgba(22, 32, 72, 0.2);
@@ -61,6 +63,7 @@
   --text-faint: #69718f;
   --surface: rgba(255, 255, 255, 0.06);
   --surface-strong: #121731;
+  --panel-bg: rgba(16, 20, 40, 0.95);
   --surface-hover: rgba(255, 255, 255, 0.12);
   --line: rgba(255, 255, 255, 0.09);
   --line-strong: rgba(255, 255, 255, 0.18);
@@ -433,6 +436,43 @@ body {
   box-shadow: 0 0 8px var(--warning);
 }
 
+/* The status row (050): the clock, sync and the library's numbers on one nearly solid pill, so they
+   read on any backdrop; the numbers keep their width (tabular figures) and do not change while
+   searching. */
+.home-status {
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-bg);
+  text-shadow: none;
+}
+
+.home-stats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Each number stays whole; a narrow window wraps between them, not beyond the screen. */
+.home-stats > * {
+  white-space: nowrap;
+}
+
+.home-stat b {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .gallery-count {
   margin: 0;
   color: var(--text-dim);
@@ -700,6 +740,39 @@ body {
   gap: 4px 22px;
 }
 
+/* Every tag of the wheel as wide as the others (050): the wheel keeps its width and its ‹ › stay put
+   while it turns; a long name is cut (the whole one is the chip's title). */
+.tag-wheel-window .tag-chip {
+  width: 112px;
+  min-width: 0;
+  /* One height too, whatever the letters (an emoji's line is taller): the rail does not move. Not
+     clipped, so the pressed chip's glowing underline shows whole (the name cuts itself). */
+  height: 38px;
+  line-height: 20px;
+}
+
+.tag-wheel-window .tag-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-wheel-window .tag-chip-count {
+  flex: none;
+}
+
+/* A narrow window: narrower tags and gaps, so the wheel stays on the screen (still all one width). */
+@media (max-width: 720px) {
+  .tag-wheel-window {
+    gap: 4px 10px;
+  }
+
+  .tag-wheel-window .tag-chip {
+    width: clamp(40px, calc((100vw - 150px) / 4 - 10px), 112px);
+  }
+}
+
 .rail-separator {
   width: 1px;
   height: 18px;
@@ -911,8 +984,7 @@ body {
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: 22px;
-  background: var(--surface);
-  backdrop-filter: blur(22px);
+  background: var(--panel-bg);
   box-shadow: var(--shadow-panel);
 }
 
@@ -1099,36 +1171,6 @@ body {
 .dock-action:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
-}
-
-.dock-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 12px 0 0;
-}
-
-.dock-stat {
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--surface);
-}
-
-.dock-stat dt {
-  color: var(--text-dim);
-  font-size: 12px;
-}
-
-.dock-stat dd {
-  order: -1;
-  margin: 0;
-  font-size: 26px;
-  font-weight: 300;
-}
-
-.dock-stat {
-  display: flex;
-  flex-direction: column;
 }
 
 .dock-hint {
@@ -1854,8 +1896,7 @@ kbd {
   resize: both;
   border: 1px solid var(--line-strong);
   border-radius: 14px;
-  background: var(--header-bg);
-  backdrop-filter: blur(24px) saturate(1.4);
+  background: var(--panel-bg);
   color: var(--text);
   box-shadow: var(--shadow-panel), 0 30px 80px rgba(0, 0, 0, 0.35);
 }

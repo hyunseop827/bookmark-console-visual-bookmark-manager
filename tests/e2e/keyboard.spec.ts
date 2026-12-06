@@ -108,8 +108,8 @@ test('up from the first row goes to the categories, which move with the arrows a
   await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
-  // Right along the categories (전체 폴더 최근 추가 태그 없음 중복), then to the first tag.
-  for (const name of ['폴더', '최근 추가', '태그 없음', '중복']) {
+  // Right along the categories (전체 폴더 태그 없음 중복), then to the first tag.
+  for (const name of ['폴더', '태그 없음', '중복']) {
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('#tag-bar .rail-category', { hasText: name })).toBeFocused();
   }

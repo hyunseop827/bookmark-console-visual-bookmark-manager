@@ -346,7 +346,8 @@ test('searching shows every matching bookmark, folders included, without folder 
   await page.locator('#search').fill('재즈');
   await expect(page.locator('#cards .folder-card')).toHaveCount(0);
   expect(await page.locator('#cards .card:not([hidden]) .card-title').allTextContents()).toEqual(['J1']);
-  await expect(page.locator('#count')).toHaveText('북마크 4개 중 1개');
+  await expect(page.locator('#count')).toHaveText('북마크 4개');
+  await expect(page.locator('#section-count')).toHaveText('1');
 
   await page.locator('#search').fill('');
   await expect(page.locator('#cards .folder-card')).toHaveCount(2);
