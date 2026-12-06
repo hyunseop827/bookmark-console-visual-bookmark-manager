@@ -1,5 +1,5 @@
 # 042 고르고 열기와 독 정리
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -20,14 +20,29 @@
   - 실행·검증 명령: §17 명령이 package.json·scripts/와 맞음. `npm run screenshots` → TimeoutError, `node scripts/screenshots.mjs` → `locator.click: Timeout 30000ms exceeded`(`.card-tags-edit` 보이지 않음), 종료 1(release png는 백업 후 `cmp`로 그대로임 확인, `git status --short` 깨끗함). icons·package는 실행 안 함(관계없음).
 - 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(차단), ISSUE-003(권고), ISSUE-004(권고)
 
+## A 2차
+
+- 대상 커밋: cb05fd7 (리뷰: 서브 에이전트)
+- 다시 하는 리뷰: 이전 대상 6e5ca07, 볼 것 ISSUE-001~004
+- ISSUE별: ISSUE-001 예(R4·설계와 이유·`docs/DECISIONS.md:193`에 Alt는 크롬 기본 동작(내려받기), `dock.ts:178`의 `plain`이 altKey면 거짓). ISSUE-002 예(`scripts/screenshots.mjs`가 `addInitScript`로 `gallery.theme`, 독 `태그`로 태그; `npm run screenshots` 두 장, 1 다크·2 라이트·태그 보임; 영향 범위·변경 표에 들어감). ISSUE-003 예(세 곳 고쳐짐; 같은 성격 한 줄이 남아 새 권고). ISSUE-004 예(`.dock` 높이 `min(620px, calc(100vh - 32px))`·`overflow-y: auto`, 시험 하나 더함).
+- R별 판정: R1 참(652 이상 620, 낮으면 창 − 32, 라이브러리·북마크·폴더 같음, 넘치면 독 안 스크롤; 높이 800에서 북마크 내용 605로 스크롤 없음). R4 참(Ctrl·Cmd 새 탭, Shift 새 창, Alt 내려받기). R6 참(screenshots 회복, 브라우저 144 통과). R7 참. R2·R3·R5는 범위 밖(전체 시험 통과). 변경 표 파일 모두 `git diff --name-status main...cb05fd7`에 있음.
+- 실행한 확인:
+  - 다시 읽기: `ls branches/042-feature-select-then-open/ && git log --oneline -5 && git status --short && ls` → 문서 5개, HEAD 7154b6c, 깨끗함. `cat DESIGN.md IMPLEMENTATION.md ISSUES.md FIXES.md` → 읽음.
+  - diff: `git diff 6e5ca07...cb05fd7 --stat && git diff 6e5ca07...cb05fd7` → 10개, +89 −26. `sed -n 150,215p src/gallery/dock.ts`, docs·PROJECT_CONTEXT `grep -rn "Alt"` → 문서끼리 맞음. `grep -n "altKey\|chrome://\|isPrivileged\|tabs.create" src/gallery/*.ts`, `sed -n 245,265p .workflow/PROJECT_CONTEXT.md`, `cat .gitignore` → §17 맞음, `release/` 무시 대상. `git diff main...cb05fd7 -- src/gallery/gallery.ts | grep -n "openWithTabsApi\|altKey"` → 없음. `git diff --name-status cb05fd7 7154b6c && git diff --name-status main...cb05fd7` → 대상 뒤는 기록 폴더뿐, 목록이 변경 표와 맞음. `git grep -n -i "system\|시스템\|prefers-color\|matchMedia\|colorScheme" cb05fd7 -- src tests scripts | grep -v "systemFont\|system-ui" | head -30` → 설명 주석·`emulateMedia` 시험뿐. `git show cb05fd7:tests/e2e/palette.spec.ts | sed -n 33,85p; git grep -n "시스템\|크롬 모양\|appearance" cb05fd7 -- docs/HANDOFF.md docs/STORE.md` → `docs/HANDOFF.md:27` 남음.
+  - 빌드·시험: `npm run check 2>&1 | tail -40` → 0, 144 passed (3.7m). `npm run typecheck` → 오류 없음. `npm test` → 26 files·306 passed. `rm -f release/screenshot-1.png release/screenshot-2.png; npm run screenshots 2>&1 | tail -15; ls -la release/screenshot-*.png` → built dist/, 두 장 저장(407986 B·388794 B), 열어 다크·라이트·태그 확인.
+  - 경계 값: `node edge.mjs`·`node edge.mjs 2>&1 | node -e '…요약…'`·`node edge2.mjs 2>&1 | tail -10`(scratchpad). 고르지 않은 http Alt → 내려받기 → 내려받기 1·새 페이지 0·고름. 고른 http Alt → 내려받기 → 같음. Shift → 새 창 → 새 페이지 1. Ctrl/Cmd → 새 탭 → 1. 고르지 않은 폴더 Alt → 막지 않음 → 패널 열림. `chrome://extensions/` Alt → (정하지 않음) → 새 페이지 1·내려받기 0(042 이전부터의 `openWithTabsApi`, 바뀌지 않음). 창 높이 800/652/651/600/560/400/200 → 620/620/619/568/528/368/168 → 같음(셋 모두), 위 16, 아래끝 창 안, 넘치면 스크롤로 닿음.
+  - 실행·검증 명령: 위 diff 줄의 §17 확인.
+  - A 확인: `git diff --name-only cb05fd7 HEAD -- . ':!branches/'` → 비어 있음
+- 발행한 ISSUE: ISSUE-005(권고, HANDOFF 024 줄) — 반박해 철회(FIXES).
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: cb05fd7
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
