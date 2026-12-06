@@ -6,26 +6,33 @@ async function openGallery(page: Page, extensionId: string) {
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
 }
 
-/** The color painted behind the gallery, and whether the ribbons show over it. */
+/** The color painted behind the gallery, the picture over it (its file name, or none), and its veil. */
 function painted(page: Page) {
   return page.evaluate(() => {
     const backdrop = document.querySelector('.backdrop')!;
+    const image = getComputedStyle(backdrop, '::before').backgroundImage;
     return {
       color: getComputedStyle(backdrop).backgroundColor,
-      ribbons: getComputedStyle(backdrop, '::before').display !== 'none',
-      glows: getComputedStyle(backdrop).backgroundImage !== 'none',
+      picture: /backdrops\/([a-z]+)\.svg/.exec(image)?.[1] ?? null,
+      veil: getComputedStyle(backdrop, '::after').backgroundImage.startsWith('linear-gradient'),
     };
   });
 }
 
-test('the palette lists the default backdrop and plain colors, grouped, the default first', async ({ context, extensionId }) => {
+const PICTURES = ['aurora', 'ocean', 'dusk', 'nebula', 'mist'];
+
+test('the palette lists five pictures and the plain colors, grouped, 오로라 first and chosen at first', async ({ context, extensionId }) => {
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await page.locator('#palette-button').click();
-  await expect(checkedBackdrop(page)).toHaveAttribute('data-backdrop', 'default');
+  await expect(checkedBackdrop(page)).toHaveAttribute('data-backdrop', 'picture-aurora');
   await expect(page.locator('#palette-backdrops .palette-group')).toHaveText(['기본', '단색']);
   expect(await page.locator('.palette-backdrop').evaluateAll((options) => options.map((option) => option.getAttribute('aria-label')))).toEqual([
-    '기본 배경',
+    '오로라',
+    '밤바다',
+    '노을',
+    '성운',
+    '안개 숲',
     '단색 · 테마 색',
     '단색 · 남색',
     '단색 · 보라',
@@ -33,9 +40,35 @@ test('the palette lists the default backdrop and plain colors, grouped, the defa
     '단색 · 장미',
     '단색 · 먹색',
   ]);
-  // The default backdrop is as before: glows and ribbons over the theme color.
-  const shown = await painted(page);
-  expect(shown.ribbons && shown.glows).toBe(true);
+  expect(await painted(page)).toEqual({ color: 'rgb(237, 241, 248)', picture: 'aurora', veil: true });
+});
+
+test('every picture is a file of the extension that loads, and shows when chosen', async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  for (const name of PICTURES) {
+    const loaded = await page.evaluate(async (name) => {
+      const response = await fetch(`backdrops/${name}.svg`);
+      const image = new Image();
+      image.src = URL.createObjectURL(await response.blob());
+      await image.decode();
+      return [response.status, image.naturalWidth > 0];
+    }, name);
+    expect(loaded).toEqual([200, true]);
+    await chooseBackdrop(page, `picture-${name}`);
+    await expect.poll(async () => (await painted(page)).picture).toBe(name);
+    await expect(page.locator('html')).toHaveAttribute('data-backdrop-layer', 'picture');
+  }
+});
+
+test('a picture keeps its veil in each theme: light in the light theme, dark in the dark one', async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const veil = () => page.evaluate(() => getComputedStyle(document.querySelector('.backdrop')!, '::after').backgroundImage);
+  await chooseTheme(page, 'light');
+  await expect.poll(veil).toContain('rgba(237, 241, 248');
+  await chooseTheme(page, 'dark');
+  await expect.poll(veil).toContain('rgba(6, 9, 20');
 });
 
 test('a plain color shows alone, follows the theme, and is remembered on this PC', async ({ context, extensionId }) => {
@@ -44,7 +77,7 @@ test('a plain color shows alone, follows the theme, and is remembered on this PC
   await chooseTheme(page, 'dark');
   await chooseBackdrop(page, 'solid-navy');
   await expect(page.locator('html')).toHaveAttribute('data-backdrop-layer', 'none');
-  expect(await painted(page)).toEqual({ color: 'rgb(11, 18, 41)', ribbons: false, glows: false });
+  expect(await painted(page)).toEqual({ color: 'rgb(11, 18, 41)', picture: null, veil: false });
 
   // Light theme: the same backdrop in its light paint.
   await chooseTheme(page, 'light');
@@ -55,17 +88,16 @@ test('a plain color shows alone, follows the theme, and is remembered on this PC
   await expect(checkedBackdrop(page)).toHaveAttribute('data-backdrop', 'solid-navy');
   expect((await painted(page)).color).toBe('rgb(230, 235, 247)');
 
-  // The theme color: the theme's own background, without ribbons.
+  // The theme color: the theme's own background, nothing over it.
   await chooseBackdrop(page, 'solid-theme');
-  expect(await painted(page)).toEqual({ color: 'rgb(237, 241, 248)', ribbons: false, glows: false });
+  expect(await painted(page)).toEqual({ color: 'rgb(237, 241, 248)', picture: null, veil: false });
 
-  // Back to the default backdrop.
-  await chooseBackdrop(page, 'default');
-  const shown = await painted(page);
-  expect(shown.ribbons && shown.glows).toBe(true);
+  // Back to a picture.
+  await chooseBackdrop(page, 'picture-dusk');
+  expect((await painted(page)).picture).toBe('dusk');
 });
 
-test('another gallery tab changing the backdrop is followed, and an unknown kept value shows the default', async ({ context, extensionId }) => {
+test('another gallery tab changing the backdrop is followed; an unknown or old kept value shows 오로라', async ({ context, extensionId }) => {
   const first = await context.newPage();
   await openGallery(first, extensionId);
   const second = await context.newPage();
@@ -74,9 +106,21 @@ test('another gallery tab changing the backdrop is followed, and an unknown kept
   await expect(checkedBackdrop(second)).toHaveAttribute('data-backdrop', 'solid-forest');
   await expect(second.locator('html')).toHaveAttribute('data-backdrop', 'solid-forest');
 
-  await second.evaluate(() => localStorage.setItem('gallery.backdrop', 'gone'));
-  await second.reload();
-  await expect(second.locator('body[data-ready="true"]')).toBeVisible();
-  await expect(checkedBackdrop(second)).toHaveAttribute('data-backdrop', 'default');
-  await expect(second.locator('html')).toHaveAttribute('data-backdrop', 'default');
+  // 034's light ribbons (`default`) are gone: shown as the first picture.
+  for (const kept of ['gone', 'default']) {
+    await second.evaluate((kept) => localStorage.setItem('gallery.backdrop', kept), kept);
+    await second.reload();
+    await expect(second.locator('body[data-ready="true"]')).toBeVisible();
+    await expect(checkedBackdrop(second)).toHaveAttribute('data-backdrop', 'picture-aurora');
+    await expect(second.locator('html')).toHaveAttribute('data-backdrop', 'picture-aurora');
+  }
+});
+
+test('with reduced motion the picture stays still', async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const animation = () => page.evaluate(() => getComputedStyle(document.querySelector('.backdrop')!, '::before').animationName);
+  expect(await animation()).toBe('none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(animation).toBe('backdrop-drift');
 });

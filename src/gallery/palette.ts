@@ -158,6 +158,8 @@ export function startPalette(): void {
       const paint = paintOf(option.dataset.backdrop ?? '', shownTheme());
       const swatch = option.querySelector<HTMLElement>('.palette-swatch')!;
       swatch.style.setProperty('--swatch-color', paint.color);
+      if (paint.image) swatch.style.setProperty('--swatch-image', `url("${paint.image}")`);
+      else swatch.style.removeProperty('--swatch-image');
       swatch.dataset.layer = paint.layer;
     }
     const current = THEME_CHOICES.find((choice) => choice.value === theme)?.label ?? '';

@@ -1,23 +1,30 @@
 // The backdrop behind the gallery, chosen in the header and kept on this PC, apart from the color
 // theme (theme.ts). Every backdrop says how it paints in each theme, light and dark: a color and a
-// layer drawn over it. So the default backdrop (glows and light ribbons), plain colors and, later,
-// backdrops made for a theme all fit the same shape: adding one is adding an entry to BACKDROPS
-// (and, for a new layer, its rules in the style sheet).
+// layer drawn over it. So the default backdrops (pictures, 041), plain colors and, later, backdrops
+// made for a theme all fit the same shape: adding one is adding an entry to BACKDROPS (and, for a
+// new layer, its rules in the style sheet).
 // The backdrop shows as <html data-backdrop="id" data-backdrop-layer="layer"> and the
-// --backdrop-color property, which the style sheet paints `.backdrop` by.
+// --backdrop-color and --backdrop-image properties, which the style sheet paints `.backdrop` by.
 
 export type Theme = 'light' | 'dark';
 
 /** Kinds of backdrop, which the menu groups them by. */
 export type BackdropGroup = 'default' | 'solid' | 'theme';
 
-/** What is drawn over the color: `ribbon`, the glows and light ribbons; `none`, nothing. */
-export type BackdropLayer = 'ribbon' | 'none';
+/**
+ * What is drawn over the color: `picture`, an image (under a veil of the theme's color, so text
+ * keeps its contrast); `none`, nothing.
+ */
+export type BackdropLayer = 'picture' | 'none';
 
-/** How a backdrop paints in one theme. `color` is any CSS color, a theme token (`var(--bg)`) too. */
+/**
+ * How a backdrop paints in one theme. `color` is any CSS color, a theme token (`var(--bg)`) too;
+ * `image`, for the picture layer, a file of the extension (relative to the gallery page).
+ */
 export interface BackdropPaint {
   color: string;
   layer: BackdropLayer;
+  image?: string;
 }
 
 export interface Backdrop {
@@ -39,14 +46,19 @@ function solid(id: string, label: string, light: string, dark: string): Backdrop
   return { id: `solid-${id}`, label: `단색 · ${label}`, group: 'solid', paint: { light: { color: light, layer: 'none' }, dark: { color: dark, layer: 'none' } } };
 }
 
+/** A picture of the extension (src/gallery/backdrops), the same in both themes under their veil. */
+function picture(id: string, label: string): Backdrop {
+  const paint: BackdropPaint = { color: 'var(--bg)', layer: 'picture', image: `backdrops/${id}.svg` };
+  return { id: `picture-${id}`, label, group: 'default', paint: { light: paint, dark: paint } };
+}
+
 /** Every backdrop, in the order the menu lists them within their group. */
 export const BACKDROPS: readonly Backdrop[] = [
-  {
-    id: 'default',
-    label: '기본 배경',
-    group: 'default',
-    paint: { light: { color: 'var(--bg)', layer: 'ribbon' }, dark: { color: 'var(--bg)', layer: 'ribbon' } },
-  },
+  picture('aurora', '오로라'),
+  picture('ocean', '밤바다'),
+  picture('dusk', '노을'),
+  picture('nebula', '성운'),
+  picture('mist', '안개 숲'),
   solid('theme', '테마 색', 'var(--bg)', 'var(--bg)'),
   solid('navy', '남색', '#e6ebf7', '#0b1229'),
   solid('violet', '보라', '#eee8f8', '#160f29'),
@@ -55,8 +67,11 @@ export const BACKDROPS: readonly Backdrop[] = [
   solid('graphite', '먹색', '#eceef1', '#111317'),
 ];
 
-/** The backdrop shown when none was chosen (or what was kept is not one). */
-export const DEFAULT_BACKDROP = 'default';
+/**
+ * The backdrop shown when none was chosen (or what was kept is not one, such as 034's `default`,
+ * the light ribbons, which 041 replaced with the pictures).
+ */
+export const DEFAULT_BACKDROP = 'picture-aurora';
 
 /** Where this PC keeps the choice (localStorage of the gallery page). */
 export const BACKDROP_KEY = 'gallery.backdrop';
@@ -113,6 +128,8 @@ export function applyBackdrop(id: string = readBackdrop()): void {
   root.dataset.backdrop = isBackdropId(id) ? id : DEFAULT_BACKDROP;
   root.dataset.backdropLayer = paint.layer;
   root.style.setProperty('--backdrop-color', paint.color);
+  if (paint.image) root.style.setProperty('--backdrop-image', `url("${paint.image}")`);
+  else root.style.removeProperty('--backdrop-image');
 }
 
 /**

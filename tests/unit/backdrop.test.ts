@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BACKDROPS,
@@ -19,14 +20,24 @@ describe('BACKDROPS', () => {
       expect(groups.has(backdrop.group)).toBe(true);
       for (const theme of ['light', 'dark'] as const) {
         expect(backdrop.paint[theme].color).not.toBe('');
-        expect(['ribbon', 'none']).toContain(backdrop.paint[theme].layer);
+        expect(['picture', 'none']).toContain(backdrop.paint[theme].layer);
+        // A picture has its image; nothing else has one.
+        expect(backdrop.paint[theme].image !== undefined).toBe(backdrop.paint[theme].layer === 'picture');
       }
     }
   });
 
-  it('start with the default backdrop: the ribbons over the theme color', () => {
+  it('start with five pictures, 오로라 the default, each a file in src/gallery/backdrops', () => {
     expect(BACKDROPS[0]?.id).toBe(DEFAULT_BACKDROP);
-    expect(paintOf(DEFAULT_BACKDROP, 'dark')).toEqual({ color: 'var(--bg)', layer: 'ribbon' });
+    expect(DEFAULT_BACKDROP).toBe('picture-aurora');
+    const pictures = BACKDROPS.filter((backdrop) => backdrop.group === 'default');
+    expect(pictures.map((backdrop) => backdrop.label)).toEqual(['오로라', '밤바다', '노을', '성운', '안개 숲']);
+    for (const backdrop of pictures) {
+      expect(backdrop.paint.light).toEqual(backdrop.paint.dark);
+      expect(backdrop.paint.dark.layer).toBe('picture');
+      expect(existsSync(new URL(`../../src/gallery/${backdrop.paint.dark.image}`, import.meta.url))).toBe(true);
+    }
+    expect(paintOf(DEFAULT_BACKDROP, 'dark')).toEqual({ color: 'var(--bg)', layer: 'picture', image: 'backdrops/aurora.svg' });
   });
 
   it('include plain colors that draw nothing over them, pale in light and deep in dark', () => {
@@ -50,7 +61,8 @@ describe('BACKDROPS', () => {
 describe('isBackdropId and paintOf', () => {
   it('know the listed ids only', () => {
     for (const backdrop of BACKDROPS) expect(isBackdropId(backdrop.id)).toBe(true);
-    for (const value of ['', 'Default', 'solid', 'ribbon', null, undefined, 3]) expect(isBackdropId(value)).toBe(false);
+    // `default` was 034's light ribbons, gone in 041.
+    for (const value of ['', 'default', 'Default', 'solid', 'ribbon', 'picture-', null, undefined, 3]) expect(isBackdropId(value)).toBe(false);
   });
 
   it('paint an unknown id as the default backdrop', () => {
@@ -74,14 +86,14 @@ describe('backdropMenu', () => {
       id: 'theme-night',
       label: '밤하늘',
       group: 'theme',
-      paint: { light: { color: '#dde4f5', layer: 'none' }, dark: { color: '#03050d', layer: 'ribbon' } },
+      paint: { light: { color: '#dde4f5', layer: 'none' }, dark: { color: '#03050d', layer: 'picture', image: 'backdrops/night.svg' } },
     };
     const backdrops = [...BACKDROPS, made];
     const menu = backdropMenu(backdrops);
     expect(menu.map((entry) => entry.label)).toEqual(['기본', '단색', '테마']);
     expect(menu[2]?.backdrops).toEqual([made]);
     expect(isBackdropId('theme-night', backdrops)).toBe(true);
-    expect(paintOf('theme-night', 'dark', backdrops)).toEqual({ color: '#03050d', layer: 'ribbon' });
+    expect(paintOf('theme-night', 'dark', backdrops)).toEqual({ color: '#03050d', layer: 'picture', image: 'backdrops/night.svg' });
   });
 });
 
