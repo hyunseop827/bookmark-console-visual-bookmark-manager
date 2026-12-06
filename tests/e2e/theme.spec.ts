@@ -127,8 +127,8 @@ test('tiles come in and lift at an unhurried pace', async ({ context, extensionI
       return [style.animationDuration, style.animationDelay, style.transitionDuration];
     }),
   );
-  expect(timing.map(([duration]) => duration)).toEqual(['0.62s', '0.62s', '0.62s']);
-  expect(timing.map(([, delay]) => delay)).toEqual(['0s', '0.036s', '0.072s']);
+  expect(timing.map(([duration]) => duration)).toEqual(['0.44s', '0.44s', '0.44s']);
+  expect(timing.map(([, delay]) => delay)).toEqual(['0s', '0.028s', '0.056s']);
   expect(timing[0]![2]).toBe('0.26s');
 });
 
