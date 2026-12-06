@@ -613,14 +613,63 @@ body {
   color: var(--text);
 }
 
+/* Messages (046): a toast above the key guide, out of the page's flow so nothing moves when one
+   comes or goes. Problems in the warning color; notices plain, with a button when they can be undone. */
 .gallery-status {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(640px, calc(100vw - 32px));
   margin: 0;
-  color: var(--warning);
-  font-size: 0.85rem;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface-strong);
+  color: var(--text);
+  box-shadow: var(--shadow-panel);
+  font-size: 0.9rem;
+  transform: translateX(-50%);
+  animation: status-in 180ms ease-out;
+}
+
+.gallery-status--error {
+  border-color: transparent;
+  background: var(--warning);
+  color: var(--warning-text);
+}
+
+@keyframes status-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
 }
 
 .gallery-status:empty {
   display: none;
+}
+
+.gallery-status-action {
+  flex: none;
+  padding: 4px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gallery-status-action:hover,
+.gallery-status-action:focus-visible {
+  background: var(--surface-hover);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .gallery-warning {

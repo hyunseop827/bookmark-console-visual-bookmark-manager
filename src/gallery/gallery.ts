@@ -56,6 +56,8 @@ import { parseYouTubeUrl, playlistOnlyId } from './youtube';
 const RELOAD_DELAY_MS = 150;
 /** How long a status message (such as a failed rename) stays visible. */
 const STATUS_MS = 6000;
+/** How long a message that can be undone stays (046). */
+const UNDO_MS = 8000;
 /** Storage usage is checked this long after tags change, once the debounced save has run. */
 const USAGE_CHECK_DELAY_MS = 2500;
 /** Where this PC keeps the chosen sort order (localStorage of the gallery page). */
@@ -519,7 +521,7 @@ async function dropTile(id: string, target: HTMLElement, placement: Placement): 
     }
     await chrome.bookmarks.move(id, destination);
   } catch (error) {
-    showStatus(`옮기지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+    showStatus(`옮기지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
     scheduleReload();
   }
 }
@@ -548,21 +550,53 @@ function render(): void {
   restoreFocus();
 }
 
+/** The tile of bookmark or folder `id` in `list`, if it shows there. */
+function tileIn(list: Element, id: string, kind: EditKind): HTMLElement | null {
+  return list.querySelector<HTMLElement>(kind === 'folder' ? `.folder-card[data-folder-id="${CSS.escape(id)}"]` : `.card[data-id="${CSS.escape(id)}"]`);
+}
+
+/**
+ * The tile to put focus on for bookmark or folder `id`, once `list` (where it was, at `index`) may
+ * have been drawn again: the same one in that list, else the tile now in its place there (the one
+ * before when it was the last), all within that list (046). Only when the list itself is gone, the
+ * same one anywhere.
+ */
+function focusTarget(list: HTMLElement | null, index: number, id: string, kind: EditKind): HTMLElement | undefined {
+  if (!list?.isConnected) return tileOf(id, kind) ?? undefined;
+  const same = tileIn(list, id, kind);
+  if (same && !same.hidden) return same;
+  if (index < 0) return undefined;
+  const left = focusableTiles(list);
+  return left[Math.min(index, left.length - 1)];
+}
+
 /**
  * Notes which tile button has focus, and returns a function that puts focus back on the same
  * button of the redrawn tile, so a redraw (a change made here or elsewhere) does not drop it.
  */
 function rememberFocus(): () => void {
   const active = document.activeElement;
-  const tile = active?.closest<HTMLElement>('.folder-card, .card');
+  // Focus on a dock button stands for the tile the dock shows (046).
+  const inDock = active !== null && dockAside.contains(active);
+  const tile = inDock ? dock.chosenTile() : active?.closest<HTMLElement>('.folder-card, .card');
   // Every class, since the action buttons share `card-action` and differ in the next one.
-  const selector = [...(active?.classList ?? [])].map((name) => `.${CSS.escape(name)}`).join('');
-  if (!tile || !selector) return () => {};
+  const selector = inDock ? '' : [...(active?.classList ?? [])].map((name) => `.${CSS.escape(name)}`).join('');
+  if (!tile || (!inDock && !selector)) return () => {};
   const id = tile.dataset.folderId ?? tile.dataset.id;
   const kind: EditKind = tile.dataset.folderId !== undefined ? 'folder' : 'rename';
+  const list = tile.parentElement;
+  const index = list ? focusableTiles(list).indexOf(tile) : -1;
   return () => {
-    if (id === undefined || document.activeElement !== document.body) return;
-    tileOf(id, kind)?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    // From the dock, focus may still be on its button, which is hidden now that the tile is gone.
+    const lost = document.activeElement === document.body || document.activeElement === null || (inDock && dockAside.contains(document.activeElement));
+    if (id === undefined || !lost) return;
+    // In its own list: the same item can show in the gallery and in the folder window. Gone (deleted,
+    // or out of 태그 없음 once tagged): the tile now in its place.
+    const target = focusTarget(list, index, id, kind);
+    if (!target || target.hidden) return;
+    const same = (target.dataset.folderId ?? target.dataset.id) === id;
+    if (same && !inDock) target.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    else if (!same) focusTile(target);
   };
 }
 
@@ -880,10 +914,26 @@ function openWithTabsApi(event: MouseEvent): void {
   void chrome.tabs.create({ url, active: !background });
 }
 
-function showStatus(message: string): void {
+/**
+ * Shows `message` in the toast for a while (046): a problem (`error`) in the warning color, a notice
+ * plain, with a button for `action` (8 seconds then, to have time for it). An empty message hides it.
+ */
+function showStatus(message: string, kind: 'info' | 'error' = 'info', action?: { label: string; run: () => void }): void {
   status.textContent = message;
+  status.classList.toggle('gallery-status--error', kind === 'error' && message !== '');
+  if (action && message !== '') {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'gallery-status-action';
+    button.textContent = action.label;
+    button.addEventListener('click', () => {
+      showStatus('');
+      action.run();
+    });
+    status.append(button);
+  }
   clearTimeout(statusTimer);
-  statusTimer = setTimeout(() => (status.textContent = ''), STATUS_MS);
+  statusTimer = setTimeout(() => showStatus(''), action ? UNDO_MS : STATUS_MS);
 }
 
 function showStorageWarnings(): void {
@@ -917,7 +967,7 @@ function onStoreError(error: StoreError): void {
   } else if (error.type === 'quota') {
     storageProblems.set('quota', '태그 저장 공간이 가득 차 새 태그를 저장하지 못했습니다. 쓰지 않는 태그를 지워 주세요.');
   } else {
-    showStatus(`태그를 저장하지 못했습니다. 잠시 뒤 다시 저장합니다. (${error.message})`);
+    showStatus(`태그를 저장하지 못했습니다. 잠시 뒤 다시 저장합니다. (${error.message})`, 'error');
   }
   showStorageWarnings();
 }
@@ -979,16 +1029,16 @@ function setPreviewsOn(on: boolean): void {
  * an error of the call, and previews stay as they were.
  */
 function togglePreviews(): void {
-  const failed = (error: unknown) => showStatus(`웹 미리보기를 바꾸지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+  const failed = (error: unknown) => showStatus(`웹 미리보기를 바꾸지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
   if (previewsOn) {
     chrome.permissions.remove({ origins: PREVIEW_ORIGINS }).then((removed) => {
       if (removed) setPreviewsOn(false);
-      else showStatus('웹 미리보기 권한을 돌려주지 못했습니다.');
+      else showStatus('웹 미리보기 권한을 돌려주지 못했습니다.', 'error');
     }, failed);
   } else {
     chrome.permissions.request({ origins: PREVIEW_ORIGINS }).then((granted) => {
       if (granted) setPreviewsOn(true);
-      else showStatus('웹 미리보기 권한을 받지 못했습니다.');
+      else showStatus('웹 미리보기 권한을 받지 못했습니다.', 'error');
     }, failed);
   }
 }
@@ -1083,6 +1133,9 @@ async function openEditor(action: EditAction): Promise<void> {
   };
   const opener = card.querySelector<HTMLElement>(openers[kind]);
   let savedTitle: string | undefined;
+  // Where the tile is, for focus once the edit ends and the tile may be gone (046).
+  const list = card.parentElement;
+  const place = list ? focusableTiles(list).indexOf(card) : -1;
 
   editDone = new Promise((resolve) => {
     const end = ({ committed, error }: { committed: boolean; error?: unknown }) => {
@@ -1096,7 +1149,7 @@ async function openEditor(action: EditAction): Promise<void> {
           thumb: '썸네일을 바꾸지',
         };
         const what = whats[kind];
-        showStatus(`${what} 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+        showStatus(`${what} 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
       }
       if (committed && forFolder && savedTitle !== undefined) {
         // Show the new name right away; the onChanged reload may wait for another edit.
@@ -1131,6 +1184,13 @@ async function openEditor(action: EditAction): Promise<void> {
       if (reloadPending || error !== undefined) {
         reloadPending = false;
         scheduleReload();
+      }
+      // Focus dropped with the editor (a saved name redraws the tile): back to the tile (046).
+      // Gone from the list (태그 없음 once tagged): the tile now in its place, else the one before.
+      if (document.activeElement === document.body || document.activeElement === null) {
+        // The tile edited, else (redrawn or gone) the one for it in its list.
+        const again = card.isConnected && !card.hidden ? card : focusTarget(list, place, id, kind);
+        if (again && !again.hidden) focusTile(again);
       }
       resolve();
     };
@@ -1240,6 +1300,32 @@ function confirmDelete(message: string): Promise<boolean> {
   });
 }
 
+/**
+ * Puts back a bookmark or folder deleted here (046): made again where it was (its folder, else the
+ * bookmark bar), with everything that was inside, in order. Tags and thumbnails are kept by address,
+ * so they come back with the bookmarks.
+ */
+async function restoreDeleted(node: BookmarkNode): Promise<void> {
+  const make = async (from: BookmarkNode, parentId: string, index: number | undefined): Promise<void> => {
+    const details = { parentId, title: from.title, ...(from.url !== undefined ? { url: from.url } : {}) };
+    let made: BookmarkNode;
+    try {
+      made = await chrome.bookmarks.create(index === undefined ? details : { ...details, index });
+    } catch {
+      made = await chrome.bookmarks.create(details);
+    }
+    for (const child of from.children ?? []) await make(child, made.id, undefined);
+  };
+  try {
+    const parentId = node.parentId !== undefined && nodesById.has(node.parentId) ? node.parentId : barId;
+    if (parentId === undefined) throw new Error('되돌릴 곳이 없습니다');
+    await make(node, parentId, parentId === node.parentId ? node.index : undefined);
+    showStatus('되돌렸습니다.');
+  } catch (error) {
+    showStatus(`되돌리지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
+  }
+}
+
 /** Deletes the bookmark or folder whose 🗑 was pressed, after asking. */
 async function deleteFromButton(event: MouseEvent): Promise<void> {
   const button = (event.target as Element | null)?.closest('.card-delete');
@@ -1259,15 +1345,19 @@ async function deleteFromButton(event: MouseEvent): Promise<void> {
       ].filter(Boolean);
       const message = parts.length > 0 ? `‘${name}’ 폴더와 안의 ${parts.join(', ')}를 모두 지울까요?` : `‘${name}’ 폴더를 지울까요?`;
       if (!(await confirmDelete(message))) return;
+      const [kept] = await chrome.bookmarks.getSubTree(folderId);
       await chrome.bookmarks.removeTree(folderId);
+      if (kept) showStatus(`‘${name}’ 폴더를 지웠습니다.`, 'info', { label: '되돌리기', run: () => void restoreDeleted(kept) });
     } else {
       const item = itemsById.get(id);
       if (!item) return;
       if (!(await confirmDelete(`‘${displayTitle(item)}’ 북마크를 지울까요?`))) return;
+      const [kept] = await chrome.bookmarks.getSubTree(id);
       await chrome.bookmarks.remove(id);
+      if (kept) showStatus(`‘${displayTitle(item)}’ 북마크를 지웠습니다.`, 'info', { label: '되돌리기', run: () => void restoreDeleted(kept) });
     }
   } catch (error) {
-    showStatus(`지우지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+    showStatus(`지우지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
     scheduleReload();
   }
 }
@@ -1352,6 +1442,32 @@ function moveBetweenTiles(event: KeyboardEvent): void {
   }
 }
 
+/**
+ * Keys on a tile (046): F2 renames it, Delete deletes it (after asking), Shift+F10 or the menu key
+ * goes to the dock's first button (Escape there comes back). They press the tile's own buttons, so
+ * they work whether its bar or the dock shows them.
+ */
+function tileKeys(event: KeyboardEvent): void {
+  if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || editing) return;
+  const target = event.target as Element | null;
+  if (!target?.matches(TILE_FOCUS)) return;
+  const tile = target.closest<HTMLElement>('.card, .folder-card');
+  if (!tile) return;
+  const toDock = (event.key === 'F10' && event.shiftKey) || (event.key === 'ContextMenu' && !event.shiftKey);
+  const control = event.shiftKey ? undefined : { F2: '.card-edit', Delete: '.card-delete' }[event.key];
+  if (toDock) {
+    const first = dockAside.querySelector<HTMLElement>('.dock-action');
+    if (!first || first.offsetParent === null) return;
+    event.preventDefault();
+    first.focus();
+  } else if (control !== undefined) {
+    const button = tile.querySelector<HTMLElement>(control);
+    if (!button) return;
+    event.preventDefault();
+    button.click();
+  }
+}
+
 /** In the rail, ArrowLeft/ArrowRight, Home and End move along the categories and tags, ArrowDown goes to the first tile. */
 function moveBetweenCategories(event: KeyboardEvent): void {
   if (!isPlainKey(event) || !MOVE_KEYS.has(event.key)) return;
@@ -1425,7 +1541,7 @@ async function newFolder(parentId: string | undefined): Promise<void> {
       showStatus(`‘${title}’ 폴더를 북마크바에 만들었습니다.`);
     }
   } catch (error) {
-    showStatus(`폴더를 만들지 못했습니다: ${error instanceof Error ? error.message : String(error)}`);
+    showStatus(`폴더를 만들지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
   }
 }
 
@@ -1543,6 +1659,8 @@ tagBar.addEventListener('click', filterByChip);
 tagBar.addEventListener('keydown', moveBetweenCategories);
 cards.addEventListener('keydown', moveBetweenTiles);
 folderCards.addEventListener('keydown', moveBetweenTiles);
+cards.addEventListener('keydown', tileKeys);
+folderCards.addEventListener('keydown', tileKeys);
 
 store.onChange(onTagsChanged);
 thumbnailStore.onChange(onThumbnailsChanged);
