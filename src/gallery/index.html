@@ -13,10 +13,6 @@
     <header class="gallery-header">
       <h1 class="visually-hidden">북마크 갤러리</h1>
       <div class="gallery-bar">
-        <div class="home-clock" aria-hidden="true">
-          <p id="clock" class="home-clock-time"></p>
-          <p id="clock-date" class="home-clock-date"></p>
-        </div>
         <div class="gallery-search-box">
           <input
             id="search"
@@ -33,6 +29,7 @@
           </span>
         </div>
         <div class="gallery-tools">
+          <p class="home-clock" aria-hidden="true"><span id="clock" class="home-clock-time"></span><span id="clock-date" class="home-clock-date"></span></p>
           <p class="home-sync"><span id="sync-dot" class="home-sync-dot" aria-hidden="true"></span><span id="sync-state">동기화됨</span></p>
           <p id="count" class="gallery-count"></p>
           <button id="shortcuts-button" class="tool-button tool-shortcuts" type="button" aria-haspopup="dialog">단축키</button>

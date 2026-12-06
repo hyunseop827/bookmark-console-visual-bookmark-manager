@@ -96,7 +96,7 @@ test('a narrow window narrows every tile size alike, and in the list the buttons
   const page = await context.newPage();
   await page.setViewportSize({ width: 600, height: 800 });
   await openGallery(page, extensionId);
-  const minimum = () => page.locator('#cards').evaluate((cards) => getComputedStyle(cards).getPropertyValue('--tile-min').trim());
+  const minimum = () => page.locator('#cards').evaluate((cards) => getComputedStyle(cards).getPropertyValue('--tile-size').trim());
   for (const view of ['small', 'medium', 'large']) {
     await page.locator('#view').selectOption(view);
     expect(await minimum()).toBe('160px');

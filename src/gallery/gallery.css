@@ -390,23 +390,24 @@ body {
   gap: 16px 24px;
 }
 
+/* The clock (048): small, in the status row at the top right, like a console's status bar. */
 .home-clock {
-  min-width: 180px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 .home-clock-time {
-  margin: 0;
-  font-size: 44px;
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  line-height: 1;
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .home-clock-date {
-  margin: 8px 0 0;
   color: var(--text-dim);
-  font-size: 13px;
-  letter-spacing: 0.04em;
 }
 
 .home-sync {
@@ -446,7 +447,8 @@ body {
   align-items: center;
   flex: 1 1 320px;
   max-width: 480px;
-  margin: 6px auto 0;
+  /* At the left now that the clock is small at the right (048). */
+  margin: 6px auto 0 0;
   color: var(--text-faint);
 }
 
@@ -1168,8 +1170,11 @@ kbd {
    room around it for its focus ring. */
 .cards {
   display: grid;
-  /* The tile width depends on the view (view.ts): small, medium (the default) or large tiles. */
-  grid-template-columns: repeat(auto-fill, minmax(var(--tile-min, 216px), 1fr));
+  /* Tiles of one width that depends on the view (view.ts): small, medium (the default) or large (048).
+     They do not stretch to fill the row, nor shrink with a narrower list (the folder window made
+     smaller): the row holds fewer of them. */
+  grid-template-columns: repeat(auto-fill, var(--tile-size, 190px));
+  justify-content: start;
   /* Rows keep their content's height: in the panel, whose list has a set height, auto rows would
      shrink to fit and squash the cards (their text rows cut off). */
   grid-auto-rows: max-content;
@@ -1765,10 +1770,11 @@ kbd {
 }
 
 .card-tags-form .card-tags-form-input {
-  /* An input is about 20 characters wide by default; let it shrink so it stays on the chips' line. */
-  flex: 1 0 4em;
+  /* An input is about 20 characters wide by default; let it shrink so it stays on the chips' line
+     (2.5em at least: the tiles are narrower since 048). */
+  flex: 1 0 2.5em;
   width: 0;
-  min-width: 4em;
+  min-width: 2.5em;
   padding: 2px;
   border: none;
   outline: none;
@@ -2170,7 +2176,7 @@ kbd {
 
 /* Views (view.ts, <body data-view>): tile sizes, and a list of rows. */
 [data-view='small'] .cards {
-  --tile-min: 168px;
+  --tile-size: 150px;
 }
 
 [data-view='small'] .card-title {
@@ -2185,7 +2191,7 @@ kbd {
 }
 
 [data-view='large'] .cards {
-  --tile-min: 300px;
+  --tile-size: 240px;
 }
 
 [data-view='large'] .card-title {
@@ -2335,10 +2341,6 @@ kbd {
     padding: 16px 16px 0;
   }
 
-  .home-clock-time {
-    font-size: 32px;
-  }
-
   .key-legend {
     display: none;
   }
@@ -2346,7 +2348,7 @@ kbd {
   /* Every grid view (data-view, more specific than .cards alone) narrows to the same width. */
   .cards,
   [data-view] .cards {
-    --tile-min: 160px;
+    --tile-size: 160px;
     padding: 12px 4px 48px;
   }
 
