@@ -101,6 +101,8 @@ test('the dock moves a bookmark to a folder chosen by typing, the last ones firs
   expect((await names())[0]).toBe('재즈');
   await page.locator('#move-filter').press('ArrowDown');
   await expect(page.locator('#move-list .move-option').nth(1)).toHaveAttribute('aria-selected', 'true');
+  // Escape cancels at once, with words typed too.
+  await page.locator('#move-filter').fill('공');
   await page.locator('#move-filter').press('Escape');
   await expect(dialog).toBeHidden();
   expect(await childTitles(serviceWorker, '1')).toEqual(before);
@@ -133,7 +135,7 @@ test('the tag field offers tags in use, most used first, narrowed by what is typ
   serviceWorker,
 }) => {
   await serviceWorker.evaluate(async () => {
-    for (const title of ['A', 'B', 'C', 'D']) await chrome.bookmarks.create({ parentId: '1', title, url: `https://${title.toLowerCase()}.example/` });
+    for (const title of ['A', 'B', 'C', 'D', 'E']) await chrome.bookmarks.create({ parentId: '1', title, url: `https://${title.toLowerCase()}.example/` });
   });
   const page = await context.newPage();
   await openGallery(page, extensionId, 1000);
@@ -167,11 +169,42 @@ test('the tag field offers tags in use, most used first, narrowed by what is typ
   await input.press('Enter');
   await expect(card.locator('.card-tag')).toHaveText(['#재즈', '#힙합']);
 
+  // After a tag typed and added with Enter, the empty field offers again; case does not matter, nor "#".
+  const third = tile(page, 'D');
+  await third.hover();
+  await third.locator('.card-tags-edit').click();
+  const field = third.locator('.card-tags-form-input');
+  await field.fill('새것');
+  await field.press('Enter');
+  await expect(field).toHaveValue('');
+  await expect.poll(() => third.locator('.card-tags-suggestion').allTextContents()).toEqual(['#힙합', '#재즈']);
+  await field.fill('#재');
+  await expect.poll(() => third.locator('.card-tags-suggestion').allTextContents()).toEqual(['#재즈']);
+  await field.fill('');
+  await field.press('Escape');
+
   // A press on one adds it, and the editor stays open.
   const other = tile(page, 'D');
   await other.hover();
   await other.locator('.card-tags-edit').click();
   await other.locator('.card-tags-suggestion', { hasText: '#재즈' }).click();
-  await expect(other.locator('.card-tags-form-chip > span')).toHaveText(['#재즈']);
+  await expect(other.locator('.card-tags-form-chip > span')).toHaveText(['#새것', '#재즈']);
   await expect(other.locator('.card-tags-form-input')).toBeFocused();
+  await other.locator('.card-tags-form-input').press('Escape');
+
+  // Tags differing only in case are one tag: offered once, and not to a card that has it.
+  await tagCard(page, 'A', 'lofi');
+  await tagCard(page, 'B', 'Lofi');
+  for (const [title, expected] of [
+    ['E', 1],
+    ['A', 0],
+  ] as const) {
+    const target = tile(page, title);
+    await target.hover();
+    await target.locator('.card-tags-edit').click();
+    await expect
+      .poll(async () => (await target.locator('.card-tags-suggestion').allTextContents()).filter((text) => text.toLowerCase() === '#lofi').length)
+      .toBe(expected);
+    await target.locator('.card-tags-form-input').press('Escape');
+  }
 });

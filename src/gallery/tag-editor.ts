@@ -175,8 +175,16 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
     else input.removeAttribute('aria-activedescendant');
   };
   const drawSuggestions = () => {
-    const pool = (options.suggestions ?? []).filter((tag) => !tags.includes(tag));
-    const query = fold(input.value.trim());
+    // Tags are the same whatever their case (metadata-store): one of each, none already on the card.
+    const taken = new Set(tags.map(fold));
+    const pool = (options.suggestions ?? []).filter((tag) => {
+      const key = fold(tag);
+      if (taken.has(key)) return false;
+      taken.add(key);
+      return true;
+    });
+    // "#" typed in front is not part of the tag (tagOfWord).
+    const query = fold(input.value.trim().replace(/^#+/, ''));
     offered = (
       query === ''
         ? pool
@@ -259,6 +267,7 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
       return;
     }
     input.value = addWords(tagWords(input.value), true).join(' ');
+    drawSuggestions();
   });
   input.addEventListener('keydown', (event) => {
     if (composing || event.isComposing) return;
