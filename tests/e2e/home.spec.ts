@@ -51,6 +51,53 @@ test('the header shows the time, the date, the sync line and the count', async (
   await expect(page.locator('#clock-date')).toHaveText(/\d+월 \d+일 .요일/);
   await expect(page.locator('#sync-state')).toHaveText('동기화됨');
   await expect(page.locator('#count')).toHaveText('북마크 4개');
+  // The clock is small, in the status row at the top right beside the sync line (048).
+  await expect(page.locator('.gallery-tools #clock')).toHaveCount(1);
+  expect(await page.locator('#clock').evaluate((clock) => parseFloat(getComputedStyle(clock).fontSize))).toBeLessThanOrEqual(14);
+  const clock = (await page.locator('#clock').boundingBox())!;
+  const sync = (await page.locator('#sync-state').boundingBox())!;
+  expect(clock.x).toBeLessThan(sync.x);
+  expect(Math.abs(clock.y - sync.y)).toBeLessThan(8);
+  expect(clock.x).toBeGreaterThan(1440 / 2);
+});
+
+test('tiles keep one width per tile size: wider windows hold more of them, and a smaller folder window fewer', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music } = await seed(serviceWorker);
+  await serviceWorker.evaluate(async (music) => {
+    for (const title of ['P1', 'P2', 'P3', 'P4', 'P5']) await chrome.bookmarks.create({ parentId: music, title, url: `https://${title}.example/` });
+  }, music);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const width = (selector: string) => page.locator(selector).first().evaluate((tile) => tile.getBoundingClientRect().width);
+  for (const [view, size] of [
+    ['small', 150],
+    ['medium', 190],
+    ['large', 240],
+  ] as const) {
+    await page.locator('#view').selectOption(view);
+    for (const viewport of [1280, 1700]) {
+      await page.setViewportSize({ width: viewport, height: 1000 });
+      await expect.poll(() => width('#cards .card')).toBe(size);
+    }
+  }
+  await page.locator('#view').selectOption('medium');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.locator('#cards .folder-open').dblclick();
+  const columns = () => page.locator('#folder-cards').evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(' ').length);
+  await expect.poll(() => width('#folder-cards .card')).toBe(190);
+  const before = await columns();
+  // The folder window made smaller from its corner: its tiles keep their width, fewer to a row.
+  const box = (await page.locator('#folder-window').boundingBox())!;
+  await page.mouse.move(box.x + box.width - 3, box.y + box.height - 3);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 420, box.y + box.height - 3, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => width('#folder-cards .card')).toBe(190);
+  expect(await columns()).toBeLessThan(before);
 });
 
 test('the categories show the bookmark bar, every folder, the newest bookmarks, those without tags and the copies', async ({

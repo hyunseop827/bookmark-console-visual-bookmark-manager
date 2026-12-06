@@ -236,7 +236,7 @@ const dock = startDock({
   },
 });
 
-/** The clock and date at the top left, kept to the minute. */
+/** The clock and date in the status row at the top right (048), kept to the minute. */
 function startClock(): void {
   const time = document.getElementById('clock')!;
   const date = document.getElementById('clock-date')!;
