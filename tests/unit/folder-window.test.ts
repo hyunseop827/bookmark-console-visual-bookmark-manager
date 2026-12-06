@@ -40,12 +40,17 @@ describe('defaultRect and maximizedRect', () => {
 
 describe('readSaved', () => {
   it('reads a kept place', () => {
-    expect(readSaved('{"x":1,"y":2,"width":300,"height":400,"maximized":true}')).toEqual({ x: 1, y: 2, width: 300, height: 400, maximized: true });
-    expect(readSaved('{"x":1,"y":2,"width":300,"height":400}')).toEqual({ x: 1, y: 2, width: 300, height: 400, maximized: false });
+    expect(readSaved('{"x":1,"y":2,"width":300,"height":400,"maximized":true}')).toEqual({ rect: { x: 1, y: 2, width: 300, height: 400 }, maximized: true });
+    expect(readSaved('{"x":1,"y":2,"width":300,"height":400}')).toEqual({ rect: { x: 1, y: 2, width: 300, height: 400 }, maximized: false });
+  });
+
+  it('reads a large window that has no place of its own yet', () => {
+    expect(readSaved('{"maximized":true}')).toEqual({ maximized: true });
+    expect(readSaved('{"x":1,"y":2,"width":0,"height":400,"maximized":true}')).toEqual({ maximized: true });
   });
 
   it('reads nothing from what is not a place, or a size of 0 or less', () => {
-    for (const text of [null, '', 'not json', 'null', '[]', '{"x":1,"y":2,"width":"300","height":400}', '{"x":1,"y":2,"width":1e999,"height":400}', '{"x":1,"y":2,"width":0,"height":400}', '{"x":1,"y":2,"width":300,"height":-1}']) {
+    for (const text of [null, '', 'not json', 'null', '[]', '7', '{"maximized":"true"}', '{"x":1,"y":2,"width":"300","height":400}', '{"x":1,"y":2,"width":1e999,"height":400}', '{"x":1,"y":2,"width":0,"height":400}', '{"x":1,"y":2,"width":300,"height":-1}']) {
       expect(readSaved(text)).toBeUndefined();
     }
   });

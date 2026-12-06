@@ -279,6 +279,14 @@ test('the folder opens in a window of its own over the gallery, moved by its tit
   // The gallery under it is not laid out again.
   expect((await page.locator('#cards').boundingBox())!.width).toBe(listBefore.width);
 
+  // Made large and back without being moved or resized: where it first opened, nothing kept (it
+  // follows the room); a press on its title bar that does not move it keeps nothing either.
+  await page.locator('#folder-maximize').click();
+  await page.locator('#folder-maximize').click();
+  await page.locator('#folder-window-bar').click({ position: { x: 300, y: 20 } });
+  expect(await box()).toEqual(first);
+  expect(await page.evaluate(() => localStorage.getItem('gallery.folderWindow'))).toBeNull();
+
   // Moved by its title bar (not by its path or buttons), and kept on the screen.
   const bar = page.locator('#folder-window-bar');
   const barBox = (await bar.boundingBox())!;

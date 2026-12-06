@@ -51,18 +51,24 @@ export function maximizedRect(area: { x: number; width: number }, screenHeight: 
   return { x: area.x + 16, y: 16, width: area.width - 32, height: screenHeight - 16 - GUIDE_ROOM };
 }
 
-type Saved = Rect & { maximized: boolean };
+/** What this PC kept: the window's own place and size (none until it was moved or resized), and whether it is large. */
+export type Saved = { rect?: Rect; maximized: boolean };
 
-/** The place this PC kept, or undefined when there is none or what is kept is not one (a size of 0 or less too). */
+/**
+ * What this PC kept, or undefined when nothing is. A place that is not one (not numbers, a size of 0
+ * or less) is left out: the window opens where it first opens.
+ */
 export function readSaved(text: string | null): Saved | undefined {
   if (!text) return undefined;
   try {
-    const value = JSON.parse(text) as Partial<Saved> | null;
-    const numbers = [value?.x, value?.y, value?.width, value?.height];
-    if (!numbers.every((number) => typeof number === 'number' && Number.isFinite(number))) return undefined;
-    const [x, y, width, height] = numbers as number[];
-    if (width! <= 0 || height! <= 0) return undefined;
-    return { x: x!, y: y!, width: width!, height: height!, maximized: value?.maximized === true };
+    const value = JSON.parse(text) as Partial<Rect & { maximized: unknown }> | null;
+    if (typeof value !== 'object' || value === null) return undefined;
+    const maximized = value.maximized === true;
+    const numbers = [value.x, value.y, value.width, value.height];
+    const valid =
+      numbers.every((number) => typeof number === 'number' && Number.isFinite(number)) && value.width! > 0 && value.height! > 0;
+    if (!valid) return maximized ? { maximized } : undefined;
+    return { rect: { x: value.x!, y: value.y!, width: value.width!, height: value.height! }, maximized };
   } catch {
     return undefined;
   }
@@ -88,7 +94,7 @@ export function frameFolderWindow(
 ): FolderWindowFrame {
   let normal: Rect | undefined;
   let maximized = false;
-  let moving: { pointerId: number; startX: number; startY: number; from: Rect } | undefined;
+  let moving: { pointerId: number; startX: number; startY: number; from: Rect; moved: boolean } | undefined;
   let saveFrame = 0;
   /** The size given last here: a size observed other than this is one the corner made. */
   let applied: Rect | undefined;
@@ -117,18 +123,19 @@ export function frameFolderWindow(
     maximize.setAttribute('aria-label', maximized ? '폴더 창 원래 크기로' : '폴더 창 크게');
     maximize.title = maximized ? '원래 크기로' : '크게';
   };
+  // Only its own place and size are kept: until it is moved or resized it has none, and opens
+  // where it first opens (which follows the room).
   const save = () => {
     try {
-      const rect = normal ?? current();
-      localStorage.setItem(FOLDER_WINDOW_KEY, JSON.stringify({ ...rect, maximized }));
+      if (normal === undefined && !maximized) localStorage.removeItem(FOLDER_WINDOW_KEY);
+      else localStorage.setItem(FOLDER_WINDOW_KEY, JSON.stringify({ ...normal, maximized }));
     } catch {
       // Without storage, the window opens in the middle again next time.
     }
   };
 
+  // Back from large, it is its own size again (or where it first opens, without one).
   const toggleMaximized = () => {
-    // Its own size (which a smaller screen may only show smaller).
-    if (!maximized) normal ??= current();
     maximized = !maximized;
     show();
     save();
@@ -136,17 +143,18 @@ export function frameFolderWindow(
 
   bar.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || (event.target as Element | null)?.closest('button, a, input')) return;
-    moving = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, from: current() };
+    moving = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, from: current(), moved: false };
     bar.setPointerCapture(event.pointerId);
     dialog.classList.add('folder-window--moving');
     event.preventDefault();
   });
   bar.addEventListener('pointermove', (event) => {
     if (!moving || event.pointerId !== moving.pointerId) return;
-    // Moved (not only pressed, as by a double press) while large, it comes back to its size under
-    // the pointer, as a desktop window does.
+    // Only pressed (as by a double press, or a press that does not move), it stays as it is.
+    if (!moving.moved && Math.hypot(event.clientX - moving.startX, event.clientY - moving.startY) < 4) return;
+    moving.moved = true;
+    // Moved while large, it comes back to its size under the pointer, as a desktop window does.
     if (maximized) {
-      if (Math.hypot(event.clientX - moving.startX, event.clientY - moving.startY) < 4) return;
       const from = moving.from;
       const size = normal ?? defaultRect(area(), screen().height);
       const share = (moving.startX - from.x) / from.width;
@@ -159,9 +167,10 @@ export function frameFolderWindow(
   });
   const stop = (event: PointerEvent) => {
     if (!moving || event.pointerId !== moving.pointerId) return;
+    const moved = moving.moved;
     moving = undefined;
     dialog.classList.remove('folder-window--moving');
-    if (maximized) return;
+    if (maximized || !moved) return;
     normal = current();
     save();
   };
@@ -203,7 +212,7 @@ export function frameFolderWindow(
         }
       })();
       if (normal === undefined && saved) {
-        normal = { x: saved.x, y: saved.y, width: saved.width, height: saved.height };
+        normal = saved.rect;
         maximized = saved.maximized;
       }
       show();
