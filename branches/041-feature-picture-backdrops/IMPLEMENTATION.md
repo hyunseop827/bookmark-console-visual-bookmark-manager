@@ -17,7 +17,7 @@
 | `tests/e2e/palette.spec.ts` | 수정 | 그림 견본 | R6 |
 | `docs/STORE.md` | 수정 | 등록 문안의 배경 | — |
 | `docs/HANDOFF.md` | 수정 | 배경 항목, 작업 목록, 시험 수, 다음 번호 | — |
-| `docs/DECISIONS.md` | 수정 | "배경 그림 (041)" | — |
+| `docs/DECISIONS.md` | 수정 | "배경 그림 (041)"(SVG 크기 약 1.5~2.3KB) | — |
 | `.workflow/PROJECT_CONTEXT.md` | 수정 | 상태 줄, §10 배경 | — |
 
 ## 설계와 달라진 점
