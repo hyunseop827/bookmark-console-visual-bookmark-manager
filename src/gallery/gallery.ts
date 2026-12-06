@@ -554,6 +554,11 @@ function render(): void {
  * Notes which tile button has focus, and returns a function that puts focus back on the same
  * button of the redrawn tile, so a redraw (a change made here or elsewhere) does not drop it.
  */
+/** The tile of bookmark or folder `id` in `list`, if it shows there. */
+function tileIn(list: Element, id: string, kind: EditKind): HTMLElement | null {
+  return list.querySelector<HTMLElement>(kind === 'folder' ? `.folder-card[data-folder-id="${CSS.escape(id)}"]` : `.card[data-id="${CSS.escape(id)}"]`);
+}
+
 function rememberFocus(): () => void {
   const active = document.activeElement;
   // Focus on a dock button stands for the tile the dock shows (046).
@@ -570,7 +575,8 @@ function rememberFocus(): () => void {
     // From the dock, focus may still be on its button, which is hidden now that the tile is gone.
     const lost = document.activeElement === document.body || document.activeElement === null || (inDock && dockAside.contains(document.activeElement));
     if (id === undefined || !lost) return;
-    const again = tileOf(id, kind);
+    // In its own list first: the same item can show in the gallery and in the folder window.
+    const again = (list?.isConnected ? tileIn(list, id, kind) : null) ?? tileOf(id, kind);
     if (again && !again.hidden) {
       if (inDock) return;
       again.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
@@ -1172,7 +1178,7 @@ async function openEditor(action: EditAction): Promise<void> {
       // Gone from the list (태그 없음 once tagged): the tile now in its place, else the one before.
       if (document.activeElement === document.body || document.activeElement === null) {
         // The tile edited, else (redrawn) the same one in its list, else anywhere.
-        const again = card.isConnected ? card : (list?.querySelector<HTMLElement>(kind === 'folder' ? `.folder-card[data-folder-id="${CSS.escape(id)}"]` : `.card[data-id="${CSS.escape(id)}"]`) ?? tileOf(id, kind));
+        const again = card.isConnected ? card : ((list ? tileIn(list, id, kind) : null) ?? tileOf(id, kind));
         if (again && !again.hidden) focusTile(again);
         else if (list?.isConnected && place >= 0) {
           const left = focusableTiles(list);

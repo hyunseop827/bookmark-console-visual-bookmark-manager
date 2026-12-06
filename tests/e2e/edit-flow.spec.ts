@@ -166,3 +166,27 @@ test('in 태그 없음, a tile tagged leaves the list and focus goes to the next
   await expect(page.locator('#cards .card').first().locator('.card-title')).toHaveText(second!);
   await expect(page.locator('#cards .card').first().locator('.card-link')).toBeFocused();
 });
+
+test('a folder renamed in the folder window keeps focus there, even once redrawn, while it also shows in the gallery', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  // 폴더 shows every folder: 재즈 is in the gallery and in the window of 음악.
+  await page.locator('#tag-bar .rail-category', { hasText: /^폴더$/ }).click();
+  await tile(page, '음악').locator('.folder-open').dblclick();
+  const inWindow = page.locator('#folder-cards .folder-card').filter({ has: page.locator('.card-title', { hasText: /^재즈$/ }) });
+  await inWindow.locator('.folder-open').focus();
+  await page.keyboard.press('F2');
+  await inWindow.locator('.card-rename-input').fill('블루스');
+  await inWindow.locator('.card-rename-input').press('Enter');
+  const renamed = page.locator('#folder-cards .folder-card').filter({ has: page.locator('.card-title', { hasText: /^블루스$/ }) });
+  await expect(renamed.locator('.folder-open')).toBeFocused();
+  // Chrome's change comes back and the tiles are drawn again.
+  await expect(tile(page, '블루스')).toHaveCount(1);
+  await page.waitForTimeout(1200);
+  await expect(renamed.locator('.folder-open')).toBeFocused();
+});
