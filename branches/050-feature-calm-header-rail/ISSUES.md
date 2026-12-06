@@ -25,7 +25,7 @@
 - 근거: 경계 값.
 
 ## ISSUE-004 (권고) 고른 태그 칩의 밑줄 빛이 잘림
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R3
 - 위치: `src/gallery/gallery.css:751`(`.tag-wheel-window .tag-chip`의 `overflow: hidden`), 영향 규칙 `:829-832`(`.tag-chip[aria-pressed='true']::after { box-shadow: 0 0 12px var(--ring-glow) }`)
 - 기대: 040의 "눌린 것은 빛나는 밑줄" 모양이 레일 카테고리와 같게 남음.

@@ -1,5 +1,5 @@
 # 050 상단 정보와 레일 정리
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -43,14 +43,32 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-004(권고). ISSUE-001~003 확인됨. 작업 밖 원인 없음.
 
+## A 3차
+
+대상 커밋: d5702dd (리뷰: 서브 에이전트)
+
+R별 판정:
+- R3 참: 휠 칩 1440·720px 112px, 400px 53px, 340·300px 40px로 각각 한 폭·높이 38px. 긴 이름은 말줄임(`.tag-chip-name` scrollWidth > clientWidth), 이름·개수가 칩 오른쪽을 넘지 않음(countRight ≤ 0). 이모지 태그로 6번 돌려도 ‹ › (x 292.8/852.8, y 108), 레일 56, 구역 제목 y 166 그대로. 300·340·360px scrollWidth가 창 폭과 같음. title `#이름 (개수)`(`gallery.css:745-776`). 다른 R은 볼 것이 아니고 전체 시험 통과.
+- ISSUE-004 고쳐짐: `.tag-wheel-window .tag-chip`에서 `overflow: hidden` 빠짐(`gallery.css:745-752`), 칩부터 HEADER까지 `visible`(BODY `overflow-x: clip`은 멀어 무관). 누르기 전후 칩 아래 12px 줄·옆 12px 칸 픽셀이 달라짐(다크 아래 186·옆 147바이트, 라이트 226·141바이트), `::after` box-shadow 다크 `rgba(120,175,255,0.6) 0 0 12px`·라이트 `rgba(47,111,228,0.32) 0 0 12px`. DESIGN R3 설계·`home.spec.ts:828-829`·변경 표 맞음.
+
+실행한 확인:
+- 다시 읽기: `git status --short`, `git log --oneline -6` → 깨끗함, HEAD 921ccfb. `cat …DESIGN.md …IMPLEMENTATION.md …ISSUES.md …FIXES.md` → 읽음. grep·sed로 `gallery.css` 휠·칩·overflow 규칙, `gallery.ts:790-830`, PROJECT_CONTEXT §17
+- diff: `git diff 03e500d...d5702dd --stat`, `git diff 03e500d...d5702dd` → 6 files +62/-3, 기록 밖은 `gallery.css`(overflow 줄 삭제·주석)와 `home.spec.ts`(+2줄). `git diff --stat d5702dd 921ccfb` → 기록 폴더 세 파일만
+- 빌드·시험: `npm run build` → 0, built dist/. `npm run check` → 0, Vitest 28 files 324 tests, Playwright 172 passed(4.6m)
+- 경계 값: `npx playwright test --config <scratchpad>/pw/pw.config.mjs` → 11 passed(42.1s, edge4.spec 새로, edge·edge2·wrap 함께 통과). 휠 칩 누름(다크·라이트) → 밑줄 빛이 칩 밖에도 보임(보임). 긴 한글 이름 1440·720px → 말줄임·넘치지 않음(nameCut true, nameRight -13, countRight 0). 개수 1000 태그 400·340·300px(53·40px) → 정하지 않음, 폭 하나·countRight 0·이름 말줄임. 이모지 `#🎵🎵🎵` 1440px → h 38·안 잘림. 300·340px → scrollWidth 창 폭 이하. 이모지 섞어 6번 돌림 → ‹ › x·y·레일 높이 그대로
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+
+발행한 ISSUE: 없음. ISSUE-004 확인됨. 작업 밖 원인 없음(실제 크롬 대신 Playwright Chromium, main 비교 안 함).
+A 확인: `git diff --name-only d5702dd HEAD -- . ':!branches/'` → 비어 있음.
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: d5702dd
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
