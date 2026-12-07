@@ -7,11 +7,11 @@ import { t } from './i18n';
 export type Category = 'all' | 'folders' | 'untagged' | 'duplicates';
 
 /** The categories, in the order the rail lists them. */
-export const CATEGORIES: readonly { value: Category; label: string; crumb: string; title: string; empty: string }[] = [
-  { value: 'all', get label() { return t('category.all'); }, get crumb() { return t('section.library'); }, get title() { return t('category.allTitle'); }, get empty() { return t('empty.none'); } },
-  { value: 'folders', get label() { return t('category.folders'); }, get crumb() { return t('section.library'); }, get title() { return t('category.folders'); }, get empty() { return t('category.foldersEmpty'); } },
-  { value: 'untagged', get label() { return t('category.untagged'); }, get crumb() { return t('section.tidy'); }, get title() { return t('category.untaggedTitle'); }, get empty() { return t('category.untaggedEmpty'); } },
-  { value: 'duplicates', get label() { return t('category.duplicates'); }, get crumb() { return t('section.tidy'); }, get title() { return t('category.duplicatesTitle'); }, get empty() { return t('category.duplicatesEmpty'); } },
+export const CATEGORIES: readonly { value: Category; label: string; title: string; empty: string }[] = [
+  { value: 'all', get label() { return t('category.all'); }, get title() { return t('category.allTitle'); }, get empty() { return t('empty.none'); } },
+  { value: 'folders', get label() { return t('category.folders'); }, get title() { return t('category.folders'); }, get empty() { return t('category.foldersEmpty'); } },
+  { value: 'untagged', get label() { return t('category.untagged'); }, get title() { return t('category.untaggedTitle'); }, get empty() { return t('category.untaggedEmpty'); } },
+  { value: 'duplicates', get label() { return t('category.duplicates'); }, get title() { return t('category.duplicatesTitle'); }, get empty() { return t('category.duplicatesEmpty'); } },
 ];
 
 /** How many tags the wheel shows at once. */

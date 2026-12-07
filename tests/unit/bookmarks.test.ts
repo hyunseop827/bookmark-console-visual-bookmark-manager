@@ -25,7 +25,7 @@ function bookmark(id: string, title: string, url: string, extra: Partial<Node> =
 }
 
 describe('flattenBookmarks', () => {
-  it('lists bookmarks in tree order with their folder path, skipping folders and the root name', () => {
+  it('lists bookmarks in tree order with their folder path, skipping folders, the root name and the bookmark bar (054)', () => {
     const tree = [
       root([
         folder('1', '북마크바', [
@@ -37,9 +37,9 @@ describe('flattenBookmarks', () => {
       ]),
     ];
     expect(flattenBookmarks(tree)).toEqual([
-      { id: '10', title: 'A', url: 'https://a.example/', folderPath: ['북마크바'], editable: true },
-      { id: '12', title: 'B', url: 'https://b.example/', folderPath: ['북마크바', '음악'], editable: true },
-      { id: '14', title: 'C', url: 'https://c.example/', folderPath: ['북마크바'], editable: true },
+      { id: '10', title: 'A', url: 'https://a.example/', folderPath: [], editable: true },
+      { id: '12', title: 'B', url: 'https://b.example/', folderPath: ['음악'], editable: true },
+      { id: '14', title: 'C', url: 'https://c.example/', folderPath: [], editable: true },
       { id: '20', title: 'D', url: 'https://d.example/', folderPath: ['기타 북마크'], editable: true },
     ]);
   });
@@ -63,7 +63,8 @@ describe('flattenBookmarks', () => {
     let node: Node = bookmark('leaf', 'deep', 'https://deep.example/');
     for (let i = 0; i < 200; i += 1) node = folder(`f${i}`, `f${i}`, [node]);
     const [item] = flattenBookmarks([root([node])]);
-    expect(item?.folderPath).toHaveLength(200);
+    // The outermost folder is the bookmark bar (the root's first child), whose name is left out (054).
+    expect(item?.folderPath).toHaveLength(199);
   });
 });
 

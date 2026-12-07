@@ -142,9 +142,11 @@ test('the categories show the bookmark bar, every folder, the newest bookmarks, 
   await expect(category('폴더')).toHaveAttribute('aria-pressed', 'true');
   await expect(category('전체')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#section-name')).toHaveText('폴더');
-  // Every folder below the root: the bookmark bar itself, its folder and the one inside it, and the others.
+  // Every folder below the root: the bookmark bar's folder and the one inside it, and the others; not
+  // the bookmark bar itself, which is the outer view (054).
   await expect.poll(() => titles(page)).toContain('재즈 모음');
   expect(await titles(page)).toEqual(expect.arrayContaining(['음악', '재즈 모음']));
+  expect(await titles(page)).not.toContain('북마크바');
   await expect(page.locator('#section-count')).toHaveText(String(await page.locator('#cards .folder-card').count()));
 
   // 최근 추가 is not a category (050): the sort menu orders by it.
@@ -153,7 +155,8 @@ test('the categories show the bookmark bar, every folder, the newest bookmarks, 
 
   // A search looks through everything; clearing it comes back to the category.
   await page.locator('#search').fill('a.example');
-  await expect(page.locator('#section-crumb')).toHaveText('검색');
+  // No line above the heading names the kind (054): the heading says it.
+  await expect(page.locator('#section-crumb')).toHaveCount(0);
   await expect(page.locator('#section-name')).toHaveText('‘a.example’');
   await expect(category('폴더')).toHaveAttribute('aria-pressed', 'false');
   await page.locator('#search').fill('');
@@ -162,7 +165,7 @@ test('the categories show the bookmark bar, every folder, the newest bookmarks, 
 
   // 태그 없음: every bookmark has none yet; 중복: none share a page yet.
   await category('태그 없음').click();
-  await expect(page.locator('#section-crumb')).toHaveText('정리');
+  await expect(page.locator('.section-heading')).toHaveText('태그 없는 북마크4');
   await expect(page.locator('#section-name')).toHaveText('태그 없는 북마크');
   // In Chrome's order (the sort chosen), the folder's bookmark first.
   expect(await titles(page)).toEqual(['재즈 라디오', 'A', '영상', 'B']);
@@ -226,7 +229,6 @@ test('the tag wheel shows four tags and turns with its arrows, the mouse wheel a
   // The wheel showed t3..t6; t1 is one step on (round), so it comes in at the end.
   expect(await shown()).toEqual(['#t4', '#t5', '#t6', '#t1']);
   await page.keyboard.press('Enter');
-  await expect(page.locator('#section-crumb')).toHaveText('태그');
   await expect(page.locator('#section-name')).toHaveText('#t1');
   await expect(page.locator('#section-count')).toHaveText('3');
 });
@@ -258,7 +260,8 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await expect(dock.locator('#dock-kind')).toHaveText('북마크');
   await expect(dock.locator('#dock-title')).toHaveText('A');
   await expect(dock.locator('#dock-sub')).toHaveText('a.example');
-  await expect(dock.locator('#dock-path')).toHaveText('북마크바');
+  // Right in the bookmark bar, which is the outer view (054): no path.
+  await expect(dock.locator('#dock-path')).toBeHidden();
   await expect(dock.locator('.dock-tag')).toHaveText(['#메모']);
   await expect(dock.locator('.dock-preview .card-initial')).toHaveText('A');
   await expect(dock.locator('.dock-action > span')).toHaveText(['새 탭에서 열기', '이름 바꾸기', '태그', '썸네일 바꾸기', '폴더로 옮기기', '지우기']);
@@ -275,8 +278,8 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await expect(dock.locator('#dock-kind')).toHaveText('폴더');
   await expect(dock.locator('#dock-title')).toHaveText('음악');
   await expect(dock.locator('#dock-sub')).toHaveText('폴더 1');
-  // Its path, from the top like a bookmark's.
-  await expect(dock.locator('#dock-path')).toHaveText('북마크바');
+  // Its path, from the top like a bookmark's: none right in the bookmark bar.
+  await expect(dock.locator('#dock-path')).toBeHidden();
   await expect(dock.locator('.dock-action > span')).toHaveText(['열기', '이름 바꾸기', '폴더로 옮기기', '지우기']);
   await dock.locator('.dock-action', { hasText: '열기' }).click();
   await expect(page.locator('#folder-window')).toBeVisible();
@@ -291,7 +294,7 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await expect(page.locator('#folder-cards .folder-card')).toHaveClass(/tile--selected/);
   await expect(dock.locator('#dock-kind')).toHaveText('폴더');
   await expect(dock.locator('#dock-title')).toHaveText('재즈 모음');
-  await expect(dock.locator('#dock-path')).toHaveText('북마크바 › 음악');
+  await expect(dock.locator('#dock-path')).toHaveText('음악');
   // Its 열기 opens it in the panel.
   await dock.locator('.dock-action', { hasText: '열기' }).click();
   await expect(page.locator('#folder-path .folder-path-current')).toHaveText('재즈 모음');
@@ -373,7 +376,7 @@ test('the dock gives a folder inside a folder its whole path', async ({ context,
   await page.locator('#tag-bar .rail-category', { hasText: '폴더' }).click();
   await page.locator('#cards .folder-card').filter({ has: page.locator('.card-title', { hasText: '재즈 모음' }) }).locator('.folder-open').click();
   await expect(page.locator('#dock-title')).toHaveText('재즈 모음');
-  await expect(page.locator('#dock-path')).toHaveText('북마크바 › 음악');
+  await expect(page.locator('#dock-path')).toHaveText('음악');
 });
 
 test('태그 없음 drops a bookmark once it is tagged, and 중복 lists the bookmarks of the same page together', async ({
@@ -821,7 +824,7 @@ test('a press on the background lets the chosen tile go; a press on a tile, the 
   // A folder too, and the section heading's words.
   await page.locator('#cards .folder-open').first().click();
   await expect(page.locator('#cards .folder-card')).toHaveClass(/tile--selected/);
-  await page.locator('#section-crumb').click();
+  await page.locator('#section-name').click();
   await expect(page.locator('.tile--selected')).toHaveCount(0);
 });
 

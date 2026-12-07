@@ -55,9 +55,8 @@ test('the page follows the browser’s Korean at first, and English chosen in th
   await chooseLanguage(page, 'en');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page).toHaveTitle('Bookmark Gallery');
-  await expect(page.locator('#section-crumb')).toHaveText('Library');
   await expect(page.locator('#section-name')).toHaveText('All bookmarks');
-  await expect(page.locator('#search')).toHaveAttribute('placeholder', 'Search titles, addresses, tags');
+  await expect(page.locator('#search')).toHaveAttribute('placeholder', 'Search titles, addresses, #tags');
   await expect(page.locator('#palette-button')).toHaveText('Settings');
   await expect(page.locator('#view option')).toHaveText(['Small tiles', 'Medium tiles', 'Large tiles', 'List']);
   await expect(page.locator('.folder-card').first()).toContainText('1 bookmark');
@@ -74,9 +73,9 @@ test('the page follows the browser’s Korean at first, and English chosen in th
   await page.locator('#shortcuts-close').click();
   await openPalette(page);
   await expect(page.locator('#palette-language')).toHaveValue('en');
-  // Nothing Korean is left but the language's own names, and Chrome's own name of the bookmarks bar
-  // (the dock's path: Chrome's language, Korean here).
-  expect(await hangul(page)).toEqual(['언어', '북마크바', '한국어'].sort());
+  // Nothing Korean is left but the language's own names (the bookmark bar, which Chrome names in its
+  // own language, is not shown since 054).
+  expect(await hangul(page)).toEqual(['언어', '한국어'].sort());
 
   // Kept after a reload (the settings closed then), and Korean again when chosen.
   await page.reload();

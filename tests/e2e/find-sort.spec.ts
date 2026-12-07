@@ -81,11 +81,13 @@ test('the dock moves a bookmark to a folder chosen by typing, the last ones firs
   await expect(dialog).toBeVisible();
   await expect(page.locator('#move-title')).toHaveText('‘A’ 옮길 폴더');
   await expect(page.locator('#move-filter')).toBeFocused();
-  // Every folder but the one it is in (북마크바), with the folders above it.
+  // Every folder but the one it is in (the bookmark bar, 맨 위), with the folders above it from below
+  // the bookmark bar (054).
   const names = () => page.locator('#move-list .move-option-name').allTextContents();
   expect(await names()).toEqual(expect.arrayContaining(['음악', '재즈', '공부']));
   expect(await names()).not.toContain('북마크바');
-  await expect(page.locator('#move-list .move-option', { hasText: '재즈' }).locator('.move-option-path')).toHaveText('북마크바 › 음악');
+  expect(await names()).not.toContain('맨 위');
+  await expect(page.locator('#move-list .move-option', { hasText: '재즈' }).locator('.move-option-path')).toHaveText('음악');
   await page.locator('#move-filter').fill('재');
   expect(await names()).toEqual(['재즈']);
   await page.locator('#move-filter').press('Enter');

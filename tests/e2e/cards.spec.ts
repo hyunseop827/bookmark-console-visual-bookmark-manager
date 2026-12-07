@@ -32,8 +32,9 @@ test('shows every bookmark as a card with title, host and folder', async ({ cont
 
   const first = cards.nth(0);
   await expect(first.locator('.card-title')).toHaveText('힙합 플레이리스트');
-  await expect(first.locator('.card-meta')).toContainText('youtube.com');
-  await expect(first.locator('.card-meta')).toContainText(barTitle);
+  // The site; right in the bookmark bar, which is the outer view, no folder (054).
+  await expect(first.locator('.card-meta')).toHaveText('youtube.com');
+  expect(barTitle).not.toBe('');
   await expect(first.locator('.card-initial')).toHaveText('힙');
   await expect(first.locator('.card-link')).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abc');
   await expect(first.locator('.card-link')).toHaveAttribute('target', '_blank');
@@ -56,8 +57,10 @@ test('opens browser-internal URLs that a plain link cannot open', async ({ conte
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
   await expect(page.locator('.card')).toHaveCount(3);
-  // file: URLs have no host, so the meta line is only the folder path, without a separator.
-  await expect(page.locator('.card').nth(2).locator('.card-meta')).toHaveText(barTitle);
+  // file: URLs have no host, so the meta line is only the folder path, without a separator: none
+  // right in the bookmark bar (054).
+  await expect(page.locator('.card').nth(2).locator('.card-meta')).toHaveText('');
+  expect(barTitle).not.toBe('');
 
   for (const [index, url] of ['chrome://settings/', 'data:text/html,hi', 'file:///tmp/'].entries()) {
     const opened = context.waitForEvent('page');
