@@ -78,6 +78,8 @@ test('tiles keep their size: in the gallery up to 1.25 times to fill the row, in
   const { music } = await seed(serviceWorker);
   await serviceWorker.evaluate(async (music) => {
     for (const title of ['P1', 'P2', 'P3', 'P4', 'P5']) await chrome.bookmarks.create({ parentId: music, title, url: `https://${title}.example/` });
+    // Enough tiles for a full first row at every width.
+    for (let i = 0; i < 16; i += 1) await chrome.bookmarks.create({ parentId: '1', title: `T${i}`, url: `https://t${i}.example/` });
   }, music);
   const page = await context.newPage();
   await openGallery(page, extensionId);
@@ -88,19 +90,20 @@ test('tiles keep their size: in the gallery up to 1.25 times to fill the row, in
     ['large', 240],
   ] as const) {
     await page.locator('#view').selectOption(view);
-    for (const viewport of [1280, 1700]) {
+    for (const viewport of [1001, 1280, 1366, 1440, 1700, 1920]) {
       await page.setViewportSize({ width: viewport, height: 1000 });
       // In the gallery a tile may grow up to 1.25 times to fill the row (052), never past it nor below.
       await expect.poll(async () => {
         const tile = await width('#cards .card');
         return tile >= size && tile <= size * 1.25 + 0.5;
       }).toBe(true);
-      // What the row's columns leave at its end, beside the dock, is less than a tile.
+      // What the first row leaves at its end, beside the dock, is less than a tile.
       const left = await page.locator('#cards').evaluate((list) => {
+        const tiles = [...list.querySelectorAll<HTMLElement>(':scope > .card, :scope > .folder-card')];
+        const top = tiles[0]!.getBoundingClientRect().top;
+        const right = Math.max(...tiles.filter((tile) => Math.abs(tile.getBoundingClientRect().top - top) < 2).map((tile) => tile.getBoundingClientRect().right));
         const style = getComputedStyle(list);
-        const tracks = style.gridTemplateColumns.split(' ').map(parseFloat);
-        const used = tracks.reduce((sum, track) => sum + track, 0) + (tracks.length - 1) * parseFloat(style.columnGap);
-        return list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - used;
+        return list.getBoundingClientRect().right - parseFloat(style.paddingRight) - right;
       });
       expect(left).toBeLessThan(size);
     }
@@ -815,11 +818,10 @@ test('a press on the background lets the chosen tile go; a press on a tile, the 
   await page.mouse.click(guide.x + 4, guide.y + guide.height / 2);
   await expect(page.locator('.tile--selected')).toHaveCount(0);
   await expect(page.locator('#dock-library')).toBeVisible();
-  // A folder too, and the header's empty part.
+  // A folder too, and the section heading's words.
   await page.locator('#cards .folder-open').first().click();
   await expect(page.locator('#cards .folder-card')).toHaveClass(/tile--selected/);
-  const heading = (await page.locator('.section-heading').boundingBox())!;
-  await page.mouse.click(heading.x + heading.width + 20, heading.y + heading.height / 2);
+  await page.locator('#section-crumb').click();
   await expect(page.locator('.tile--selected')).toHaveCount(0);
 });
 
@@ -914,8 +916,17 @@ test('a Korean or a Latin search word does not move the tiles: the heading keeps
   await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: 'A'.repeat(88), url: 'https://long.example/' }));
+  await expect(page.locator('#cards .card')).toHaveCount(4);
   const top = () => page.locator('#cards').evaluate((list) => Math.round(list.getBoundingClientRect().top));
   const first = await top();
+  // A long word is cut (…), and the tools stay beside it.
+  await page.locator('#search').fill('A'.repeat(88));
+  expect(await top()).toBe(first);
+  const title = await page.locator('#section-title').evaluate((element) => [element.scrollWidth > element.clientWidth, element.getBoundingClientRect().right]);
+  expect(title[0]).toBe(true);
+  const tools = (await page.locator('.section-tools').boundingBox())!;
+  expect(title[1] as number).toBeLessThanOrEqual(tools.x);
   // Words that find something (Korean, Latin, mixed).
   for (const query of ['영상', 'example', '재즈', 'B', '영', 'a']) {
     await page.locator('#search').fill(query);

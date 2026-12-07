@@ -919,6 +919,12 @@ body {
   margin-bottom: 14px;
 }
 
+/* The heading gives up width before the tools wrap (052): a long one is cut, the tiles stay put. */
+.section-heading {
+  flex: 1 1 0;
+  min-width: 120px;
+}
+
 .section-crumb {
   margin: 0;
   color: var(--text-faint);
@@ -1210,8 +1216,8 @@ kbd {
 .cards {
   display: grid;
   /* Tiles of one width that depends on the view (view.ts): small, medium (the default) or large (048).
-     They do not stretch to fill the row, nor shrink with a narrower list (the folder window made
-     smaller): the row holds fewer of them. */
+     They do not shrink with a narrower list (the folder window made smaller): the row holds fewer of
+     them. (The gallery's own list lets them grow a little, below.) */
   grid-template-columns: repeat(auto-fill, var(--tile-size, 190px));
   justify-content: start;
   /* Rows keep their content's height: in the panel, whose list has a set height, auto rows would
@@ -2026,9 +2032,14 @@ kbd {
 }
 
 /* The gallery's tiles may grow a little (up to 1.25 times, 052) to fill the row, so no wide gap is
-   left beside the dock; the folder window's keep their one width (048). */
+   left beside the dock; the folder window's keep their one width (048). The columns share the row
+   (counted by the tile size), and a tile is never wider than 1.25 times its size. */
 body:not([data-view='list']) #cards {
-  grid-template-columns: repeat(auto-fill, minmax(var(--tile-size, 190px), calc(var(--tile-size, 190px) * 1.25)));
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-size, 190px), 1fr));
+}
+
+body:not([data-view='list']) #cards > :is(.card, .folder-card) {
+  max-width: calc(var(--tile-size, 190px) * 1.25);
 }
 
 .folder-window-cards {
