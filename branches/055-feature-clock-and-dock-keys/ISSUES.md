@@ -57,7 +57,7 @@
 - 근거: R6은 폭 범위를 언어·날짜 조건 없이 적었다. 스크린샷 `scratchpad/rv055r3/clock-en-09-30-{721,740,320}.png`. main에서도 같은 줄바꿈이 나는지는 main에서 실행해 봐야 안다.
 
 ## ISSUE-008 (차단) 721~756px 영어 긴 날짜에서 검색 칸보다 날짜가 먼저 줄어듦
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R6
 - 위치: `src/gallery/gallery.css:508`(`.gallery-search-box { flex: 1 1 320px }`), `:548-555`(`.gallery-tools`: flex-shrink 기본 1, `min-width: 0`), `:574-583`(721px 이상 규칙), 시험 `tests/e2e/language.spec.ts:94-130`(721px 이상에서 날짜 잘림을 보지 않음)
 - 기대: R6 "721px 이상에서는 … 검색 칸이 먼저 줄어들어(최소 160px)", 설계와 이유 "아주 좁은 창에서 … 날짜만 말줄임", 말줄임 범위는 720px 이하 "약 350px 미만".
@@ -65,7 +65,7 @@
 - 근거: 두 flex 항목이 모두 flex-shrink 1이라 넘치는 폭을 basis 비율로 나눠 함께 줄어듦. 도구 묶음이 줄지 않게 흉내 내면 해결(검색 칸 285px, 날짜 전체). 스크린샷 `scratchpad/rv055r4/en-0930-721.png`.
 
 ## ISSUE-009 (차단) 동기화 경고 줄이 보이면 시간이 경고 줄과 겹치고 날짜가 크게 잘림
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R6
 - 위치: `src/gallery/gallery.css:557-560`(`.gallery-tools .home-status { flex-wrap: nowrap; min-width: 0 }`), `:562-566`
 - 기대: 요청·DESIGN이 정하지 않음. 기존 동작(main `gallery.css:470-475`, 3180b72)은 `.home-status`가 wrap이라 경고 줄이 시계 아래로 내려감.
@@ -73,7 +73,7 @@
 - 근거: 6015411이 바꾼, 쓰는 쪽에 보이는 동작인데 설계와 이유에 없음. 기존 동작이 깨졌고 R6 "날짜는 아래 줄"·말줄임 범위와도 어긋남. 스크린샷 `scratchpad/rv055r4/sync-en-360.png`, `sync-en-721.png`, `sync-ko-721.png`.
 
 ## ISSUE-010 (권고) DECISIONS.md에 이번에 정한 머리글 배치가 없음
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R6
 - 위치: `docs/DECISIONS.md:294-299`("시계와 독 안의 키 안내 (055)")
 - 기대: `docs/HANDOFF.md:4`의 "정한 결정은 `docs/DECISIONS.md`"에 따라 이번 머리글 배치(721px 이상 한 줄·검색 칸 최소 160px, 시계·`설정` 줄바꿈 없음·좁으면 날짜 말줄임)가 결정 문서에 있음.

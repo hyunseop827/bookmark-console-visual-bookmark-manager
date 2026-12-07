@@ -1,5 +1,5 @@
 # 055 시계와 독 안의 키 안내
-상태: A 작업
+상태: 병합 가능
 
 ## 서브 에이전트 1차
 
@@ -94,14 +94,38 @@ R별 판정:
 발행한 ISSUE: ISSUE-008(차단), ISSUE-009(차단), ISSUE-010(권고)
 작업 밖 원인: 영어 290px 이하 가로 스크롤(290px 1px, 280px 11px, 260px 31px)은 `.rail-categories`에서 생김(이 작업의 diff 밖, main에서 같은지는 확인하지 않음). 문제로 쓰지 않음.
 
+## 서브 에이전트 5차
+
+대상 커밋: 6bd80ff (리뷰: 서브 에이전트)
+
+R별 판정:
+- R6 참: 한·영 1440·721·720·360·320px에서 시간 34px·굵기 200·오전오후 13px·날짜 아래 줄·같은 색·투명 배경·세로 줄. 2026년 365일 × 오전오후 × 경고 줄 있음·없음 × 한영으로 721~760px 7개 폭과 720~320px 8개 폭에서 어긋난 판정 0(721px 이상 검색 칸 오른쪽·검색 칸 160px 이상·날짜 잘림 없음, 720px 이하 검색 칸 아래 줄·`설정`은 시계 옆, 가로 스크롤 없음, 시간 잘림 없음). 날짜 말줄임은 영어에서만, 349px까지 다 보이고 340px 12건·320px 104건(R6 "약 350px 미만"과 맞음).
+- R8 참: `npm run build` exit 0, `npm run check` exit 0(tsc, Vitest 29·328, Playwright 178 passed (5.2m)).
+- R1~R5·R7: 이번 diff가 건드리지 않음, 전체 시험 통과(R7 순서도 스타일 확인에서 맞음).
+
+볼 것의 ISSUE:
+- ISSUE-008 고쳐짐(예): `gallery.css:583-586` 721px 이상 `.gallery-tools { flex-shrink: 0 }`. 721px 검색 칸 284.6px·날짜 181.3px 다 보임. 7개 폭 365일 × AM/PM 날짜 잘림 0.
+- ISSUE-009 고쳐짐(예): `.home-status`의 `nowrap` 지워짐. 경고 줄을 보이게 하고 1440~320px 31개 폭 한·영에서 시간·날짜와 겹치지 않고 잘리지 않고 가로 스크롤 없음. 자리가 없으면 시계 아래 줄(영어 360px sync y=75, 날짜 아래 71).
+- ISSUE-010 고쳐짐(예): `docs/DECISIONS.md:300`에 머리글 배치 결정, 실측과 맞음.
+
+실행한 확인:
+- 다시 읽기: `ls branches/055-feature-clock-and-dock-keys/ && git log --oneline -12 && git status --short` → 문서 5개, HEAD 01c166a, 깨끗함. DESIGN·IMPLEMENTATION·ISSUES·FIXES, index.html·gallery.css 머리글 규칙·gallery.ts 시계·경고 줄·language.spec·fixtures·§17·package.json·DECISIONS 읽음
+- diff: `git diff 6015411...6bd80ff --stat && git diff 6015411...6bd80ff` → 8개 파일(gallery.css +5/−1, language.spec.ts +23, DECISIONS.md +1, 기록 문서). `git diff --stat 6bd80ff 01c166a && git diff --name-status main...6bd80ff` → 기록 문서 3개만 다름, main...6bd80ff 17개에 변경 표 12개 파일 모두 있음. `git show main:src/gallery/gallery.css | …` → main의 `.home-status`는 wrap
+- 빌드·시험: `npm run build > …/rv055r5/build.log 2>&1` → build exit 0. `npm run check > …/rv055r5/check.log 2>&1` → check exit 0(실패 0, language.spec:44·:94 통과)
+- 경계 값: `node $S/header.mjs $S/shots`(스크래치 rv055r5) → exit 0, 고정 날짜 124건 모두 ok, 날짜 스캔 60조합 × 730건 어긋난 판정 0. 경고 줄 31개 폭 한영 겹침·잘림·스크롤 없음
+- 실행·검증 명령: 볼 것에 없어 하지 않음
+
+발행한 ISSUE: 없음
+A 확인: `git diff --name-only 6bd80ff HEAD -- . ':!branches/'` → 출력 없음(대상 커밋 뒤 기록 폴더 밖 변경 없음)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 6bd80ff
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
