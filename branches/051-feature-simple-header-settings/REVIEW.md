@@ -1,5 +1,5 @@
 # 051 단순한 머리글과 설정
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -22,14 +22,37 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(권고), ISSUE-003(권고), ISSUE-004(권고). 작업 밖 원인 없음(main의 포커스 복원은 실행하지 않고 표준 dialog 동작으로 추정).
 
+## A 2차
+
+대상 커밋: 1ba7c11 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R3 참: `shortcuts-window.ts:224-228` 창이 닫히면 setTimeout 뒤 포커스가 없거나 BODY이거나 `[hidden]` 안이면 `#palette-button`으로. `palette.spec` "the settings hold…" 마우스·키보드 통과, E1·E3~E5 기대대로, `T`·`?`·동작 이름 시험 통과.
+- R4 참: 타일 상자 라이트 rgba(250,251,253,0.82)·다크 rgba(14,18,36,0.72)·1px 테두리(E6), 끄는 빈칸 `gallery.css:1835-1839` 배경 none·테두리 transparent, 간격·위치 시험 통과.
+- R5 참: `dock.ts` 주석과 쓰지 않는 `percent()` 삭제뿐, 동작 그대로, `home.spec` 통과.
+- ISSUE-001 고쳐짐: 설정 → 단축키 창 → Esc·`닫기` → `#palette-button`, Tab → `tag-all`(E1), 타일에서 `?`로 연 경우 타일로(E2), DESIGN에 적힘.
+- ISSUE-002 고쳐짐: `docs/HANDOFF.md:8` "없으면 옅은 아이콘만(051, 안내 글은 화면 낭독기용)", 기준 날짜 2026-12-07, 단위 322, `dock.ts:1-4`·`:83` 주석. `docs/DECISIONS.md:93-94·162·173·259·263`의 옛 내용은 결정 이력이고 051 절(:267-269)이 바꾼다고 적어 맞지 않는 것으로 보지 않음.
+- ISSUE-003 고쳐짐: `.gallery-count`·`.tool-shortcuts`·`percent()`와 그 시험 삭제, `grep -rn "gallery-count\|tool-shortcuts\|percent(" src tests` → 쓰는 곳 없음(`gallery.ts:992`는 같은 이름 지역 변수).
+- ISSUE-004 고쳐짐: 끄는 동안 바둑판 보기 라이트·다크·마우스 올림 상관없이 배경 rgba(0,0,0,0)·테두리 transparent(E6).
+
+실행한 확인:
+- 다시 읽기: `git log --oneline -5`, `git status --short` → HEAD a55c196, 깨끗함. `grep -n "실행·검증 명령" -A 20 .workflow/PROJECT_CONTEXT.md`(볼 범위 아님)
+- diff: `git diff --stat e45cb04...1ba7c11`, `git diff e45cb04...1ba7c11` → 8개 파일, 변경 표 새 줄 모두 diff에 있음. `git diff --name-status 1ba7c11 a55c196` → 기록 폴더만. CSS·문서 대조 grep·sed
+- 빌드·시험: `npm run build` → built dist/. `npm run check` → 0, 브라우저 173 passed(6.0m). `npm run typecheck` → 오류 없음. `npm test 2>&1 | grep -E "Test Files|Tests "` → 28 files, 322 tests
+- 경계 값: `npx playwright test --config <scratchpad>/rv/pw.config.ts` → 9 passed, `-g "E6"` 다시 → 4 passed(처음엔 "Cannot use 'import.meta' outside a module", `{"type":"module"}`를 두고 다시; E6 첫 실행은 emulateMedia만 써 `chooseTheme`으로 다시). E1 설정 → 단축키 → `닫기` → palette-button, Tab → tag-all. E2 타일 → `?` → Esc → 같은 card-link. E3 BODY → `?` → Esc → palette-button. E4 설정 → 단축키 → `바꾸기` → Esc → Esc 두 번 반복 → 두 번 모두 palette-button. E5 `T` → Tab 두 번 → Enter → Esc → palette-button. E6 `.tile--dragging` card·folder-card 라이트·다크·바둑판·목록 → 기대 상자 없음 → 모두 배경·테두리 rgba(0,0,0,0)(목록 보기 마우스 올림만 main에도 있는 `[data-view='list'] .card:hover`의 var(--surface))
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+
+발행한 ISSUE: 없음. ISSUE-001~004 확인됨. 작업 밖 원인 없음.
+A 확인: `git diff --name-only 1ba7c11 HEAD -- . ':!branches/'` → 비어 있음.
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 1ba7c11
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
