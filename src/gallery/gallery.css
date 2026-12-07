@@ -555,7 +555,6 @@ body {
 }
 
 .gallery-tools .home-status {
-  flex-wrap: nowrap;
   min-width: 0;
 }
 
@@ -579,6 +578,11 @@ body {
 
   .gallery-search-box {
     min-width: 160px;
+  }
+
+  /* The clock and 설정 keep their width: only the search field gives some up. */
+  .gallery-tools {
+    flex-shrink: 0;
   }
 }
 
