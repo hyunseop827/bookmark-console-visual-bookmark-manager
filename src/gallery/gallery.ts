@@ -5,6 +5,8 @@
 // (dragging) here changes Chrome's bookmarks. Sorting only changes the view.
 import { MetadataStore, type StoreError } from '../storage/metadata-store';
 import { ThumbnailStore } from '../storage/thumbnail-store';
+import { FolderColorStore } from '../storage/folder-color-store';
+import { FOLDER_COLORS, colorMoves, folderKey, hueOf, isFolderColor, type FolderColor } from './folder-colors';
 import { urlKey } from '../storage/url-key';
 import {
   countContents,
@@ -184,6 +186,21 @@ setWebPreview((url) => {
 });
 const thumbnailStore = await ThumbnailStore.open();
 const photos = await PhotoStore.open();
+/** Folder colors (057), synced; and the key of each folder's color by its id, from the last load. */
+const folderColors = await FolderColorStore.open();
+const folderKeys = new Map<string, string>();
+/** Where this PC keeps which of its folders (by id) had a color under which key, to carry colors over
+    when folders are renamed or moved (folder-colors.ts colorMoves). */
+const COLORED_FOLDERS_KEY = 'folderColorIds';
+let coloredFolders: Record<string, string> = {};
+try {
+  const kept = (await chrome.storage.local.get(COLORED_FOLDERS_KEY))[COLORED_FOLDERS_KEY] as unknown;
+  if (typeof kept === 'object' && kept !== null && !Array.isArray(kept)) {
+    coloredFolders = Object.fromEntries(Object.entries(kept).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+  }
+} catch {
+  // Without it, colors of folders renamed or moved while the gallery was closed are not carried over.
+}
 /** URL keys whose chosen thumbnail changed elsewhere while a card was edited; shown once it ends. */
 const thumbnailsPending = new Set<string>();
 // Chosen thumbnails come first: this PC's photo, then the synced address.
@@ -219,6 +236,7 @@ const dock = startDock({
     return { kind, title: displayTitle(item), sub: displayHost(item.url) || item.url, path: item.folderPath.join(' › '), tags: tagsOf(item) };
   },
   move: (tile) => void moveToFolder(tile),
+  color: (tile) => askFolderColor(tile),
   // A folder of a folder window in a new window of its own (056).
   openApart: (tile) => {
     const id = tile.dataset.folderId;
@@ -308,10 +326,23 @@ async function load(): Promise<void> {
   };
   for (const node of tree) index(node);
   rootId = tree[0]?.id;
-  const { bar, others } = topLevel(tree);
-  barId = bar?.id;
-  barTiles = tilesOf(bar?.children ?? []);
-  otherTiles = tilesOf(others);
+  barId = topLevel(tree).bar?.id;
+  // Each folder's color key (its place), and colors carried over to folders renamed or moved (057).
+  folderKeys.clear();
+  for (const node of nodesById.values()) {
+    if (node.url !== undefined) continue;
+    const key = folderKey(nodesById, node.id);
+    if (key !== undefined) folderKeys.set(node.id, key);
+  }
+  const moves = colorMoves(coloredFolders, folderKeys, (key) => folderColors.get(key) !== undefined);
+  if (moves.length > 0) {
+    void folderColors.move(moves).then(rememberColoredFolders, (error: unknown) =>
+      showStatus(t('color.failed', { error: error instanceof Error ? error.message : String(error) }), 'error'),
+    );
+  } else {
+    rememberColoredFolders();
+  }
+  buildOuterTiles();
   render();
   // The dock's height follows where it starts, which the first drawing set (045).
   syncDockTop();
@@ -339,6 +370,38 @@ function requestPlaylistThumbnails(): void {
   }
 }
 
+/** The outer view's tiles (the bookmark bar's contents, then the other top-level folders), from the last load. */
+function buildOuterTiles(): void {
+  const root = rootId === undefined ? undefined : nodesById.get(rootId);
+  const { bar, others } = topLevel(root ? [root] : []);
+  barTiles = tilesOf(bar?.children ?? []);
+  otherTiles = tilesOf(others);
+}
+
+/**
+ * The color being tried in the color dialog (057): shown at once, kept (one write to storage.sync)
+ * when the dialog closes, so the arrow keys do not write at every press.
+ */
+let colorTrial: { key: string; color: FolderColor | undefined } | undefined;
+
+/** The color chosen for folder `id` (057), if any: the one being tried, else the kept one. */
+function colorOf(id: string): FolderColor | undefined {
+  const key = folderKeys.get(id);
+  if (key === undefined) return undefined;
+  return colorTrial?.key === key ? colorTrial.color : folderColors.get(key);
+}
+
+/** Keeps on this PC which folders (by id) have a color under which key, for colorMoves. */
+function rememberColoredFolders(): void {
+  const next: Record<string, string> = {};
+  for (const [id, key] of folderKeys) if (folderColors.get(key) !== undefined) next[id] = key;
+  if (JSON.stringify(next) === JSON.stringify(coloredFolders)) return;
+  coloredFolders = next;
+  chrome.storage.local.set({ [COLORED_FOLDERS_KEY]: next }).catch(() => {
+    // Not kept: colors still show; only carrying them over after a rename elsewhere needs it.
+  });
+}
+
 /** Tiles for bookmark tree nodes, in their order. */
 function tilesOf(nodes: readonly BookmarkNode[]): Tile[] {
   return nodes.flatMap((node): Tile[] => {
@@ -351,8 +414,9 @@ function tilesOf(nodes: readonly BookmarkNode[]): Tile[] {
       title: node.title,
       counts: countContents(node),
       changeable: isChangeable(node, rootId),
+      color: colorOf(node.id),
       previews: (node.children ?? []).slice(0, FOLDER_PREVIEWS).flatMap((child): FolderPreview[] => {
-        if (child.url === undefined) return [{ kind: 'folder', title: child.title }];
+        if (child.url === undefined) return [{ kind: 'folder', title: child.title, color: colorOf(child.id) }];
         const item = itemsById.get(child.id);
         return item ? [{ kind: 'bookmark', item }] : [];
       }),
@@ -619,6 +683,15 @@ function renderFolderWindow(win: FolderWin): void {
   }
   // The window's list takes drops into its folder (drag.ts).
   win.cards.dataset.folderId = folder.id;
+  // The window's folder icon in the folder's color (057).
+  const color = colorOf(folder.id);
+  if (color) {
+    win.dialog.dataset.color = color;
+    win.dialog.style.setProperty('--folder-hue', String(hueOf(color)));
+  } else {
+    delete win.dialog.dataset.color;
+    win.dialog.style.removeProperty('--folder-hue');
+  }
   const trail = folderTrail(nodesById, folder.id, barId);
   win.path.replaceChildren(
     ...trail.map((node, index) => {
@@ -667,7 +740,7 @@ function openFolder(id: string, { into, fresh = false }: { into?: FolderWin; fre
 function closePanelOnEscape(event: KeyboardEvent): void {
   const win = windows.active();
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !win) return;
-  if (editing || confirmDialog.open || nameDialog.open) return;
+  if (editing || confirmDialog.open || nameDialog.open || colorDialog.open) return;
   if ((event.target as Element | null)?.closest('input, textarea, select')) return;
   win.closingByKeyboard = win.dialog.contains(document.activeElement);
   windows.close(win);
@@ -1464,6 +1537,113 @@ function askMoveTarget(title: string, choices: readonly FolderChoice[]): Promise
   });
 }
 
+/** The folder key the color dialog is choosing for, while it is open (057). */
+let colorKey: string | undefined;
+const colorDialog = document.getElementById('color-dialog') as HTMLDialogElement;
+const colorSwatches = document.getElementById('color-swatches')!;
+
+/**
+ * Asks for the color of the folder of `tile` (057): 기본 (its name's) or one of FOLDER_COLORS, as
+ * swatches. A swatch pressed takes its color and closes; the arrow keys move and show one at once
+ * (Enter or Escape closes). The color is written once, when the dialog closes (keepColorTrial).
+ */
+function askFolderColor(tile: HTMLElement): void {
+  const id = tile.dataset.folderId;
+  const node = id === undefined ? undefined : nodesById.get(id);
+  const key = id === undefined ? undefined : folderKeys.get(id);
+  if (!node || key === undefined) return;
+  colorKey = key;
+  document.getElementById('color-title')!.textContent = t('color.title', { name: folderName(node.title) });
+  const current = folderColors.get(key);
+  colorSwatches.replaceChildren(
+    ...[undefined, ...FOLDER_COLORS.map((color) => color.value)].map((value) => {
+      const swatch = document.createElement('button');
+      swatch.type = 'button';
+      swatch.className = 'color-swatch';
+      swatch.setAttribute('role', 'radio');
+      swatch.dataset.color = value ?? '';
+      const label = value === undefined ? t('color.none') : FOLDER_COLORS.find((color) => color.value === value)!.label;
+      swatch.setAttribute('aria-label', label);
+      swatch.title = label;
+      if (value !== undefined) swatch.style.setProperty('--swatch-hue', String(hueOf(value)));
+      swatch.setAttribute('aria-checked', String(value === current));
+      swatch.tabIndex = value === current ? 0 : -1;
+      return swatch;
+    }),
+  );
+  colorDialog.returnValue = '';
+  colorDialog.showModal();
+  colorSwatches.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+}
+
+/** Tries the color of `swatch` on the folder being colored (shown at once), and marks it. */
+function takeColor(swatch: HTMLElement): void {
+  if (colorKey === undefined) return;
+  const value = swatch.dataset.color;
+  const color = isFolderColor(value) ? value : undefined;
+  for (const other of colorSwatches.querySelectorAll<HTMLElement>('.color-swatch')) {
+    other.setAttribute('aria-checked', String(other === swatch));
+    other.tabIndex = other === swatch ? 0 : -1;
+  }
+  colorTrial = { key: colorKey, color };
+  showColors();
+}
+
+/** Folder tiles and windows drawn again with the colors as they are now (or wait for an edit or a drag to end). */
+function showColors(): void {
+  if (editing || dragging) {
+    reloadPending = true;
+    return;
+  }
+  buildOuterTiles();
+  render();
+}
+
+/**
+ * Keeps the color tried in the dialog (one write), once it closes; not kept (a full sync storage),
+ * the folder shows its color as it was, and the toast says why.
+ */
+function keepColorTrial(): void {
+  const trial = colorTrial;
+  if (!trial) return;
+  if (folderColors.get(trial.key) === trial.color) {
+    colorTrial = undefined;
+    return;
+  }
+  folderColors.set(trial.key, trial.color).then(
+    () => {
+      if (colorTrial === trial) colorTrial = undefined;
+      rememberColoredFolders();
+    },
+    (error: unknown) => {
+      if (colorTrial === trial) colorTrial = undefined;
+      showStatus(t('color.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
+      showColors();
+    },
+  );
+}
+
+colorSwatches.addEventListener('click', (event) => {
+  const swatch = (event.target as Element | null)?.closest<HTMLElement>('.color-swatch');
+  if (!swatch) return;
+  takeColor(swatch);
+  colorDialog.close();
+});
+colorSwatches.addEventListener('keydown', (event) => {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  if (step === undefined) return;
+  event.preventDefault();
+  const swatches = [...colorSwatches.querySelectorAll<HTMLElement>('.color-swatch')];
+  const at = swatches.indexOf(document.activeElement as HTMLElement);
+  const next = swatches[(at + step + swatches.length) % swatches.length]!;
+  next.focus();
+  takeColor(next);
+});
+colorDialog.addEventListener('close', () => {
+  colorKey = undefined;
+  keepColorTrial();
+});
+
 /**
  * Moves the bookmark or folder of `tile` to a folder chosen in the move dialog (047), to its end;
  * the toast can put it back where it was. The folders moved to last are offered first.
@@ -1829,6 +2009,11 @@ tagBar.addEventListener('click', filterByChip);
 tagBar.addEventListener('keydown', moveBetweenCategories);
 
 store.onChange(onTagsChanged);
+// A color chosen here or on another PC: folder tiles and windows drawn again with it (057).
+folderColors.onChange(() => {
+  rememberColoredFolders();
+  showColors();
+});
 thumbnailStore.onChange(onThumbnailsChanged);
 // The mouse wheel over the tag wheel turns it.
 tagBar.addEventListener(
