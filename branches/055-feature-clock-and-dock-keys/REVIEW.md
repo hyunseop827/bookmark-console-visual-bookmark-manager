@@ -24,6 +24,32 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(차단), ISSUE-003(차단), ISSUE-004(권고)
 
+## 서브 에이전트 2차
+
+대상 커밋: 47aee05 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1 참: 독 안 항목 8개 전과 같음, 단축키를 바꾸면 독 안·맨 아래 모두 따라 바뀜(경계 값 b·d·e, home.spec 통과).
+- R2 거짓: 처음 열 때·넓은 창에서 키를 바꿀 때는 긴 항목이 줄 전체, 잘림 없음. 넓은 창을 좁혔다가(독 숨김) 단축키를 바꾸고 다시 넓히면 긴 항목이 한 칸에 남고 이름이 잘림(ISSUE-005).
+- R3 참: `#key-legend` 720 none, 721·1000 flex, 1001·1440 none, 항목 8개 같음.
+- R6 거짓(720px 이하의 위치 문장만): 크기·가는 글꼴·오전오후·날짜 줄·같은 색·세로 줄은 모든 폭에서 참. 720px 이하에서는 검색 칸이 시계 아래 줄로 내려가 "시계 묶음은 검색 칸 오른쪽"이 맞지 않음(ISSUE-006).
+- R8(볼 것 밖) 참: `npm run build`, `npm run check` 통과.
+
+볼 것의 ISSUE:
+- ISSUE-001 고쳐짐(예): 26px 규칙 지워짐, 320~1440px 9개 폭 한·영 모두 34px, e2e 600px 확인 통과.
+- ISSUE-002 고쳐짐(예, ISSUE의 입력 기준): ScrollLock·F11·Shift+Insert 한·영 넘침·잘림 0, 줄 전체, title 전체. 고친 `fitDockKeys`에 새 문제(ISSUE-005).
+- ISSUE-003 고쳐짐(예): DESIGN 문장이 CSS와 맞고 실측(6경우 차이 0px, 간격 16px)도 같음.
+- ISSUE-004 고쳐짐(예): HANDOFF:8, gallery.css 세 주석 고쳐짐, gallery.ts·folder-window.ts 주석도 맞음.
+
+실행한 확인:
+- 다시 읽기: `ls branches/055-feature-clock-and-dock-keys/ && git status --short && git log --oneline -5` → 문서 5개, 깨끗함, HEAD f224004. `cat DESIGN.md`·`IMPLEMENTATION.md`·`ISSUES.md`·`FIXES.md`, `grep -n "실행·검증 명령" -A 25 .workflow/PROJECT_CONTEXT.md | head -50; cat package.json` → 읽음. 코드 읽기(gallery.css·shortcuts-window.ts·shortcuts.ts·index.html·gallery.ts·시험 파일) → 읽음
+- diff: `git diff b09ade8...47aee05 --stat && git diff b09ade8...47aee05` → 6개 파일 +76 −19. `git diff 47aee05 HEAD --stat` → 기록 문서 3개뿐. `git diff --name-status main...47aee05` → 변경 표와 맞음
+- 빌드·시험: `npm run build 2>&1 | tail -15` → `built dist/`. `npm run check > …/check055r2.log 2>&1; echo "exit=$?"` → exit=0(tsc 통과, Vitest 29 files·328 tests, Playwright 177 passed (5.2m))
+- 경계 값: `node $S/check.mjs $S`, `node $S/place.mjs`, `node $S/wide.mjs`, `node $S/r3.mjs`(스크래치 rv055r2) — R6 크기 9개 폭 한·영 34px·weight 200·오전오후 13px(ko 앞·en 뒤)·날짜 아래·같은 색·세로 줄·가로 스크롤 없음; R6 위치 320·600·720px은 검색 칸이 아래 줄(ISSUE-006), 721px 이상은 오른쪽; R2 기본 키 한 칸, 긴 키 3종·더 긴 키 2종 줄 전체·잘림 0, a) 900에서 연 뒤 넓힘 줄 전체, b) 1440 → 900 좁힘 → 새 폴더를 `Ctrl+Alt+Shift+F11`로 → 1440 넓힘 → 한 칸·"새.."로 잘림(ISSUE-005), c) 다른 탭 저장으로 같은 경로 → 잘림, d·e·f 기대대로; R2 맨 아래·16px 6경우 차이 0; R3 경계 맞음. `git show main:src/gallery/gallery.css | grep -n "max-width: 720px" -A 45 | …` → 720px 이하 검색 칸 배치는 main부터 있음
+- 실행·검증 명령: 볼 것에 없어 하지 않음
+
+발행한 ISSUE: ISSUE-005(차단), ISSUE-006(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음

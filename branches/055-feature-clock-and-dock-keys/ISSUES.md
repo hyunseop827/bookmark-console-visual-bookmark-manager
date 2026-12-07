@@ -1,7 +1,7 @@
 # 055 ISSUES
 
 ## ISSUE-001 (차단) 720px 이하에서 시간 글자가 26px
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R6
 - 위치: `src/gallery/gallery.css:2507-2509`(`@media (max-width: 720px) .home-clock-time { font-size: 26px }`)
 - 기대: R6에 폭 조건이 없으므로 시간 글자는 늘 28px 이상.
@@ -9,7 +9,7 @@
 - 근거: 이 26px은 IMPLEMENTATION 표에만 있고 DESIGN의 설계와 이유·R6에는 없다.
 
 ## ISSUE-002 (차단) 긴 단축키에서 독 안 키 안내 이름이 말줄임 없이 잘림
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R1, 요청의 "가독성"
 - 위치: `src/gallery/gallery.css:1229-1243`(`.dock-keys .key-legend-item`의 `overflow: hidden; white-space: nowrap`, `.dock-keys kbd { flex: none }`)
 - 기대: 요청도 DESIGN도 정하지 않음. 다만 바꿀 수 있는 키(049 keyName이 허용하는 수식키 조합)를 바꾸면 따라가야 하고, 이전 맨 아래 안내에서는 이름이 끝까지 보였다.
@@ -17,7 +17,7 @@
 - 근거: 이 작업이 새로 만든, 쓰는 쪽에 보이는 동작인데 DESIGN 설계와 이유에 없다. 스크린샷 `scratchpad/rv055/p2/keys-ko-a.png`, `keys-en-a.png`.
 
 ## ISSUE-003 (차단) DESIGN의 `margin-top: auto`와 실제 `margin-top: 16px`이 다름
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R2
 - 위치: `branches/055-feature-clock-and-dock-keys/DESIGN.md:31`, `src/gallery/gallery.css:1217-1227`
 - 기대(DESIGN): 독 안 키 안내를 `margin-top: auto`로 독 맨 아래에 둔다.
@@ -25,9 +25,26 @@
 - 근거: 동작 결과는 같지만 IMPLEMENTATION의 "설계와 달라진 점"에 없다.
 
 ## ISSUE-004 (권고) 낡은 문서·주석
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R3
 - 위치: `docs/HANDOFF.md:8`("메시지는 키 안내 위 알림"), `src/gallery/gallery.css:403`("the key guide along the bottom"), `:638`("a toast above the key guide"), `:1291`("above the key guide")
 - 기대: 1001px 이상에서는 맨 아래 키 안내가 없으니 그에 맞는 글.
 - 실제: 이 작업이 고친 줄·파일에 예전 글이 남음.
 - 근거: 리뷰 diff 읽기.
+
+## ISSUE-005 (차단) 독이 숨은 동안 단축키가 바뀌면 다시 넓혀도 긴 항목을 다시 재지 않음
+- 상태: 수정됨
+- 관련 R: R2
+- 위치: `src/gallery/shortcuts-window.ts:86-88`(`fitDockKeys`), `:77`, `:96`
+- 기대: 한 칸에 안 들어가는 항목은 줄 전체를 쓰고 키와 이름이 다 보인다(R2, DESIGN "독 폭이 바뀌면 다시 잰다").
+- 실제: 1440 → 900 좁힘 → 새 폴더를 `Ctrl+Alt+Shift+F11`로 바꿈 → 1440 넓힘이면 그 항목이 한 칸에 남고 "새.."로 잘린다(label 17px, 필요 36px). 다른 탭이 저장한 경우도 같다. 새로 고침하면 바로잡힌다.
+- 근거: 1000px 이하에서는 `clientWidth`가 0이라 `renderLegend`의 `fitDockKeys(true)`가 바로 돌아가고 `fittedWidth`가 예전 302로 남는다. 새로 그린 항목에는 wide 클래스가 없고, 다시 넓히면 ResizeObserver의 `fitDockKeys()`가 302 = 302라 재지 않는다. 새 시험은 새로 고치기만 해서 이 경로를 보지 못한다. 스크린샷 `scratchpad/rv055r2/keys-b-after-widen.png`.
+
+## ISSUE-006 (차단) R6의 위치 문장이 720px 이하에서 맞지 않음
+- 상태: 수정됨
+- 관련 R: R6
+- 위치: `branches/055-feature-clock-and-dock-keys/DESIGN.md:24`(R6), `src/gallery/gallery.css:2504`·`:2534`(720px 이하 `.gallery-search-box { order: 3; flex-basis: 100% }`)
+- 기대(R6 문장): 시계 묶음은 검색 칸 오른쪽, `설정` 단추 왼쪽.
+- 실제: 720px 이하에서 검색 칸이 시계 아래 줄 전체로 내려가고 시계는 왼쪽 위(x=16). 721px 이상은 맞다.
+- 근거: 이 배치는 main에도 있는 기존 동작이고 이 작업은 바꾸지 않았다. 다만 R6에 폭 조건이 없고 이번 수정이 "어느 폭에서나"를 더해 720px 이하도 R6 범위가 됐다. 고칠 곳은 R6(또는 설계와 이유)의 폭 범위 문장이다.
+
