@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "Bookmark Tile Gallery"
+  },
+  "appDescription": {
+    "message": "크롬 북마크를 전용 탭에서 썸네일 타일로 펼쳐 보여 줍니다."
+  },
+  "actionTitle": {
+    "message": "북마크 갤러리 열기"
+  }
+}

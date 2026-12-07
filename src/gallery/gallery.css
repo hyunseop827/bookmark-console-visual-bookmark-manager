@@ -222,6 +222,21 @@ body {
   margin-bottom: 14px;
 }
 
+/* The language (053): under the backdrops, a menu as wide as the panel. */
+.palette-language-box {
+  display: flex;
+  width: 100%;
+}
+
+#palette-language-label {
+  display: block;
+  margin-top: 14px;
+}
+
+.palette-language {
+  width: 100%;
+}
+
 .palette-theme,
 .palette-backdrop {
   display: flex;

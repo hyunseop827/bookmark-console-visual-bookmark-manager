@@ -2,6 +2,7 @@
 // the desktop. It is moved by its title bar, resized from its lower right corner, made as large as
 // the room left of the dock (and back) by its button or a double press on the title bar, and keeps
 // where it was on this PC.
+import { t } from './i18n';
 
 export type Rect = { x: number; y: number; width: number; height: number };
 
@@ -125,8 +126,8 @@ export function frameFolderWindow(
     apply(maximized ? maximizedRect(room, screen().height) : (normal ?? defaultRect(room, screen().height)));
     dialog.classList.toggle('folder-window--maximized', maximized);
     maximize.setAttribute('aria-pressed', String(maximized));
-    maximize.setAttribute('aria-label', maximized ? '폴더 창 원래 크기로' : '폴더 창 크게');
-    maximize.title = maximized ? '원래 크기로' : '크게';
+    maximize.setAttribute('aria-label', t(maximized ? 'window.restore' : 'window.maximize'));
+    maximize.title = t(maximized ? 'window.restoreShort' : 'window.maximizeShort');
   };
   // Only its own place and size are kept: until it is moved or resized it has none, and opens
   // where it first opens (which follows the room).

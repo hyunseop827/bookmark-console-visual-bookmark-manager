@@ -16,6 +16,7 @@ import {
   type ShortcutAction,
   type Shortcuts,
 } from './shortcuts';
+import { t } from './i18n';
 
 export interface ShortcutHooks {
   /** Runs `action`. */
@@ -64,7 +65,7 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
       return item;
     };
     const shown = SHORTCUT_ACTIONS.filter(({ action }) => shortcuts[action] !== '').map(({ action, legend: label }) => entry([showKey(shortcuts[action])], label));
-    legend.replaceChildren(entry(['⏎'], '열기'), entry(['←', '↑', '↓', '→'], '이동'), ...shown, entry(['Esc'], '닫기'));
+    legend.replaceChildren(entry(['⏎'], t('legend.open')), entry(['←', '↑', '↓', '→'], t('legend.move')), ...shown, entry(['Esc'], t('legend.close')));
   };
 
   const render = () => {
@@ -79,20 +80,20 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
         const key = document.createElement('td');
         const kbd = document.createElement('kbd');
         kbd.className = 'shortcut-key';
-        kbd.textContent = capturing === action ? '키를 누르세요…' : showKey(shortcuts[action]);
+        kbd.textContent = capturing === action ? t('shortcuts.waiting') : showKey(shortcuts[action]);
         key.append(kbd);
         const buttons = document.createElement('td');
         buttons.className = 'shortcut-buttons';
         const change = document.createElement('button');
         change.type = 'button';
         change.className = 'shortcut-change';
-        change.textContent = capturing === action ? '취소' : '바꾸기';
-        change.setAttribute('aria-label', `${label} 키 ${capturing === action ? '바꾸기 취소' : '바꾸기'}`);
+        change.textContent = capturing === action ? t('common.cancel') : t('shortcuts.change');
+        change.setAttribute('aria-label', t(capturing === action ? 'shortcuts.cancelLabel' : 'shortcuts.changeLabel', { action: label }));
         const clear = document.createElement('button');
         clear.type = 'button';
         clear.className = 'shortcut-clear';
-        clear.textContent = '지우기';
-        clear.setAttribute('aria-label', `${label} 키 지우기`);
+        clear.textContent = t('shortcuts.clear');
+        clear.setAttribute('aria-label', t('shortcuts.clearLabel', { action: label }));
         clear.disabled = shortcuts[action] === '';
         buttons.append(change, clear);
         row.append(name, key, buttons);
@@ -123,7 +124,7 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
     const label = SHORTCUT_ACTIONS.find((entry) => entry.action === action)!.label;
     if (button.classList.contains('shortcut-clear')) {
       capturing = undefined;
-      set({ ...shortcuts, [action]: '' }, `‘${label}’ 키를 지웠습니다.`);
+      set({ ...shortcuts, [action]: '' }, t('shortcuts.cleared', { action: label }));
       list.querySelector<HTMLElement>(`tr[data-action="${action}"] .shortcut-change`)?.focus();
       return;
     }
@@ -133,7 +134,7 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
       return;
     }
     capturing = action;
-    status.textContent = `‘${label}’에 쓸 키를 누르세요. Esc는 취소입니다.`;
+    status.textContent = t('shortcuts.press', { action: label });
     render();
     list.querySelector<HTMLElement>(`tr[data-action="${action}"] .shortcut-change`)?.focus();
   });
@@ -153,7 +154,7 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
       event.preventDefault();
       event.stopPropagation();
       if (event.key === 'Escape') {
-        status.textContent = '바꾸지 않았습니다.';
+        status.textContent = t('shortcuts.unchanged');
         stopCapture();
         return;
       }
@@ -163,7 +164,7 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
       const label = SHORTCUT_ACTIONS.find((entry) => entry.action === action)!.label;
       const result = assignKey(shortcuts, action, name);
       capturing = undefined;
-      if (result.ok) set(result.shortcuts, `‘${label}’ 키를 ${showKey(name)}(으)로 바꿨습니다.`);
+      if (result.ok) set(result.shortcuts, t('shortcuts.changed', { action: label, key: showKey(name) }));
       else {
         status.textContent = result.reason;
         render();
@@ -188,7 +189,7 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
 
   document.getElementById('shortcuts-reset')!.addEventListener('click', () => {
     capturing = undefined;
-    set(defaultShortcuts(), '처음 키로 되돌렸습니다.');
+    set(defaultShortcuts(), t('shortcuts.resetDone'));
   });
   document.getElementById('shortcuts-close')!.addEventListener('click', () => dialog.close());
   document.getElementById('shortcuts-chrome')!.addEventListener('click', () => {
@@ -204,9 +205,9 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
       const kbd = document.createElement('kbd');
       kbd.className = 'shortcut-key';
       kbd.textContent = key;
-      openState.append('지금 키 ', kbd, ' — 어느 탭에서든 누르면 갤러리가 열립니다. 바꾸려면 크롬 설정에서 바꿉니다.');
+      openState.append(t('shortcuts.keyNow'), kbd, t('shortcuts.keyNowAfter'));
     } else {
-      openState.textContent = '아직 키가 없습니다. 세 단계면 됩니다:';
+      openState.textContent = t('shortcuts.noKey');
     }
     openSteps.hidden = key !== '';
   };

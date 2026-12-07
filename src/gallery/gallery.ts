@@ -52,6 +52,11 @@ import { SEARCH_MODES, isSearchMode, isTagQuery, matchesSearch, parseSearch, sea
 import { RECENT_FOLDERS_KEY, filterChoices, folderChoices, readRecent, withRecent, type FolderChoice } from './move-picker';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
 import { parseYouTubeUrl, playlistOnlyId } from './youtube';
+import { applyI18n, locale, num, t } from './i18n';
+import type { MessageKey } from './messages';
+
+// The page's own words in its language (053), before anything else is drawn.
+applyI18n();
 
 /** Bookmark events often come in bursts (imports, folder moves); reload once per burst. */
 const RELOAD_DELAY_MS = 150;
@@ -66,7 +71,9 @@ const SORT_KEY = 'gallery.sort';
 /** Where this PC keeps the chosen search scope (localStorage of the gallery page). */
 const SEARCH_MODE_KEY = 'gallery.searchMode';
 /** Shown when a tile is dropped before or after another of its folder while the view is sorted. */
-const SORTED_REORDER_MESSAGE = '순서는 ‘북마크 순서’ 정렬에서만 바꿀 수 있습니다.';
+const SORTED_REORDER_MESSAGE = t('sort.reorderSorted');
+/** Tags used as often are listed by name, Latin first, whatever the page's or browser's language (053). */
+const TAG_TIE_LOCALE = 'en';
 
 /** `folder`: renaming a folder, `thumb`: a bookmark's thumbnail. */
 type EditKind = 'rename' | 'tags' | 'folder' | 'thumb';
@@ -205,7 +212,7 @@ const dock = startDock({
       const folder = nodesById.get(folderId);
       if (!folder) return undefined;
       const inside = countContents(folder);
-      const parts = [inside.bookmarks > 0 ? `북마크 ${inside.bookmarks.toLocaleString('ko-KR')}` : '', inside.folders > 0 ? `폴더 ${inside.folders.toLocaleString('ko-KR')}` : ''].filter(Boolean);
+      const parts = [inside.bookmarks > 0 ? t('folder.bookmarks', { n: num(inside.bookmarks) }) : '', inside.folders > 0 ? t('folder.folders', { n: num(inside.folders) }) : ''].filter(Boolean);
       // The folders above it from the top, as a bookmark's path is (북마크바 › 음악).
       const trail: string[] = [];
       for (let parent = folder.parentId; parent !== undefined && parent !== rootId; parent = nodesById.get(parent)?.parentId) {
@@ -213,12 +220,12 @@ const dock = startDock({
         if (!node) break;
         trail.unshift(folderName(node.title));
       }
-      return { kind: '폴더', title: folderName(folder.title), sub: parts.length > 0 ? parts.join(' · ') : '비어 있음', path: trail.join(' › '), tags: [] };
+      return { kind: t('kind.folder'), title: folderName(folder.title), sub: parts.length > 0 ? parts.join(' · ') : t('folder.empty'), path: trail.join(' › '), tags: [] };
     }
     const item = itemsById.get(tile.dataset.id ?? '');
     if (!item) return undefined;
     const video = parseYouTubeUrl(item.url);
-    const kind = video?.videoId ? '유튜브 영상' : video ? '유튜브 재생목록' : '북마크';
+    const kind = t(video?.videoId ? 'kind.video' : video ? 'kind.playlist' : 'kind.bookmark');
     return { kind, title: displayTitle(item), sub: displayHost(item.url) || item.url, path: item.folderPath.join(' › '), tags: tagsOf(item) };
   },
   move: (tile) => void moveToFolder(tile),
@@ -244,7 +251,7 @@ function offerShortcut(): void {
     } catch {
       return;
     }
-    showStatus('단축키 하나로 어느 탭에서든 갤러리를 열 수 있습니다.', 'info', { label: '설정하기', run: () => shortcutsWindow.open() });
+    showStatus(t('shortcuts.hint'), 'info', { label: t('shortcuts.hintAction'), run: () => shortcutsWindow.open() });
   });
 }
 
@@ -254,8 +261,8 @@ function startClock(): void {
   const date = document.getElementById('clock-date')!;
   const show = () => {
     const now = new Date();
-    time.textContent = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' }).format(now);
-    date.textContent = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }).format(now);
+    time.textContent = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(now);
+    date.textContent = new Intl.DateTimeFormat(locale(), { month: 'long', day: 'numeric', weekday: 'long' }).format(now);
   };
   show();
   setInterval(show, 15_000);
@@ -525,7 +532,7 @@ async function dropTile(id: string, target: HTMLElement, placement: Placement): 
     }
     await chrome.bookmarks.move(id, destination);
   } catch (error) {
-    showStatus(`옮기지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
+    showStatus(t('move.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
     scheduleReload();
   }
 }
@@ -549,7 +556,7 @@ function render(): void {
   else if (category === 'untagged') renderTiles(cards, bookmarkTiles(sorted(items.filter((item) => tagsOf(item).length === 0), itemKey)), tagsOf, emptyText());
   // Each page's bookmarks together, so the copies sit side by side.
   else if (category === 'duplicates') renderTiles(cards, bookmarkTiles(duplicatesOf(sorted(items, itemKey), (item) => keysByUrl.get(item.url))), tagsOf, emptyText());
-  else renderTiles(cards, [...sorted(barTiles, tileKey), ...otherTiles], tagsOf, '북마크가 없습니다.');
+  else renderTiles(cards, [...sorted(barTiles, tileKey), ...otherTiles], tagsOf, t('empty.none'));
   renderFolderWindow();
   renderTagBar();
   applyFilter();
@@ -647,7 +654,7 @@ function renderFolderWindow(): void {
       return step;
     }),
   );
-  renderTiles(folderCards, sorted(tilesOf(folder.children ?? []), tileKey), tagsOf, '빈 폴더입니다.');
+  renderTiles(folderCards, sorted(tilesOf(folder.children ?? []), tileKey), tagsOf, t('empty.folder'));
   // A tile chosen in the panel may be gone (another folder shown): the dock follows (043).
   dock.refresh();
 }
@@ -708,7 +715,7 @@ function tagCounts(): { tag: string; count: number }[] {
   }
   return [...counts]
     .map(([tag, uses]) => ({ tag, count: uses }))
-    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, TAG_TIE_LOCALE));
 }
 
 /**
@@ -723,7 +730,7 @@ function suggestedTags(): string[] {
     if (known) known.count += count;
     else merged.set(key, { tag, count });
   }
-  return [...merged.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).map((entry) => entry.tag);
+  return [...merged.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, TAG_TIE_LOCALE)).map((entry) => entry.tag);
 }
 
 /** A tag chip shows as pressed when the search is exactly that tag (its words, in order), in tags. */
@@ -747,7 +754,7 @@ function renderTagBar(): void {
   const categories = document.createElement('div');
   categories.className = 'rail-categories';
   categories.setAttribute('role', 'group');
-  categories.setAttribute('aria-label', '카테고리');
+  categories.setAttribute('aria-label', t('rail.categories'));
   categories.append(
     ...CATEGORIES.map(({ value, label }) => {
       const button = document.createElement('button');
@@ -788,7 +795,7 @@ function renderTagBar(): void {
     const wheel = document.createElement('div');
     wheel.className = 'tag-wheel';
     wheel.setAttribute('role', 'group');
-    wheel.setAttribute('aria-label', `태그 ${all.length}개`);
+    wheel.setAttribute('aria-label', t('rail.wheel', { n: num(all.length) }));
     const turn = (steps: number, label: string) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -799,7 +806,7 @@ function renderTagBar(): void {
       button.hidden = all.length <= WHEEL_SIZE;
       return button;
     };
-    wheel.append(turn(-1, '이전 태그'), window, turn(1, '다음 태그'));
+    wheel.append(turn(-1, t('rail.previous')), window, turn(1, t('rail.next')));
     const separator = document.createElement('span');
     separator.className = 'rail-separator';
     separator.setAttribute('aria-hidden', 'true');
@@ -858,21 +865,21 @@ function applyFilter(): void {
     ];
     if (ordered.some((card, index) => all[index] !== card)) cards.append(...ordered);
   }
-  const total = items.length.toLocaleString('ko-KR');
+  const total = num(items.length);
   // Always the whole library (050): a search does not change the header's width; the number found
   // is in the section heading and told to a screen reader.
-  count.textContent = `북마크 ${total}개`;
-  const found = `북마크 ${total}개 중 ${shown.toLocaleString('ko-KR')}개`;
+  count.textContent = t('count.bookmarks', { n: total });
+  const found = t('count.found', { total, n: num(shown) });
   const empty = terms.length > 0 && shown === 0 && items.length > 0;
   noResults.hidden = !empty;
   const query = search.value.trim();
-  noResults.textContent = !empty ? '' : searchMode === 'tags' ? `‘${query}’ 태그가 붙은 북마크가 없습니다.` : `‘${query}’에 맞는 북마크가 없습니다.`;
+  noResults.textContent = !empty ? '' : searchMode === 'tags' ? t('empty.noTag', { query }) : t('empty.noMatch', { query });
   // Nothing in 태그: the same words can be looked for everywhere (045).
   if (empty && searchMode === 'tags') {
     const everywhere = document.createElement('button');
     everywhere.type = 'button';
     everywhere.className = 'search-empty-all';
-    everywhere.textContent = '전체에서 찾기';
+    everywhere.textContent = t('empty.searchAll');
     noResults.append(everywhere);
   }
   announceResult(terms.length > 0 ? (empty ? noResults.firstChild?.textContent ?? '' : found) : '');
@@ -912,10 +919,10 @@ function showSection(terms: ReturnType<typeof parseSearch>, shown: number): void
   const pressedTag = [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.getAttribute('aria-pressed') === 'true')?.dataset.tag;
   const current = CATEGORIES.find((entry) => entry.value === category)!;
   const query = search.value.trim();
-  sectionCrumb.textContent = terms.length === 0 ? current.crumb : pressedTag !== undefined ? '태그' : '검색';
+  sectionCrumb.textContent = terms.length === 0 ? current.crumb : pressedTag !== undefined ? t('section.tag') : t('section.search');
   sectionName.textContent = terms.length === 0 ? current.title : pressedTag !== undefined ? `#${pressedTag}` : `‘${query}’`;
   const tiles = terms.length > 0 ? shown : cards.querySelectorAll('.card, .folder-card').length;
-  sectionCount.textContent = tiles.toLocaleString('ko-KR');
+  sectionCount.textContent = num(tiles);
 }
 
 function scheduleReload(): void {
@@ -980,7 +987,7 @@ function showStorageWarnings(): void {
   storageWarning.hidden = messages.length === 0;
   storageWarning.textContent = messages.join(' ');
   // The header's sync line: fine, or a problem the warning above explains.
-  syncState.textContent = messages.length === 0 ? '동기화됨' : '저장 확인 필요';
+  syncState.textContent = t(messages.length === 0 ? 'sync.ok' : 'sync.problem');
   syncDot.classList.toggle('home-sync-dot--warning', messages.length > 0);
   // Shown only when something is wrong (051): fine, the header keeps just the time and date.
   syncState.closest<HTMLElement>('.home-sync')!.hidden = messages.length === 0;
@@ -990,7 +997,7 @@ async function checkUsage(): Promise<void> {
   const usage = await store.usage();
   if (usage.nearLimit) {
     const percent = Math.floor(usage.ratio * 100);
-    storageProblems.set('nearLimit', `태그 저장 공간을 ${percent}% 쓰고 있습니다. 가득 차면 태그를 더 저장할 수 없습니다.`);
+    storageProblems.set('nearLimit', t('storage.nearLimit', { percent }));
   } else {
     storageProblems.delete('nearLimit');
   }
@@ -1003,12 +1010,12 @@ function onStoreError(error: StoreError): void {
   if (error.type === 'unreadable') {
     storageProblems.set(
       'unreadable',
-      '다른 기기에서 저장한 태그를 읽을 수 없어, 그 데이터를 지키려고 태그를 저장하지 않습니다. 확장 프로그램을 최신 버전으로 업데이트해 주세요.',
+      t('storage.newer'),
     );
   } else if (error.type === 'quota') {
-    storageProblems.set('quota', '태그 저장 공간이 가득 차 새 태그를 저장하지 못했습니다. 쓰지 않는 태그를 지워 주세요.');
+    storageProblems.set('quota', t('storage.quota'));
   } else {
-    showStatus(`태그를 저장하지 못했습니다. 잠시 뒤 다시 저장합니다. (${error.message})`, 'error');
+    showStatus(t('storage.retry', { error: error.message }), 'error');
   }
   showStorageWarnings();
 }
@@ -1023,7 +1030,7 @@ async function previewsGranted(): Promise<boolean> {
 
 function showPreviewState(): void {
   previewButton.hidden = false;
-  previewButton.textContent = previewsOn ? '웹 미리보기 끄기' : '웹 미리보기 켜기';
+  previewButton.textContent = t(previewsOn ? 'tools.previewsOff' : 'tools.previewsOn');
   previewButton.setAttribute('aria-pressed', String(previewsOn));
 }
 
@@ -1070,16 +1077,16 @@ function setPreviewsOn(on: boolean): void {
  * an error of the call, and previews stay as they were.
  */
 function togglePreviews(): void {
-  const failed = (error: unknown) => showStatus(`웹 미리보기를 바꾸지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
+  const failed = (error: unknown) => showStatus(t('previews.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
   if (previewsOn) {
     chrome.permissions.remove({ origins: PREVIEW_ORIGINS }).then((removed) => {
       if (removed) setPreviewsOn(false);
-      else showStatus('웹 미리보기 권한을 돌려주지 못했습니다.', 'error');
+      else showStatus(t('previews.notReleased'), 'error');
     }, failed);
   } else {
     chrome.permissions.request({ origins: PREVIEW_ORIGINS }).then((granted) => {
       if (granted) setPreviewsOn(true);
-      else showStatus('웹 미리보기 권한을 받지 못했습니다.', 'error');
+      else showStatus(t('previews.notGranted'), 'error');
     }, failed);
   }
 }
@@ -1183,14 +1190,13 @@ async function openEditor(action: EditAction): Promise<void> {
       editing = false;
       editingId = undefined;
       if (error !== undefined) {
-        const whats: Record<EditKind, string> = {
-          rename: '이름을 바꾸지',
-          folder: '이름을 바꾸지',
-          tags: '태그를 바꾸지',
-          thumb: '썸네일을 바꾸지',
+        const failed: Record<EditKind, MessageKey> = {
+          rename: 'edit.renameFailed',
+          folder: 'edit.renameFailed',
+          tags: 'edit.tagsFailed',
+          thumb: 'edit.thumbFailed',
         };
-        const what = whats[kind];
-        showStatus(`${what} 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
+        showStatus(t(failed[kind], { error: error instanceof Error ? error.message : String(error) }), 'error');
       }
       if (committed && forFolder && savedTitle !== undefined) {
         // Show the new name right away; the onChanged reload may wait for another edit.
@@ -1239,7 +1245,7 @@ async function openEditor(action: EditAction): Promise<void> {
     if (kind === 'folder') {
       startInlineEdit(card, {
         value: folder!.title,
-        label: '폴더 이름',
+        label: t('edit.folderName'),
         className: 'card-rename',
         returnFocusTo: opener,
         commit: async (title) => {
@@ -1251,7 +1257,7 @@ async function openEditor(action: EditAction): Promise<void> {
     } else if (kind === 'rename' && item) {
       startInlineEdit(card, {
         value: item.title,
-        label: '북마크 이름',
+        label: t('edit.bookmarkName'),
         className: 'card-rename',
         returnFocusTo: opener,
         commit: async (title) => {
@@ -1360,11 +1366,11 @@ async function restoreDeleted(node: BookmarkNode): Promise<void> {
   };
   try {
     const parentId = node.parentId !== undefined && nodesById.has(node.parentId) ? node.parentId : barId;
-    if (parentId === undefined) throw new Error('되돌릴 곳이 없습니다');
+    if (parentId === undefined) throw new Error(t('restore.nowhere'));
     await make(node, parentId, parentId === node.parentId ? node.index : undefined);
-    showStatus('되돌렸습니다.');
+    showStatus(t('restore.done'));
   } catch (error) {
-    showStatus(`되돌리지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
+    showStatus(t('restore.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
   }
 }
 
@@ -1377,7 +1383,7 @@ function askMoveTarget(title: string, choices: readonly FolderChoice[]): Promise
   const dialog = document.getElementById('move-dialog') as HTMLDialogElement;
   const filter = document.getElementById('move-filter') as HTMLInputElement;
   const list = document.getElementById('move-list')!;
-  document.getElementById('move-title')!.textContent = `‘${title}’ 옮길 폴더`;
+  document.getElementById('move-title')!.textContent = t('move.title', { name: title });
   let shown: FolderChoice[] = [];
   let active = 0;
   const mark = (index: number) => {
@@ -1414,7 +1420,7 @@ function askMoveTarget(title: string, choices: readonly FolderChoice[]): Promise
     if (shown.length === 0) {
       const empty = document.createElement('li');
       empty.className = 'move-empty';
-      empty.textContent = '맞는 폴더가 없습니다.';
+      empty.textContent = t('move.none');
       list.append(empty);
     }
     mark(0);
@@ -1487,16 +1493,16 @@ async function moveToFolder(tile: HTMLElement): Promise<void> {
       // Not kept: it is offered in its place next time.
     }
     const folder = folderName(nodesById.get(target)?.title ?? '');
-    showStatus(`‘${name}’을(를) ‘${folder}’ 폴더로 옮겼습니다.`, 'info', {
-      label: '되돌리기',
+    showStatus(t('move.done', { name, folder }), 'info', {
+      label: t('common.undo'),
       run: () =>
         void chrome.bookmarks.move(node.id, from).then(
-          () => showStatus('되돌렸습니다.'),
-          (error: unknown) => showStatus(`되돌리지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error'),
+          () => showStatus(t('restore.done')),
+          (error: unknown) => showStatus(t('restore.failed', { error: error instanceof Error ? error.message : String(error) }), 'error'),
         ),
     });
   } catch (error) {
-    showStatus(`옮기지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
+    showStatus(t('move.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
   }
 }
 
@@ -1514,24 +1520,24 @@ async function deleteFromButton(event: MouseEvent): Promise<void> {
       const name = folderName(folder.title);
       const inside = countContents(folder, true);
       const parts = [
-        inside.bookmarks > 0 ? `북마크 ${inside.bookmarks.toLocaleString('ko-KR')}개` : '',
-        inside.folders > 0 ? `폴더 ${inside.folders.toLocaleString('ko-KR')}개` : '',
+        inside.bookmarks > 0 ? t('delete.partBookmarks', { n: num(inside.bookmarks) }) : '',
+        inside.folders > 0 ? t('delete.partFolders', { n: num(inside.folders) }) : '',
       ].filter(Boolean);
-      const message = parts.length > 0 ? `‘${name}’ 폴더와 안의 ${parts.join(', ')}를 모두 지울까요?` : `‘${name}’ 폴더를 지울까요?`;
+      const message = parts.length > 0 ? t('delete.folderWith', { name, parts: parts.join(t('delete.partsJoin')) }) : t('delete.folder', { name });
       if (!(await confirmDelete(message))) return;
       const [kept] = await chrome.bookmarks.getSubTree(folderId);
       await chrome.bookmarks.removeTree(folderId);
-      if (kept) showStatus(`‘${name}’ 폴더를 지웠습니다.`, 'info', { label: '되돌리기', run: () => void restoreDeleted(kept) });
+      if (kept) showStatus(t('delete.folderDone', { name }), 'info', { label: t('common.undo'), run: () => void restoreDeleted(kept) });
     } else {
       const item = itemsById.get(id);
       if (!item) return;
-      if (!(await confirmDelete(`‘${displayTitle(item)}’ 북마크를 지울까요?`))) return;
+      if (!(await confirmDelete(t('delete.bookmark', { name: displayTitle(item) })))) return;
       const [kept] = await chrome.bookmarks.getSubTree(id);
       await chrome.bookmarks.remove(id);
-      if (kept) showStatus(`‘${displayTitle(item)}’ 북마크를 지웠습니다.`, 'info', { label: '되돌리기', run: () => void restoreDeleted(kept) });
+      if (kept) showStatus(t('delete.bookmarkDone', { name: displayTitle(item) }), 'info', { label: t('common.undo'), run: () => void restoreDeleted(kept) });
     }
   } catch (error) {
-    showStatus(`지우지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
+    showStatus(t('delete.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
     scheduleReload();
   }
 }
@@ -1690,7 +1696,7 @@ function searchToTiles(event: KeyboardEvent): void {
  * undefined on cancel or Escape. The field starts as "새 폴더", selected, so typing replaces it.
  */
 function askFolderName(): Promise<string | undefined> {
-  nameInput.value = '새 폴더';
+  nameInput.value = t('name.default');
   nameCreate.disabled = false;
   nameDialog.returnValue = '';
   nameDialog.showModal();
@@ -1719,10 +1725,10 @@ async function newFolder(parentId: string | undefined): Promise<void> {
       tile.querySelector<HTMLElement>('.folder-open')?.focus();
     } else {
       // Searching hides folder tiles, so say where it went.
-      showStatus(`‘${title}’ 폴더를 북마크바에 만들었습니다.`);
+      showStatus(t('folder.created', { name: title }));
     }
   } catch (error) {
-    showStatus(`폴더를 만들지 못했습니다: ${error instanceof Error ? error.message : String(error)}`, 'error');
+    showStatus(t('folder.createFailed', { error: error instanceof Error ? error.message : String(error) }), 'error');
   }
 }
 
@@ -1794,7 +1800,7 @@ const shortcutsWindow = startShortcuts({
       const index = VIEWS.findIndex((entry) => entry.value === view);
       viewSelect.value = VIEWS[(index + 1) % VIEWS.length]!.value;
       viewSelect.dispatchEvent(new Event('change'));
-      showStatus(`보기: ${VIEWS.find((entry) => entry.value === viewSelect.value)!.label}`);
+      showStatus(t('view.changed', { view: VIEWS.find((entry) => entry.value === viewSelect.value)!.label }));
     } else if (action === 'newFolder') {
       void newFolder(folderWindow.open ? openFolderId : barId);
     } else {
@@ -1906,7 +1912,7 @@ chrome.bookmarks.onImportEnded.addListener(() => {
 });
 
 if (!store.isReady()) {
-  storageProblems.set('unreadable', '다른 기기에서 저장한 태그를 읽는 중이거나 읽을 수 없어, 지금은 태그를 저장하지 않습니다.');
+  storageProblems.set('unreadable', t('storage.unreadable'));
   showStorageWarnings();
 }
 void load();

@@ -37,7 +37,10 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
       // Narrow enough that the home has no dock (042): tiles keep their own bar of buttons, which
       // most tests press. Tests of the dock make the window wider.
       viewport: { width: 1000, height: 800 },
-      args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+      // Korean, as the page's words are checked in Korean (053: the page follows the browser's
+      // language); --lang reaches the service worker where the platform honors it.
+      locale: 'ko-KR',
+      args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`, '--lang=ko'],
     });
     await use(context);
     await context.close();
@@ -53,7 +56,7 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
 export const expect = test.expect;
 
 /** Opens the palette panel (theme and backdrop) if it is closed. */
-async function openPalette(page: Page): Promise<void> {
+export async function openPalette(page: Page): Promise<void> {
   if (await page.locator('#palette').isHidden()) await page.locator('#palette-button').click();
 }
 

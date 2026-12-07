@@ -4,6 +4,7 @@
 // reading and saving tags. Addresses are set one at a time by hand, so each change is written at
 // once (one write), after checking that it fits in the sync quota.
 import { MAX_ITEMS, QUOTA_BYTES, QUOTA_BYTES_PER_ITEM, itemBytes } from './codec';
+import { num, t } from '../gallery/i18n';
 
 /**
  * Longest thumbnail address kept, in characters of its normalized form (what is stored: letters
@@ -41,20 +42,20 @@ export type ThumbnailUrlResult = { ok: true; url: string } | { ok: false; messag
  */
 export function normalizeThumbnailUrl(raw: string): ThumbnailUrlResult {
   const value = raw.trim();
-  if (value === '') return { ok: false, message: '이미지 주소를 넣어 주세요.' };
+  if (value === '') return { ok: false, message: t('thumb.urlEmpty') };
   const tooLong: ThumbnailUrlResult = {
     ok: false,
-    message: `주소가 너무 깁니다(${MAX_THUMBNAIL_URL_LENGTH.toLocaleString('ko-KR')}자까지).`,
+    message: t('thumb.urlTooLong', { n: num(MAX_THUMBNAIL_URL_LENGTH) }),
   };
   if (value.length > MAX_TYPED_URL_LENGTH) return tooLong;
   let parsed: URL;
   try {
     parsed = new URL(value);
   } catch {
-    return { ok: false, message: 'http:// 또는 https:// 이미지 주소를 넣어 주세요.' };
+    return { ok: false, message: t('thumb.urlScheme') };
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return { ok: false, message: 'http:// 또는 https:// 이미지 주소를 넣어 주세요.' };
+    return { ok: false, message: t('thumb.urlScheme') };
   }
   if (parsed.href.length > MAX_THUMBNAIL_URL_LENGTH) return tooLong;
   return { ok: true, url: parsed.href };
@@ -71,7 +72,7 @@ function isStoredUrl(value: unknown): value is string {
 /** Thrown by set() when the address does not fit in what is left of the sync quota (bytes or items). */
 export class ThumbnailQuotaError extends Error {
   constructor() {
-    super('썸네일 주소를 저장할 공간이 없습니다.');
+    super(t('thumb.quota'));
   }
 }
 

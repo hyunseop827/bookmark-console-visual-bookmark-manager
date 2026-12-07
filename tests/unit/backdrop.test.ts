@@ -85,6 +85,7 @@ describe('backdropMenu', () => {
     const made: Backdrop = {
       id: 'theme-night',
       label: '밤하늘',
+      name: '밤하늘',
       group: 'theme',
       paint: { light: { color: '#dde4f5', layer: 'none' }, dark: { color: '#03050d', layer: 'picture', image: 'backdrops/night.svg' } },
     };

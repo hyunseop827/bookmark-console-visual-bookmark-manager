@@ -5,6 +5,8 @@
 // new layer, its rules in the style sheet).
 // The backdrop shows as <html data-backdrop="id" data-backdrop-layer="layer"> and the
 // --backdrop-color and --backdrop-image properties, which the style sheet paints `.backdrop` by.
+import { t } from './i18n';
+import type { MessageKey } from './messages';
 
 export type Theme = 'light' | 'dark';
 
@@ -29,42 +31,65 @@ export interface BackdropPaint {
 
 export interface Backdrop {
   id: string;
+  /** The full name, as screen readers say it ("단색 · 남색"). */
   label: string;
+  /** The name shown under its swatch ("남색"). */
+  name: string;
   group: BackdropGroup;
   paint: Readonly<Record<Theme, BackdropPaint>>;
 }
 
 /** The groups, in the order the menu lists them, with their names. */
 export const BACKDROP_GROUPS: readonly { group: BackdropGroup; label: string }[] = [
-  { group: 'default', label: '기본' },
-  { group: 'solid', label: '단색' },
-  { group: 'theme', label: '테마' },
+  { group: 'default', get label() { return t('backdrop.groupDefault'); } },
+  { group: 'solid', get label() { return t('backdrop.groupSolid'); } },
+  { group: 'theme', get label() { return t('backdrop.groupTheme'); } },
 ];
 
 /** A plain color, pale in the light theme and deep in the dark one, so text keeps its contrast. */
-function solid(id: string, label: string, light: string, dark: string): Backdrop {
-  return { id: `solid-${id}`, label: `단색 · ${label}`, group: 'solid', paint: { light: { color: light, layer: 'none' }, dark: { color: dark, layer: 'none' } } };
+function solid(id: string, name: MessageKey, light: string, dark: string): Backdrop {
+  return {
+    id: `solid-${id}`,
+    get label() {
+      return t('backdrop.solidPrefix', { name: t(name) });
+    },
+    get name() {
+      return t(name);
+    },
+    group: 'solid',
+    paint: { light: { color: light, layer: 'none' }, dark: { color: dark, layer: 'none' } },
+  };
 }
 
 /** A picture of the extension (src/gallery/backdrops), the same in both themes under their veil. */
-function picture(id: string, label: string): Backdrop {
+function picture(id: string, name: MessageKey): Backdrop {
   const paint: BackdropPaint = { color: 'var(--bg)', layer: 'picture', image: `backdrops/${id}.svg` };
-  return { id: `picture-${id}`, label, group: 'default', paint: { light: paint, dark: paint } };
+  return {
+    id: `picture-${id}`,
+    get label() {
+      return t(name);
+    },
+    get name() {
+      return t(name);
+    },
+    group: 'default',
+    paint: { light: paint, dark: paint },
+  };
 }
 
 /** Every backdrop, in the order the menu lists them within their group. */
 export const BACKDROPS: readonly Backdrop[] = [
-  picture('aurora', '오로라'),
-  picture('ocean', '밤바다'),
-  picture('dusk', '노을'),
-  picture('nebula', '성운'),
-  picture('mist', '안개 숲'),
-  solid('theme', '테마 색', 'var(--bg)', 'var(--bg)'),
-  solid('navy', '남색', '#e6ebf7', '#0b1229'),
-  solid('violet', '보라', '#eee8f8', '#160f29'),
-  solid('forest', '숲', '#e5f1ea', '#0b1a14'),
-  solid('rose', '장미', '#f7e8ee', '#22101a'),
-  solid('graphite', '먹색', '#eceef1', '#111317'),
+  picture('aurora', 'backdrop.aurora'),
+  picture('ocean', 'backdrop.ocean'),
+  picture('dusk', 'backdrop.dusk'),
+  picture('nebula', 'backdrop.nebula'),
+  picture('mist', 'backdrop.mist'),
+  solid('theme', 'backdrop.theme', 'var(--bg)', 'var(--bg)'),
+  solid('navy', 'backdrop.navy', '#e6ebf7', '#0b1229'),
+  solid('violet', 'backdrop.violet', '#eee8f8', '#160f29'),
+  solid('forest', 'backdrop.forest', '#e5f1ea', '#0b1a14'),
+  solid('rose', 'backdrop.rose', '#f7e8ee', '#22101a'),
+  solid('graphite', 'backdrop.graphite', '#eceef1', '#111317'),
 ];
 
 /**

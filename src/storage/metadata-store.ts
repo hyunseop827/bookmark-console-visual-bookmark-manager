@@ -138,7 +138,7 @@ export class MetadataStore {
     }
     return [...counts]
       .map(([tag, count]) => ({ tag, count }))
-      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'en')); // Latin first in any language (053)
   }
 
   /** Replaces the tags of `key` and schedules a save. */

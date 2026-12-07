@@ -1,13 +1,14 @@
 // The theme: 라이트 or 다크, chosen in the palette and kept on this PC (042: no longer following the
 // system's appearance). The chosen theme shows as <html data-theme="light|dark">, which the style
 // sheet colors by.
+import { t } from './i18n';
 
 export type ThemeChoice = 'light' | 'dark';
 
 /** The choices, in the order the palette lists them. */
 export const THEME_CHOICES: readonly { value: ThemeChoice; label: string }[] = [
-  { value: 'light', label: '라이트' },
-  { value: 'dark', label: '다크' },
+  { value: 'light', get label() { return t('theme.light'); } },
+  { value: 'dark', get label() { return t('theme.dark'); } },
 ];
 
 /** The theme shown when none was chosen, or what is kept is not a choice (030's 시스템 too). */

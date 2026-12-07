@@ -3,6 +3,7 @@ import { displayHost, displayMeta, displayTitle, isOpenable, type BookmarkItem }
 import { artHueOf, initialOf } from './fallback-art';
 import { folderName } from './folder-name';
 import { PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl } from './youtube';
+import { num, t } from './i18n';
 
 /**
  * Finds a thumbnail for links whose URL holds none (YouTube playlists), from what the gallery has
@@ -82,7 +83,7 @@ function actionButton(doc: Document, className: string, label: string, title: st
   button.type = 'button';
   button.className = `card-action ${className}`;
   button.title = label;
-  button.setAttribute('aria-label', `${label}: ${title}`);
+  button.setAttribute('aria-label', t('tile.labelled', { action: label, name: title }));
   return button;
 }
 
@@ -174,9 +175,9 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
 
   setCardTags(card, tags, doc);
   // Thumbnails live in the extension's storage, so every bookmark has this button, like tags.
-  const buttons = [actionButton(doc, 'card-thumb-edit', '썸네일 바꾸기', title), actionButton(doc, 'card-tags-edit', '태그 편집', title)];
+  const buttons = [actionButton(doc, 'card-thumb-edit', t('tile.thumb'), title), actionButton(doc, 'card-tags-edit', t('tile.tags'), title)];
   if (item.editable) {
-    buttons.push(actionButton(doc, 'card-edit', '이름 바꾸기', title), actionButton(doc, 'card-delete', '지우기', title));
+    buttons.push(actionButton(doc, 'card-edit', t('tile.rename'), title), actionButton(doc, 'card-delete', t('tile.delete'), title));
   }
   card.append(actionBar(doc, buttons));
   markEntrance(card, `b${item.id}`);
@@ -214,10 +215,10 @@ export interface FolderTile {
 /** "북마크 3 · 폴더 1", or "비어 있음". */
 export function folderSummary(counts: { bookmarks: number; folders: number }): string {
   const parts = [
-    counts.bookmarks > 0 ? `북마크 ${counts.bookmarks.toLocaleString('ko-KR')}` : '',
-    counts.folders > 0 ? `폴더 ${counts.folders.toLocaleString('ko-KR')}` : '',
+    counts.bookmarks > 0 ? t('folder.bookmarks', { n: num(counts.bookmarks) }) : '',
+    counts.folders > 0 ? t('folder.folders', { n: num(counts.folders) }) : '',
   ].filter(Boolean);
-  return parts.length > 0 ? parts.join(' · ') : '비어 있음';
+  return parts.length > 0 ? parts.join(' · ') : t('folder.empty');
 }
 
 /**
@@ -282,7 +283,7 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
 
   if (folder.changeable) {
     card.append(
-      actionBar(doc, [actionButton(doc, 'card-edit', '폴더 이름 바꾸기', name), actionButton(doc, 'card-delete', '폴더 지우기', name)]),
+      actionBar(doc, [actionButton(doc, 'card-edit', t('tile.folderRename'), name), actionButton(doc, 'card-delete', t('tile.folderDelete'), name)]),
     );
   }
   setFolderCardTitle(card, folder.title);
@@ -295,9 +296,9 @@ export function setFolderCardTitle(card: HTMLElement, title: string): void {
   const name = folderName(title);
   const shown = card.querySelector('.folder-name');
   if (shown) shown.textContent = name;
-  card.querySelector('.folder-open')?.setAttribute('aria-label', `폴더 열기: ${name}`);
-  card.querySelector('.card-edit')?.setAttribute('aria-label', `폴더 이름 바꾸기: ${name}`);
-  card.querySelector('.card-delete')?.setAttribute('aria-label', `폴더 지우기: ${name}`);
+  card.querySelector('.folder-open')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderOpen'), name }));
+  card.querySelector('.card-edit')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderRename'), name }));
+  card.querySelector('.card-delete')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderDelete'), name }));
 }
 
 /** One tile of a folder view: a bookmark card or a folder tile. */
@@ -388,7 +389,7 @@ export function setCardTags(card: HTMLElement, tags: readonly string[], doc: Doc
   if (tags.length === 0) return;
   const list = doc.createElement('ul');
   list.className = 'card-tags';
-  list.setAttribute('aria-label', '태그');
+  list.setAttribute('aria-label', t('tile.tagList'));
   for (const tag of tags) {
     const chip = doc.createElement('li');
     chip.className = 'card-tag';
@@ -409,7 +410,7 @@ export function renderCards(
     container,
     items.map((item): Tile => ({ kind: 'bookmark', item })),
     tagsOf,
-    '북마크가 없습니다.',
+    t('empty.none'),
     doc,
   );
 }

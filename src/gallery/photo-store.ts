@@ -1,6 +1,7 @@
 // Photos used as thumbnails: uploaded, or captured from the page (037). They stay on this PC (storage.sync is far too small for images):
 // IndexedDB "bookmark-gallery", store "photos", one Blob per URL key (url-key.ts), kept from being
 // cleared by the unlimitedStorage permission. Photos are shrunk before they are stored.
+import { t } from './i18n';
 
 /** Largest photo file taken, in bytes. */
 export const MAX_PHOTO_BYTES = 20 * 1024 * 1024;
@@ -25,8 +26,8 @@ export function fitWithin(width: number, height: number, maxWidth = PHOTO_MAX_WI
 
 /** Checks what can be told without reading the file: its type and size. Throws PhotoError. */
 export function checkPhotoFile(file: { type: string; size: number }): void {
-  if (!file.type.startsWith('image/')) throw new PhotoError('이미지 파일만 올릴 수 있습니다.');
-  if (file.size > MAX_PHOTO_BYTES) throw new PhotoError('20MB 이하 사진만 올릴 수 있습니다.');
+  if (!file.type.startsWith('image/')) throw new PhotoError(t('photo.notImage'));
+  if (file.size > MAX_PHOTO_BYTES) throw new PhotoError(t('photo.tooBig'));
 }
 
 /**
@@ -39,7 +40,7 @@ export async function preparePhoto(file: Blob): Promise<Blob> {
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    throw new PhotoError('이미지를 읽을 수 없습니다.');
+    throw new PhotoError(t('photo.unreadable'));
   }
   try {
     const { width, height } = fitWithin(bitmap.width, bitmap.height);
@@ -144,7 +145,7 @@ export class PhotoStore {
   }
 
   private async write(change: (store: IDBObjectStore) => IDBRequest): Promise<void> {
-    if (!this.db) throw new Error('IndexedDB를 쓸 수 없습니다.');
+    if (!this.db) throw new Error(t('photo.noDatabase'));
     const transaction = this.db.transaction(STORE, 'readwrite');
     change(transaction.objectStore(STORE));
     await completion(transaction);

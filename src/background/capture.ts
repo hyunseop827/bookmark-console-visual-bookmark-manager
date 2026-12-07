@@ -4,16 +4,15 @@
 import { flattenBookmarks } from '../gallery/bookmarks';
 import { preparePhoto, storePhoto } from '../gallery/photo-store';
 import { urlKey } from '../storage/url-key';
+// The words follow Chrome's language (i18n.ts: no choice is kept where the worker runs).
+import { t } from '../gallery/i18n';
 
 export const CAPTURE_MENU_ID = 'capture-thumbnail';
-export const CAPTURE_TITLE = '이 화면을 북마크 썸네일로 쓰기';
 
 /** What the toolbar badge shows after a capture, and for how long. */
 export const BADGE_DONE = '✓';
 export const BADGE_FAILED = '!';
 export const BADGE_MS = 4000;
-/** The toolbar button's own tooltip (manifest default_title), shown again after a capture's. */
-export const ACTION_TITLE = '북마크 갤러리 열기';
 
 /** Message the gallery listens for: the photos of `keys` changed. */
 export interface PhotosChanged {
@@ -60,11 +59,11 @@ export async function captureThumbnail(
   let result: CaptureResult;
   try {
     if (!isCapturable(tab.url)) {
-      result = { ok: false, reason: '웹 페이지만 썸네일로 쓸 수 있습니다.' };
+      result = { ok: false, reason: t('capture.notWeb') };
     } else {
       const key = await urlKey(tab.url);
       if (!(await isBookmarked(key))) {
-        result = { ok: false, reason: '북마크한 페이지가 아닙니다. 먼저 북마크해 주세요.' };
+        result = { ok: false, reason: t('capture.notBookmarked') };
       } else {
         const image = await (await fetch(await capture(tab.windowId))).blob();
         await storePhoto(key, await preparePhoto(image));
@@ -75,7 +74,7 @@ export async function captureThumbnail(
       }
     }
   } catch (error) {
-    result = { ok: false, reason: `썸네일을 만들지 못했습니다: ${error instanceof Error ? error.message : String(error)}` };
+    result = { ok: false, reason: t('capture.failed', { error: error instanceof Error ? error.message : String(error) }) };
   }
   await showResult(tab.id, result);
   return result;
@@ -92,12 +91,13 @@ async function showResult(tabId: number | undefined, result: CaptureResult): Pro
   try {
     await chrome.action.setBadgeBackgroundColor({ tabId, color: result.ok ? '#2f6fe4' : '#cf3159' });
     await chrome.action.setBadgeText({ tabId, text: result.ok ? BADGE_DONE : BADGE_FAILED });
-    await chrome.action.setTitle({ tabId, title: result.ok ? '북마크 썸네일로 저장했습니다.' : result.reason });
+    await chrome.action.setTitle({ tabId, title: result.ok ? t('capture.saved') : result.reason });
     const reset = setTimeout(() => {
       badgeResets.delete(tabId);
       // The tab may be gone by then.
       void chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {});
-      void chrome.action.setTitle({ tabId, title: ACTION_TITLE }).catch(() => {});
+      // The toolbar button's own tooltip (manifest default_title, in Chrome's language as here).
+      void chrome.action.setTitle({ tabId, title: t('action.title') }).catch(() => {});
     }, BADGE_MS);
     badgeResets.set(tabId, reset);
   } catch {
@@ -110,7 +110,7 @@ export function registerCaptureMenu(): void {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: CAPTURE_MENU_ID,
-      title: CAPTURE_TITLE,
+      title: t('capture.menu'),
       contexts: ['page'],
       documentUrlPatterns: ['http://*/*', 'https://*/*'],
     });
