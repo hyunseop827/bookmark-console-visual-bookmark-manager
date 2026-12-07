@@ -1,0 +1,13 @@
+# 055 FIXES
+
+## ISSUE-001
+- 수정: `src/gallery/gallery.css`에서 720px 이하의 `.home-clock-time { font-size: 26px }`를 지워 어느 폭에서나 34px. DESIGN R6에 "어느 폭에서나"를 더하고, home.spec에 600px에서도 28px 이상인지 확인을 더함. 커밋 47aee05.
+
+## ISSUE-002
+- 수정: `src/gallery/shortcuts-window.ts`가 이름을 `.key-legend-label`에 두고 항목 title에 키·이름 전체를 넣음. 독 안에서 항목이 넘치거나 이름이 잘리면 `key-legend-item--wide`로 줄 전체를 쓰게 함(독 폭이 바뀌면 ResizeObserver로 다시 잼). CSS는 그 항목에 `grid-column: 1 / -1`, 이름에 말줄임. DESIGN 설계와 이유·R2·검증 방법에 더하고, home.spec에 긴 단축키 3개(ScrollLock·F11·Shift+Insert)로 한·영 모두 줄 전체와 잘림 없음 확인을 더함. 커밋 47aee05.
+
+## ISSUE-003
+- 수정: DESIGN 설계와 이유를 실제대로 바꿈("위의 독 내용(`.dock-item`·`.dock-library`)이 남는 높이를 채워 키 안내가 맨 아래에 놓이고, 둘 사이는 16px(`margin-top`)"). 커밋 47aee05.
+
+## ISSUE-004
+- 수정: `docs/HANDOFF.md:8` "메시지는 화면 아래쪽 알림"으로, `gallery.css`의 세 주석(머리 설명·알림·타일 아래 여백)을 독 안 키 안내에 맞춤. 커밋 47aee05.
