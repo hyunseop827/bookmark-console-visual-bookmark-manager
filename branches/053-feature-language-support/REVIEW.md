@@ -1,5 +1,5 @@
 # 053 한국어와 영어
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -22,14 +22,41 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(차단), ISSUE-003(권고), ISSUE-004(권고), ISSUE-005(권고). 작업 밖 원인 없음.
 
+## A 2차
+
+대상 커밋: 7c3bdf2 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1 참: 사전 밖 따옴표 안 한글(주석 아닌 줄) 0건(1f03b21은 `src/gallery/i18n.ts:19` 1건). 언어 이름은 `messages.ts`의 `language.ko`·`language.en`, `i18n.test.ts` 사전 완전성 통과.
+- R2 참: 이번 차수 변경 없음, 잘못된 저장 값 → 자동(경계 값), 단위·브라우저 시험 통과.
+- R3 참: 고르면 기억·다시 열림·유지, 다시 열리면 설정 패널이 열리고 언어 메뉴에 포커스, 새로고침 뒤 설정 닫힘(`language.spec.ts` 통과).
+- R4 참: 영어 남은 한글 `['언어','북마크바','한국어']`뿐(`language.spec.ts`), count.found 영어 1/1 자연스러움.
+- R5 참: 이번 차수 변경 없음, `manifest.test.ts` 통과.
+- R6 참: `npm run check` 끝까지 통과(exit 0).
+- ISSUE-001 고쳐짐: 언어 이름 사전으로(`src/gallery/messages.ts:24-26`), `LANGUAGE_CHOICES` label getter, grep 0건, 두 언어 모두 메뉴 이름 `['자동 (브라우저 언어)'|'Automatic (browser language)', '한국어', 'English']`, DESIGN 한 줄.
+- ISSUE-002 고쳐짐: DESIGN에 잘못된 값·읽기 실패 → 자동, 쓰기 실패 → 전 언어로 다시 열림. 경계 값과 맞음, `i18n.ts` 주석 두 곳 실제와 맞음.
+- ISSUE-003 고쳐짐: "Bookmarks: {n} of {total}", 1/1 → "Bookmarks: 1 of 1", 단위 시험 더함.
+- ISSUE-004 고쳐짐: `docs/STORE.md:3` 두 `_locales`의 `appName`(manifest name `__MSG_appName__`, ko·en appName "Bookmark Tile Gallery"), `:17` 기본 언어 en 안내(`default_locale: "en"`과 맞음).
+- ISSUE-005 고쳐짐: `palette.ts`가 `sessionStorage` `gallery.languageReopen` 표시, 다시 열린 페이지가 한 번 읽고 지운 뒤 `open()`·`language.focus()`. 브라우저 시험(패널 보임·포커스·값, 새로고침 뒤 닫힘), DESIGN에 적음. Windows는 확인 못 함(아래).
+
+실행한 확인:
+- 다시 읽기: `git log --oneline -6` / `git status --short` → HEAD cca2dbd, 깨끗함. `cat DESIGN.md IMPLEMENTATION.md ISSUES.md FIXES.md`(기록 폴더) → 읽음. `sed -n '/실행·검증 명령/,/^## /p' .workflow/PROJECT_CONTEXT.md` / package.json scripts → 읽음. `git show 7c3bdf2:src/gallery/palette.ts | sed -n '105,260p'`, `cat vitest.config.ts; sed -n '1,80p' src/gallery/i18n.ts; sed -n '1,40p' tests/unit/i18n.test.ts` → 읽음. `git show 7c3bdf2:src/manifest.json | grep ...`, `_locales/{ko,en}` appName, `docs/STORE.md`, `docs/PRIVACY.md` 비교 → 맞음
+- diff: `git diff --stat 1f03b21...7c3bdf2 && git diff 1f03b21...7c3bdf2` → 11개 파일(기록 문서 외 `docs/STORE.md`, `src/gallery/i18n.ts`, `messages.ts`, `palette.ts`, `tests/e2e/language.spec.ts`, `tests/unit/i18n.test.ts`). `git diff --name-status main...7c3bdf2` → 변경 표 파일 모두 있음(`docs/STORE.md` 포함). `git diff --stat 7c3bdf2 cca2dbd` → 기록 폴더 문서 5개만. `git grep -nP "(['\"\`])[^'\"\`]*\p{Hangul}" 7c3bdf2 -- 'src/**/*.ts' ':!src/gallery/messages.ts'` → 주석 줄만, 주석 뺀 것(`| grep -vP ':\d+:\s*(//|\*|/\*\*)'`) 7c3bdf2 0건(exit 1)·1f03b21 `src/gallery/i18n.ts:19` 1건
+- 빌드·시험: `npm run build` → "built dist/". `npm run check` → exit 0, 타입 검사·단위 통과, 브라우저 `177 passed (5.5m)`. `npm test` → `Test Files 29 passed (29)`, `Tests 328 passed (328)`. `npx playwright test tests/e2e/language.spec.ts tests/e2e/palette.spec.ts` → `12 passed (15.5s)`. `npm run typecheck` → 오류 없음
+- 경계 값: `ls node_modules/.bin | grep -E 'esbuild|tsx|vite-node'` → esbuild만. `node_modules/.bin/esbuild <스크래치>/probe.ts --bundle --format=esm --platform=node --outfile=<스크래치>/probe.mjs --log-level=warning && node <스크래치>/probe.mjs`. 저장 값 "EN"/"fr"/""/" en"/"en "/"null"/"undefined"/"0" → auto → auto, "ko" → ko → ko, "en" → en → en, "auto"·없음·읽기 예외·localStorage 없음 → auto → auto. 쓰기: 전에 ko, 쓰기 예외로 en → ko → ko; localStorage 없음 → 예외 없음 → 예외 없음. 영어 count.found 0/0 "Bookmarks: 0 of 0", 0/1 "Bookmarks: 0 of 1", 1/1 "Bookmarks: 1 of 1", 1/2 "Bookmarks: 1 of 2", 2/2 "Bookmarks: 2 of 2", 1234/5678 "Bookmarks: 1,234 of 5,678", 1/1234 "Bookmarks: 1 of 1,234" 모두 기대대로. 한국어 0/0 "북마크 0개 중 0개", 1/1 "북마크 1개 중 1개", 1234/5678 "북마크 5,678개 중 1,234개" 기대대로. Windows·Linux 크롬 select 방향키 동작은 그 기기가 없어 확인 못 함(macOS Playwright Chromium만)
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+
+발행한 ISSUE: ISSUE-006(권고). ISSUE-001~005 확인됨. 작업 밖 원인 없음(Windows·Linux 확인은 권고 ISSUE-005에 관한 참고).
+A 확인: ISSUE-006은 기록 폴더 안 DESIGN.md만 고쳐 다시 읽고 확인됨. `git diff --name-only 7c3bdf2 HEAD -- . ':!branches/'` → 비어 있음.
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 7c3bdf2
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |

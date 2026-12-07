@@ -14,3 +14,6 @@
 
 ## ISSUE-005
 - 수정: 언어를 고르면 이 탭 `sessionStorage`에 표시하고, 다시 열린 페이지가 설정 패널을 열어 언어 메뉴에 포커스(한 번만, `src/gallery/palette.ts`). 브라우저 시험에 확인(`tests/e2e/language.spec.ts`). DESIGN에 적음. 커밋 7c3bdf2.
+
+## ISSUE-006
+- 수정: DESIGN 설계와 이유에 `sessionStorage`에 쓰거나 읽을 수 없으면 언어는 바뀌고 설정만 닫힌 채 열린다고 적음(기록 폴더 안 DESIGN.md만). 다시 읽어 코드(palette.ts의 try/catch 두 곳)와 맞음을 확인.
