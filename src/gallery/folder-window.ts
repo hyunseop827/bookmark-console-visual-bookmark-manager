@@ -107,8 +107,13 @@ export function frameFolderWindow(
     width: dialog.offsetWidth,
     height: dialog.offsetHeight,
   });
+  // The room the window may take (052): the screen left of the dock, which it never covers.
+  const bounds = () => {
+    const room = area();
+    return { width: Math.min(screen().width, Math.round(room.x + room.width)), height: screen().height };
+  };
   const apply = (rect: Rect) => {
-    const kept = clampRect(rect, screen());
+    const kept = clampRect(rect, bounds());
     applied = kept;
     dialog.style.left = `${kept.x}px`;
     dialog.style.top = `${kept.y}px`;

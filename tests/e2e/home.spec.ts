@@ -70,7 +70,7 @@ test('the header shows only the time and the date, in the text color, then one �
   await expect(page.locator('#shortcuts-button')).toBeHidden();
 });
 
-test('tiles keep one width per tile size: wider windows hold more of them, and a smaller folder window fewer', async ({
+test('tiles keep their size: in the gallery up to 1.25 times to fill the row, in a smaller folder window one width, fewer to a row', async ({
   context,
   extensionId,
   serviceWorker,
@@ -78,6 +78,8 @@ test('tiles keep one width per tile size: wider windows hold more of them, and a
   const { music } = await seed(serviceWorker);
   await serviceWorker.evaluate(async (music) => {
     for (const title of ['P1', 'P2', 'P3', 'P4', 'P5']) await chrome.bookmarks.create({ parentId: music, title, url: `https://${title}.example/` });
+    // Enough tiles for a full first row at every width.
+    for (let i = 0; i < 16; i += 1) await chrome.bookmarks.create({ parentId: '1', title: `T${i}`, url: `https://t${i}.example/` });
   }, music);
   const page = await context.newPage();
   await openGallery(page, extensionId);
@@ -88,9 +90,22 @@ test('tiles keep one width per tile size: wider windows hold more of them, and a
     ['large', 240],
   ] as const) {
     await page.locator('#view').selectOption(view);
-    for (const viewport of [1280, 1700]) {
+    for (const viewport of [1001, 1280, 1366, 1440, 1700, 1920]) {
       await page.setViewportSize({ width: viewport, height: 1000 });
-      await expect.poll(() => width('#cards .card')).toBe(size);
+      // In the gallery a tile may grow up to 1.25 times to fill the row (052), never past it nor below.
+      await expect.poll(async () => {
+        const tile = await width('#cards .card');
+        return tile >= size && tile <= size * 1.25 + 0.5;
+      }).toBe(true);
+      // What the first row leaves at its end, beside the dock, is less than a tile.
+      const left = await page.locator('#cards').evaluate((list) => {
+        const tiles = [...list.querySelectorAll<HTMLElement>(':scope > .card, :scope > .folder-card')];
+        const top = tiles[0]!.getBoundingClientRect().top;
+        const right = Math.max(...tiles.filter((tile) => Math.abs(tile.getBoundingClientRect().top - top) < 2).map((tile) => tile.getBoundingClientRect().right));
+        const style = getComputedStyle(list);
+        return list.getBoundingClientRect().right - parseFloat(style.paddingRight) - right;
+      });
+      expect(left).toBeLessThan(size);
     }
   }
   await page.locator('#view').selectOption('medium');
@@ -803,11 +818,10 @@ test('a press on the background lets the chosen tile go; a press on a tile, the 
   await page.mouse.click(guide.x + 4, guide.y + guide.height / 2);
   await expect(page.locator('.tile--selected')).toHaveCount(0);
   await expect(page.locator('#dock-library')).toBeVisible();
-  // A folder too, and the header's empty part.
+  // A folder too, and the section heading's words.
   await page.locator('#cards .folder-open').first().click();
   await expect(page.locator('#cards .folder-card')).toHaveClass(/tile--selected/);
-  const heading = (await page.locator('.section-heading').boundingBox())!;
-  await page.mouse.click(heading.x + heading.width + 20, heading.y + heading.height / 2);
+  await page.locator('#section-crumb').click();
   await expect(page.locator('.tile--selected')).toHaveCount(0);
 });
 
@@ -842,8 +856,80 @@ test('the tag wheel keeps its width and its arrows stay put while it turns, each
   // In a narrow window the tags are narrower, still one width, and nothing goes past the screen.
   for (const width of [600, 400, 300]) {
     await page.setViewportSize({ width, height: 900 });
-    const narrow = await page.locator('#tag-bar .tag-chip:not([hidden])').evaluateAll((chips) => chips.map((chip) => Math.round(chip.getBoundingClientRect().width)));
+    // Their set widths (a half pixel rounds either way where it lands).
+    const narrow = await page.locator('#tag-bar .tag-chip:not([hidden])').evaluateAll((chips) => chips.map((chip) => getComputedStyle(chip).width));
     expect(new Set(narrow).size).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
+test('the dock has its own column from just under the search row; the folder window never covers it', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  // Beside the rail, not below it (052).
+  const dock = (await page.locator('#dock').boundingBox())!;
+  const rail = (await page.locator('#tag-bar').boundingBox())!;
+  expect(Math.abs(dock.y - rail.y)).toBeLessThanOrEqual(8);
+  expect(rail.x + rail.width).toBeLessThanOrEqual(dock.x);
+  // A window kept over the dock opens left of it; moved or made large, it stays there.
+  await page.evaluate(() => localStorage.setItem('gallery.folderWindow', JSON.stringify({ x: 900, y: 100, width: 800, height: 500, maximized: false })));
+  await page.locator('#cards .folder-open').dblclick();
+  const panel = page.locator('#folder-window');
+  await panel.evaluate((dialog) => Promise.all(dialog.getAnimations().map((animation) => animation.finished)));
+  const right = async () => {
+    const box = (await panel.boundingBox())!;
+    return box.x + box.width;
+  };
+  expect(await right()).toBeLessThanOrEqual(dock.x - 8 + 1);
+  const bar = (await page.locator('#folder-window-bar').boundingBox())!;
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bar.x + bar.width / 2 + 600, bar.y + bar.height / 2, { steps: 5 });
+  await page.mouse.up();
+  expect(await right()).toBeLessThanOrEqual(dock.x - 8 + 1);
+  await page.locator('#folder-maximize').click();
+  expect(await right()).toBeLessThanOrEqual(dock.x - 16 + 1);
+});
+
+test('in a low window the dock keeps every line of its words whole; only the picture gives up height', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.setViewportSize({ width: 1440, height: 620 });
+  for (const target of [page.locator('#cards .card').first(), page.locator('#cards .folder-card').first()]) {
+    await target.locator('.card-link').click();
+    await expect(page.locator('#dock-item')).toBeVisible();
+    const lines = await page.locator('#dock-item').evaluate((item) =>
+      ['.dock-kind', '.dock-title', '.dock-sub', '.dock-path'].map((selector) => {
+        const line = item.querySelector<HTMLElement>(selector)!;
+        return { selector, cut: line.getBoundingClientRect().height + 0.5 < parseFloat(getComputedStyle(line).lineHeight || '0') };
+      }),
+    );
+    expect(lines.filter((line) => line.cut)).toEqual([]);
+    const sub = await page.locator('#dock-sub').evaluate((line) => [line.scrollHeight, line.clientHeight]);
+    expect(sub[0]!).toBeLessThanOrEqual(sub[1]! + 1);
+  }
+});
+
+test('a Korean or a Latin search word does not move the tiles: the heading keeps one height', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: 'A'.repeat(88), url: 'https://long.example/' }));
+  await expect(page.locator('#cards .card')).toHaveCount(4);
+  const top = () => page.locator('#cards').evaluate((list) => Math.round(list.getBoundingClientRect().top));
+  const first = await top();
+  // A long word is cut (…), and the tools stay beside it.
+  await page.locator('#search').fill('A'.repeat(88));
+  expect(await top()).toBe(first);
+  const title = await page.locator('#section-title').evaluate((element) => [element.scrollWidth > element.clientWidth, element.getBoundingClientRect().right]);
+  expect(title[0]).toBe(true);
+  const tools = (await page.locator('.section-tools').boundingBox())!;
+  expect(title[1] as number).toBeLessThanOrEqual(tools.x);
+  // Words that find something (Korean, Latin, mixed).
+  for (const query of ['영상', 'example', '재즈', 'B', '영', 'a']) {
+    await page.locator('#search').fill(query);
+    expect(await top()).toBe(first);
   }
 });
