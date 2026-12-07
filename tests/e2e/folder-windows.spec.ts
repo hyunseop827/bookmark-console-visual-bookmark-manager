@@ -317,6 +317,13 @@ test('the dock pressing a gallery tile’s button keeps the window active; a pat
   await page.keyboard.press('Escape');
   await expect(window).toHaveClass(/folder-window--active/);
   await expect(page.locator('body')).toHaveAttribute('data-front', 'window');
+  // 이름 바꾸기 pressed as a person does (held a moment) opens the tile's field: the window stays active.
+  await page.locator('#dock .dock-action', { hasText: /^이름 바꾸기/ }).click({ delay: 150 });
+  await expect(page.locator('#cards .card-rename-input')).toBeFocused();
+  await expect(window).toHaveClass(/folder-window--active/);
+  await expect(page.locator('body')).toHaveAttribute('data-front', 'window');
+  await page.keyboard.press('Escape');
+  await window.locator('.folder-window-header').click({ position: { x: 120, y: 20 } });
   // A path step by the middle button: a new window.
   await folderTile(window, jazz).locator('.folder-open').dblclick();
   await window.locator('.folder-path-step', { hasText: '음악' }).click({ button: 'middle' });

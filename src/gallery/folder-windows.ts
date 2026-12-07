@@ -205,7 +205,9 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
     true,
   );
   // Focus moved by a press is left to the click above (a double press's second press focuses the
-  // gallery's tile again); focus moved by the keyboard makes the gallery the active one.
+  // gallery's tile again); so is focus the page moves from the dock, the settings or a dialog (the
+  // dock's 이름 바꾸기 opens the tile's field). Focus moved there by the keyboard from a window, or
+  // within the gallery, makes the gallery the active one.
   let pressing = false;
   document.addEventListener(
     'pointerdown',
@@ -215,8 +217,10 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
     },
     true,
   );
+  const fromAside = (element: EventTarget | null) =>
+    element instanceof Element && element.closest('#dock, .palette, dialog:not(.folder-window), .gallery-status') !== null;
   document.addEventListener('focusin', (event) => {
-    if (!closing && !pressing && onGallery(event.target)) lower();
+    if (!closing && !pressing && onGallery(event.target) && !fromAside(event.relatedTarget)) lower();
   });
 
   return {
