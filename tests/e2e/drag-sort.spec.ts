@@ -401,7 +401,7 @@ test('tiles move out of the panel into the gallery, and from the gallery into th
   // the folder window below that.
   await page.setViewportSize({ width: 1000, height: 1300 });
   await openGallery(page, extensionId);
-  await placeFolderWindow(page, { x: 20, y: 860, width: 960, height: 420 });
+  await placeFolderWindow(page, { x: 20, y: 920, width: 960, height: 370 });
   await tile(page, music).locator('.folder-open').dblclick();
   const panel = page.locator('#folder-cards');
   const outer = page.locator('#cards');

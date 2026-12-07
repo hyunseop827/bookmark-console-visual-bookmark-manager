@@ -709,7 +709,8 @@ body {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 4px 20px;
-  padding-top: 18px;
+  /* At the top of the tiles' column since 052, beside the dock's top. */
+  margin-bottom: 18px;
 }
 
 .rail-categories,
@@ -897,7 +898,8 @@ body {
   display: flex;
   flex: 1;
   gap: 24px;
-  padding: 22px 48px 0;
+  /* The dock's column starts right under the search row (052): beside the rail, not below it. */
+  padding: 16px 48px 0;
 }
 
 /* The tile list fills the rest of the page down to its bottom, so its empty part takes drops. */
@@ -929,6 +931,13 @@ body {
   font-size: 30px;
   font-weight: 300;
   letter-spacing: -0.01em;
+  /* One line of one height whatever the letters (052): a Korean or a Latin search word does not move
+     the tiles below; a long word is cut. */
+  height: 40px;
+  overflow: hidden;
+  line-height: 40px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .section-count {
@@ -1026,6 +1035,11 @@ body {
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
+}
+
+/* In a low dock only the picture gives up height (052): the words keep their lines whole. */
+.dock-item > :not(.dock-preview) {
+  flex-shrink: 0;
 }
 
 .dock-preview {
@@ -2011,6 +2025,12 @@ kbd {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='4' y='8' width='12' height='12' rx='2'/%3E%3Cpath d='M8 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2'/%3E%3C/svg%3E");
 }
 
+/* The gallery's tiles may grow a little (up to 1.25 times, 052) to fill the row, so no wide gap is
+   left beside the dock; the folder window's keep their one width (048). */
+body:not([data-view='list']) #cards {
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-size, 190px), calc(var(--tile-size, 190px) * 1.25)));
+}
+
 .folder-window-cards {
   flex: 1;
   overflow-y: auto;
@@ -2468,6 +2488,7 @@ kbd {
 
 /* Over a picture (045): a soft shadow under the header's words keeps them apart from it. */
 :root[data-backdrop-layer='picture'] .gallery-header,
+:root[data-backdrop-layer='picture'] .tag-bar,
 :root[data-backdrop-layer='picture'] .section-heading {
   text-shadow: 0 1px 12px var(--text-halo);
 }
