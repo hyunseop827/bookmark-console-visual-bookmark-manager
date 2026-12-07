@@ -19,9 +19,17 @@ function treeOf(): Map<string, Node> {
 describe('folderChoices', () => {
   it('lists every folder but the root and the one it is in, in the order of the tree, with the folders above', () => {
     expect(folderChoices(treeOf(), '0', '7')).toEqual([
-      { id: '4', name: '음악', path: '북마크바' },
-      { id: '5', name: '재즈', path: '북마크바 › 음악' },
-      { id: '6', name: '이름 없는 폴더', path: '북마크바' },
+      { id: '4', name: '음악', path: '' },
+      { id: '5', name: '재즈', path: '음악' },
+      { id: '6', name: '이름 없는 폴더', path: '' },
+      { id: '2', name: '기타 북마크', path: '' },
+    ]);
+  });
+
+  it('names the bookmark bar 맨 위 and leaves it out of the paths below it (054)', () => {
+    expect(folderChoices(treeOf(), '0', '5')).toEqual([
+      { id: '1', name: '맨 위', path: '' },
+      { id: '6', name: '이름 없는 폴더', path: '' },
       { id: '2', name: '기타 북마크', path: '' },
     ]);
   });

@@ -70,7 +70,7 @@ test('the window lists the keys, changes one by pressing it, refuses taken and r
     '검색창으로',
     '설정 열기 (테마·배경·단축키)',
     '보기 바꾸기 (작은·보통·큰 타일·목록 차례로)',
-    '새 폴더 (열린 폴더 패널, 없으면 북마크바)',
+    '새 폴더 (열린 폴더 창, 없으면 맨 위)',
     '단축키 보기·바꾸기',
   ]);
   await expect(page.locator('#shortcuts-list .shortcut-key')).toHaveText(['/', 'T', 'V', 'N', '?']);

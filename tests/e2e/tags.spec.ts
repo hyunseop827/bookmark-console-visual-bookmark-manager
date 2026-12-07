@@ -151,11 +151,10 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
 
   const visibleTitles = () => page.locator('.card:not([hidden]) .card-title').allTextContents();
   const search = page.locator('#search');
-  // Searching tags only: the 태그 scope.
-  await page.locator('.search-mode[data-mode="tags"]').click();
-  await expect(search).toHaveAttribute('placeholder', '태그 검색 (예: 힙합)');
+  // Searching tags only: words with "#" (054: no scope buttons).
+  await expect(search).toHaveAttribute('placeholder', '제목·주소·#태그 검색');
 
-  await search.fill('힙합');
+  await search.fill('#힙합');
   expect(await visibleTitles()).toEqual(['A', 'C']);
   // The header keeps the whole count (050); the section heading has the number found.
   await expect(page.locator('#count')).toHaveText('북마크 3개');
@@ -164,12 +163,12 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
   await search.fill('#hiphop');
   expect(await visibleTitles()).toEqual(['B']);
 
-  await search.fill('힙합 공부');
+  await search.fill('#힙합 #공부');
   expect(await visibleTitles()).toEqual(['A']);
 
-  await search.fill('재즈');
+  await search.fill('#재즈');
   expect(await visibleTitles()).toEqual([]);
-  await expect(page.locator('#no-results')).toHaveText('‘재즈’ 태그가 붙은 북마크가 없습니다.전체에서 찾기');
+  await expect(page.locator('#no-results')).toHaveText('‘#재즈’에 맞는 북마크가 없습니다.');
 
   await search.fill('');
   expect(await visibleTitles()).toEqual(['A', 'B', 'C']);
@@ -179,7 +178,7 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
   // Tag bar: a chip filters to its tag, pressing it again clears the filter.
   const chip = page.locator('.tag-chip', { hasText: '#공부' });
   await chip.click();
-  await expect(search).toHaveValue('공부');
+  await expect(search).toHaveValue('#공부');
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
   expect(await visibleTitles()).toEqual(['A']);
   await chip.click();
@@ -200,7 +199,7 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
   expect(await visibleTitles()).toEqual(['A', 'B', 'C']);
 
   // The filter stays applied when tags change while searching.
-  await search.fill('힙합');
+  await search.fill('#힙합');
   await expect(everything).toHaveAttribute('aria-pressed', 'false');
   // C is second now: the results come first, by how well they match (047), B hidden after them.
   await expect(page.locator('.card .card-title').nth(1)).toHaveText('C');
@@ -828,7 +827,7 @@ test('a tag longer than the box is cut short with an ellipsis and keeps its × i
   expect(await editorChips(page, 0)).toEqual(['#b']);
 });
 
-test('the 전체 scope finds titles, addresses, folders and tags; chips keep the scope; the scope is remembered', async ({
+test('one search finds titles, addresses, folders and tags; "#" looks in tags only; no scope buttons (054)', async ({
   context,
   extensionId,
   serviceWorker,
@@ -844,11 +843,10 @@ test('the 전체 scope finds titles, addresses, folders and tags; chips keep the
   await setTags(page, 1, '서울');
   const visibleTitles = () => page.locator('.card:not([hidden]) .card-title').allTextContents();
   const search = page.locator('#search');
-  const scope = (mode: string) => page.locator(`.search-mode[data-mode="${mode}"]`);
 
-  // 전체 is the default.
-  await expect(scope('all')).toHaveAttribute('aria-checked', 'true');
-  await expect(search).toHaveAttribute('placeholder', '제목·주소·태그 검색');
+  // No scope to choose (054): the field alone, its hint naming "#".
+  await expect(page.locator('#search-modes, .search-mode')).toHaveCount(0);
+  await expect(search).toHaveAttribute('placeholder', '제목·주소·#태그 검색');
   await search.fill('작업');
   expect(await visibleTitles()).toEqual(['Lo-fi 작업 음악']);
   await search.fill('seoul');
@@ -861,46 +859,28 @@ test('the 전체 scope finds titles, addresses, folders and tags; chips keep the
   await search.fill('#작업');
   expect(await visibleTitles()).toEqual([]);
   await expect(page.locator('#no-results')).toHaveText('‘#작업’에 맞는 북마크가 없습니다.');
-  // The same text in 태그 finds nothing.
-  await search.fill('작업');
-  await scope('tags').click();
-  expect(await visibleTitles()).toEqual([]);
-  await expect(page.locator('#no-results')).toHaveText('‘작업’ 태그가 붙은 북마크가 없습니다.전체에서 찾기');
-  await scope('all').click();
-  expect(await visibleTitles()).toEqual(['Lo-fi 작업 음악']);
+  await search.fill('#서울');
+  expect(await visibleTitles()).toEqual(['날씨']);
 
-  // The scopes are one radio group: Tab reaches the chosen one, the arrow keys move and choose.
-  await expect(scope('all')).toHaveAttribute('tabindex', '0');
-  await expect(scope('tags')).toHaveAttribute('tabindex', '-1');
-  await scope('all').focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(scope('tags')).toBeFocused();
-  await expect(scope('tags')).toHaveAttribute('aria-checked', 'true');
-  await page.keyboard.press('ArrowRight');
-  await expect(scope('all')).toBeFocused();
-  await expect(scope('all')).toHaveAttribute('aria-checked', 'true');
+  // Tab goes from the field to the next control (the settings), not to scope buttons.
+  await search.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#palette-button')).toBeFocused();
 
-  // A tag chip searches in tags and keeps the scope (045): in 전체 its words go in with "#".
+  // A tag chip puts its words in with "#", and takes them out again.
   await search.fill('');
   const chip = page.locator('.tag-chip', { hasText: '#서울' });
   await chip.click();
-  await expect(scope('all')).toHaveAttribute('aria-checked', 'true');
   await expect(search).toHaveValue('#서울');
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
   expect(await visibleTitles()).toEqual(['날씨']);
   await chip.click();
   await expect(search).toHaveValue('');
-  // In 태그, a search that finds nothing offers to look everywhere.
-  await scope('tags').click();
-  await search.fill('작업');
-  await page.locator('#no-results .search-empty-all').click();
-  await expect(scope('all')).toHaveAttribute('aria-checked', 'true');
-  expect(await visibleTitles()).toEqual(['Lo-fi 작업 음악']);
-  await scope('tags').click();
 
-  // Remembered on this PC.
+  // A scope an older version kept on this PC (태그) changes nothing.
+  await page.evaluate(() => localStorage.setItem('gallery.searchMode', 'tags'));
   await page.reload();
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
-  await expect(scope('tags')).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('#search')).toHaveAttribute('placeholder', '태그 검색 (예: 힙합)');
+  await page.locator('#search').fill('작업');
+  expect(await visibleTitles()).toEqual(['Lo-fi 작업 음악']);
 });

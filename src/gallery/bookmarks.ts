@@ -5,7 +5,11 @@ export interface BookmarkItem {
   id: string;
   title: string;
   url: string;
-  /** Names of the folders above the bookmark, outermost first (e.g. ["북마크바", "음악"]). */
+  /**
+   * Names of the folders above the bookmark, outermost first, from below the bookmark bar (054: the
+   * bar is the gallery's outer view itself, so it is not named): ["음악"] in 북마크바 › 음악, [] right
+   * in the bar, ["기타 북마크"] in another top-level folder.
+   */
   folderPath: string[];
   /** False for bookmarks Chrome does not let extensions change (managed by an administrator). */
   editable: boolean;
@@ -14,7 +18,9 @@ export interface BookmarkItem {
 /** Bookmarks in tree order (the order Chrome's bookmark manager shows), folders excluded. */
 export function flattenBookmarks(tree: chrome.bookmarks.BookmarkTreeNode[]): BookmarkItem[] {
   const items: BookmarkItem[] = [];
-  // The tree has one unnamed root whose children are the top-level folders; skip its name.
+  // The tree has one unnamed root whose children are the top-level folders; skip its name, and the
+  // bookmark bar's (its first child, topLevel).
+  const barId = tree[0]?.children?.[0]?.id;
   const visit = (node: chrome.bookmarks.BookmarkTreeNode, path: string[]) => {
     if (node.url !== undefined) {
       items.push({
@@ -26,7 +32,7 @@ export function flattenBookmarks(tree: chrome.bookmarks.BookmarkTreeNode[]): Boo
       });
       return;
     }
-    const childPath = node.parentId === undefined ? path : [...path, node.title];
+    const childPath = node.parentId === undefined || node.id === barId ? path : [...path, node.title];
     for (const child of node.children ?? []) visit(child, childPath);
   };
   for (const root of tree) visit(root, []);

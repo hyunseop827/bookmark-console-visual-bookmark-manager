@@ -184,7 +184,7 @@ test('new folder while searching keeps the search and says where the folder went
   await page.locator('#new-folder').click();
   await page.keyboard.type('공부');
   await page.locator('#folder-name-create').click();
-  await expect(page.locator('#status')).toHaveText('‘공부’ 폴더를 북마크바에 만들었습니다.');
+  await expect(page.locator('#status')).toHaveText('‘공부’ 폴더를 만들었습니다.');
   await expect(page.locator('#search')).toHaveValue('x');
   expect(await bookmarkTitles(serviceWorker, '1')).toEqual(['A', '음악', '공부']);
   await page.locator('#search').fill('');

@@ -1,11 +1,15 @@
 // Moving a bookmark or folder to another folder from the dock (047): the folders it can go to, the
 // ones used last first, narrowed by what is typed. The gallery shows them in a small dialog.
 import { folderName } from './folder-name';
+import { t } from './i18n';
 import { fold } from './tags';
 
 type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
 
-/** A folder to move to: its id, its name, and the folders above it from the top (북마크바 › 음악). */
+/**
+ * A folder to move to: its id, its name, and the folders above it from the top (음악 › 재즈). The
+ * bookmark bar is the gallery's outer view (054): it is named 맨 위, and left out of the paths below it.
+ */
 export interface FolderChoice {
   id: string;
   name: string;
@@ -31,13 +35,15 @@ export function folderChoices(
   const moving = nodesById.get(movingId);
   const root = rootId === undefined ? undefined : nodesById.get(rootId);
   if (!moving || !root) return [];
+  const barId = root.children?.[0]?.id; // the bookmark bar, as topLevel (bookmarks.ts) finds it
   const all: FolderChoice[] = [];
   const walk = (node: BookmarkNode, above: string[]) => {
     for (const child of node.children ?? []) {
       if (child.url !== undefined || child.id === movingId) continue;
-      const name = folderName(child.title);
+      const isBar = child.id === barId;
+      const name = isBar ? t('move.top') : folderName(child.title);
       if (child.id !== moving.parentId) all.push({ id: child.id, name, path: above.join(' › ') });
-      walk(child, [...above, name]);
+      walk(child, isBar ? above : [...above, name]);
     }
   };
   walk(root, []);
