@@ -2,15 +2,16 @@
 // and 중복; 최근 추가 went in 050, the sort menu orders by it), then the tags
 // as a wheel that shows a few at a time and turns to show the others. The functions here only
 // decide; the gallery draws the rail and the tiles of a category.
+import { t } from './i18n';
 
 export type Category = 'all' | 'folders' | 'untagged' | 'duplicates';
 
 /** The categories, in the order the rail lists them. */
 export const CATEGORIES: readonly { value: Category; label: string; crumb: string; title: string; empty: string }[] = [
-  { value: 'all', label: '전체', crumb: '라이브러리', title: '전체 북마크', empty: '북마크가 없습니다.' },
-  { value: 'folders', label: '폴더', crumb: '라이브러리', title: '폴더', empty: '폴더가 없습니다.' },
-  { value: 'untagged', label: '태그 없음', crumb: '정리', title: '태그 없는 북마크', empty: '모든 북마크에 태그가 있습니다.' },
-  { value: 'duplicates', label: '중복', crumb: '정리', title: '중복된 북마크', empty: '중복된 북마크가 없습니다.' },
+  { value: 'all', get label() { return t('category.all'); }, get crumb() { return t('section.library'); }, get title() { return t('category.allTitle'); }, get empty() { return t('empty.none'); } },
+  { value: 'folders', get label() { return t('category.folders'); }, get crumb() { return t('section.library'); }, get title() { return t('category.folders'); }, get empty() { return t('category.foldersEmpty'); } },
+  { value: 'untagged', get label() { return t('category.untagged'); }, get crumb() { return t('section.tidy'); }, get title() { return t('category.untaggedTitle'); }, get empty() { return t('category.untaggedEmpty'); } },
+  { value: 'duplicates', get label() { return t('category.duplicates'); }, get crumb() { return t('section.tidy'); }, get title() { return t('category.duplicatesTitle'); }, get empty() { return t('category.duplicatesEmpty'); } },
 ];
 
 /** How many tags the wheel shows at once. */

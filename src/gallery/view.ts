@@ -1,15 +1,16 @@
 // How tiles are laid out, chosen in the gallery's header and kept on this PC: tiles in a grid,
 // small, medium or large, or a list of rows. The choice shows as <body data-view>, which the style
 // sheet lays the outer list and the folder panel out by.
+import { t } from './i18n';
 
 export type View = 'small' | 'medium' | 'large' | 'list';
 
 /** The choices, in the order the menu lists them. */
 export const VIEWS: readonly { value: View; label: string }[] = [
-  { value: 'small', label: '작은 타일' },
-  { value: 'medium', label: '보통 타일' },
-  { value: 'large', label: '큰 타일' },
-  { value: 'list', label: '목록' },
+  { value: 'small', get label() { return t('view.small'); } },
+  { value: 'medium', get label() { return t('view.medium'); } },
+  { value: 'large', get label() { return t('view.large'); } },
+  { value: 'list', get label() { return t('view.list'); } },
 ];
 
 /** Where this PC keeps the choice (localStorage of the gallery page). */

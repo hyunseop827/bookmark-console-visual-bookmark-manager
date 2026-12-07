@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "Bookmark Tile Gallery"
+  },
+  "appDescription": {
+    "message": "Shows your Chrome bookmarks as thumbnail tiles in a tab of their own."
+  },
+  "actionTitle": {
+    "message": "Open Bookmark Gallery"
+  }
+}

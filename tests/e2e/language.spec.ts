@@ -1,0 +1,90 @@
+// The page's language (053): Korean or English, the browser's at first, chosen in the settings.
+import type { Page, Worker } from '@playwright/test';
+import { expect, openPalette, test } from './fixtures';
+
+async function seed(worker: Worker) {
+  await worker.evaluate(async () => {
+    const folder = await chrome.bookmarks.create({ parentId: '1', title: 'Work' });
+    await chrome.bookmarks.create({ parentId: folder.id, title: 'Docs', url: 'https://docs.example/' });
+    for (const title of ['Alpha', 'Beta']) await chrome.bookmarks.create({ parentId: '1', title, url: `https://${title.toLowerCase()}.example/` });
+  });
+}
+
+async function openGallery(page: Page, extensionId: string) {
+  await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+}
+
+/** Every Hangul word the page shows or says: text, labels, titles, placeholders (option texts too). */
+const hangul = (page: Page) =>
+  page.evaluate(() => {
+    const found = new Set<string>();
+    const add = (text: string | null | undefined) => {
+      for (const word of (text ?? '').match(/[\p{Script=Hangul}][\p{Script=Hangul}\s·]*/gu) ?? []) found.add(word.trim());
+    };
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) add(walker.currentNode.textContent);
+    for (const element of document.querySelectorAll('*')) {
+      for (const name of ['aria-label', 'title', 'placeholder']) add(element.getAttribute(name));
+    }
+    add(document.title);
+    return [...found].sort();
+  });
+
+async function chooseLanguage(page: Page, value: string) {
+  await openPalette(page);
+  await Promise.all([page.waitForEvent('load'), page.locator('#palette-language').selectOption(value)]);
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  // Opened again with the settings open on the language menu.
+  await expect(page.locator('#palette')).toBeVisible();
+  await expect(page.locator('#palette-language')).toBeFocused();
+  await expect(page.locator('#palette-language')).toHaveValue(value);
+}
+
+test('the page follows the browser’s Korean at first, and English chosen in the settings is kept on this PC', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openGallery(page, extensionId);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+  await expect(page.locator('#section-name')).toHaveText('전체 북마크');
+  await openPalette(page);
+  await expect(page.locator('#palette-language')).toHaveValue('auto');
+  await expect(page.locator('#palette-language option')).toHaveText(['자동 (브라우저 언어)', '한국어', 'English']);
+
+  await chooseLanguage(page, 'en');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page).toHaveTitle('Bookmark Gallery');
+  await expect(page.locator('#section-crumb')).toHaveText('Library');
+  await expect(page.locator('#section-name')).toHaveText('All bookmarks');
+  await expect(page.locator('#search')).toHaveAttribute('placeholder', 'Search titles, addresses, tags');
+  await expect(page.locator('#palette-button')).toHaveText('Settings');
+  await expect(page.locator('#view option')).toHaveText(['Small tiles', 'Medium tiles', 'Large tiles', 'List']);
+  await expect(page.locator('.folder-card').first()).toContainText('1 bookmark');
+  // The dock speaks English too.
+  await page.locator('#cards .card', { hasText: 'Alpha' }).click({ position: { x: 20, y: 20 } });
+  await expect(page.locator('#dock-kind')).toHaveText('Bookmark');
+  await expect(page.locator('#dock-actions')).toContainText('Open in new tab');
+  // So do the shortcuts window and the settings, which the page draws.
+  await openPalette(page);
+  await page.locator('#shortcuts-button').click();
+  await expect(page.locator('#shortcuts-dialog')).toBeVisible();
+  await expect(page.locator('#shortcuts-title')).toHaveText('Shortcuts');
+  await expect(page.locator('#shortcuts-list')).toContainText('Go to search');
+  await page.locator('#shortcuts-close').click();
+  await openPalette(page);
+  await expect(page.locator('#palette-language')).toHaveValue('en');
+  // Nothing Korean is left but the language's own names, and Chrome's own name of the bookmarks bar
+  // (the dock's path: Chrome's language, Korean here).
+  expect(await hangul(page)).toEqual(['언어', '북마크바', '한국어'].sort());
+
+  // Kept after a reload (the settings closed then), and Korean again when chosen.
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(page.locator('#palette')).toBeHidden();
+  await expect(page.locator('#section-name')).toHaveText('All bookmarks');
+  await chooseLanguage(page, 'ko');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+  await expect(page.locator('#section-name')).toHaveText('전체 북마크');
+  await expect(page.locator('#palette-button')).toHaveText('설정');
+});

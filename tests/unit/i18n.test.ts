@@ -1,0 +1,81 @@
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
+import { LANGUAGE_CHOICES, isLanguageChoice, lang, languageFor, locale, num, setLang, t } from '../../src/gallery/i18n';
+import { MESSAGES, type MessageKey } from '../../src/gallery/messages';
+import { VIEWS } from '../../src/gallery/view';
+import { CATEGORIES } from '../../src/gallery/rail';
+import { BACKDROPS } from '../../src/gallery/backdrop';
+import { SHORTCUT_ACTIONS, assignKey, defaultShortcuts } from '../../src/gallery/shortcuts';
+import { folderSummary } from '../../src/gallery/render';
+
+const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+
+describe('i18n', () => {
+  afterEach(() => setLang('ko'));
+
+  it('has every message in Korean and English, with the same {parts}', () => {
+    for (const [key, message] of Object.entries(MESSAGES) as [MessageKey, { ko: string; en: string; enOne?: string }][]) {
+      expect(message.ko.trim(), key).not.toBe('');
+      expect(message.en.trim(), key).not.toBe('');
+      expect(placeholders(message.en), key).toEqual(placeholders(message.ko));
+      if (message.enOne !== undefined) {
+        expect(placeholders(message.ko), key).toContain('n');
+        expect(placeholders(message.enOne), key).toEqual(placeholders(message.ko).filter((name) => name !== 'n'));
+      }
+    }
+  });
+
+  it('knows every key the page marks in index.html', () => {
+    const html = readFileSync('src/gallery/index.html', 'utf8');
+    const keys = [
+      ...[...html.matchAll(/data-i18n(?:-html)?="([^"]+)"/g)].map((match) => match[1]!),
+      ...[...html.matchAll(/data-i18n-attr="([^"]+)"/g)].flatMap((match) => match[1]!.split(';').map((pair) => pair.split(':')[1]!.trim())),
+    ];
+    expect(keys.length).toBeGreaterThan(40);
+    for (const key of keys) expect(MESSAGES, key).toHaveProperty([key]);
+  });
+
+  it('follows the browser at first: Korean for Korean, English for any other language', () => {
+    expect(languageFor('auto', 'ko')).toBe('ko');
+    expect(languageFor('auto', 'ko-KR')).toBe('ko');
+    expect(languageFor('auto', 'en-US')).toBe('en');
+    expect(languageFor('auto', 'ja')).toBe('en');
+    expect(languageFor('auto', undefined)).toBe('ko');
+    expect(languageFor('en', 'ko')).toBe('en');
+    expect(languageFor('ko', 'en-US')).toBe('ko');
+    expect(LANGUAGE_CHOICES.map((choice) => choice.value)).toEqual(['auto', 'ko', 'en']);
+    expect(LANGUAGE_CHOICES.map((choice) => choice.label)).toEqual(['자동 (브라우저 언어)', '한국어', 'English']);
+    setLang('en');
+    expect(LANGUAGE_CHOICES.map((choice) => choice.label)).toEqual(['Automatic (browser language)', '한국어', 'English']);
+    setLang('ko');
+    expect(isLanguageChoice('en')).toBe(true);
+    expect(isLanguageChoice('fr')).toBe(false);
+  });
+
+  it('fills {parts}, and says one in English in the singular', () => {
+    expect(lang()).toBe('ko');
+    expect(t('count.bookmarks', { n: num(1234) })).toBe('북마크 1,234개');
+    expect(t('move.done', { name: 'a', folder: 'b' })).toBe('‘a’을(를) ‘b’ 폴더로 옮겼습니다.');
+    setLang('en');
+    expect(locale()).toBe('en-US');
+    expect(t('count.bookmarks', { n: num(1234) })).toBe('1,234 bookmarks');
+    expect(t('count.bookmarks', { n: num(1) })).toBe('1 bookmark');
+    expect(t('rail.wheel', { n: 1 })).toBe('1 tag');
+    expect(t('count.found', { n: 1, total: 1 })).toBe('Bookmarks: 1 of 1');
+    expect(t('move.done', { name: 'a', folder: 'b' })).toBe('Moved “a” to “b”.');
+  });
+
+  it('gives the menus, categories, backdrops and shortcuts in the language shown now', () => {
+    expect(VIEWS.map((view) => view.label)).toEqual(['작은 타일', '보통 타일', '큰 타일', '목록']);
+    expect(BACKDROPS.find((backdrop) => backdrop.id === 'solid-navy')).toMatchObject({ label: '단색 · 남색', name: '남색' });
+    setLang('en');
+    expect(VIEWS.map((view) => view.label)).toEqual(['Small tiles', 'Medium tiles', 'Large tiles', 'List']);
+    expect(CATEGORIES.map((category) => category.label)).toEqual(['All', 'Folders', 'Untagged', 'Duplicates']);
+    expect(BACKDROPS.find((backdrop) => backdrop.id === 'solid-navy')).toMatchObject({ label: 'Solid · Navy', name: 'Navy' });
+    expect(SHORTCUT_ACTIONS[0]!.label).toBe('Go to search');
+    expect(folderSummary({ bookmarks: 1, folders: 2 })).toBe('1 bookmark · 2 folders');
+    expect(folderSummary({ bookmarks: 0, folders: 0 })).toBe('Empty');
+    const taken = assignKey(defaultShortcuts(), 'view', '/');
+    expect(taken).toEqual({ ok: false, reason: 'The / key is already used for “Go to search”.' });
+  });
+});

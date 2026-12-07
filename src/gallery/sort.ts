@@ -1,11 +1,12 @@
 // The order tiles are shown in. Sorting only changes the view: Chrome's bookmark order stays as it is.
+import { t } from './i18n';
 
 export type SortOrder = 'bookmark' | 'name' | 'recent';
 
 export const SORT_ORDERS: readonly { value: SortOrder; label: string }[] = [
-  { value: 'bookmark', label: '북마크 순서' },
-  { value: 'name', label: '이름' },
-  { value: 'recent', label: '최근 추가' },
+  { value: 'bookmark', get label() { return t('sort.bookmark'); } },
+  { value: 'name', get label() { return t('sort.name'); } },
+  { value: 'recent', get label() { return t('sort.recent'); } },
 ];
 
 export function isSortOrder(value: unknown): value is SortOrder {

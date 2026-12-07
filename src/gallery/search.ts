@@ -3,13 +3,14 @@
 // 태그 (tags), where every term must be part of a tag. A term typed with "#" in front is looked for
 // in tags only, in either scope. Terms are compared case-insensitively (tags.ts `fold`).
 import { TERM_SEPARATORS, fold } from './tags';
+import { t } from './i18n';
 
 export type SearchMode = 'all' | 'tags';
 
 /** The scopes, in the order the buttons show them. */
 export const SEARCH_MODES: readonly { value: SearchMode; label: string; placeholder: string }[] = [
-  { value: 'all', label: '전체', placeholder: '제목·주소·태그 검색' },
-  { value: 'tags', label: '태그', placeholder: '태그 검색 (예: 힙합)' },
+  { value: 'all', get label() { return t('search.all'); }, get placeholder() { return t('search.placeholderAll'); } },
+  { value: 'tags', get label() { return t('search.tags'); }, get placeholder() { return t('search.placeholderTags'); } },
 ];
 
 export function isSearchMode(value: unknown): value is SearchMode {

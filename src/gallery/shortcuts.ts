@@ -1,27 +1,28 @@
 // Keyboard shortcuts of the gallery page: which key runs which action, changeable in the shortcuts
 // window (opened by its header button or by its own shortcut, ? at first) and kept on this PC.
 // The functions here only decide; the gallery runs the actions.
+import { t } from './i18n';
 
 export type ShortcutAction = 'search' | 'palette' | 'view' | 'newFolder' | 'help';
 
 /** The actions, in the order the window lists them, with their names (long, and short for the key guide) and first keys. */
 export const SHORTCUT_ACTIONS: readonly { action: ShortcutAction; label: string; legend: string; key: string }[] = [
-  { action: 'search', label: '검색창으로', legend: '검색', key: '/' },
-  { action: 'palette', label: '설정 열기 (테마·배경·단축키)', legend: '설정', key: 'T' },
-  { action: 'view', label: '보기 바꾸기 (작은·보통·큰 타일·목록 차례로)', legend: '보기', key: 'V' },
-  { action: 'newFolder', label: '새 폴더 (열린 폴더 패널, 없으면 북마크바)', legend: '새 폴더', key: 'N' },
-  { action: 'help', label: '단축키 보기·바꾸기', legend: '단축키', key: '?' },
+  { action: 'search', get label() { return t('shortcut.search'); }, get legend() { return t('shortcut.searchLegend'); }, key: '/' },
+  { action: 'palette', get label() { return t('shortcut.palette'); }, get legend() { return t('shortcut.paletteLegend'); }, key: 'T' },
+  { action: 'view', get label() { return t('shortcut.view'); }, get legend() { return t('shortcut.viewLegend'); }, key: 'V' },
+  { action: 'newFolder', get label() { return t('shortcut.newFolder'); }, get legend() { return t('shortcut.newFolderLegend'); }, key: 'N' },
+  { action: 'help', get label() { return t('shortcut.help'); }, get legend() { return t('shortcut.helpLegend'); }, key: '?' },
 ];
 
 /** Keys that keep their own job (moving, opening, closing, typing) and cannot be shortcuts, alone or with modifiers. */
 export const FIXED_KEYS: readonly { keys: string; label: string }[] = [
-  { keys: '← → ↑ ↓ · Home · End', label: '타일·카테고리 사이 옮기기' },
-  { keys: 'Enter', label: '타일 열기' },
-  { keys: 'Esc', label: '패널·창 닫기, 검색 지우기' },
-  { keys: 'Tab', label: '다음 단추로' },
-  { keys: 'F2 · Delete', label: '고른 타일 이름 바꾸기·지우기' },
-  { keys: 'Shift+F10', label: '고른 타일에서 독 버튼으로 (Esc로 돌아옴)' },
-  { keys: 'Space · Backspace · PageUp · PageDown', label: '누르기·지우기·스크롤' },
+  { keys: '← → ↑ ↓ · Home · End', get label() { return t('fixed.move'); } },
+  { keys: 'Enter', get label() { return t('fixed.open'); } },
+  { keys: 'Esc', get label() { return t('fixed.close'); } },
+  { keys: 'Tab', get label() { return t('fixed.tab'); } },
+  { keys: 'F2 · Delete', get label() { return t('fixed.edit'); } },
+  { keys: 'Shift+F10', get label() { return t('fixed.dock'); } },
+  { keys: 'Space · Backspace · PageUp · PageDown', get label() { return t('fixed.press'); } },
 ];
 
 /** Where this PC keeps the keys (localStorage of the gallery page). */
@@ -99,7 +100,7 @@ export function isKeyName(name: string): boolean {
 
 /** Shows a key name: `Ctrl+K`, `/`, `Space`... ('' shows as 없음). */
 export function showKey(name: string): string {
-  return name === '' ? '없음' : name.replace('Cmd', '⌘');
+  return name === '' ? t('common.none') : name.replace('Cmd', '⌘');
 }
 
 /**
@@ -153,9 +154,9 @@ export function saveShortcuts(shortcuts: Shortcuts): void {
  * or one another action has).
  */
 export function assignKey(shortcuts: Shortcuts, action: ShortcutAction, name: string): { ok: true; shortcuts: Shortcuts } | { ok: false; reason: string } {
-  if (name !== '' && isReserved(name)) return { ok: false, reason: `${showKey(name)} 키는 쓸 수 없습니다(화면 이동·열기·닫기에 씀).` };
+  if (name !== '' && isReserved(name)) return { ok: false, reason: t('shortcut.reserved', { key: showKey(name) }) };
   const other = SHORTCUT_ACTIONS.find((entry) => entry.action !== action && name !== '' && shortcuts[entry.action] === name);
-  if (other) return { ok: false, reason: `${showKey(name)} 키는 이미 ‘${other.label}’에 씁니다.` };
+  if (other) return { ok: false, reason: t('shortcut.taken', { key: showKey(name), action: other.label }) };
   return { ok: true, shortcuts: { ...shortcuts, [action]: name } };
 }
 

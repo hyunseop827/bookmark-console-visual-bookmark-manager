@@ -6,6 +6,7 @@
 import { lockCard } from './inline-edit';
 import { PhotoError } from './photo-store';
 import { normalizeThumbnailUrl } from '../storage/thumbnail-store';
+import { t } from './i18n';
 
 export interface ThumbnailEditorOptions {
   /** The address chosen now (synced), if any. */
@@ -29,7 +30,7 @@ export function startThumbnailEditor(card: HTMLElement, options: ThumbnailEditor
   const editor = doc.createElement('div');
   editor.className = 'card-thumb-editor';
   editor.setAttribute('role', 'group');
-  editor.setAttribute('aria-label', '썸네일 바꾸기');
+  editor.setAttribute('aria-label', t('thumb.editor'));
 
   const form = doc.createElement('form');
   form.className = 'card-thumb-form';
@@ -39,14 +40,14 @@ export function startThumbnailEditor(card: HTMLElement, options: ThumbnailEditor
   input.type = 'url';
   input.className = 'card-thumb-url';
   input.placeholder = 'https://…/image.jpg';
-  input.setAttribute('aria-label', '이미지 주소');
+  input.setAttribute('aria-label', t('thumb.url'));
   input.autocomplete = 'off';
   input.spellcheck = false;
   input.value = options.currentUrl ?? '';
   const apply = doc.createElement('button');
   apply.type = 'submit';
   apply.className = 'card-thumb-apply';
-  apply.textContent = '적용';
+  apply.textContent = t('thumb.apply');
   form.append(input, apply);
 
   const actions = doc.createElement('div');
@@ -54,7 +55,7 @@ export function startThumbnailEditor(card: HTMLElement, options: ThumbnailEditor
   const upload = doc.createElement('button');
   upload.type = 'button';
   upload.className = 'card-thumb-upload';
-  upload.textContent = '사진 올리기';
+  upload.textContent = t('thumb.upload');
   const file = doc.createElement('input');
   file.type = 'file';
   file.accept = 'image/*';
@@ -64,13 +65,13 @@ export function startThumbnailEditor(card: HTMLElement, options: ThumbnailEditor
   const reset = doc.createElement('button');
   reset.type = 'button';
   reset.className = 'card-thumb-reset';
-  reset.textContent = '자동으로';
+  reset.textContent = t('thumb.auto');
   reset.disabled = !options.hasPhoto && options.currentUrl === undefined;
   actions.append(upload, file, reset);
 
   const note = doc.createElement('p');
   note.className = 'card-thumb-note';
-  note.textContent = '사진은 이 PC에만 저장됩니다.';
+  note.textContent = t('thumb.note');
   const warning = doc.createElement('p');
   warning.className = 'card-thumb-warning';
   warning.setAttribute('role', 'status');

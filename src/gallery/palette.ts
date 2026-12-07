@@ -4,14 +4,15 @@
 // of its main colors; each backdrop as a swatch painted as it would show in the theme shown now.
 import { backdropMenu, paintOf, readBackdrop, saveBackdrop, type Theme } from './backdrop';
 import { THEME_CHOICES, readTheme, saveTheme, type ThemeChoice } from './theme';
+import { LANGUAGE_CHOICES, readLanguageChoice, saveLanguageChoice, t, type LanguageChoice } from './i18n';
 
 /** The theme tokens shown as a theme's palette, in order, with their names. */
 export const PALETTE_TOKENS: readonly { token: string; label: string }[] = [
-  { token: '--bg', label: '바탕' },
-  { token: '--surface-strong', label: '카드' },
-  { token: '--accent', label: '강조' },
-  { token: '--text', label: '글자' },
-  { token: '--text-dim', label: '보조 글자' },
+  { token: '--bg', get label() { return t('palette.bg'); } },
+  { token: '--surface-strong', get label() { return t('palette.card'); } },
+  { token: '--accent', get label() { return t('palette.accent'); } },
+  { token: '--text', get label() { return t('palette.text'); } },
+  { token: '--text-dim', get label() { return t('palette.textDim'); } },
 ];
 
 /**
@@ -104,6 +105,9 @@ function moveInGroup(group: HTMLElement, choose: (button: HTMLElement) => void):
   });
 }
 
+/** Set (in this tab) while the page opens again for a new language. */
+const LANGUAGE_REOPEN_KEY = 'gallery.languageReopen';
+
 /** Builds the palette panel and wires its button. */
 export function startPalette(): void {
   const button = document.getElementById('palette-button') as HTMLButtonElement;
@@ -131,10 +135,10 @@ export function startPalette(): void {
     heading.textContent = label;
     heading.setAttribute('aria-hidden', 'true');
     backdrops.append(heading);
-    for (const { id, label: name } of entries) {
-      const option = radio('palette-backdrop', name.replace(/^단색 · /, ''));
+    for (const { id, label, name } of entries) {
+      const option = radio('palette-backdrop', name);
       option.dataset.backdrop = id;
-      option.setAttribute('aria-label', name);
+      option.setAttribute('aria-label', label);
       const swatch = document.createElement('span');
       swatch.className = 'palette-swatch';
       swatch.setAttribute('aria-hidden', 'true');
@@ -158,7 +162,7 @@ export function startPalette(): void {
       swatch.dataset.layer = paint.layer;
     }
     const current = THEME_CHOICES.find((choice) => choice.value === theme)?.label ?? '';
-    button.title = `설정: 테마 ${current}`;
+    button.title = t('settings.title', { theme: current });
   };
 
   /**
@@ -200,6 +204,32 @@ export function startPalette(): void {
     if (option?.dataset.backdrop) saveBackdrop(option.dataset.backdrop);
   });
   moveInGroup(themes, (option) => saveTheme(option.dataset.choice as ThemeChoice));
+  // The language (053): kept on this PC, then the page opens again in it (every word is drawn anew).
+  const language = document.getElementById('palette-language') as HTMLSelectElement;
+  for (const { value, label } of LANGUAGE_CHOICES) language.append(new Option(label, value));
+  language.value = readLanguageChoice();
+  language.addEventListener('change', () => {
+    saveLanguageChoice(language.value as LanguageChoice);
+    try {
+      sessionStorage.setItem(LANGUAGE_REOPEN_KEY, '1');
+    } catch {
+      // Then the settings stay closed after the page opens again.
+    }
+    location.reload();
+  });
+  // Opened again for a new language: back in the settings on the menu, so the next arrow key (which
+  // a closed menu takes as a choice on Windows) goes on from there.
+  let reopen = false;
+  try {
+    reopen = sessionStorage.getItem(LANGUAGE_REOPEN_KEY) === '1';
+    sessionStorage.removeItem(LANGUAGE_REOPEN_KEY);
+  } catch {
+    // No session storage: the settings stay closed.
+  }
+  if (reopen) {
+    open();
+    language.focus();
+  }
   moveInGroup(backdrops, (option) => saveBackdrop(option.dataset.backdrop ?? ''));
   // While the panel is open, Escape closes it wherever focus is (focus back on its button), before
   // the page's own Escape handling (the folder panel stays open).

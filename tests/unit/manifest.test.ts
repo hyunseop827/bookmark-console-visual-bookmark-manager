@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import manifest from '../../src/manifest.json';
@@ -16,8 +16,23 @@ describe('manifest', () => {
 
   it('suggests a key for opening the gallery, and has no capture shortcut (049)', () => {
     expect(manifest.commands).toEqual({
-      _execute_action: { suggested_key: { default: 'Alt+Shift+B' }, description: '북마크 갤러리 열기' },
+      _execute_action: { suggested_key: { default: 'Alt+Shift+B' }, description: '__MSG_actionTitle__' },
     });
+  });
+
+  it('takes its name, description and titles from _locales in Korean and English, English by default (053)', () => {
+    const ko = JSON.parse(readFileSync('src/_locales/ko/messages.json', 'utf8')) as Record<string, { message: string }>;
+    const en = JSON.parse(readFileSync('src/_locales/en/messages.json', 'utf8')) as Record<string, { message: string }>;
+    expect(manifest.default_locale).toBe('en');
+    expect(Object.keys(ko).sort()).toEqual(Object.keys(en).sort());
+    const used = [...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g)].map((match) => match[1]!);
+    expect(new Set(used)).toEqual(new Set(['appName', 'appDescription', 'actionTitle']));
+    for (const key of used) {
+      expect(ko[key]?.message).toBeTruthy();
+      expect(en[key]?.message).toBeTruthy();
+    }
+    expect(ko.actionTitle!.message).toBe('북마크 갤러리 열기');
+    expect(en.actionTitle!.message).toBe('Open Bookmark Gallery');
   });
 
   it('requests only permissions without install warnings beyond bookmarks, and no host permissions at install', () => {

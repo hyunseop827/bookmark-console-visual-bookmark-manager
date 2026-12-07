@@ -9,6 +9,7 @@
 import { MAX_TAG_LENGTH, MAX_TAGS, isTooLong, uniqueTags } from '../storage/metadata-store';
 import { lockCard } from './inline-edit';
 import { fold, splitTypedTags, tagOfWord, tagWords } from './tags';
+import { t } from './i18n';
 
 /** How long a warning bubble stays visible. */
 const WARNING_MS = 3000;
@@ -42,15 +43,15 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
   field.className = 'card-tags-form-field';
   const list = doc.createElement('ul');
   list.className = 'card-tags-form-chips';
-  list.setAttribute('aria-label', '태그');
+  list.setAttribute('aria-label', t('tags.list'));
   const input = doc.createElement('input');
   input.type = 'text';
   input.className = 'card-tags-form-input';
   input.setAttribute(
     'aria-label',
-    `태그 추가 (스페이스·쉼표·Enter로 붙임, 빈 칸에서 Backspace를 두 번 누르면 마지막 태그 삭제, ${MAX_TAGS}개·${MAX_TAG_LENGTH}자까지)`,
+    t('tags.input', { max: MAX_TAGS, length: MAX_TAG_LENGTH }),
   );
-  input.placeholder = '태그 입력';
+  input.placeholder = t('tags.placeholder');
   input.autocomplete = 'off';
   input.spellcheck = false;
   field.append(list, input);
@@ -60,7 +61,7 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
   offer.className = 'card-tags-suggestions';
   offer.id = `tag-suggestions-${Math.random().toString(36).slice(2)}`;
   offer.setAttribute('role', 'listbox');
-  offer.setAttribute('aria-label', '쓰던 태그');
+  offer.setAttribute('aria-label', t('tags.suggestions'));
   input.setAttribute('aria-controls', offer.id);
   input.setAttribute('aria-autocomplete', 'list');
   form.append(field, offer);
@@ -114,7 +115,7 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
         remove.className = 'card-tags-form-remove';
         remove.tabIndex = -1;
         remove.dataset.index = String(index);
-        remove.setAttribute('aria-label', `태그 삭제: ${tag}`);
+        remove.setAttribute('aria-label', t('tags.remove', { tag }));
         remove.textContent = '×';
         chip.append(name, remove);
         return chip;
@@ -153,8 +154,8 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
     const all = uniqueTags([...tags, ...fitting]);
     // Chips first: the bubble is placed from the box's new height.
     setTags(all.slice(0, MAX_TAGS));
-    if (notify && tooLong.length > 0) warn(`태그는 ${MAX_TAG_LENGTH}자까지 붙일 수 있습니다.`);
-    else if (notify && all.length > MAX_TAGS) warn(`태그는 ${MAX_TAGS}개까지 붙일 수 있습니다.`);
+    if (notify && tooLong.length > 0) warn(t('tags.tooLong', { length: MAX_TAG_LENGTH }));
+    else if (notify && all.length > MAX_TAGS) warn(t('tags.tooMany', { max: MAX_TAGS }));
     return tooLong;
   };
   /** Turns the words before the field's last separator into chips. */
@@ -211,7 +212,7 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
   const takeSuggestion = (tag: string) => {
     const all = uniqueTags([...tags, tag]);
     setTags(all.slice(0, MAX_TAGS));
-    if (all.length > MAX_TAGS) warn(`태그는 ${MAX_TAGS}개까지 붙일 수 있습니다.`);
+    if (all.length > MAX_TAGS) warn(t('tags.tooMany', { max: MAX_TAGS }));
     input.value = '';
     drawSuggestions();
     input.focus();

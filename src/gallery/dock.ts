@@ -4,6 +4,7 @@
 // faint icon (051). A press on the page's background lets the chosen tile go (050).
 // A press on a tile only chooses it (042); a press on the chosen tile opens it, as Enter, a middle
 // press or a press with Ctrl, Cmd, Shift or Alt do at once.
+import { t } from './i18n';
 
 export interface DockInfo {
   kind: string;
@@ -33,18 +34,18 @@ interface DockAction {
 
 /** What a bookmark tile and a folder tile can do, in the dock's order (only those the tile has). */
 const BOOKMARK_ACTIONS: readonly DockAction[] = [
-  { label: '새 탭에서 열기', key: '⏎', control: 'a.card-link' },
-  { label: '이름 바꾸기', key: 'F2', control: '.card-edit' },
-  { label: '태그', key: '', control: '.card-tags-edit' },
-  { label: '썸네일 바꾸기', key: '', control: '.card-thumb-edit' },
-  { label: '폴더로 옮기기', key: '', control: '.card-delete', move: true },
-  { label: '지우기', key: 'Del', control: '.card-delete' },
+  { get label() { return t('dock.openTab'); }, key: '⏎', control: 'a.card-link' },
+  { get label() { return t('dock.rename'); }, key: 'F2', control: '.card-edit' },
+  { get label() { return t('dock.tags'); }, key: '', control: '.card-tags-edit' },
+  { get label() { return t('dock.thumb'); }, key: '', control: '.card-thumb-edit' },
+  { get label() { return t('dock.move'); }, key: '', control: '.card-delete', move: true },
+  { get label() { return t('dock.delete'); }, key: 'Del', control: '.card-delete' },
 ];
 const FOLDER_ACTIONS: readonly DockAction[] = [
-  { label: '열기', key: '⏎', control: '.folder-open' },
-  { label: '이름 바꾸기', key: 'F2', control: '.card-edit' },
-  { label: '폴더로 옮기기', key: '', control: '.card-delete', move: true },
-  { label: '지우기', key: 'Del', control: '.card-delete' },
+  { get label() { return t('dock.open'); }, key: '⏎', control: '.folder-open' },
+  { get label() { return t('dock.rename'); }, key: 'F2', control: '.card-edit' },
+  { get label() { return t('dock.move'); }, key: '', control: '.card-delete', move: true },
+  { get label() { return t('dock.delete'); }, key: 'Del', control: '.card-delete' },
 ];
 
 /** "b<id>" for a bookmark card, "f<id>" for a folder tile (as render.ts keys tiles). */
