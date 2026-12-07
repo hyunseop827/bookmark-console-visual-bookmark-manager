@@ -8,7 +8,7 @@
 | `src/gallery/i18n.ts` | 생성 | 언어 고르기·기억, `t`·`num`·`locale`, `applyI18n` | R1~R4 |
 | `src/gallery/index.html` | 수정 | 고정 글에 `data-i18n*` 키, 설정 패널 언어 메뉴 | R1, R3 |
 | `src/gallery/gallery.ts` | 수정 | 맨 먼저 `applyI18n()`, 알림·오류·개수·시계 등 `t`·`num`·`locale`, 같은 수 태그 이름 순 라틴 먼저 고정 | R1, R4, R6 |
-| `src/gallery/palette.ts` | 수정 | 언어 메뉴(기억 후 다시 열기), 색 이름·제목 `t`, 배경 짧은 이름 | R1, R3 |
+| `src/gallery/palette.ts` | 수정 | 언어 메뉴(기억 후 다시 열기, 다시 열리면 설정을 열고 메뉴에 포커스), 색 이름·제목 `t`, 배경 짧은 이름 | R1, R3 |
 | `src/gallery/gallery.css` | 수정 | 언어 메뉴 자리 | R3 |
 | `src/gallery/{view,sort,theme,search,rail,dock,shortcuts,backdrop}.ts` | 수정 | 이름 목록을 읽을 때 번역(getter), 배경 `name` | R1, R4 |
 | `src/gallery/{render,shortcuts-window,tag-editor,thumbnail-editor,folder-window,folder-name,photo-store}.ts` | 수정 | 글을 `t`로 | R1, R4 |
@@ -23,6 +23,7 @@
 | `tests/e2e/fixtures.ts` | 수정 | `locale: 'ko-KR'`·`--lang=ko`, `openPalette` 내보냄 | R2, R6 |
 | `tests/e2e/palette.spec.ts` | 수정 | Tab 순서에 언어 메뉴 | R3, R6 |
 | `tests/e2e/language.spec.ts` | 생성 | 영어 고르기·유지·남은 한글·한국어로 돌아옴 | R3, R4 |
+| `docs/STORE.md` | 수정 | 이름 바꿀 곳(`_locales`의 `appName`)과 기본 언어 en 안내 | R5 |
 | `docs/DECISIONS.md` | 수정 | "한국어와 영어 (053)" 절 | — |
 | `docs/HANDOFF.md` | 수정 | 053 이후 상태, 시험 수, 다음 번호 | — |
 | `.workflow/PROJECT_CONTEXT.md` | 수정 | 상태 줄에 053 | — |
