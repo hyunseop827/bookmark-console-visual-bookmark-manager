@@ -19,17 +19,22 @@ export interface DockHooks {
   describe: (tile: HTMLElement) => DockInfo | undefined;
   /** Moves `tile`'s bookmark or folder to another folder (047). */
   move: (tile: HTMLElement) => void;
+  /** Opens `tile`'s folder in a new folder window (056). */
+  openApart: (tile: HTMLElement) => void;
 }
 
 /**
  * A dock action: its label, the key shown beside it, and the tile's own control it presses (or, for
- * `move`, the control whose presence says the tile can be moved; the dock moves it itself).
+ * `move` and `apart`, the control whose presence says it can be done; the dock does it itself).
+ * `apart` (056) is offered for a folder tile in a folder window only (from the gallery, 열기 opens a
+ * window of its own already).
  */
 interface DockAction {
   label: string;
   key: string;
   control: string;
   move?: true;
+  apart?: true;
 }
 
 /** What a bookmark tile and a folder tile can do, in the dock's order (only those the tile has). */
@@ -43,6 +48,7 @@ const BOOKMARK_ACTIONS: readonly DockAction[] = [
 ];
 const FOLDER_ACTIONS: readonly DockAction[] = [
   { get label() { return t('dock.open'); }, key: '⏎', control: '.folder-open' },
+  { get label() { return t('dock.openApart'); }, key: '', control: '.folder-open', apart: true },
   { get label() { return t('dock.rename'); }, key: 'F2', control: '.card-edit' },
   { get label() { return t('dock.move'); }, key: '', control: '.card-delete', move: true },
   { get label() { return t('dock.delete'); }, key: 'Del', control: '.card-delete' },
@@ -67,11 +73,11 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
   const actions = document.getElementById('dock-actions')!;
   /** The chosen tile's key, while one is chosen. */
   let chosen: string | undefined;
-  /** The list it was chosen in (`cards` or `folder-cards`): the same bookmark or folder can show in
-      both (a search, 폴더) while the folder panel is open (043). */
+  /** The list it was chosen in (`cards`, or a folder window's `folder-cards…`): the same bookmark or
+      folder can show in several (a search, 폴더, windows) while folder windows are open (043, 056). */
   let chosenList: string | undefined;
 
-  const listOf = (tile: HTMLElement) => tile.closest('#cards, #folder-cards')?.id;
+  const listOf = (tile: HTMLElement) => tile.closest('.cards')?.id;
   /** The chosen tile: in the list it was chosen in, else (that list redrawn without it) anywhere. */
   const tileOf = (key: string): HTMLElement | null => {
     const id = CSS.escape(key.slice(1));
@@ -126,13 +132,14 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
     const list = tile.classList.contains('folder-card') ? FOLDER_ACTIONS : BOOKMARK_ACTIONS;
     actions.replaceChildren(
       ...list
-        .filter((action) => tile.querySelector(action.control) !== null)
+        .filter((action) => tile.querySelector(action.control) !== null && (!action.apart || tile.closest('.folder-window') !== null))
         .map((action, index) => {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = index === 0 ? 'dock-action dock-action--main' : 'dock-action';
           button.dataset.control = action.control;
           if (action.move) button.dataset.move = 'true';
+          if (action.apart) button.dataset.apart = 'true';
           const label = document.createElement('span');
           label.textContent = action.label;
           button.append(label);
@@ -161,16 +168,20 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
   let pressedChosen = false;
   /** Whether the first press of the presses going on (a double press) already opened its tile. */
   let opened = false;
-  for (const id of ['cards', 'folder-cards']) {
-    const list = document.getElementById(id)!;
-    list.addEventListener('pointerdown', (event) => {
-      const tile = tileAt(event);
+  // The gallery's tiles and every folder window's (056: windows come and go, so the page listens).
+  const inList = (event: Event) => {
+    const tile = tileAt(event);
+    return tile !== null && tile.parentElement?.classList.contains('cards') === true ? tile : null;
+  };
+  {
+    document.addEventListener('pointerdown', (event) => {
+      const tile = inList(event);
       pressedChosen = tile !== null && isChosen(tile);
     }, true);
     // Before the gallery's own handlers (this listens while the press comes down to the tile): a
     // plain press on a tile that was not chosen only chooses it, and does not open it.
-    list.addEventListener('click', (event) => {
-      const tile = tileAt(event);
+    document.addEventListener('click', (event) => {
+      const tile = inList(event);
       if (!tile) return;
       const opener = (event.target as Element | null)?.closest('a.card-link, .folder-open');
       const plain = event.detail !== 0 && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
@@ -185,7 +196,7 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
       pressedChosen = false;
       choose(tile);
     }, true);
-    list.addEventListener('focusin', (event) => choose(tileAt(event)));
+    document.addEventListener('focusin', (event) => choose(inList(event)));
   }
 
   // A dock button presses the chosen tile's own control.
@@ -195,6 +206,7 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
     const tile = chosen === undefined ? null : tileOf(chosen);
     if (!control || !tile) return;
     if (button?.dataset.move === 'true') hooks.move(tile);
+    else if (button?.dataset.apart === 'true') hooks.openApart(tile);
     else tile.querySelector<HTMLElement>(control)?.click();
   });
 
@@ -215,7 +227,7 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
     if (chosen === undefined || !target || event.button !== 0) return;
     if (!target.isConnected) return;
     const kept =
-      '.card, .folder-card, #dock, button, a, input, select, textarea, label, summary, [contenteditable], .palette, .tag-bar, .folder-window-header, .gallery-status, dialog:not(#folder-window)';
+      '.card, .folder-card, #dock, button, a, input, select, textarea, label, summary, [contenteditable], .palette, .tag-bar, .folder-window-header, .gallery-status, dialog:not(.folder-window)';
     if (target.closest(kept)) return;
     chosen = undefined;
     chosenList = undefined;

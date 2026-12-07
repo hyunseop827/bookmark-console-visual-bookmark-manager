@@ -57,6 +57,19 @@ export function maximizedRect(area: { x: number; width: number }, screenHeight: 
   return { x: area.x + 16, y: 16, width: area.width - 32, height: screenHeight - 16 - bottom };
 }
 
+/** How far each new window opens down and right of the one in front (056). */
+export const CASCADE_STEP = 32;
+
+/**
+ * Where a new window opens when `from` is the window in front (056): a step down and right of it, the
+ * same size; back near the top left when that step would leave the room (`screen`).
+ */
+export function cascadeRect(from: Rect, screen: { width: number; height: number }, step = CASCADE_STEP): Rect {
+  const next = { ...from, x: from.x + step, y: from.y + step };
+  const fits = next.x + next.width <= screen.width - EDGE && next.y + next.height <= screen.height - EDGE;
+  return clampRect(fits ? next : { ...from, x: EDGE + step, y: EDGE + step }, screen);
+}
+
 /** What this PC kept: the window's own place and size (none until it was moved or resized), and whether it is large. */
 export type Saved = { rect?: Rect; maximized: boolean };
 
@@ -83,6 +96,12 @@ export function readSaved(text: string | null): Saved | undefined {
 export type FolderWindowFrame = {
   /** Places the window where it was (or first opens) before it is shown. */
   place(): void;
+  /** Places the window at `rect` (not large) before it is shown, until it is moved or resized (056). */
+  placeAt(rect: Rect): void;
+  /** Where the window is now. */
+  rect(): Rect;
+  /** Stops following the screen and the corner (a window that is removed, 056). */
+  dispose(): void;
   /** Makes the window large, or back to its size. */
   toggleMaximized(): void;
   isMaximized(): boolean;
@@ -99,6 +118,8 @@ export function frameFolderWindow(
   area: () => { x: number; width: number; bottom?: number },
 ): FolderWindowFrame {
   let normal: Rect | undefined;
+  /** Where this showing of the window was placed (placeAt), until it is moved or resized. */
+  let placed: Rect | undefined;
   let maximized = false;
   let moving: { pointerId: number; startX: number; startY: number; from: Rect; moved: boolean } | undefined;
   let saveFrame = 0;
@@ -128,7 +149,7 @@ export function frameFolderWindow(
   };
   const show = () => {
     const room = area();
-    apply(maximized ? maximizedRect(room, screen().height, room.bottom) : (normal ?? defaultRect(room, screen().height)));
+    apply(maximized ? maximizedRect(room, screen().height, room.bottom) : (placed ?? normal ?? defaultRect(room, screen().height)));
     dialog.classList.toggle('folder-window--maximized', maximized);
     maximize.setAttribute('aria-pressed', String(maximized));
     maximize.setAttribute('aria-label', t(maximized ? 'window.restore' : 'window.maximize'));
@@ -136,10 +157,14 @@ export function frameFolderWindow(
   };
   // Only its own place and size are kept: until it is moved or resized it has none, and opens
   // where it first opens (which follows the room).
+  // A window without its own place yet (056: one placed a step on from another) keeps the place kept.
   const save = () => {
     try {
-      if (normal === undefined && !maximized) localStorage.removeItem(FOLDER_WINDOW_KEY);
-      else localStorage.setItem(FOLDER_WINDOW_KEY, JSON.stringify({ ...normal, maximized }));
+      // Placed a step on from another (or opened where the last one moved to), its own place is not
+      // the one kept until it is moved or resized itself.
+      const rect = (placed === undefined ? normal : undefined) ?? readSaved(localStorage.getItem(FOLDER_WINDOW_KEY))?.rect;
+      if (rect === undefined && !maximized) localStorage.removeItem(FOLDER_WINDOW_KEY);
+      else localStorage.setItem(FOLDER_WINDOW_KEY, JSON.stringify({ ...rect, maximized }));
     } catch {
       // Without storage, the window opens in the middle again next time.
     }
@@ -167,7 +192,7 @@ export function frameFolderWindow(
     // Moved while large, it comes back to its size under the pointer, as a desktop window does.
     if (maximized) {
       const from = moving.from;
-      const size = normal ?? defaultRect(area(), screen().height);
+      const size = placed ?? normal ?? defaultRect(area(), screen().height);
       const share = (moving.startX - from.x) / from.width;
       maximized = false;
       show();
@@ -183,6 +208,7 @@ export function frameFolderWindow(
     dialog.classList.remove('folder-window--moving');
     if (maximized || !moved) return;
     normal = current();
+    placed = undefined;
     save();
   };
   bar.addEventListener('pointerup', stop);
@@ -195,7 +221,7 @@ export function frameFolderWindow(
 
   // Resized from its corner (the style sheet's `resize`): kept on the screen and remembered. Sizes
   // given here (opening, a smaller screen) are not remembered as the window's own.
-  new ResizeObserver(() => {
+  const observer = new ResizeObserver(() => {
     if (!dialog.open || maximized || moving || saveFrame !== 0) return;
     saveFrame = requestAnimationFrame(() => {
       saveFrame = 0;
@@ -204,17 +230,31 @@ export function frameFolderWindow(
       if (applied && rect.width === applied.width && rect.height === applied.height) return;
       apply(rect);
       normal = applied;
+      placed = undefined;
       save();
     });
-  }).observe(dialog);
+  });
+  observer.observe(dialog);
   // A smaller screen shows the window smaller, on it (its own size kept for a larger screen again);
   // a large one follows the room.
-  window.addEventListener('resize', () => {
+  const onResize = () => {
     if (dialog.open) show();
-  });
+  };
+  window.addEventListener('resize', onResize);
 
   return {
+    placeAt(rect) {
+      placed = rect;
+      maximized = false;
+      show();
+    },
+    rect: current,
+    dispose() {
+      observer.disconnect();
+      window.removeEventListener('resize', onResize);
+    },
     place() {
+      placed = undefined;
       const saved = (() => {
         try {
           return readSaved(localStorage.getItem(FOLDER_WINDOW_KEY));
@@ -222,8 +262,9 @@ export function frameFolderWindow(
           return undefined;
         }
       })();
-      if (normal === undefined && saved) {
-        normal = saved.rect;
+      // Where this PC kept it, which may be where another window moved to since (056).
+      if (saved) {
+        normal = saved.rect ?? normal;
         maximized = saved.maximized;
       }
       show();
