@@ -52,6 +52,35 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-006~010(모두 차단)
 
+## 서브 에이전트 3차
+
+대상 커밋: d668ff0 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1 참: folder-windows.spec 12개 통과. E8 새 창 +32·같은 크기, E9a 다시 쓰인 처음 창도 앞 창 기준 자리(504,644).
+- R2·R3·R8 참: 이번 diff가 건드리지 않음, 전체 시험 통과.
+- R4 거짓(경계): 창이 활성일 때 독 `이름 바꾸기`를 사람처럼(150ms) 누르면 갤러리가 활성(ISSUE-011). E7a·E7b(독 `새 탭에서 열기`·`지우기`·`T`)는 창 활성 유지, E7c(여백 한 번·세 번)는 갤러리 활성.
+- R5 참: E6a~E6e에서 남은 맨 앞 창이 활성, 다음 Esc로 닫힘, 활성이 아닌 창이 닫히면(E6d) 활성 그대로.
+- R6 참: E8·E8b·E8c·spec 58번. 경로 단계 가운데·Ctrl·Shift는 이미 열린 폴더도 매번 새 창(-3,-4,-5)·활성, 그냥·Enter는 같은 창, 오른쪽 버튼은 아무 일 없음.
+- R7 참: 키보드로 닫으면 새 활성 창 첫 타일, 마지막이면 갤러리 폴더 타일(E6a·E6b·E6e), 사본은 DOM에서 없어짐.
+- R9 참: `npm run build` 종료 0, `npm run check` 종료 0.
+
+볼 것의 ISSUE:
+- ISSUE-006 고쳐짐(예): P2(E6a), 세 창 Esc(E6b), P1(E6c), Enter 닫기(E6e), P3(spec 57번) 기대대로, 목록 밖에 남는 창 없음.
+- ISSUE-007 고쳐짐(예): `지우기`·`새 탭에서 열기`·`T`(E7a, E7b, E7e의 `지우기`). 같은 기대가 `이름 바꾸기`에서 다른 경로로 깨짐(ISSUE-011).
+- ISSUE-008 고쳐짐(예): E8, spec 58번.
+- ISSUE-009 고쳐짐(예): spec 59번(Q8c), E9a(P8b: {Q,true}·{Q,false}·다시 열면 Q), E9d(기억된 자리 없을 때 `{"maximized":true}`·`null`).
+- ISSUE-010 고쳐짐(예): E10a(창 활성일 때 끄는 중·놓은 뒤 창 활성·filter none), E10b(갤러리 활성일 때 어두운 채 놓기).
+
+실행한 확인:
+- 다시 읽기: `ls branches/056-feature-folder-windows/ && git log --oneline -8 && git status --short` → 문서 5개, HEAD 0162e4e, 깨끗함. DESIGN·IMPLEMENTATION·ISSUES·FIXES 읽음. 코드 읽기(folder-windows.ts, folder-window.ts, gallery.ts 창·닫기·편집, dock.ts, drag.ts, gallery.css, messages.ts, bookmarks.ts, DECISIONS 056 절, main의 `closePanelOnEscape`), 시험 파일·fixtures·§17·package.json
+- diff: `git diff d8d1831...d668ff0 --stat && git diff --name-status main...d668ff0` → 10개 파일 +190/−21, 변경 표 15개 파일 모두 있음. `git diff d8d1831...d668ff0`, `… -- src docs/HANDOFF.md`, `… -- branches tests` → 읽음. `git diff --stat d668ff0 0162e4e` → FIXES·ISSUES·REVIEW만 다름
+- 빌드·시험: `npm run build` → 종료 0. `npm run check` → 종료 0
+- 경계 값: 스크래치 `rv/edge/edge.spec.ts`, `rv/edge2/edge2.spec.ts`(1440×1000) — E6a~E6e·E7a·E7b·E7c·E7f·E8·E8b·E8c·E9a·E9c·E9d·E10a·E10b 기대대로, E7e ISSUE-011, E9b ISSUE-012
+- 실행·검증 명령: §17·package.json 읽음(볼 것에 없어 대조는 하지 않음)
+
+발행한 ISSUE: ISSUE-011(차단), ISSUE-012(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음
