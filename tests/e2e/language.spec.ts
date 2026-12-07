@@ -35,6 +35,10 @@ async function chooseLanguage(page: Page, value: string) {
   await openPalette(page);
   await Promise.all([page.waitForEvent('load'), page.locator('#palette-language').selectOption(value)]);
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  // Opened again with the settings open on the language menu.
+  await expect(page.locator('#palette')).toBeVisible();
+  await expect(page.locator('#palette-language')).toBeFocused();
+  await expect(page.locator('#palette-language')).toHaveValue(value);
 }
 
 test('the page follows the browser’s Korean at first, and English chosen in the settings is kept on this PC', async ({ context, extensionId, serviceWorker }) => {
@@ -74,9 +78,10 @@ test('the page follows the browser’s Korean at first, and English chosen in th
   // (the dock's path: Chrome's language, Korean here).
   expect(await hangul(page)).toEqual(['언어', '북마크바', '한국어'].sort());
 
-  // Kept after a reload, and Korean again when chosen.
+  // Kept after a reload (the settings closed then), and Korean again when chosen.
   await page.reload();
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(page.locator('#palette')).toBeHidden();
   await expect(page.locator('#section-name')).toHaveText('All bookmarks');
   await chooseLanguage(page, 'ko');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');

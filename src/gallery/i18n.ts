@@ -16,8 +16,18 @@ export const LANGUAGE_CHOICES: readonly { value: LanguageChoice; label: string }
       return t('language.auto');
     },
   },
-  { value: 'ko', label: '한국어' },
-  { value: 'en', label: 'English' },
+  {
+    value: 'ko',
+    get label() {
+      return t('language.ko');
+    },
+  },
+  {
+    value: 'en',
+    get label() {
+      return t('language.en');
+    },
+  },
 ];
 
 /** Where this PC keeps the choice (localStorage of the gallery page). */
@@ -27,7 +37,7 @@ export function isLanguageChoice(value: unknown): value is LanguageChoice {
   return LANGUAGE_CHOICES.some((choice) => choice.value === value);
 }
 
-/** The choice kept on this PC, 자동 when there is none (or no storage). */
+/** The choice kept on this PC; 자동 when there is none, it is not a choice ("EN", "fr"), or storage cannot be read. */
 export function readLanguageChoice(): LanguageChoice {
   try {
     const saved = globalThis.localStorage?.getItem(LANGUAGE_KEY);
@@ -42,7 +52,7 @@ export function saveLanguageChoice(choice: LanguageChoice): void {
   try {
     localStorage.setItem(LANGUAGE_KEY, choice);
   } catch {
-    // Without storage, the choice lasts until the page closes.
+    // Without storage the choice is not kept: the page opens again in the language it had.
   }
 }
 

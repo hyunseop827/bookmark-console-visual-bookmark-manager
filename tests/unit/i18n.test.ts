@@ -44,6 +44,10 @@ describe('i18n', () => {
     expect(languageFor('en', 'ko')).toBe('en');
     expect(languageFor('ko', 'en-US')).toBe('ko');
     expect(LANGUAGE_CHOICES.map((choice) => choice.value)).toEqual(['auto', 'ko', 'en']);
+    expect(LANGUAGE_CHOICES.map((choice) => choice.label)).toEqual(['자동 (브라우저 언어)', '한국어', 'English']);
+    setLang('en');
+    expect(LANGUAGE_CHOICES.map((choice) => choice.label)).toEqual(['Automatic (browser language)', '한국어', 'English']);
+    setLang('ko');
     expect(isLanguageChoice('en')).toBe(true);
     expect(isLanguageChoice('fr')).toBe(false);
   });
@@ -57,6 +61,7 @@ describe('i18n', () => {
     expect(t('count.bookmarks', { n: num(1234) })).toBe('1,234 bookmarks');
     expect(t('count.bookmarks', { n: num(1) })).toBe('1 bookmark');
     expect(t('rail.wheel', { n: 1 })).toBe('1 tag');
+    expect(t('count.found', { n: 1, total: 1 })).toBe('Bookmarks: 1 of 1');
     expect(t('move.done', { name: 'a', folder: 'b' })).toBe('Moved “a” to “b”.');
   });
 

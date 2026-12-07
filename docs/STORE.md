@@ -1,6 +1,6 @@
 # 크롬 웹스토어 등록 자료
 
-등록 화면(Chrome Web Store Developer Dashboard)에 그대로 붙여 넣을 문안과 제출 순서입니다. 확장 이름이 정해지면 이 문서, `src/manifest.json`의 `name`, `docs/PRIVACY.md`의 이름을 함께 바꿉니다.
+등록 화면(Chrome Web Store Developer Dashboard)에 그대로 붙여 넣을 문안과 제출 순서입니다. 확장 이름이 정해지면 이 문서, `src/_locales/ko/messages.json`·`src/_locales/en/messages.json`의 `appName`(053부터 `manifest.json`은 `__MSG_appName__`), `docs/PRIVACY.md`의 이름을 함께 바꿉니다.
 
 ## 제출 순서
 
@@ -14,7 +14,7 @@
 
 - 이름: Bookmark Tile Gallery
 - 카테고리: 생산성(Productivity) > 도구(Tools)
-- 언어: 한국어
+- 언어: 한국어(확장 기본 언어 `default_locale`은 en이므로, 대시보드에서 한국어 등록정보를 더하거나 영어 등록정보를 함께 채웁니다)
 
 짧은 설명(132자 이하):
 

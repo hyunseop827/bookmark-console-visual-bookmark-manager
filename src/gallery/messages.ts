@@ -21,6 +21,9 @@ export const MESSAGES = m({
   'settings.backdrop': { ko: '배경', en: 'Backdrop' },
   'settings.language': { ko: '언어 · Language', en: 'Language · 언어' },
   'language.auto': { ko: '자동 (브라우저 언어)', en: 'Automatic (browser language)' },
+  // Each language is named in itself, in both (so it can be found whatever the page shows).
+  'language.ko': { ko: '한국어', en: '한국어' },
+  'language.en': { ko: 'English', en: 'English' },
   'settings.shortcuts': { ko: '단축키 보기·바꾸기', en: 'View and change shortcuts' },
   'rail.label': { ko: '태그 목록', en: 'Tags' },
   'rail.categories': { ko: '카테고리', en: 'Categories' },
@@ -41,7 +44,7 @@ export const MESSAGES = m({
   'tools.sort': { ko: '정렬', en: 'Sort' },
   'tools.view': { ko: '보기', en: 'View' },
   'count.bookmarks': { ko: '북마크 {n}개', en: '{n} bookmarks', enOne: '1 bookmark' },
-  'count.found': { ko: '북마크 {total}개 중 {n}개', en: '{n} of {total} bookmarks' },
+  'count.found': { ko: '북마크 {total}개 중 {n}개', en: 'Bookmarks: {n} of {total}' },
   'empty.none': { ko: '북마크가 없습니다.', en: 'No bookmarks.' },
   'empty.folder': { ko: '빈 폴더입니다.', en: 'This folder is empty.' },
   'empty.noTag': { ko: '‘{query}’ 태그가 붙은 북마크가 없습니다.', en: 'No bookmarks tagged “{query}”.' },

@@ -105,6 +105,9 @@ function moveInGroup(group: HTMLElement, choose: (button: HTMLElement) => void):
   });
 }
 
+/** Set (in this tab) while the page opens again for a new language. */
+const LANGUAGE_REOPEN_KEY = 'gallery.languageReopen';
+
 /** Builds the palette panel and wires its button. */
 export function startPalette(): void {
   const button = document.getElementById('palette-button') as HTMLButtonElement;
@@ -207,8 +210,26 @@ export function startPalette(): void {
   language.value = readLanguageChoice();
   language.addEventListener('change', () => {
     saveLanguageChoice(language.value as LanguageChoice);
+    try {
+      sessionStorage.setItem(LANGUAGE_REOPEN_KEY, '1');
+    } catch {
+      // Then the settings stay closed after the page opens again.
+    }
     location.reload();
   });
+  // Opened again for a new language: back in the settings on the menu, so the next arrow key (which
+  // a closed menu takes as a choice on Windows) goes on from there.
+  let reopen = false;
+  try {
+    reopen = sessionStorage.getItem(LANGUAGE_REOPEN_KEY) === '1';
+    sessionStorage.removeItem(LANGUAGE_REOPEN_KEY);
+  } catch {
+    // No session storage: the settings stay closed.
+  }
+  if (reopen) {
+    open();
+    language.focus();
+  }
   moveInGroup(backdrops, (option) => saveBackdrop(option.dataset.backdrop ?? ''));
   // While the panel is open, Escape closes it wherever focus is (focus back on its button), before
   // the page's own Escape handling (the folder panel stays open).
