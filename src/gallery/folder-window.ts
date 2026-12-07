@@ -160,7 +160,9 @@ export function frameFolderWindow(
   // A window without its own place yet (056: one placed a step on from another) keeps the place kept.
   const save = () => {
     try {
-      const rect = normal ?? readSaved(localStorage.getItem(FOLDER_WINDOW_KEY))?.rect;
+      // Placed a step on from another (or opened where the last one moved to), its own place is not
+      // the one kept until it is moved or resized itself.
+      const rect = (placed === undefined ? normal : undefined) ?? readSaved(localStorage.getItem(FOLDER_WINDOW_KEY))?.rect;
       if (rect === undefined && !maximized) localStorage.removeItem(FOLDER_WINDOW_KEY);
       else localStorage.setItem(FOLDER_WINDOW_KEY, JSON.stringify({ ...rect, maximized }));
     } catch {
@@ -260,8 +262,9 @@ export function frameFolderWindow(
           return undefined;
         }
       })();
-      if (normal === undefined && saved) {
-        normal = saved.rect;
+      // Where this PC kept it, which may be where another window moved to since (056).
+      if (saved) {
+        normal = saved.rect ?? normal;
         maximized = saved.maximized;
       }
       show();

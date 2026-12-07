@@ -265,3 +265,83 @@ test('a window placed a step on keeps the place this PC kept, made large and bac
   await second.locator('.folder-maximize').click();
   expect(JSON.parse((await page.evaluate(() => localStorage.getItem('gallery.folderWindow')))!)).toEqual({ ...kept, maximized: false });
 });
+
+test('a window opened from another closes cleanly: the one left is active and closes by Escape', async ({ context, extensionId, serviceWorker }) => {
+  const { music, jazz, study } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 40, y: 460, width: 600, height: 420 });
+  await folderTile(page.locator('#cards'), music).locator('.folder-open').dblclick();
+  const window = page.locator('#folder-window');
+  await folderTile(window, jazz).locator('.folder-open').click({ modifiers: ['ControlOrMeta'] });
+  await windowOf(page, '재즈').locator('.folder-close:not(.folder-maximize)').click();
+  await expect(windows(page)).toHaveCount(1);
+  await expect(window).toHaveClass(/folder-window--active/);
+  await page.keyboard.press('Escape');
+  await expect(windows(page)).toHaveCount(0);
+
+  // Three: 음악, 재즈 from it, 공부 from the gallery. Closing 재즈 makes 공부 (in front of those left) active.
+  await folderTile(page.locator('#cards'), music).locator('.folder-open').dblclick();
+  await folderTile(window, jazz).locator('.folder-open').click({ modifiers: ['ControlOrMeta'] });
+  await folderTile(page.locator('#cards'), study).locator('.folder-open').dblclick();
+  const jazzWindow = windowOf(page, '재즈');
+  const box = (await jazzWindow.boundingBox())!;
+  await page.mouse.click(box.x + box.width - 30, box.y + box.height - 30);
+  await jazzWindow.locator('.folder-close:not(.folder-maximize)').click();
+  await expect(windowOf(page, '공부')).toHaveClass(/folder-window--active/);
+  expect(await zOf(windowOf(page, '공부'))).toBeGreaterThan(await zOf(window));
+  await page.keyboard.press('Escape');
+  await expect(windows(page)).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(windows(page)).toHaveCount(0);
+});
+
+test('the dock pressing a gallery tile’s button keeps the window active; a path step opens apart by the middle button', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music, jazz } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 40, y: 460, width: 600, height: 420 });
+  await folderTile(page.locator('#cards'), music).locator('.folder-open').dblclick();
+  const window = page.locator('#folder-window');
+  // A bookmark of the gallery chosen (by focus), then the window pressed: it is the active one.
+  await page.locator('#cards .card .card-link').first().focus();
+  await window.locator('.folder-window-header').click({ position: { x: 120, y: 20 } });
+  await expect(window).toHaveClass(/folder-window--active/);
+  // 지우기 in the dock presses the gallery tile's own button: the window stays active.
+  await page.locator('#dock .dock-action', { hasText: /^지우기/ }).click();
+  await expect(page.locator('#confirm')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(window).toHaveClass(/folder-window--active/);
+  await expect(page.locator('body')).toHaveAttribute('data-front', 'window');
+  // A path step by the middle button: a new window.
+  await folderTile(window, jazz).locator('.folder-open').dblclick();
+  await window.locator('.folder-path-step', { hasText: '음악' }).click({ button: 'middle' });
+  await expect(windows(page)).toHaveCount(2);
+  await expect(windowOf(page, '음악')).toBeVisible();
+});
+
+test('the first window opens where a window was moved to last, even in the same page', async ({ context, extensionId, serviceWorker }) => {
+  const { music, study } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 40, y: 560, width: 420, height: 300 });
+  await folderTile(page.locator('#cards'), music).locator('.folder-open').dblclick();
+  await folderTile(page.locator('#cards'), study).locator('.folder-open').dblclick();
+  // 공부 (a step on) moved by its title bar.
+  const second = windowOf(page, '공부');
+  const bar = (await second.locator('.folder-window-header').boundingBox())!;
+  await page.mouse.move(bar.x + 120, bar.y + bar.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bar.x + 120 + 400, bar.y + bar.height / 2 + 20, { steps: 6 });
+  await page.mouse.up();
+  const moved = (await second.boundingBox())!;
+  await second.locator('.folder-close:not(.folder-maximize)').click();
+  await page.locator('#folder-window .folder-close:not(.folder-maximize)').click();
+  await folderTile(page.locator('#cards'), music).locator('.folder-open').dblclick();
+  const again = (await page.locator('#folder-window').boundingBox())!;
+  expect([Math.round(again.x), Math.round(again.y)]).toEqual([Math.round(moved.x), Math.round(moved.y)]);
+});

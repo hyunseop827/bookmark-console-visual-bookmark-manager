@@ -677,6 +677,7 @@ function closePanelOnEscape(event: KeyboardEvent): void {
 function wireWindow(win: FolderWin): void {
   wireList(win.cards);
   win.path.addEventListener('click', openFromTile);
+  win.path.addEventListener('auxclick', openFromTile);
   enableDrag(win.cards, '.card, .folder-card', dragOptions, true);
   enableDrag(win.path, '.folder-path-step', dragOptions);
   win.newFolder.addEventListener('click', () => void newFolder(win.folderId));

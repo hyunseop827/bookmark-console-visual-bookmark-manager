@@ -120,7 +120,8 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
     // A press anywhere on it, or focus coming into it, brings it to the front.
     dialog.addEventListener('pointerdown', () => raise(win), true);
     dialog.addEventListener('focusin', () => {
-      if (active !== win || order.at(-1) !== win) raise(win);
+      // Not while a window closes (Chrome may hand focus back to another one): close() decides then.
+      if (!closing && (active !== win || order.at(-1) !== win)) raise(win);
     });
     return win;
   };
@@ -130,8 +131,7 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
    * on a desktop; else the active one stays as it was.
    */
   const close = (win: FolderWin) => {
-    const at = order.indexOf(win);
-    if (at < 0) return;
+    if (!order.includes(win)) return;
     const wasActive = active === win;
     closing = true;
     try {
@@ -139,7 +139,7 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
     } finally {
       closing = false;
     }
-    order.splice(at, 1);
+    order.splice(order.indexOf(win), 1);
     if (wasActive) active = order.at(-1);
     restack();
     hooks.closed(win, wasActive ? active : undefined);
@@ -187,10 +187,10 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
   };
 
   // A press on the gallery (its tiles, rail, heading, header or the background around them) makes it
-  // the active one, as does focus going there; the dock, the settings, dialogs and messages leave it
-  // as it is. The press is taken at its click, before the gallery's own handlers (so a folder opened
-  // by it is the active one), and not the second click of a double press (which may just have opened
-  // a folder by its first).
+  // the active one, as does focus going there by the keyboard; the dock, the settings, dialogs and
+  // messages leave it as it is. The press is taken at its click, before the gallery's own handlers (so
+  // a folder opened by it is the active one), and not the second click of a double press (which may
+  // just have opened a folder by its first). Dragging a tile is not a press (no click).
   const onGallery = (target: EventTarget | null) => {
     const element = target instanceof Element ? target : null;
     return element !== null && element.isConnected && element.closest('.folder-window, #dock, .palette, dialog, .gallery-status') === null;
@@ -198,7 +198,9 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
   document.addEventListener(
     'click',
     (event) => {
-      if (event.detail <= 1 && onGallery(event.target)) lower();
+      // A press of the pointer only (detail 1): not the second of a double press, and not a click
+      // made by the page itself (the dock pressing a tile's button, 설정 opened by its key).
+      if (event.detail === 1 && onGallery(event.target)) lower();
     },
     true,
   );
