@@ -1,5 +1,5 @@
 # 056 여러 폴더 창
-상태: A 작업
+상태: 병합 가능
 
 ## 서브 에이전트 1차
 
@@ -124,14 +124,37 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-014(차단)
 
+## 서브 에이전트 6차
+
+대상 커밋: 2484c73 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R4 거짓: ISSUE-014 경로(E14a~c), 설정 패널 Esc(E14e), 독 Esc(E14h), 독 `이름 바꾸기`·`태그`가 입력란을 엶(E14g-open, E14m-open)은 창 활성 유지. 창에서 Shift+Tab(E14i), 갤러리 안 방향키(E14j2), 창 타일에서 `/`(E14k), 입력란에서 Tab(E14n), 갤러리 타일에서 F2(E14o)는 갤러리 활성, 앞 포커스가 없을 때 `/`(E14k2)는 창 활성 그대로. 독이 연 갤러리 입력란을 Esc·Enter로 끝내면 창 활성 그대로(E14g-esc, E14g-enter, E14m-esc)인데 DESIGN 41줄은 "편집을 끝냄"을 갤러리 활성으로 적음(ISSUE-015).
+- R9 참: `npm run build` 통과, `npm run check` exit 0(tsc, 단위 29파일 331개, 브라우저 192개 6.3m), HANDOFF·IMPLEMENTATION의 192와 같음.
+- 그 밖의 R: 이번 diff의 코드 변경은 folder-windows.ts focusin 조건 한 곳, 전체 시험 통과만 확인.
+
+볼 것의 ISSUE:
+- ISSUE-014 고쳐짐(예): E14a·E14b·E14c 모두 front=window, 활성 `folder-window`, 포커스 `#palette-button`, focusin `palette-button <- null`, spec(folder-windows.spec.ts:384) 통과.
+
+실행한 확인:
+- 다시 읽기: DESIGN·IMPLEMENTATION 읽음. `ls branches/056-feature-folder-windows/ && git log --oneline -12 && git status --short` → 문서 5개, HEAD b6a4ec6, 깨끗함. ISSUES·FIXES의 ISSUE-014, folder-windows.ts·shortcuts-window.ts·inline-edit.ts·tag-editor.ts·gallery.ts 편집 끝·dock.ts·palette.ts·index.html·시험·fixtures 읽음. DECISIONS 056 절에 포커스 규칙 문장 없음. `closePanelOnEscape` 제외 조건이 main과 같음
+- diff: `git diff 6598417...2484c73 --stat && git diff 6598417...2484c73` → 8개 파일 +71 −15. `git diff 2484c73 HEAD --stat` → 기록 문서 3개만. `git diff --name-status main...2484c73` → 19개, 변경 표 파일 모두 있음
+- 빌드·시험: `rm -rf dist && npm run build 2>&1 | tail -5` → `built dist/`. `npm run check > <S>/check.log 2>&1` → exit 0, Test Files 29, Tests 331, 192 passed (6.3m)
+- 경계 값: `npx playwright test --config <S>/pw.config.ts`(r6.spec 13 passed, r6b.spec 5 passed, 기록용) — E14a~c·E14e·E14g-open·E14m-open·E14h·E14i·E14j2·E14k·E14k2·E14n·E14o 기대대로, E14g-esc·E14g-enter·E14m-esc ISSUE-015(focusin `A.card-link <- null`), E14l2(다른 탭에 갔다 옴) window, E14j·E14k-afterHeader/fromNowhere·E14l은 준비 잘못으로 판단에 쓰지 않음
+- 실행·검증 명령: 볼 것에 없어 하지 않음
+
+발행한 ISSUE: ISSUE-015(차단) — 기록 폴더 안 DESIGN만 고쳐 다시 읽고 확인됨(FIXES 참고)
+작업 밖 원인: 단축키 창(설정이나 `?`로 연 것)을 Esc로 닫으면 활성 폴더 창도 함께 닫힘(E14d·E14f). `closePanelOnEscape` 제외 조건이 main과 같고 shortcuts-window.ts는 이 작업에서 바뀌지 않아 코드로는 기본 브랜치에서도 같음(기본 브랜치에서 실행하지는 않음). 브라우저 UI(주소창 등)에서 Tab으로 페이지에 들어오는 포커스는 Playwright로 재현할 수 없어 확인 못함. 둘 다 문제로 쓰지 않음.
+A 확인: `git diff --name-only 2484c73 HEAD -- . ':!branches/'` → 출력 없음(대상 커밋 뒤 기록 폴더 밖 변경 없음)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 2484c73
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |

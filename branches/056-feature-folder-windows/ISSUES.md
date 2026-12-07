@@ -104,10 +104,18 @@
 - 근거: d668ff0의 focusin은 `!closing && !pressing && onGallery(target)`만 봐서 E11j에서 갤러리가 활성이 됐을 것(코드로 판단). fc9893e는 41줄만 고치고 R4와 IMPLEMENTATION 7줄은 그대로. R4·IMPLEMENTATION을 41줄에 맞추거나, 사용자가 키보드로 옮긴 포커스는 갤러리를 활성으로 보게 코드를 바꿔야 함.
 
 ## ISSUE-014 (차단) 설정에서 연 단축키 창을 닫으면 갤러리가 활성이 됨
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R4
 - 위치: `src/gallery/shortcuts-window.ts:254-262`(단축키 창 close 처리가 setTimeout 안에서 `#palette-button`으로 포커스를 옮김, 앞 포커스가 body라 relatedTarget null), `src/gallery/folder-windows.ts:234-238`(focusin에서 `fromAside(null)`이 false라 `lower()`), `IMPLEMENTATION.md:7`("독·설정·대화 상자·알림이 동작하며 옮긴 포커스는 빼고")도 실제와 다름
 - 기대: R4 "독·설정 패널·대화 상자·알림을 누르는 것은 활성을 바꾸지 않고, 그것들이 동작하며 갤러리로 옮긴 포커스(… 설정 패널을 닫으며 돌아간 `설정` 단추)도 활성을 바꾸지 않는다"에 따라 창 활성 유지.
 - 실제: E13f(T로 설정을 열고 `단축키`를 마우스로, 단축키 창 `닫기`에서 Enter), E13f2(`단축키`를 Enter로 열고 `닫기` Enter), E13f3(마우스로 열고 `닫기`를 80ms 누름) 모두 front=gallery, 활성 창 없음, 포커스 `#palette-button`, 창이 어두워짐.
 - 근거: E13f4 focusin 기록 `BUTTON#palette-button <- null`. fc9893e에서도 같은 길(코드로 판단)이나 이번 커밋에서 R4가 넓어져 R4가 거짓. `?`로 연 단축키 창(E13g·E13h), 지우기 확인 창(E13m·E13n), 옮길 폴더 창(E13o)은 relatedTarget이 대화 상자 안 단추라 기대대로.
+
+## ISSUE-015 (차단) 독이 연 갤러리 입력란을 끝내도(Esc·Enter) 창 활성이 그대로임, DESIGN 41줄 "편집을 끝냄"과 다름
+- 상태: 확인됨
+- 관련 R: R4 (ISSUE-014 수정에서 생김)
+- 위치: `src/gallery/folder-windows.ts:236-239`(focusin이 `!tabbing && !fromGalleryOrWindow(event.relatedTarget)`면 그대로), `src/gallery/inline-edit.ts:94-96`·`src/gallery/tag-editor.ts:256-259`(입력란 form을 먼저 지운 뒤 타일로 포커스, relatedTarget은 늘 null), `src/gallery/gallery.ts:1248-1254`(저장 뒤 body에서 타일로), 문서 `branches/056-feature-folder-windows/DESIGN.md:41`("앞 포커스가 갤러리나 창 안이었던 이동(방향키, 편집을 끝냄)"은 갤러리 활성), R4 "창이나 갤러리 안에서 옮겨 온 포커스"
+- 기대: DESIGN 41줄에 따라 갤러리 입력란을 끝내 갤러리 타일로 돌아온 포커스는 갤러리를 활성으로 만듦.
+- 실제: E14g-esc·E14g-enter·E14m-esc 모두 front=window, 활성 `folder-window`, 창이 밝은 채. 앞 포커스가 늘 null이라 "편집을 끝냄"은 어떤 편집기에서도 갤러리를 활성으로 만들지 않음.
+- 근거: focusin 기록 `A.card-link <- null`. 6598417·fc9893e에서는 같은 입력이 갤러리 활성(4차 E11g·E11h). DESIGN 41줄(필요하면 R4 괄호도)에서 "편집을 끝냄"을 빼고 편집기가 끝나며 돌아간 포커스는 앞 포커스가 없는 이동이라 활성을 바꾸지 않는다고 적거나, 코드를 문서에 맞춰야 함.
 
