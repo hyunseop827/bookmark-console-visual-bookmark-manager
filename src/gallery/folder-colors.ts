@@ -1,0 +1,90 @@
+// Folder colors (057): a folder tile (and its window's icon) can take one of a few colors instead of
+// the one its name gives. Folders have no address to key them by, and their ids differ from PC to
+// PC, so a color is kept by the folder's place: its top-level folder (the bookmark bar, other
+// bookmarks...) and the names below it, hashed (folderKey). When a folder is renamed or moved, its
+// color follows it (colorMoves: by the ids this PC saw it under before).
+import { t } from './i18n';
+
+type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
+
+export type FolderColor = 'red' | 'orange' | 'yellow' | 'green' | 'teal' | 'blue' | 'purple' | 'pink';
+
+/** The colors, in the order the picker shows them (after 기본, the folder's own), with their hue. */
+export const FOLDER_COLORS: readonly { value: FolderColor; hue: number; label: string }[] = [
+  { value: 'red', hue: 2, get label() { return t('color.red'); } },
+  { value: 'orange', hue: 26, get label() { return t('color.orange'); } },
+  { value: 'yellow', hue: 46, get label() { return t('color.yellow'); } },
+  { value: 'green', hue: 140, get label() { return t('color.green'); } },
+  { value: 'teal', hue: 180, get label() { return t('color.teal'); } },
+  { value: 'blue', hue: 214, get label() { return t('color.blue'); } },
+  { value: 'purple', hue: 268, get label() { return t('color.purple'); } },
+  { value: 'pink', hue: 322, get label() { return t('color.pink'); } },
+];
+
+export function isFolderColor(value: unknown): value is FolderColor {
+  return FOLDER_COLORS.some((color) => color.value === value);
+}
+
+/** The hue of `color`. */
+export function hueOf(color: FolderColor): number {
+  return FOLDER_COLORS.find((entry) => entry.value === color)!.hue;
+}
+
+/** A short fixed-length name for `text` (FNV-1a, 32 bits, as 8 hex digits). */
+export function hashText(text: string): string {
+  let hash = 0x811c9dc5;
+  for (const unit of new TextEncoder().encode(text)) {
+    hash ^= unit;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+/**
+ * The place of folder `id` from the top: the position of its top-level folder among the root's
+ * (0 the bookmark bar, 1 other bookmarks, 2 mobile bookmarks: the same on every PC, whatever their
+ * names in its language), then the names of the folders below it down to it. Undefined for the root,
+ * a bookmark, or a folder not found.
+ */
+export function folderPlace(nodesById: ReadonlyMap<string, BookmarkNode>, id: string): string[] | undefined {
+  const names: string[] = [];
+  let node = nodesById.get(id);
+  if (!node || node.url !== undefined || node.parentId === undefined) return undefined;
+  for (;;) {
+    const parent = nodesById.get(node.parentId!);
+    if (!parent) return undefined;
+    if (parent.parentId === undefined) {
+      const top = parent.children?.findIndex((child) => child.id === node!.id) ?? -1;
+      return top < 0 ? undefined : [String(top), ...names];
+    }
+    names.unshift(node.title);
+    node = parent;
+  }
+}
+
+/** The key a folder's color is kept under (its place, hashed), or undefined (see folderPlace). */
+export function folderKey(nodesById: ReadonlyMap<string, BookmarkNode>, id: string): string | undefined {
+  const place = folderPlace(nodesById, id);
+  return place === undefined ? undefined : hashText(JSON.stringify(place));
+}
+
+/**
+ * The colors to carry over since this PC last saw its colored folders (`seen`: folder id → the key
+ * its color was under): for each of them still here under another key, from the old key to the new
+ * one, unless a color is kept under the new key already (that one stays).
+ */
+export function colorMoves(
+  seen: Readonly<Record<string, string>>,
+  keysById: ReadonlyMap<string, string>,
+  hasColor: (key: string) => boolean,
+): { from: string; to: string }[] {
+  const moves: { from: string; to: string }[] = [];
+  const taken = new Set<string>();
+  for (const [id, from] of Object.entries(seen)) {
+    const to = keysById.get(id);
+    if (to === undefined || to === from || !hasColor(from) || hasColor(to) || taken.has(to)) continue;
+    taken.add(to);
+    moves.push({ from, to });
+  }
+  return moves;
+}

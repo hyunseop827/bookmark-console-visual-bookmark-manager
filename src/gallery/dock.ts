@@ -21,6 +21,8 @@ export interface DockHooks {
   move: (tile: HTMLElement) => void;
   /** Opens `tile`'s folder in a new folder window (056). */
   openApart: (tile: HTMLElement) => void;
+  /** Asks for `tile`'s folder color (057). */
+  color: (tile: HTMLElement) => void;
 }
 
 /**
@@ -35,6 +37,7 @@ interface DockAction {
   control: string;
   move?: true;
   apart?: true;
+  color?: true;
 }
 
 /** What a bookmark tile and a folder tile can do, in the dock's order (only those the tile has). */
@@ -50,6 +53,8 @@ const FOLDER_ACTIONS: readonly DockAction[] = [
   { get label() { return t('dock.open'); }, key: '⏎', control: '.folder-open' },
   { get label() { return t('dock.openApart'); }, key: '', control: '.folder-open', apart: true },
   { get label() { return t('dock.rename'); }, key: 'F2', control: '.card-edit' },
+  // Any folder (other bookmarks too): the color is the gallery's own, not Chrome's (057).
+  { get label() { return t('dock.color'); }, key: '', control: '.folder-open', color: true },
   { get label() { return t('dock.move'); }, key: '', control: '.card-delete', move: true },
   { get label() { return t('dock.delete'); }, key: 'Del', control: '.card-delete' },
 ];
@@ -140,6 +145,7 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
           button.dataset.control = action.control;
           if (action.move) button.dataset.move = 'true';
           if (action.apart) button.dataset.apart = 'true';
+          if (action.color) button.dataset.color = 'true';
           const label = document.createElement('span');
           label.textContent = action.label;
           button.append(label);
@@ -207,6 +213,7 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
     if (!control || !tile) return;
     if (button?.dataset.move === 'true') hooks.move(tile);
     else if (button?.dataset.apart === 'true') hooks.openApart(tile);
+    else if (button?.dataset.color === 'true') hooks.color(tile);
     else tile.querySelector<HTMLElement>(control)?.click();
   });
 

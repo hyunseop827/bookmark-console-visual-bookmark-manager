@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { FOLDER_COLORS, colorMoves, folderKey, folderPlace, hashText, hueOf, isFolderColor } from '../../src/gallery/folder-colors';
+import { FolderColorQuotaError, FolderColorStore, parseFolderColors, type FolderColorArea } from '../../src/storage/folder-color-store';
+
+type Node = chrome.bookmarks.BookmarkTreeNode;
+
+function tree(barTitle = '북마크바', musicId = '4'): Map<string, Node> {
+  const node = (id: string, title: string, parentId?: string, children?: Node[], url?: string): Node => ({ id, title, parentId, children, url, syncing: false }) as Node;
+  const jazz = node('5', '재즈', musicId, []);
+  const music = node(musicId, '음악', '1', [jazz]);
+  const a = node('7', 'A', '1', undefined, 'https://a.example/');
+  const bar = node('1', barTitle, '0', [music, a]);
+  const other = node('2', '기타 북마크', '0', [node('8', '음악', '2', [])]);
+  const root = node('0', '', undefined, [bar, other]);
+  return new Map([root, bar, other, music, jazz, a, other.children![0]!].map((entry) => [entry.id, entry]));
+}
+
+describe('folder colors (057)', () => {
+  it('knows eight colors, each with its hue', () => {
+    expect(FOLDER_COLORS.map((color) => color.value)).toEqual(['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink']);
+    expect(hueOf('teal')).toBe(180);
+    for (const value of ['', 'Red', 'black', null, 1]) expect(isFolderColor(value)).toBe(false);
+  });
+
+  it('hashes to 8 hex digits, the same for the same text', () => {
+    expect(hashText('abc')).toMatch(/^[0-9a-f]{8}$/);
+    expect(hashText('abc')).toBe(hashText('abc'));
+    expect(hashText('abc')).not.toBe(hashText('abd'));
+    expect(hashText('')).toBe('811c9dc5');
+  });
+
+  it('places a folder by its top-level folder (by position, not name) and the names below it', () => {
+    expect(folderPlace(tree(), '5')).toEqual(['0', '음악', '재즈']);
+    expect(folderPlace(tree(), '1')).toEqual(['0']);
+    expect(folderPlace(tree(), '8')).toEqual(['1', '음악']);
+    for (const id of ['0', '7', 'nope']) expect(folderPlace(tree(), id)).toBeUndefined();
+    // Another PC: other ids, the bookmark bar named in another language — the same key.
+    expect(folderKey(tree('Bookmarks bar', '40'), '40')).toBe(folderKey(tree(), '4'));
+    // Folders of the same name elsewhere have keys of their own.
+    expect(folderKey(tree(), '8')).not.toBe(folderKey(tree(), '4'));
+  });
+
+  it('carries colors over to the keys the same folders have now, keeping a color the new key has', () => {
+    const now = new Map([
+      ['4', 'k4new'],
+      ['5', 'k5'],
+      ['9', 'k9'],
+    ]);
+    const has = (key: string) => ['k4old', 'k5', 'k9old', 'k9'].includes(key);
+    expect(colorMoves({ 4: 'k4old', 5: 'k5', 6: 'gone', 9: 'k9old' }, now, has)).toEqual([{ from: 'k4old', to: 'k4new' }]);
+    expect(colorMoves({}, now, has)).toEqual([]);
+  });
+});
+
+/** chrome.storage.sync in memory. */
+function fakeArea(items: Record<string, unknown> = {}): FolderColorArea & { items: Record<string, unknown>; fire: (changes: Record<string, chrome.storage.StorageChange>) => void } {
+  let listener: (changes: Record<string, chrome.storage.StorageChange>) => void = () => {};
+  const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+  return {
+    items,
+    async get() {
+      return { ...items };
+    },
+    async set(next) {
+      Object.assign(items, next);
+    },
+    async remove(key) {
+      delete items[key];
+    },
+    async getBytesInUse(keys) {
+      const names = keys === null || keys === undefined ? Object.keys(items) : Array.isArray(keys) ? keys : [keys];
+      return names.filter((name) => name in items).reduce((sum, name) => sum + name.length + bytes(items[name]), 0);
+    },
+    onChanged: { addListener: (callback) => (listener = callback) },
+    fire: (changes) => listener(changes),
+  };
+}
+
+describe('FolderColorStore (057)', () => {
+  it('reads only keys of 8 hex digits with a known color', () => {
+    expect([...parseFolderColors({ aaaaaaaa: 'red', bbbbbbbb: 'black', short: 'red', AAAAAAAA: 'blue' })]).toEqual([['aaaaaaaa', 'red']]);
+    for (const value of [null, 'x', [], 3]) expect(parseFolderColors(value).size).toBe(0);
+  });
+
+  it('sets, moves and takes away colors in one item "fc", which goes when empty', async () => {
+    const area = fakeArea({ m: 'tags' });
+    const store = await FolderColorStore.open(area);
+    let changes = 0;
+    store.onChange(() => (changes += 1));
+    await store.set('aaaaaaaa', 'teal');
+    expect(area.items.fc).toEqual({ aaaaaaaa: 'teal' });
+    await store.move([{ from: 'aaaaaaaa', to: 'bbbbbbbb' }, { from: 'cccccccc', to: 'dddddddd' }]);
+    expect(area.items.fc).toEqual({ bbbbbbbb: 'teal' });
+    expect(store.get('bbbbbbbb')).toBe('teal');
+    await store.set('bbbbbbbb', undefined);
+    expect('fc' in area.items).toBe(false);
+    expect(area.items.m).toBe('tags');
+    expect(changes).toBe(3);
+  });
+
+  it('follows another PC, and ignores the echo of its own write', async () => {
+    const area = fakeArea();
+    const store = await FolderColorStore.open(area);
+    let changes = 0;
+    store.onChange(() => (changes += 1));
+    await store.set('aaaaaaaa', 'red');
+    area.fire({ fc: { newValue: { aaaaaaaa: 'red' } } });
+    expect(changes).toBe(1);
+    area.fire({ fc: { newValue: { aaaaaaaa: 'blue' } } });
+    expect(store.get('aaaaaaaa')).toBe('blue');
+    expect(changes).toBe(2);
+  });
+
+  it('refuses a color that does not fit, keeping what it had', async () => {
+    const area = fakeArea({ big: 'x'.repeat(102_390) });
+    const store = await FolderColorStore.open(area);
+    await expect(store.set('aaaaaaaa', 'red')).rejects.toBeInstanceOf(FolderColorQuotaError);
+    expect(store.get('aaaaaaaa')).toBeUndefined();
+    expect('fc' in area.items).toBe(false);
+  });
+});

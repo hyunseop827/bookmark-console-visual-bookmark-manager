@@ -2,6 +2,7 @@
 import { displayHost, displayMeta, displayTitle, isOpenable, type BookmarkItem } from './bookmarks';
 import { artHueOf, initialOf } from './fallback-art';
 import { folderName } from './folder-name';
+import { hueOf, type FolderColor } from './folder-colors';
 import { PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl } from './youtube';
 import { num, t } from './i18n';
 
@@ -198,7 +199,7 @@ export function setCardThumbnail(card: HTMLElement, src: string, youtube = true)
 export const FOLDER_PREVIEWS = 3;
 
 /** One of the first items of a folder, shown on its tile: a bookmark, or a folder (by its name). */
-export type FolderPreview = { kind: 'bookmark'; item: BookmarkItem } | { kind: 'folder'; title: string };
+export type FolderPreview = { kind: 'bookmark'; item: BookmarkItem } | { kind: 'folder'; title: string; color?: FolderColor };
 
 /**
  * A folder in a list of tiles: its contents in Chrome's order (`changeable`: may be renamed and
@@ -210,6 +211,8 @@ export interface FolderTile {
   counts: { bookmarks: number; folders: number };
   changeable: boolean;
   previews: readonly FolderPreview[];
+  /** The color chosen for it (057), else the one its name gives. */
+  color?: FolderColor;
 }
 
 /** "북마크 3 · 폴더 1", or "비어 있음". */
@@ -230,7 +233,8 @@ function createPaper(preview: FolderPreview, doc: Document): HTMLElement {
   paper.setAttribute('aria-hidden', 'true');
   if (preview.kind === 'folder') {
     paper.className = 'folder-paper folder-paper--folder';
-    paper.style.setProperty('--hue', String(artHueOf(folderName(preview.title))));
+    paper.style.setProperty('--hue', String(preview.color ? hueOf(preview.color) : artHueOf(folderName(preview.title))));
+    if (preview.color) paper.dataset.color = preview.color;
     return paper;
   }
   const { item } = preview;
@@ -262,7 +266,11 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   open.className = 'card-link folder-open';
   const thumb = doc.createElement('div');
   thumb.className = 'card-thumb folder-thumb';
-  thumb.style.setProperty('--hue', String(artHueOf(name)));
+  thumb.style.setProperty('--hue', String(folder.color ? hueOf(folder.color) : artHueOf(name)));
+  if (folder.color) {
+    thumb.dataset.color = folder.color;
+    card.dataset.color = folder.color;
+  }
   const papers = doc.createElement('span');
   papers.className = 'folder-papers';
   papers.append(...folder.previews.map((preview) => createPaper(preview, doc)));
@@ -313,9 +321,9 @@ function signatureOf(tile: Tile): string {
     const { title, url, folderPath, editable } = tile.item;
     return JSON.stringify(['bookmark', title, url, folderPath, editable]);
   }
-  const { title, counts, changeable, previews } = tile.folder;
-  const shown = previews.map((preview) => (preview.kind === 'folder' ? ['f', preview.title] : ['b', preview.item.title, preview.item.url]));
-  return JSON.stringify(['folder', title, counts.bookmarks, counts.folders, changeable, shown]);
+  const { title, counts, changeable, previews, color } = tile.folder;
+  const shown = previews.map((preview) => (preview.kind === 'folder' ? ['f', preview.title, preview.color ?? ''] : ['b', preview.item.title, preview.item.url]));
+  return JSON.stringify(['folder', title, counts.bookmarks, counts.folders, changeable, shown, color ?? '']);
 }
 
 /** Identifies a tile element across redraws: "b<id>" for a bookmark card, "f<id>" for a folder tile. */
