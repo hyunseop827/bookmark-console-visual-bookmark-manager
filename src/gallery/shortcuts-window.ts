@@ -84,7 +84,13 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
   const dockKeys = document.getElementById('dock-keys');
   let fittedWidth = -1;
   const fitDockKeys = (again = false) => {
-    if (!dockKeys || dockKeys.clientWidth === 0 || (!again && dockKeys.clientWidth === fittedWidth)) return;
+    if (!dockKeys) return;
+    // Hidden (no dock in a narrow window): measured once it shows again, whatever its width then.
+    if (dockKeys.clientWidth === 0) {
+      fittedWidth = -1;
+      return;
+    }
+    if (!again && dockKeys.clientWidth === fittedWidth) return;
     fittedWidth = dockKeys.clientWidth;
     const items = [...dockKeys.children] as HTMLElement[];
     for (const item of items) item.classList.remove('key-legend-item--wide');

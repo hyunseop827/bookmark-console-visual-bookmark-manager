@@ -428,6 +428,27 @@ test('the key guide lists the keys at the bottom of the dock (along the bottom w
     expect(cut).toEqual([]);
     await expect(items.nth(2)).toHaveAttribute('title', /ScrollLock/);
   }
+
+  // Changed while the dock is hidden (a narrow window): measured again once it shows.
+  await page.evaluate(() => {
+    localStorage.setItem('gallery.language', 'ko');
+    localStorage.removeItem('gallery.shortcuts');
+  });
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(page.locator('#dock-keys .key-legend-item--wide')).toHaveCount(0);
+  await page.setViewportSize({ width: 900, height: 1000 });
+  await expect(page.locator('#dock')).toBeHidden();
+  await page.keyboard.press('?');
+  const row = page.locator('#shortcuts-list tr[data-action="newFolder"]');
+  await row.locator('.shortcut-change').click();
+  await page.keyboard.press('Control+Alt+Shift+F11');
+  await expect(row.locator('.shortcut-key')).toHaveText('Ctrl+Alt+Shift+F11');
+  await page.locator('#shortcuts-close').click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const folderItem = page.locator('#dock-keys .key-legend-item').nth(5);
+  await expect(folderItem).toHaveClass(/key-legend-item--wide/);
+  expect(await folderItem.locator('.key-legend-label').evaluate((label) => label.scrollWidth <= label.clientWidth + 1)).toBe(true);
 });
 
 test('a narrow window has no dock and no sideways scrolling', async ({ context, extensionId, serviceWorker }) => {
