@@ -96,10 +96,18 @@
 - 근거: 34줄의 "크기를 바꾼"에 크게를 넣고 43줄을 예외로 읽으면 맞는 동작이나, "자기 자리가 있는 창의 크게·되돌리기는 그 창의 자리를 저장한다"가 문장으로 없음. 43줄에 한 줄 보태기를 권함.
 
 ## ISSUE-013 (차단) 독·설정에서 갤러리로 옮겨 온 포커스가 R4 문장·IMPLEMENTATION과 다르게 동작함
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R4 (ISSUE-011의 수정에서 생김)
 - 위치: `branches/056-feature-folder-windows/DESIGN.md:22`(R4 "그쪽으로 포커스가 가면 갤러리가 활성이 된다"), `IMPLEMENTATION.md:7`("키보드로 옮긴 포커스(독·설정·대화 상자·알림에서 페이지가 옮긴 포커스는 빼고)로 갤러리 활성"), `src/gallery/folder-windows.ts:220-224`(`fromAside(event.relatedTarget)`가 사용자의 Tab인지 페이지가 옮긴 것인지 가리지 않고 독·설정·대화 상자·알림에서 온 포커스를 모두 뺌)
 - 기대: R4대로면 갤러리로 포커스가 가면 갤러리 활성. IMPLEMENTATION 7줄대로라도 사용자가 독에서 Tab으로 옮긴 포커스는 갤러리를 활성으로 만들어야 함.
 - 실제: E11j(공부 사본 창만 열려 활성, 독 첫 단추에서 Shift+Tab → 갤러리 마지막 폴더 타일: 포커스는 갤러리인데 창 활성·밝음, Esc로 창이 닫힘), E11i(독 Esc가 포커스를 갤러리 A로 옮김 → window), E11k(설정 패널을 Esc로 닫아 포커스가 머리글 `설정`으로 → window). 키보드만 쓰면 사본 창에서 갤러리로 가는 길은 독을 거쳐야 해서(E11l) 갤러리에 처음 들어간 포커스로는 활성이 바뀌지 않음. DESIGN 41줄 "창이나 갤러리 안에서 키보드로 옮겨 온 포커스만"과는 맞아, DESIGN 안에서 R4와 41줄이 서로 다름.
 - 근거: d668ff0의 focusin은 `!closing && !pressing && onGallery(target)`만 봐서 E11j에서 갤러리가 활성이 됐을 것(코드로 판단). fc9893e는 41줄만 고치고 R4와 IMPLEMENTATION 7줄은 그대로. R4·IMPLEMENTATION을 41줄에 맞추거나, 사용자가 키보드로 옮긴 포커스는 갤러리를 활성으로 보게 코드를 바꿔야 함.
+
+## ISSUE-014 (차단) 설정에서 연 단축키 창을 닫으면 갤러리가 활성이 됨
+- 상태: 수정됨
+- 관련 R: R4
+- 위치: `src/gallery/shortcuts-window.ts:254-262`(단축키 창 close 처리가 setTimeout 안에서 `#palette-button`으로 포커스를 옮김, 앞 포커스가 body라 relatedTarget null), `src/gallery/folder-windows.ts:234-238`(focusin에서 `fromAside(null)`이 false라 `lower()`), `IMPLEMENTATION.md:7`("독·설정·대화 상자·알림이 동작하며 옮긴 포커스는 빼고")도 실제와 다름
+- 기대: R4 "독·설정 패널·대화 상자·알림을 누르는 것은 활성을 바꾸지 않고, 그것들이 동작하며 갤러리로 옮긴 포커스(… 설정 패널을 닫으며 돌아간 `설정` 단추)도 활성을 바꾸지 않는다"에 따라 창 활성 유지.
+- 실제: E13f(T로 설정을 열고 `단축키`를 마우스로, 단축키 창 `닫기`에서 Enter), E13f2(`단축키`를 Enter로 열고 `닫기` Enter), E13f3(마우스로 열고 `닫기`를 80ms 누름) 모두 front=gallery, 활성 창 없음, 포커스 `#palette-button`, 창이 어두워짐.
+- 근거: E13f4 focusin 기록 `BUTTON#palette-button <- null`. fc9893e에서도 같은 길(코드로 판단)이나 이번 커밋에서 R4가 넓어져 R4가 거짓. `?`로 연 단축키 창(E13g·E13h), 지우기 확인 창(E13m·E13n), 옮길 폴더 창(E13o)은 relatedTarget이 대화 상자 안 단추라 기대대로.
 

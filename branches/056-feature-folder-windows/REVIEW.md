@@ -103,6 +103,27 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-013(차단)
 
+## 서브 에이전트 5차
+
+대상 커밋: 6598417 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R4 거짓(경계): E11j(독에서 Shift+Tab → 갤러리 활성), 독 Esc, 설정 패널 Esc, 독 `태그`·`지우기`·`폴더로 옮기기`, 알림 `되돌리기`, Tab·Shift+Tab으로 설정 패널을 나갈 때(E13a~E13e, E13g~E13o)는 맞음. 설정 패널에서 연 `단축키` 창을 그 창의 `닫기`로 닫으면(키보드·마우스) 갤러리가 활성이 되고 창이 어두워짐(E13f, E13f2, E13f3, ISSUE-014).
+- R9 참: `npm run build` 종료 0, `npm run check` 종료 0(타입 검사, 단위 331개, 브라우저 191개, 실패 0).
+- R1~R3, R5~R8 참으로 봄: 이번 diff는 focusin 규칙과 시험 한 개만 바꿨고 전체 시험 통과(경계 값은 범위 밖).
+
+볼 것의 ISSUE:
+- ISSUE-013 고쳐짐(예): E11j가 갤러리 활성·Esc로 창이 닫히지 않음(E13a3, spec 60번), E11i(독 Esc)·E11k(설정 Esc)는 창 활성 유지(E13b, E13c). R4·DESIGN 41줄·IMPLEMENTATION 7줄이 같은 규칙. 그 규칙의 "대화 상자가 동작하며 옮긴 포커스"가 단축키 창 닫기에서 지켜지지 않음(ISSUE-014).
+
+실행한 확인:
+- 다시 읽기: `ls branches/056-feature-folder-windows/ && git log --oneline -8 && git status --short` → 문서 5개, HEAD 70bbf0c, 깨끗함. DESIGN·IMPLEMENTATION·ISSUES·FIXES 읽음. `git show 6598417:src/gallery/folder-windows.ts | cat -n`, package.json·playwright 설정·§17, dock.ts·shortcuts-window.ts·gallery.ts·palette.ts·index.html 읽기, `git show main:src/gallery/gallery.ts | grep -n "function closePanelOnEscape" -A14`, find-sort.spec 읽기
+- diff: `git diff --stat fc9893e...6598417 && git diff fc9893e...6598417` → 8개 파일 +107/−15. `git diff --stat 6598417 HEAD` → FIXES·ISSUES·REVIEW만 다름. `git diff --name-status main...6598417` → 19개, 변경 표 15개 모두 있음. DECISIONS 056 절과 어긋남 없음
+- 빌드·시험: `npm run build > …/build.log 2>&1` → build exit 0. `npm run check > …/check.log 2>&1` → Vitest 29·331, Playwright 191 passed (6.4m), ✘ 0, check exit 0
+- 경계 값: `npx playwright test -c …/scratchpad/rv/pw.config.ts`(rv/edge.spec.ts, 1440×1000; 같은 폴더의 이전 spec도 돌았으나 쓰지 않음, E13f2는 시험 실수로 실패해 고친 뒤 `--grep "E13(f2|f4|m|n|o) "` 5 passed) — E13a3·E13a2·E13b·E13b2·E13c·E13d·E13e·E13g·E13h·E13i·E13j·E13k·E13m·E13n·E13o 기대대로, E13f·E13f2·E13f3 ISSUE-014, E13f4 focusin 기록 `BUTTON#palette-button <- null`
+- 실행·검증 명령: 볼 것에 없어 대조하지 않음
+
+발행한 ISSUE: ISSUE-014(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음
