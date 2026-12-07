@@ -317,12 +317,13 @@ test('the folder opens in a window of its own over the gallery, moved by its tit
   await page.mouse.up();
   await expect.poll(box).toEqual({ ...now, width: 360, height: 280 });
 
-  // Made large by its button: the room left of the dock, above the key guide; and back.
+  // Made large by its button: the room left of the dock, down to 16px above the bottom (the key guide
+  // is in the dock, 055); and back.
   const small = await box();
   const maximize = page.locator('#folder-maximize');
   await maximize.click();
   await expect(maximize).toHaveAttribute('aria-pressed', 'true');
-  expect(await box()).toEqual({ x: 16, y: 16, width: Math.round(dockBox.x) - 32, height: 800 - 16 - 64 });
+  expect(await box()).toEqual({ x: 16, y: 16, width: Math.round(dockBox.x) - 32, height: 800 - 16 - 16 });
   await expect(panel).toHaveCSS('resize', 'none');
   await maximize.click();
   await expect(maximize).toHaveAttribute('aria-pressed', 'false');

@@ -43,7 +43,7 @@ async function setTags(worker: Worker, tags: Record<string, string[]>) {
 
 const titles = (page: Page) => page.locator('#cards :is(.card, .folder-card):not([hidden]) .card-title').allTextContents();
 
-test('the header shows only the time and the date, in the text color, then one 설정 button', async ({ context, extensionId, serviceWorker }) => {
+test('the header shows only the time, large, and the date under it, in the text color, then one 설정 button', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
@@ -55,9 +55,18 @@ test('the header shows only the time and the date, in the text color, then one �
   await expect(page.locator('#count')).toHaveText('북마크 4개');
   await expect(page.locator('#count')).toHaveClass(/visually-hidden/);
   await expect(page.locator('#stat-folders, #stat-tags, #stat-storage')).toHaveCount(0);
-  // Small, at the top right: time and date in one color (white in the dark theme), no box behind.
+  // At the top right (055): the time large and thin, 오후 small before it (Korean order), the date on
+  // a line under it; time and date in one color (white in the dark theme), no box behind.
   await expect(page.locator('.gallery-tools #clock')).toHaveCount(1);
-  expect(await page.locator('#clock').evaluate((clock) => parseFloat(getComputedStyle(clock).fontSize))).toBeLessThanOrEqual(14);
+  expect(await page.locator('#clock').evaluate((clock) => parseFloat(getComputedStyle(clock).fontSize))).toBeGreaterThanOrEqual(28);
+  expect(await page.locator('#clock').evaluate((clock) => Number(getComputedStyle(clock).fontWeight))).toBeLessThanOrEqual(300);
+  await expect(page.locator('#clock > span')).toHaveCount(2);
+  await expect(page.locator('#clock > .home-clock-period')).toHaveText(/^오[전후]$/);
+  expect(await page.locator('#clock > span').evaluateAll((spans) => spans.map((span) => span.className))).toEqual(['home-clock-period', 'home-clock-digits']);
+  expect(await page.locator('#clock .home-clock-period').evaluate((period) => parseFloat(getComputedStyle(period).fontSize))).toBeLessThan(16);
+  const timeBox = (await page.locator('#clock').boundingBox())!;
+  const dateBox = (await page.locator('#clock-date').boundingBox())!;
+  expect(dateBox.y).toBeGreaterThanOrEqual(timeBox.y + timeBox.height - 1);
   const colors = await page.evaluate(() => [getComputedStyle(document.getElementById('clock')!).color, getComputedStyle(document.getElementById('clock-date')!).color]);
   expect(colors[0]).toBe(colors[1]);
   expect(colors[0]).toBe('rgb(238, 241, 255)');
@@ -65,6 +74,10 @@ test('the header shows only the time and the date, in the text color, then one �
   const clock = (await page.locator('#clock').boundingBox())!;
   const searchBox = (await page.locator('.gallery-search-box').boundingBox())!;
   expect(clock.x).toBeGreaterThan(searchBox.x + searchBox.width);
+  // A faint line between the clock and the 설정 button.
+  const box = page.locator('.gallery-tools .palette-box');
+  await expect(box).toHaveCSS('border-left-width', '1px');
+  expect((await box.boundingBox())!.x).toBeGreaterThan(Math.max(timeBox.x + timeBox.width, dateBox.x + dateBox.width));
   // Then one 설정 button: no 단축키 button of its own in the header (it is in the settings).
   await expect(page.locator('.gallery-tools > .tool-button, .gallery-tools .palette-box > .tool-button')).toHaveText(['설정']);
   await expect(page.locator('#shortcuts-button')).toBeHidden();
@@ -345,17 +358,50 @@ test('the dock goes back to the library when its tile is gone', async ({ context
   await expect(page.locator('#dock-library')).toBeVisible();
 });
 
-test('the key guide lists the keys, and follows a changed shortcut', async ({ context, extensionId }) => {
+test('the key guide lists the keys at the bottom of the dock (along the bottom without a dock), and follows a changed shortcut', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  const guide = page.locator('#key-legend');
+  const keys = [/⏎\s*열기/, /←\s*↑\s*↓\s*→\s*이동/, /\/\s*검색/, /T\s*설정/, /V\s*보기/, /N\s*새 폴더/, /\?\s*단축키/, /Esc\s*닫기/];
+  // In the dock (055), not along the bottom of the page.
+  const guide = page.locator('#dock #dock-keys');
   await expect(guide).toBeVisible();
-  await expect(guide.locator('.key-legend-item')).toHaveText([/⏎\s*열기/, /←\s*↑\s*↓\s*→\s*이동/, /\/\s*검색/, /T\s*설정/, /V\s*보기/, /N\s*새 폴더/, /\?\s*단축키/, /Esc\s*닫기/]);
+  await expect(page.locator('#key-legend')).toBeHidden();
+  await expect(guide.locator('.key-legend-item')).toHaveText(keys);
+  // Two columns, at the bottom of the dock, with nothing chosen and with a tile chosen.
+  const lefts = await guide.locator('.key-legend-item').evaluateAll((items) => [...new Set(items.map((item) => Math.round(item.getBoundingClientRect().left)))]);
+  expect(lefts).toHaveLength(2);
+  const atBottom = async () => {
+    const dock = (await page.locator('#dock').boundingBox())!;
+    const box = (await guide.boundingBox())!;
+    return Math.round(dock.y + dock.height - (box.y + box.height));
+  };
+  // Only the dock's padding (18px) and border (1px) under it.
+  expect(await atBottom()).toBe(19);
+  await page.locator('#cards .card .card-link').first().click();
+  await expect(page.locator('#dock-item')).toBeVisible();
+  expect(await atBottom()).toBe(19);
+  const last = (await page.locator('#dock .dock-action').last().boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual((await guide.boundingBox())!.y);
+  // A changed shortcut shows in both.
   await page.locator('#palette-button').click();
   await page.locator('#shortcuts-button').click();
   await page.locator('#shortcuts-list tr[data-action="view"] .shortcut-clear').click();
   await expect(guide.locator('.key-legend-item')).toHaveCount(7);
   await expect(guide).not.toContainText('보기');
+  await page.locator('#shortcuts-close').click();
+  // Without a dock (1000px and narrower) the guide is along the bottom of the page, as before.
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(page.locator('#dock')).toBeHidden();
+  await expect(page.locator('#key-legend')).toBeVisible();
+  await expect(page.locator('#key-legend .key-legend-item')).toHaveCount(7);
+  await expect(page.locator('#key-legend .key-legend-item').first()).toHaveText(keys[0]!);
+  const bottom = (await page.locator('#key-legend').boundingBox())!;
+  expect(Math.round(bottom.y + bottom.height)).toBe(800);
 });
 
 test('a narrow window has no dock and no sideways scrolling', async ({ context, extensionId, serviceWorker }) => {
@@ -472,10 +518,11 @@ test('the dock keeps one size for a bookmark, a folder and the library, and the 
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const size = () => page.locator('#dock').evaluate((dock) => [dock.getBoundingClientRect().width, dock.getBoundingClientRect().height]);
-  // 620px high, or less so that all of it is on the screen above the key guide at the top of the page (045).
+  // 740px high, or less so that all of it is on the screen at the top of the page, 24px above the
+  // bottom (045; 055: the key guide is in it).
   const top = await page.locator('#dock').evaluate((dock) => dock.getBoundingClientRect().top);
   const room = await page.evaluate(() => window.innerHeight);
-  await expect.poll(size).toEqual([340, Math.min(620, room - Math.round(top) - 64)]);
+  await expect.poll(size).toEqual([340, Math.min(740, room - Math.round(top) - 24)]);
   const library = await size();
   for (const target of [
     page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) }),
@@ -541,9 +588,9 @@ test('in a low window the dock fits the window and scrolls inside, the same for 
   await page.setViewportSize({ width: 1280, height: 560 });
   const dock = page.locator('#dock');
   const height = () => dock.evaluate((element) => element.getBoundingClientRect().height);
-  // Down to the key guide at the top of the page (045), 240px at least.
+  // Down to 24px above the bottom at the top of the page (045, 055), 240px at least.
   const top = await dock.evaluate((element) => element.getBoundingClientRect().top);
-  const expected = Math.max(240, Math.min(620, 560 - top - 64));
+  const expected = Math.max(240, Math.min(740, 560 - top - 24));
   await expect.poll(height).toBe(expected);
   await page.locator('#cards .card .card-link').first().click();
   expect(await height()).toBe(expected);
@@ -682,15 +729,21 @@ test('the tiles of the folder window follow the chosen tile size', async ({ cont
   expect(counts[0]).toBeGreaterThan(counts[2]!);
 });
 
-test('at the top of the page all of the dock is on the screen, its last button above the key guide', async ({ context, extensionId, serviceWorker }) => {
+test('at the top of the page all of the dock is on the screen, its last button above its key guide', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.locator('#cards .card .card-link').first().click();
   const last = (await page.locator('#dock .dock-action').last().boundingBox())!;
-  const guide = (await page.locator('#key-legend').boundingBox())!;
-  expect(last.y + last.height).toBeLessThanOrEqual(guide.y + 18);
+  const guide = (await page.locator('#dock-keys').boundingBox())!;
+  const dock = (await page.locator('#dock').boundingBox())!;
+  // The buttons, then the key guide (055), all in the dock and the dock on the screen: nothing scrolled.
+  expect(last.y + last.height).toBeLessThanOrEqual(guide.y);
+  expect(guide.y + guide.height).toBeLessThanOrEqual(dock.y + dock.height);
+  expect(dock.y + dock.height).toBeLessThanOrEqual(720);
+  expect(await page.locator('#dock-item').evaluate((item) => item.scrollHeight - item.clientHeight)).toBe(0);
+  expect(await page.locator('#dock').evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
@@ -815,11 +868,16 @@ test('a press on the background lets the chosen tile go; a press on a tile, the 
   const list = (await page.locator('#cards').boundingBox())!;
   await page.mouse.click(list.x + 20, list.y + list.height - 30);
   await expect(page.locator('.tile--selected')).toHaveCount(0);
-  // The key guide lets a press through to the page under it: the background too.
+  // A press on the key guide in the dock keeps it (055: the dock's own).
   await a.locator('.card-link').click();
+  await page.locator('#dock-keys .key-legend-item').first().click();
+  await expect(a).toHaveClass(/tile--selected/);
+  // The key guide along the bottom (no dock: a narrow window) lets a press through to the page under it.
+  await page.setViewportSize({ width: 900, height: 1000 });
   const guide = (await page.locator('#key-legend .key-legend-item').first().boundingBox())!;
   await page.mouse.click(guide.x + 4, guide.y + guide.height / 2);
   await expect(page.locator('.tile--selected')).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(page.locator('#dock-library')).toBeVisible();
   // A folder too, and the section heading's words.
   await page.locator('#cards .folder-open').first().click();

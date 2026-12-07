@@ -33,8 +33,10 @@ describe('defaultRect and maximizedRect', () => {
     expect(defaultRect({ x: 0, width: 700 }, 500)).toEqual({ x: 24, y: 40, width: 652, height: 380 });
   });
 
-  it('made large, fills the room 16px in, above the key guide', () => {
+  it('made large, fills the room 16px in, above the key guide along the bottom, or 16px above the bottom without it (055)', () => {
     expect(maximizedRect({ x: 0, width: 892 }, 800)).toEqual({ x: 16, y: 16, width: 860, height: 720 });
+    expect(maximizedRect({ x: 0, width: 892 }, 800, 64)).toEqual({ x: 16, y: 16, width: 860, height: 720 });
+    expect(maximizedRect({ x: 0, width: 892 }, 800, 16)).toEqual({ x: 16, y: 16, width: 860, height: 768 });
   });
 });
 

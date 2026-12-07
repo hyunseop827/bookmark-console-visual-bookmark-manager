@@ -49,10 +49,12 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
   /** The action waiting for its new key, while one is. */
   let capturing: ShortcutAction | undefined;
 
-  /** The key guide along the bottom of the page: moving and opening, then the shortcuts that have keys. */
-  const legend = document.getElementById('key-legend');
+  /**
+   * The key guide: moving and opening, then the shortcuts that have keys. It shows at the bottom of
+   * the dock (055), and along the bottom of the page where there is no dock (the style sheet shows one).
+   */
+  const legends = ['dock-keys', 'key-legend'].map((id) => document.getElementById(id)).filter((legend) => legend !== null);
   const renderLegend = () => {
-    if (!legend) return;
     const entry = (keys: string[], label: string) => {
       const item = document.createElement('span');
       item.className = 'key-legend-item';
@@ -64,8 +66,10 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
       item.append(label);
       return item;
     };
-    const shown = SHORTCUT_ACTIONS.filter(({ action }) => shortcuts[action] !== '').map(({ action, legend: label }) => entry([showKey(shortcuts[action])], label));
-    legend.replaceChildren(entry(['⏎'], t('legend.open')), entry(['←', '↑', '↓', '→'], t('legend.move')), ...shown, entry(['Esc'], t('legend.close')));
+    for (const legend of legends) {
+      const shown = SHORTCUT_ACTIONS.filter(({ action }) => shortcuts[action] !== '').map(({ action, legend: label }) => entry([showKey(shortcuts[action])], label));
+      legend.replaceChildren(entry(['⏎'], t('legend.open')), entry(['←', '↑', '↓', '→'], t('legend.move')), ...shown, entry(['Esc'], t('legend.close')));
+    }
   };
 
   const render = () => {

@@ -56,6 +56,9 @@ test('the page follows the browser’s Korean at first, and English chosen in th
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page).toHaveTitle('Bookmark Gallery');
   await expect(page.locator('#section-name')).toHaveText('All bookmarks');
+  // The clock in English order: the time, then AM or PM small after it (055).
+  expect(await page.locator('#clock > span').evaluateAll((spans) => spans.map((span) => span.className))).toEqual(['home-clock-digits', 'home-clock-period']);
+  await expect(page.locator('#clock .home-clock-period')).toHaveText(/^[AP]M$/);
   await expect(page.locator('#search')).toHaveAttribute('placeholder', 'Search titles, addresses, #tags');
   await expect(page.locator('#palette-button')).toHaveText('Settings');
   await expect(page.locator('#view option')).toHaveText(['Small tiles', 'Medium tiles', 'Large tiles', 'List']);
