@@ -81,6 +81,28 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-011(차단), ISSUE-012(권고)
 
+## 서브 에이전트 4차
+
+대상 커밋: fc9893e (리뷰: 서브 에이전트)
+
+R별 판정:
+- R4 거짓(문장 그대로): 독 누르기(E11a~f: 마우스·키보드, 0·150·800ms)는 창 활성 유지로 참. 창에서 키보드로 갤러리로(E11m), 갤러리 입력란에서 Esc·Enter(E11g, E11h)는 갤러리 활성으로 참. 독·설정에서 갤러리로 옮겨 온 포커스(E11i, E11j, E11k)는 갤러리를 활성으로 만들지 않아 R4 "그쪽으로 포커스가 가면 갤러리가 활성"과 다름(ISSUE-013).
+- R9 참: `npm run build` 통과, `npm run check` 통과(tsc, 단위 29파일 331개, 브라우저 190개 5.7m), HANDOFF 수와 같음.
+- 그 밖의 R: 이번 diff에서 코드가 바뀌지 않음(folder-windows.ts focusin 한 줄), 전체 시험 통과만 확인.
+
+볼 것의 ISSUE:
+- ISSUE-011 고쳐짐(예): E11a(`이름 바꾸기` 150ms → window, 입력란 포커스), E11c(`태그` 150ms), E11b(0ms)·E11d(800ms), E11e·E11f(키보드 Enter·Space) 모두 창 활성. spec 시험 통과.
+- ISSUE-012 고쳐짐(예): DESIGN 43줄 문장이 더해졌고 E12a~d가 그 문장과 맞음.
+
+실행한 확인:
+- 다시 읽기: `ls branches/056-feature-folder-windows/ && git log --oneline -8 && git status --short` → 문서 5개, HEAD a7db045, 깨끗함. PROJECT_CONTEXT·DESIGN·IMPLEMENTATION·ISSUES·FIXES 읽음. 코드·시험 읽기(folder-windows.ts, folder-window.ts, folder-windows.spec.ts, dock.ts, gallery.ts 편집, package.json, playwright 설정, fixtures, index.html), DOM 순서 `main#cards` → `#folder-window` → `#dock` → 사본 창
+- diff: `git diff d668ff0...fc9893e --stat && git diff d668ff0...fc9893e` → 7개 파일 +105 −11(코드는 folder-windows.ts `fromAside(event.relatedTarget)`, 시험 7줄). `git rev-parse HEAD && git diff fc9893e HEAD --stat` → 기록 문서 3개만 다름. `git diff --name-status main...fc9893e` → 19개, 변경 표 파일 모두 있음
+- 빌드·시험: `rm -rf dist && npm run build 2>&1 | tail -5` → `built dist/`. `npm run check > …/check.log 2>&1` → exit 0, `190 passed (5.7m)`, Test Files 29, Tests 331
+- 경계 값: `npx playwright test --config …/scratchpad/pw.config.ts`(probe r.spec 4개, 같은 폴더의 이전 probe.spec도 함께 돌았으나 판단에 쓰지 않음), r3.spec·r4.spec(r2.spec은 잘못 잘라 SyntaxError, 실행 안 됨) — E11a~f·E11g·E11h·E11m·E12a~d 기대대로, E11i·E11j·E11k ISSUE-013, E11l 사본 창에서 Shift+Tab은 창 단추 → 독 단추 → 갤러리로 가며 window 그대로, E11n은 시험 타이밍 결과라 문제 아님
+- 실행·검증 명령: 볼 것에 없어 하지 않음
+
+발행한 ISSUE: ISSUE-013(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음
