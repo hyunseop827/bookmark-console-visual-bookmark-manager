@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- B. 책갈피 타일: 썸네일 타일 하나에 책갈피 리본. 16px에서도 읽히는 가장 단순한 안. -->
+  <defs>
+    <linearGradient id="b-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#232f6a"/>
+      <stop offset="1" stop-color="#0c1136"/>
+    </linearGradient>
+    <linearGradient id="b-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fa8ff"/>
+      <stop offset="0.55" stop-color="#8a6fe0"/>
+      <stop offset="1" stop-color="#3a2b86"/>
+    </linearGradient>
+    <linearGradient id="b-ribbon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd27a"/>
+      <stop offset="1" stop-color="#ff8f6b"/>
+    </linearGradient>
+    <clipPath id="b-tile"><rect x="18" y="32" width="92" height="66" rx="14"/></clipPath>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#b-bg)"/>
+  <rect x="18" y="32" width="92" height="66" rx="14" fill="url(#b-sky)"/>
+  <g clip-path="url(#b-tile)">
+    <path d="M18 80 Q40 62 62 76 T110 70 V98 H18 Z" fill="#2a1f6a" opacity="0.75"/>
+    <path d="M18 88 Q46 74 70 86 T110 82 V98 H18 Z" fill="#160f45"/>
+    <circle cx="44" cy="52" r="7" fill="#ffffff" opacity="0.85"/>
+  </g>
+  <rect x="18" y="32" width="92" height="66" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/>
+  <path d="M80 24 H98 V62 L89 54 L80 62 Z" fill="url(#b-ribbon)"/>
+</svg>

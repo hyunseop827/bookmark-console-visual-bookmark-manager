@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>로고 시안</title>
+<style>
+  :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; }
+  body { margin: 0; padding: 32px; background: #0b0f24; color: #e8ecf8; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; }
+  p.lead { margin: 0 0 28px; color: #9aa3c4; font-size: 14px; }
+  .row { display: grid; grid-template-columns: 220px 1fr 1fr; gap: 24px; align-items: center; padding: 18px 0; border-top: 1px solid #222a4a; }
+  .name b { display: block; font-size: 16px; }
+  .name span { color: #9aa3c4; font-size: 13px; line-height: 1.5; }
+  .sizes { display: flex; align-items: flex-end; gap: 18px; padding: 16px; border-radius: 14px; }
+  .dark { background: #12172e; }
+  .light { background: #eef1f8; }
+  .sizes img:nth-child(1) { width: 128px; } .sizes img:nth-child(2) { width: 48px; }
+  .sizes img:nth-child(3) { width: 32px; } .sizes img:nth-child(4) { width: 16px; }
+</style>
+</head>
+<body>
+<h1>로고 시안 (058)</h1>
+<p class="lead">왼쪽부터 128 · 48 · 32 · 16px, 어두운 바탕과 밝은 바탕(크롬 툴바).</p>
+<div id="rows"></div>
+<script>
+const LOGOS = [
+  ['logo-a-cascade.svg', 'A. 펼침', '타일이 촤르르 펼쳐지는 순간. 맨 앞 타일에 고른 링.'],
+  ['logo-b-ribbon-tile.svg', 'B. 책갈피 타일', '썸네일 타일 + 책갈피 리본. 16px에서도 가장 잘 읽힘.'],
+  ['logo-c-aurora-mark.svg', 'C. 오로라 책갈피', '책갈피 모양 안에 배경 그림의 오로라 물결.'],
+  ['logo-d-hash-grid.svg', 'D. 해시 그리드', '3×3 타일 사이 틈이 #(태그), 가운데가 고른 타일.'],
+  ['logo-e-cross.svg', 'E. 크로스', '가로 줄과 세로 줄이 만나는 곳의 고른 타일. 콘솔 홈 오마주.'],
+];
+const rows = document.getElementById('rows');
+for (const [file, name, note] of LOGOS) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  const imgs = [128, 48, 32, 16].map((size) => `<img src="${file}" width="${size}" height="${size}" alt="">`).join('');
+  row.innerHTML = `<div class="name"><b>${name}</b><span>${note}</span></div><div class="sizes dark">${imgs}</div><div class="sizes light">${imgs}</div>`;
+  rows.append(row);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- C. 오로라 책갈피: 책갈피 모양 안에 배경 그림의 오로라 물결. 몽환적인 콘솔 감성. -->
+  <defs>
+    <linearGradient id="c-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#141a44"/>
+      <stop offset="1" stop-color="#070a22"/>
+    </linearGradient>
+    <linearGradient id="c-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b2f8f"/>
+      <stop offset="1" stop-color="#1a1650"/>
+    </linearGradient>
+    <linearGradient id="c-wave1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4fe0c0"/>
+      <stop offset="1" stop-color="#7aa6ff"/>
+    </linearGradient>
+    <linearGradient id="c-wave2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#b98cff"/>
+      <stop offset="1" stop-color="#ff9ad1"/>
+    </linearGradient>
+    <clipPath id="c-mark"><path d="M38 18 H90 a8 8 0 0 1 8 8 V110 L64 88 L30 110 V26 a8 8 0 0 1 8 -8 Z"/></clipPath>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#c-bg)"/>
+  <path d="M38 18 H90 a8 8 0 0 1 8 8 V110 L64 88 L30 110 V26 a8 8 0 0 1 8 -8 Z" fill="url(#c-fill)"/>
+  <g clip-path="url(#c-mark)">
+    <path d="M20 56 Q44 38 64 52 T110 46" fill="none" stroke="url(#c-wave1)" stroke-width="9" stroke-linecap="round" opacity="0.95"/>
+    <path d="M20 72 Q46 56 66 68 T110 62" fill="none" stroke="url(#c-wave2)" stroke-width="6" stroke-linecap="round" opacity="0.8"/>
+    <path d="M20 84 Q48 72 68 82 T110 78" fill="none" stroke="#7aa6ff" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+    <circle cx="80" cy="32" r="2" fill="#fff" opacity="0.9"/>
+    <circle cx="48" cy="30" r="1.4" fill="#fff" opacity="0.7"/>
+  </g>
+</svg>
