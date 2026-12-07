@@ -46,7 +46,8 @@ import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } f
 import { startTagEdit } from './tag-editor';
 import { TERM_SEPARATORS, fold } from './tags';
 import { startThumbnailEditor } from './thumbnail-editor';
-import { BOTTOM_EDGE, GUIDE_ROOM, frameFolderWindow } from './folder-window';
+import { BOTTOM_EDGE, GUIDE_ROOM } from './folder-window';
+import { startFolderWindows, type FolderWin } from './folder-windows';
 import { VIEWS, alongTile, isView, readView, saveView, type View } from './view';
 import { isTagQuery, matchesSearch, parseSearch, searchScore } from './search';
 import { RECENT_FOLDERS_KEY, filterChoices, folderChoices, readRecent, withRecent, type FolderChoice } from './move-picker';
@@ -78,24 +79,20 @@ type EditKind = 'rename' | 'tags' | 'folder' | 'thumb';
 type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
 
 const cards = document.getElementById('cards')!;
-const folderWindow = document.getElementById('folder-window') as HTMLDialogElement;
-const folderPath = document.getElementById('folder-path')!;
-const folderCards = document.getElementById('folder-cards')!;
 const dockAside = document.getElementById('dock')!;
 const homeMain = document.querySelector<HTMLElement>('.home-main')!;
-// The folder window floats over the gallery (044); it opens and grows in the room left of the dock,
-// made large down to the key guide along the bottom of the page where that shows (055).
+// Folder windows float over the gallery (044), several at once (056); they open and grow in the room
+// left of the dock, made large down to the key guide along the bottom of the page where that shows (055).
 const keyLegend = document.getElementById('key-legend')!;
-const folderFrame = frameFolderWindow(
-  folderWindow,
-  document.getElementById('folder-window-bar')!,
-  document.getElementById('folder-maximize') as HTMLButtonElement,
-  () => {
+const windows = startFolderWindows(document.getElementById('folder-window') as HTMLDialogElement, {
+  area: () => {
     const dockBox = dockAside.getBoundingClientRect();
     const guideShown = getComputedStyle(keyLegend).display !== 'none';
     return { x: 0, width: dockBox.width > 0 ? dockBox.left : window.innerWidth, bottom: guideShown ? GUIDE_ROOM : BOTTOM_EDGE };
   },
-);
+  wire: (win) => wireWindow(win),
+  closed: (win) => windowClosed(win),
+});
 const confirmDialog = document.getElementById('confirm') as HTMLDialogElement;
 const confirmMessage = document.getElementById('confirm-message')!;
 const nameDialog = document.getElementById('folder-name-dialog') as HTMLDialogElement;
@@ -147,12 +144,6 @@ let barTiles: Tile[] = [];
 let otherTiles: Tile[] = [];
 let sortOrder: SortOrder = readSortOrder();
 let view: View = readView();
-/** Folder shown in the folder window while it is open. */
-let openFolderId: string | undefined;
-/** The outer folder tile the panel was opened from: focus goes back to it when the panel closes. */
-let panelOpenerId: string | undefined;
-/** True when the panel is being closed from the keyboard (Escape in it, or its close button). */
-let closingByKeyboard = false;
 /** True while the cards are the search view (every bookmark) rather than the outer view. */
 let searching = false;
 /** The category the rail shows while not searching (rail.ts). */
@@ -228,6 +219,11 @@ const dock = startDock({
     return { kind, title: displayTitle(item), sub: displayHost(item.url) || item.url, path: item.folderPath.join(' › '), tags: tagsOf(item) };
   },
   move: (tile) => void moveToFolder(tile),
+  // A folder of a folder window in a new window of its own (056).
+  openApart: (tile) => {
+    const id = tile.dataset.folderId;
+    if (id !== undefined) openFolder(id, { fresh: true });
+  },
 });
 
 /** Where this PC keeps that the shortcut hint was shown (049). */
@@ -440,9 +436,10 @@ function changeSort(): void {
   render();
 }
 
-/** The folder whose tiles fill the view `element` is in: the open folder, or the bookmark bar. */
+/** The folder whose tiles fill the view `element` is in: its folder window's folder, or the bookmark bar. */
 function viewParentOf(element: Element): string | undefined {
-  return folderCards.contains(element) ? openFolderId : barId;
+  const win = windows.of(element);
+  return win ? win.folderId : barId;
 }
 
 /** True when `id` is `ancestorId` or lies somewhere inside it. */
@@ -477,7 +474,7 @@ function dropPlacement(id: string, target: HTMLElement, event: DragEvent, onTile
   if (!node || !dragged || node.id === id) return undefined;
   const isFolder = node.url === undefined;
   const isStep = target.classList.contains('folder-path-step');
-  const isList = target === cards || target === folderCards;
+  const isList = target === cards || target.classList.contains('folder-window-cards');
   const canReorder = !isStep && !isList && node.parentId !== undefined && node.parentId === viewParentOf(target);
   // Before or after: left or right in the grid, above or below in the list (view.ts).
   const { at, rect } = alongTile(view, { x: event.clientX, y: event.clientY }, target.getBoundingClientRect());
@@ -545,7 +542,7 @@ function render(): void {
   // Each page's bookmarks together, so the copies sit side by side.
   else if (category === 'duplicates') renderTiles(cards, bookmarkTiles(duplicatesOf(sorted(items, itemKey), (item) => keysByUrl.get(item.url))), tagsOf, emptyText());
   else renderTiles(cards, [...sorted(barTiles, tileKey), ...otherTiles], tagsOf, t('empty.none'));
-  renderFolderWindow();
+  for (const win of windows.all()) renderFolderWindow(win);
   renderTagBar();
   applyFilter();
   restoreFocus();
@@ -612,23 +609,23 @@ function syncDockTop(): void {
   document.documentElement.style.setProperty('--dock-top', `${top}px`);
 }
 
-/** Draws the open folder's path and tiles; closes the window when the folder is gone. */
-function renderFolderWindow(): void {
-  if (openFolderId === undefined) return;
-  const folder = nodesById.get(openFolderId);
+/** Draws the path and tiles of the folder `win` shows; closes the window when the folder is gone. */
+function renderFolderWindow(win: FolderWin): void {
+  if (win.folderId === undefined) return;
+  const folder = nodesById.get(win.folderId);
   if (!folder || folder.url !== undefined) {
-    folderWindow.close();
+    windows.close(win);
     return;
   }
-  // The panel's list takes drops into the open folder (drag.ts).
-  folderCards.dataset.folderId = folder.id;
+  // The window's list takes drops into its folder (drag.ts).
+  win.cards.dataset.folderId = folder.id;
   const trail = folderTrail(nodesById, folder.id, barId);
-  folderPath.replaceChildren(
+  win.path.replaceChildren(
     ...trail.map((node, index) => {
       const name = folderName(node.title);
       if (index === trail.length - 1) {
         const current = document.createElement('span');
-        current.id = 'folder-window-title';
+        current.id = win.titleId;
         current.className = 'folder-path-current';
         current.setAttribute('aria-current', 'page');
         current.textContent = name;
@@ -642,35 +639,61 @@ function renderFolderWindow(): void {
       return step;
     }),
   );
-  renderTiles(folderCards, sorted(tilesOf(folder.children ?? []), tileKey), tagsOf, t('empty.folder'));
-  // A tile chosen in the panel may be gone (another folder shown): the dock follows (043).
+  renderTiles(win.cards, sorted(tilesOf(folder.children ?? []), tileKey), tagsOf, t('empty.folder'));
+  // A tile chosen in the window may be gone (another folder shown): the dock follows (043).
   dock.refresh();
 }
 
 /**
- * Shows `id` in the folder window, opening it where it was if needed. The window is not modal, so
- * the gallery under it stays usable: tiles can be dragged between the two.
+ * Shows folder `id` in a folder window, in front (056): in `into` (a window going into a folder of
+ * its own), else in the window already showing it, else in a new one (`fresh`: a new one always).
+ * Windows are not modal, so the gallery under them stays usable: tiles can be dragged between all.
  */
-function openFolder(id: string): void {
-  openFolderId = id;
-  renderFolderWindow();
-  if (!folderWindow.open) {
-    folderFrame.place();
-    folderWindow.show();
-  }
-  folderCards.scrollTop = 0;
+function openFolder(id: string, { into, fresh = false }: { into?: FolderWin; fresh?: boolean } = {}): FolderWin {
+  const shown = into ?? (fresh ? undefined : windows.showing(id));
+  const win = shown ?? windows.open();
+  if (shown) windows.raise(shown);
+  win.folderId = id;
+  renderFolderWindow(win);
+  win.cards.scrollTop = 0;
+  return win;
 }
 
 /**
- * Escape closes the panel, unless an editor, picker or dialog took it, an input method is composing,
- * or it was pressed in a field (Escape in the search field clears the search only).
+ * Escape closes the active folder window (056: not when the gallery was pressed since), unless an
+ * editor, picker or dialog took it, an input method is composing, or it was pressed in a field
+ * (Escape in the search field clears the search only).
  */
 function closePanelOnEscape(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !folderWindow.open) return;
+  const win = windows.active();
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !win) return;
   if (editing || confirmDialog.open || nameDialog.open) return;
   if ((event.target as Element | null)?.closest('input, textarea, select')) return;
-  closingByKeyboard = folderWindow.contains(document.activeElement);
-  folderWindow.close();
+  win.closingByKeyboard = win.dialog.contains(document.activeElement);
+  windows.close(win);
+}
+
+/** The gallery's handlers on a folder window's parts (each window, once). */
+function wireWindow(win: FolderWin): void {
+  wireList(win.cards);
+  win.path.addEventListener('click', openFromTile);
+  enableDrag(win.cards, '.card, .folder-card', dragOptions, true);
+  enableDrag(win.path, '.folder-path-step', dragOptions);
+  win.newFolder.addEventListener('click', () => void newFolder(win.folderId));
+  win.close.addEventListener('click', (event) => {
+    win.closingByKeyboard = event.detail === 0;
+    windows.close(win);
+  });
+}
+
+/** A folder window closed: closed from the keyboard, focus goes back to the gallery's folder tile it was opened from. */
+function windowClosed(win: FolderWin): void {
+  const opener = win.openerId === undefined ? null : tileOf(win.openerId, 'folder');
+  if (win.closingByKeyboard && opener) focusTile(opener);
+  delete win.cards.dataset.folderId;
+  win.cards.replaceChildren();
+  // A tile chosen in the window is gone: the dock moves to the same one in the gallery, else the library.
+  dock.refresh();
 }
 
 /**
@@ -1509,18 +1532,23 @@ async function deleteFromButton(event: MouseEvent): Promise<void> {
 }
 
 /**
- * Opens the folder whose tile (or path step) was pressed in the folder window. Opened with the
- * keyboard (Enter or Space: a click without pointer, `detail` 0), focus goes into the panel, to its
- * first tile (or its close button when it is empty).
+ * Opens the folder whose tile (or path step) was pressed in a folder window (056): from the gallery,
+ * in a window of its own (the one showing it, else a new one); from a window, in that window, or in
+ * a new one with Ctrl, Cmd or Shift held or by the middle button. Opened with the keyboard (Enter or
+ * Space: a click without pointer, `detail` 0), focus goes into the window, to its first tile (or its
+ * close button when it is empty).
  */
 function openFromTile(event: MouseEvent): void {
+  if (event.type === 'auxclick' && event.button !== 1) return;
   const target = (event.target as Element | null)?.closest<HTMLElement>('.folder-open, .folder-path-step');
   const id = target?.closest<HTMLElement>('[data-folder-id]')?.dataset.folderId;
-  if (id === undefined) return;
-  if (cards.contains(target!)) panelOpenerId = id;
-  openFolder(id);
+  if (!target || id === undefined) return;
+  const from = windows.of(target);
+  const apart = event.type === 'auxclick' || event.ctrlKey || event.metaKey || event.shiftKey;
+  const win = from && !apart ? openFolder(id, { into: from }) : openFolder(id);
+  if (!from) win.openerId = id;
   if (event.detail !== 0) return;
-  if (!focusTile(focusableTiles(folderCards)[0])) document.getElementById('folder-close')?.focus();
+  if (!focusTile(focusableTiles(win.cards)[0])) win.close.focus();
 }
 
 /** The tiles of `container` that are shown and can take focus (not a link that cannot open), in order. */
@@ -1698,14 +1726,19 @@ async function newFolder(parentId: string | undefined): Promise<void> {
   }
 }
 
-for (const container of [cards, folderCards]) {
-  container.addEventListener('click', editFromButton);
-  container.addEventListener('click', (event) => void deleteFromButton(event));
-  container.addEventListener('click', openFromTile);
-  container.addEventListener('click', openWithTabsApi);
-  container.addEventListener('auxclick', openWithTabsApi);
+/** The handlers of a list of tiles: the gallery's, or a folder window's. */
+function wireList(list: HTMLElement): void {
+  list.addEventListener('click', editFromButton);
+  list.addEventListener('click', (event) => void deleteFromButton(event));
+  list.addEventListener('click', openFromTile);
+  list.addEventListener('auxclick', openFromTile);
+  list.addEventListener('click', openWithTabsApi);
+  list.addEventListener('auxclick', openWithTabsApi);
+  list.addEventListener('keydown', moveBetweenTiles);
+  list.addEventListener('keydown', tileKeys);
 }
-folderPath.addEventListener('click', openFromTile);
+
+wireList(cards);
 const dragOptions = {
   draggableId,
   placement: dropPlacement,
@@ -1723,8 +1756,7 @@ const dragOptions = {
   },
 };
 enableDrag(cards, '.card, .folder-card', dragOptions, true);
-enableDrag(folderCards, '.card, .folder-card', dragOptions, true);
-enableDrag(folderPath, '.folder-path-step', dragOptions);
+wireWindow(windows.primary);
 sortSelect.replaceChildren(
   ...SORT_ORDERS.map(({ value, label }) => {
     const option = document.createElement('option');
@@ -1768,7 +1800,7 @@ const shortcutsWindow = startShortcuts({
       viewSelect.dispatchEvent(new Event('change'));
       showStatus(t('view.changed', { view: VIEWS.find((entry) => entry.value === viewSelect.value)!.label }));
     } else if (action === 'newFolder') {
-      void newFolder(folderWindow.open ? openFolderId : barId);
+      void newFolder(windows.active()?.folderId ?? barId);
     } else {
       document.getElementById('shortcuts-button')!.click();
     }
@@ -1782,32 +1814,11 @@ nameInput.addEventListener('keydown', (event) => {
   if (!nameCreate.disabled) nameDialog.close('create');
 });
 document.getElementById('new-folder')!.addEventListener('click', () => void newFolder(barId));
-document.getElementById('folder-new')!.addEventListener('click', () => void newFolder(openFolderId));
-document.getElementById('folder-close')!.addEventListener('click', (event) => {
-  closingByKeyboard = event.detail === 0;
-  folderWindow.close();
-});
 document.addEventListener('keydown', closePanelOnEscape);
-folderWindow.addEventListener('close', () => {
-  // Closed from the keyboard, focus goes back to the outer folder tile the panel was opened from.
-  const opener = panelOpenerId === undefined ? null : tileOf(panelOpenerId, 'folder');
-  if (closingByKeyboard && opener) focusTile(opener);
-  closingByKeyboard = false;
-  panelOpenerId = undefined;
-  openFolderId = undefined;
-  delete folderCards.dataset.folderId;
-  folderCards.replaceChildren();
-  // A tile chosen in the panel is gone: the dock moves to the same one in the gallery, else the library.
-  dock.refresh();
-});
 search.addEventListener('input', applyFilter);
 search.addEventListener('keydown', searchToTiles);
 tagBar.addEventListener('click', filterByChip);
 tagBar.addEventListener('keydown', moveBetweenCategories);
-cards.addEventListener('keydown', moveBetweenTiles);
-folderCards.addEventListener('keydown', moveBetweenTiles);
-cards.addEventListener('keydown', tileKeys);
-folderCards.addEventListener('keydown', tileKeys);
 
 store.onChange(onTagsChanged);
 thumbnailStore.onChange(onThumbnailsChanged);

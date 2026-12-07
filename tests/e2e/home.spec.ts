@@ -298,7 +298,7 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   // Its path, from the top like a bookmark's: none right in the bookmark bar.
   await expect(dock.locator('#dock-path')).toBeHidden();
   await expect(dock.locator('.dock-action > span')).toHaveText(['열기', '이름 바꾸기', '폴더로 옮기기', '지우기']);
-  await dock.locator('.dock-action', { hasText: '열기' }).click();
+  await dock.locator('.dock-action', { hasText: /^열기/ }).click();
   await expect(page.locator('#folder-window')).toBeVisible();
   // The dock stays where it was beside the folder panel (043), and a tile of the panel shows in it.
   await expect(dock).toBeVisible();
@@ -313,7 +313,7 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await expect(dock.locator('#dock-title')).toHaveText('재즈 모음');
   await expect(dock.locator('#dock-path')).toHaveText('음악');
   // Its 열기 opens it in the panel.
-  await dock.locator('.dock-action', { hasText: '열기' }).click();
+  await dock.locator('.dock-action', { hasText: /^열기/ }).click();
   await expect(page.locator('#folder-path .folder-path-current')).toHaveText('재즈 모음');
   await page.locator('#folder-cards .card .card-link').click();
   await expect(dock.locator('#dock-title')).toHaveText('재즈 라디오');

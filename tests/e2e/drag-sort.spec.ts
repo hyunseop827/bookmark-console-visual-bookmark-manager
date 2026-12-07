@@ -345,13 +345,16 @@ test('the folder opens in a window of its own over the gallery, moved by its tit
   expect(moved.y).toBe(216);
   expect(moved.x <= 400 && 400 <= moved.x + moved.width).toBe(true);
 
-  // A press on the gallery does not close it, and its tiles still work: another folder tile
-  // switches the window to that folder.
+  // A press on the gallery does not close it, and its tiles still work: another folder tile opens
+  // that folder in a window of its own, in front (056), this one staying as it is.
   await page.mouse.click(1000, 30);
   await expect(panel).toBeVisible();
   await placeAway(page);
   await tile(page.locator('#cards'), study).locator('.folder-open').dblclick();
-  await expect(page.locator('#folder-path .folder-path-current')).toHaveText('공부');
+  await expect(page.locator('#folder-window-2 .folder-path-current')).toHaveText('공부');
+  await expect(page.locator('#folder-path .folder-path-current')).toHaveText('음악');
+  await page.locator('#folder-close-2').click();
+  await expect(page.locator('#folder-window-2')).toHaveCount(0);
 
   // Closed and opened again, after a reload too: where it was, as large as it was.
   const kept = await box();

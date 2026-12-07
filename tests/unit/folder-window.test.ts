@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EDGE, MIN_HEIGHT, MIN_WIDTH, clampRect, defaultRect, maximizedRect, readSaved } from '../../src/gallery/folder-window';
+import { CASCADE_STEP, EDGE, MIN_HEIGHT, MIN_WIDTH, cascadeRect, clampRect, defaultRect, maximizedRect, readSaved } from '../../src/gallery/folder-window';
 
 describe('clampRect', () => {
   const screen = { width: 1280, height: 800 };
@@ -55,5 +55,22 @@ describe('readSaved', () => {
     for (const text of [null, '', 'not json', 'null', '[]', '7', '{"maximized":"true"}', '{"x":1,"y":2,"width":"300","height":400}', '{"x":1,"y":2,"width":1e999,"height":400}', '{"x":1,"y":2,"width":0,"height":400}', '{"x":1,"y":2,"width":300,"height":-1}']) {
       expect(readSaved(text)).toBeUndefined();
     }
+  });
+});
+
+describe('cascadeRect (056)', () => {
+  const screen = { width: 1000, height: 800 };
+  it('opens a new window a step down and right of the one in front, the same size', () => {
+    expect(CASCADE_STEP).toBe(32);
+    expect(cascadeRect({ x: 100, y: 80, width: 500, height: 400 }, screen)).toEqual({ x: 132, y: 112, width: 500, height: 400 });
+  });
+
+  it('starts again near the top left when the step would leave the room', () => {
+    expect(cascadeRect({ x: 480, y: 80, width: 500, height: 400 }, screen)).toEqual({ x: EDGE + 32, y: EDGE + 32, width: 500, height: 400 });
+    expect(cascadeRect({ x: 100, y: 380, width: 500, height: 400 }, screen)).toEqual({ x: EDGE + 32, y: EDGE + 32, width: 500, height: 400 });
+  });
+
+  it('keeps a window as large as the room on it', () => {
+    expect(cascadeRect({ x: 8, y: 8, width: 984, height: 784 }, screen)).toEqual({ x: 8, y: 8, width: 984, height: 784 });
   });
 });
