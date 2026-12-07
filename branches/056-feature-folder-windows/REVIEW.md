@@ -25,6 +25,33 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001~005(모두 차단)
 
+## 서브 에이전트 2차
+
+대상 커밋: d8d1831 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1 참: 기존 e2e 통과(창 2개, `folder-window-2`, +32 같은 크기, 같은 폴더 다시 열면 앞으로). 기억된 자리 문제(ISSUE-009)는 설계와 이유에 걸림.
+- R4 거짓: 창이 활성일 때 독 단추(갤러리 타일의 `지우기`)를 누르면 갤러리가 활성이 됨(Q12, ISSUE-007). 여백·구역 제목·더블클릭으로 연 창은 참.
+- R5 거짓: 창 안에서 Cmd로 연 창을 닫으면 엉뚱한 창이 활성, 다음 Esc로 남은 창이 안 닫힘(P1·P2·P3, ISSUE-006). 갤러리에서 연 창끼리는 참(e2e, P9, P10).
+- R6 거짓: 창 안 경로 단계를 가운데 버튼으로 누르면 아무 일도 없음(Q4, ISSUE-008). 타일 Ctrl·Shift·가운데, 경로 Ctrl·Shift, 독 `새 창으로 열기`는 참.
+- R7 거짓: P1·P2 뒤 남은 `#folder-window`가 닫기 단추로도 Esc로도 안 닫힘(ISSUE-006). 키보드로 닫을 때 포커스 이동은 참(P10, e2e).
+
+볼 것의 ISSUE:
+- ISSUE-001 고쳐짐(예): e2e 통과(창 4개, 재즈 3개). P4: 재즈가 열린 상태 Shift → 창 3(재즈 2), 경로 단계 Ctrl → 창 4(음악 2).
+- ISSUE-002 고쳐짐(예): e2e 통과. P5: 고르지 않은 타일 더블클릭·고른 타일 세 번 누르기 모두 활성, Esc로 닫힘.
+- ISSUE-003 고쳐짐(예, 보고된 입력): e2e, P9(폴더를 지워 닫음), P10(닫기 단추 Enter·Space) 맞음. 이 수정의 `close()`가 새 문제(ISSUE-006).
+- ISSUE-004 고쳐짐(예): e2e 통과. Q8a: 기억된 것이 없을 때 사본 `크게` → `{"maximized":true}`, 되돌리기 → `null`.
+- ISSUE-005 고쳐짐(예): e2e 통과, P7 아래쪽 빈 곳(200,980, `MAIN#cards`) → `gallery`.
+
+실행한 확인:
+- 다시 읽기: `ls branches/056-feature-folder-windows/ && git log --oneline -5 && git status --short` → 문서 5개, HEAD 3603dcf, 깨끗함. DESIGN·IMPLEMENTATION·ISSUES·FIXES·PROJECT_CONTEXT 읽음. 코드 읽기(gallery.ts 닫기·열기·Esc, folder-window.ts, folder-windows.ts, index.html, dock.ts, drag.ts, shortcuts.ts, palette.ts, DECISIONS 056 절, 시험·fixtures)
+- diff: `git diff --stat e9aa11f...d8d1831 && git diff --name-status main...d8d1831` → 7개 파일 +183 −47, 변경 표 파일 모두 있음. `git diff e9aa11f...d8d1831` → 읽음. `git rev-parse HEAD && git diff d8d1831 HEAD --stat` → 기록 문서 3개만 다름
+- 빌드·시험: `npm run build` → `built dist/`. `npm run check` → 통과(타입 검사, 단위 331, 브라우저 187 (6.1m), HANDOFF 수와 맞음). `npm run typecheck; npm test 2>&1 | tail -8` → 29파일 331개
+- 경계 값: `npx playwright test --config …/scratchpad/pw.config.ts`(probes p.spec·q.spec, macOS는 Ctrl+클릭이 우클릭이라 `ControlOrMeta`) — P1·P2·P3 ISSUE-006, P4·Q4 Shift·경로 Cmd 새 창·경로 가운데 버튼 그대로(ISSUE-008), P5 기대대로, P6 끄는 동안·놓은 뒤 창 활성 유지(DESIGN 37줄과 다름, ISSUE-010), P7 아래쪽 빈 곳 gallery·독 누르기 그대로·T 키 패널 열고 gallery(끝 상태 이전과 같음), Q8a 위와 같음, P8b·Q8c ISSUE-009, P9·P10 기대대로, P11 갤러리 활성일 때 창 닫기 단추 → 그 창이 앞으로 올라온 뒤 닫혀 다른 창 활성(R3·R5대로), Q12 ISSUE-007
+- 실행·검증 명령: `cat package.json && grep -n "실행·검증 명령" -A 30 .workflow/PROJECT_CONTEXT.md | head -50` → 맞음
+
+발행한 ISSUE: ISSUE-006~010(모두 차단)
+
 ## 최종 확인
 
 대상 커밋: 없음
