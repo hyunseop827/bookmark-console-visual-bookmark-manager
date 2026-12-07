@@ -380,3 +380,24 @@ test('Shift+Tab from the dock into the gallery makes the gallery active (the per
   await page.keyboard.press('Escape');
   await expect(windows(page)).toHaveCount(1);
 });
+
+test('closing the shortcuts window opened from the settings keeps the window active', async ({ context, extensionId, serviceWorker }) => {
+  const { music } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 40, y: 460, width: 520, height: 360 });
+  await folderTile(page.locator('#cards'), music).locator('.folder-open').dblclick();
+  const window = page.locator('#folder-window');
+  await window.locator('.card .card-link').first().focus();
+  await expect(window).toHaveClass(/folder-window--active/);
+  await page.keyboard.press('t');
+  await expect(page.locator('#palette')).toBeVisible();
+  await page.locator('#shortcuts-button').click();
+  await expect(page.locator('#shortcuts-dialog')).toBeVisible();
+  await page.locator('#shortcuts-close').click();
+  await expect(page.locator('#shortcuts-dialog')).toBeHidden();
+  await page.waitForTimeout(100);
+  await expect(window).toHaveClass(/folder-window--active/);
+  await expect(page.locator('body')).toHaveAttribute('data-front', 'window');
+});
+
