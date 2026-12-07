@@ -400,7 +400,8 @@ body {
 }
 
 /* The console home (040): the clock, the search pill and the status at the top, then the rail of
-   categories and tags; below, the tiles and the dock beside them; the key guide along the bottom. */
+   categories and tags; below, the tiles and the dock beside them, with the key guide at its bottom
+   (055; along the bottom of the page where there is no dock). */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -635,7 +636,7 @@ body {
   color: var(--text);
 }
 
-/* Messages (046): a toast above the key guide, out of the page's flow so nothing moves when one
+/* Messages (046): a toast near the bottom (above the key guide where that is along the bottom), out of the page's flow so nothing moves when one
    comes or goes. Problems in the warning color; notices plain, with a button when they can be undone. */
 .gallery-status {
   position: fixed;
@@ -1231,8 +1232,18 @@ kbd {
   align-items: center;
   gap: 3px;
   min-width: 0;
-  overflow: hidden;
   white-space: nowrap;
+}
+
+/* An item too long for its column (a long shortcut, 049) takes the whole row (shortcuts-window.ts);
+   still longer, its name ends in an ellipsis (the whole of it in its title). */
+.dock-keys .key-legend-item--wide {
+  grid-column: 1 / -1;
+}
+
+.dock-keys .key-legend-label {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 
@@ -1288,7 +1299,7 @@ kbd {
 
 #cards {
   flex: 1;
-  /* Room under the last row: for drops, and above the key guide. */
+  /* Room under the last row: for drops, and above the key guide where that is along the bottom. */
   padding: 0 0 128px;
 }
 
@@ -2502,10 +2513,6 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
 
   .gallery-header {
     padding: 16px 16px 0;
-  }
-
-  .home-clock-time {
-    font-size: 26px;
   }
 
   .home {

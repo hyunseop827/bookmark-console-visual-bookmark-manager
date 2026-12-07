@@ -74,6 +74,10 @@ test('the header shows only the time, large, and the date under it, in the text 
   const clock = (await page.locator('#clock').boundingBox())!;
   const searchBox = (await page.locator('.gallery-search-box').boundingBox())!;
   expect(clock.x).toBeGreaterThan(searchBox.x + searchBox.width);
+  // Large in a narrow window too.
+  await page.setViewportSize({ width: 600, height: 900 });
+  expect(await page.locator('#clock').evaluate((element) => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(28);
+  await page.setViewportSize({ width: 1440, height: 1000 });
   // A faint line between the clock and the 설정 button.
   const box = page.locator('.gallery-tools .palette-box');
   await expect(box).toHaveCSS('border-left-width', '1px');
@@ -402,6 +406,28 @@ test('the key guide lists the keys at the bottom of the dock (along the bottom w
   await expect(page.locator('#key-legend .key-legend-item').first()).toHaveText(keys[0]!);
   const bottom = (await page.locator('#key-legend').boundingBox())!;
   expect(Math.round(bottom.y + bottom.height)).toBe(800);
+
+  // A long shortcut (049 allows modifiers with a named key): its item takes the whole row of the dock,
+  // and every name shows whole, in Korean and in English.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  for (const language of ['ko', 'en']) {
+    await page.evaluate((language) => {
+      localStorage.setItem('gallery.language', language);
+      localStorage.setItem('gallery.shortcuts', JSON.stringify({ search: 'Ctrl+Alt+Shift+ScrollLock', palette: 'T', view: 'V', newFolder: 'Ctrl+Alt+Shift+F11', help: 'Shift+Insert' }));
+    }, language);
+    await page.reload();
+    await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+    const items = page.locator('#dock-keys .key-legend-item');
+    await expect(items).toHaveCount(8);
+    await expect(items.nth(2)).toHaveClass(/key-legend-item--wide/);
+    await expect(items.nth(5)).toHaveClass(/key-legend-item--wide/);
+    await expect(items.nth(0)).not.toHaveClass(/key-legend-item--wide/);
+    const cut = await items.evaluateAll((all) =>
+      all.filter((item) => item.scrollWidth > item.clientWidth + 1 || [...item.querySelectorAll<HTMLElement>('.key-legend-label')].some((label) => label.scrollWidth > label.clientWidth + 1)).map((item) => item.textContent),
+    );
+    expect(cut).toEqual([]);
+    await expect(items.nth(2)).toHaveAttribute('title', /ScrollLock/);
+  }
 });
 
 test('a narrow window has no dock and no sideways scrolling', async ({ context, extensionId, serviceWorker }) => {
