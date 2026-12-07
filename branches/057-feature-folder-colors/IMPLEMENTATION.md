@@ -13,7 +13,7 @@
 | `src/gallery/gallery.css` | 수정 | 색 있는 폴더 채도·밝기(라이트·다크), 창 아이콘 색(활성이 아닌 창은 옅게), 견본 | R2, R6 |
 | `src/gallery/messages.ts` | 수정 | `dock.color`, `color.*`(쓰지 않는 키 없음) | R1, R7 |
 | `tests/unit/folder-colors.test.ts` | 생성 | 색·해시·자리·키·`colorMoves`(남은 색·쌍둥이), 저장소(읽기·쓰기·옮기기·맞바꾸기·사슬·메아리·용량) | R3~R5, R7 |
-| `tests/e2e/folder-colors.spec.ts` | 생성 | 독에서 고르기·창·견본·저장·새로 고침·`기본`, 이름 바꾸기·옮기기·닫힌 동안 이름 바꾸기, 방향키·Enter·Esc, 다른 PC, 방향키 동안 쓰기 없음·닫을 때 한 번, 지운 색 자리로 이름 바꾸기, 닫힌 동안 이름 맞바꾸기·연달아 바꾸기, 편집 중 다른 PC 색 변경 | R1~R6, R5b |
+| `tests/e2e/folder-colors.spec.ts` | 생성 | 독에서 고르기·창·견본·저장·새로 고침·`기본`, 이름 바꾸기·옮기기·닫힌 동안 이름 바꾸기, 방향키·Enter·Esc, 다른 PC, 방향키 동안 쓰기 없음·닫을 때 한 번, 지운 색 자리로 이름 바꾸기, 닫힌 동안 이름 맞바꾸기, 편집 중 다른 PC 색 변경 | R1~R6, R5b |
 | `tests/e2e/home.spec.ts` | 수정 | 독 폴더 단추 목록에 `색 바꾸기` | R1 |
 | `tests/e2e/folder-windows.spec.ts` | 수정 | 독 폴더 단추 목록에 `색 바꾸기` | R1 |
 | `docs/DECISIONS.md` | 수정 | "폴더 색 (057)" 절(닫을 때 한 번 저장, 지운 색 남김·되돌리기, 편집·끌기 중엔 미룸 포함) | — |

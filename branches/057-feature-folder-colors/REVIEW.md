@@ -1,5 +1,5 @@
 # 057 폴더 색
-상태: A 작업
+상태: 병합 가능
 
 ## 서브 에이전트 1차
 
@@ -53,14 +53,37 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-007(차단), ISSUE-008(권고), ISSUE-009(권고)
 
+## 서브 에이전트 3차
+
+대상 커밋: 665c83e (리뷰: 서브 에이전트)
+
+R별 판정:
+- R5 참: `folder-color-store.ts:74-84` `move`가 원래 색을 먼저 모두 읽고 옮기는 키를 지운 뒤 함께 적용, `folder-colors.ts:77-94` `colorMoves`가 맞바꾸기·사슬에서 두 옮기기를 모두 냄. e2e `folder-colors.spec.ts:205`(닫힌 동안 맞바꾸기)·단위 `folder-colors.test.ts:108`(맞바꾸기, 사슬 두 순서) 통과, 경계 값 E2~E11 기대대로(E9 쌍둥이는 ISSUE-011).
+- R8 참: `npm run check` 전체 통과.
+
+볼 것의 ISSUE:
+- ISSUE-007 고쳐짐(예): S1(e2e 55)·S2(E2)·S3(E3)·U(단위 108) 모두 각자 색. E4(열린 상태 맞바꾸기), E5(세 폴더 돌리기), E6(한쪽만 색), E7(부모 맞바꾸기 때 같은 이름 하위 폴더), E8(옮겨서 맞바꾸기), E10(지운 색 자리로 사슬)도 맞음.
+- ISSUE-008 고쳐짐(예): `docs/DECISIONS.md:316-318`에 세 가지.
+- ISSUE-009 고쳐짐(예): `folder-color-store.ts:3-5`, `:60`, `:69-73`, `gallery.ts:1547-1548`, `DESIGN.md:30`이 바뀐 동작과 맞음.
+
+실행한 확인:
+- 다시 읽기: `ls branches/057-feature-folder-colors/ && git log --oneline -8 && git status --short` → 문서 5개, HEAD 204e5dd, 깨끗함. 코드·문서 읽기(gallery.ts, playwright 설정, fixtures, 단위 시험, HANDOFF, DECISIONS)
+- diff: `git diff 3dc2232...665c83e --stat && git diff 3dc2232...665c83e` → 9개 파일 +74 −27. `git diff 665c83e 204e5dd --stat && git status --short && git rev-parse --short HEAD` → FIXES·ISSUES·REVIEW만 다름. `git diff --name-status main...665c83e` → 변경 표 파일 모두 있음
+- 빌드·시험: `npm run build 2>&1 | tail -15` → `built dist/`. `npm run check > …/check.log 2>&1; echo "exit=$?"` → exit=0(tsc, 단위 30파일 340개, 브라우저 200개 6.6m, folder-colors.spec 8개 통과, HANDOFF 수와 맞음)
+- 경계 값: `npx playwright test -c …/scratchpad/pw.config.mjs`(`scratchpad/e2e/r5-edges.spec.ts`, 31 passed 중 이번 시험 E2~E11 11개, 나머지 20개는 전에 있던 spec이라 근거로 쓰지 않음) — E2·E3·E4·E5·E6·E7·E8·E10·E11 기대대로, E9 쌍둥이 중 하나의 이름만 바꾸면 남은 하나가 색을 잃음(ISSUE-011). `grep -n … tests/e2e/folder-colors.spec.ts tests/unit/folder-colors.test.ts` → 사슬은 단위 `:108-121`에만 있고 e2e에는 없음(ISSUE-010)
+- 실행·검증 명령: 볼 것에 없어 하지 않음
+
+발행한 ISSUE: ISSUE-010(차단), ISSUE-011(권고) — 둘 다 기록 폴더 안 DESIGN·IMPLEMENTATION만 고쳐 다시 읽고 확인됨(FIXES 참고)
+A 확인: `git diff --name-only 665c83e HEAD -- . ':!branches/'` → 출력 없음(대상 커밋 뒤 기록 폴더 밖 변경 없음)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 665c83e
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
