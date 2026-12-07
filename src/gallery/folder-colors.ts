@@ -71,7 +71,8 @@ export function folderKey(nodesById: ReadonlyMap<string, BookmarkNode>, id: stri
 /**
  * The colors to carry over since this PC last saw its colored folders (`seen`: folder id → the key
  * its color was under): for each of them still here under another key, from the old key to the new
- * one, unless a color is kept under the new key already (that one stays).
+ * one. A color kept under the new key already stays only when another folder here has that key (a
+ * folder of the same name in the same place); one left by a folder deleted since gives way.
  */
 export function colorMoves(
   seen: Readonly<Record<string, string>>,
@@ -80,9 +81,12 @@ export function colorMoves(
 ): { from: string; to: string }[] {
   const moves: { from: string; to: string }[] = [];
   const taken = new Set<string>();
+  const holders = new Map<string, number>();
+  for (const key of keysById.values()) holders.set(key, (holders.get(key) ?? 0) + 1);
   for (const [id, from] of Object.entries(seen)) {
     const to = keysById.get(id);
-    if (to === undefined || to === from || !hasColor(from) || hasColor(to) || taken.has(to)) continue;
+    if (to === undefined || to === from || !hasColor(from) || taken.has(to)) continue;
+    if (hasColor(to) && (holders.get(to) ?? 0) > 1) continue;
     taken.add(to);
     moves.push({ from, to });
   }

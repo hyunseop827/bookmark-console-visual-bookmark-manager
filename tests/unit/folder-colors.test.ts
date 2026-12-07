@@ -40,15 +40,22 @@ describe('folder colors (057)', () => {
     expect(folderKey(tree(), '8')).not.toBe(folderKey(tree(), '4'));
   });
 
-  it('carries colors over to the keys the same folders have now, keeping a color the new key has', () => {
+  it('carries colors over to the keys the same folders have now', () => {
     const now = new Map([
       ['4', 'k4new'],
       ['5', 'k5'],
       ['9', 'k9'],
     ]);
     const has = (key: string) => ['k4old', 'k5', 'k9old', 'k9'].includes(key);
-    expect(colorMoves({ 4: 'k4old', 5: 'k5', 6: 'gone', 9: 'k9old' }, now, has)).toEqual([{ from: 'k4old', to: 'k4new' }]);
+    // k9 keeps a color left by a folder deleted since (no other folder here has k9): it gives way.
+    expect(colorMoves({ 4: 'k4old', 5: 'k5', 6: 'gone', 9: 'k9old' }, now, has)).toEqual([
+      { from: 'k4old', to: 'k4new' },
+      { from: 'k9old', to: 'k9' },
+    ]);
     expect(colorMoves({}, now, has)).toEqual([]);
+    // Another folder here has k9 too (the same name in the same place): its color stays.
+    const twins = new Map([...now, ['10', 'k9']]);
+    expect(colorMoves({ 9: 'k9old' }, twins, has)).toEqual([]);
   });
 });
 

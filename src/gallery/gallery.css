@@ -2207,6 +2207,11 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
   background: hsl(var(--folder-hue) 72% 62%);
 }
 
+/* Not the active window (056): its icon keeps its color, quieter. */
+.folder-window[data-color]:not(.folder-window--active) .folder-window-header::before {
+  background: hsl(var(--folder-hue) 28% 52%);
+}
+
 .color-swatches {
   display: flex;
   flex-wrap: wrap;

@@ -143,7 +143,6 @@ export const MESSAGES = m({
   'move.doneTop': { ko: '‘{name}’을(를) 맨 위로 옮겼습니다.', en: 'Moved “{name}” to the top level.' },
   // Folder colors (057, folder-colors.ts)
   'color.title': { ko: '‘{name}’ 폴더 색', en: 'Color of “{name}”' },
-  'color.list': { ko: '폴더 색', en: 'Folder colors' },
   'color.none': { ko: '기본 (이름에 따라)', en: 'Default (by name)' },
   'color.red': { ko: '빨강', en: 'Red' },
   'color.orange': { ko: '주황', en: 'Orange' },

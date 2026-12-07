@@ -378,10 +378,17 @@ function buildOuterTiles(): void {
   otherTiles = tilesOf(others);
 }
 
-/** The color chosen for folder `id` (057), if any. */
+/**
+ * The color being tried in the color dialog (057): shown at once, kept (one write to storage.sync)
+ * when the dialog closes, so the arrow keys do not write at every press.
+ */
+let colorTrial: { key: string; color: FolderColor | undefined } | undefined;
+
+/** The color chosen for folder `id` (057), if any: the one being tried, else the kept one. */
 function colorOf(id: string): FolderColor | undefined {
   const key = folderKeys.get(id);
-  return key === undefined ? undefined : folderColors.get(key);
+  if (key === undefined) return undefined;
+  return colorTrial?.key === key ? colorTrial.color : folderColors.get(key);
 }
 
 /** Keeps on this PC which folders (by id) have a color under which key, for colorMoves. */
@@ -1569,7 +1576,7 @@ function askFolderColor(tile: HTMLElement): void {
   colorSwatches.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 }
 
-/** Takes the color of `swatch` for the folder being colored, and marks it. */
+/** Tries the color of `swatch` on the folder being colored (shown at once), and marks it. */
 function takeColor(swatch: HTMLElement): void {
   if (colorKey === undefined) return;
   const value = swatch.dataset.color;
@@ -1578,8 +1585,41 @@ function takeColor(swatch: HTMLElement): void {
     other.setAttribute('aria-checked', String(other === swatch));
     other.tabIndex = other === swatch ? 0 : -1;
   }
-  folderColors.set(colorKey, color).catch((error: unknown) =>
-    showStatus(t('color.failed', { error: error instanceof Error ? error.message : String(error) }), 'error'),
+  colorTrial = { key: colorKey, color };
+  showColors();
+}
+
+/** Folder tiles and windows drawn again with the colors as they are now (or wait for an edit or a drag to end). */
+function showColors(): void {
+  if (editing || dragging) {
+    reloadPending = true;
+    return;
+  }
+  buildOuterTiles();
+  render();
+}
+
+/**
+ * Keeps the color tried in the dialog (one write), once it closes; not kept (a full sync storage),
+ * the folder shows its color as it was, and the toast says why.
+ */
+function keepColorTrial(): void {
+  const trial = colorTrial;
+  if (!trial) return;
+  if (folderColors.get(trial.key) === trial.color) {
+    colorTrial = undefined;
+    return;
+  }
+  folderColors.set(trial.key, trial.color).then(
+    () => {
+      if (colorTrial === trial) colorTrial = undefined;
+      rememberColoredFolders();
+    },
+    (error: unknown) => {
+      if (colorTrial === trial) colorTrial = undefined;
+      showStatus(t('color.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
+      showColors();
+    },
   );
 }
 
@@ -1599,7 +1639,10 @@ colorSwatches.addEventListener('keydown', (event) => {
   next.focus();
   takeColor(next);
 });
-colorDialog.addEventListener('close', () => (colorKey = undefined));
+colorDialog.addEventListener('close', () => {
+  colorKey = undefined;
+  keepColorTrial();
+});
 
 /**
  * Moves the bookmark or folder of `tile` to a folder chosen in the move dialog (047), to its end;
@@ -1969,8 +2012,7 @@ store.onChange(onTagsChanged);
 // A color chosen here or on another PC: folder tiles and windows drawn again with it (057).
 folderColors.onChange(() => {
   rememberColoredFolders();
-  buildOuterTiles();
-  render();
+  showColors();
 });
 thumbnailStore.onChange(onThumbnailsChanged);
 // The mouse wheel over the tag wheel turns it.
