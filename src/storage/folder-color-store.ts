@@ -1,7 +1,8 @@
 // Folder colors (057), kept in chrome.storage.sync so every PC shows them: one item "fc" holding
 // { folder key (folder-colors.ts): color }, apart from the tag document (codec.ts) and thumbnail
-// addresses ("th.<key>"), which older versions keep reading and saving as before. Colors are set one
-// at a time by hand, so each change is written at once, after checking that it fits.
+// addresses ("th.<key>"), which older versions keep reading and saving as before. Each change is one
+// write, after checking that it fits: a color chosen in the gallery's dialog is written once, when the
+// dialog closes; colors carried over to renamed or moved folders, all in one.
 import { MAX_ITEMS, QUOTA_BYTES, QUOTA_BYTES_PER_ITEM, itemBytes } from './codec';
 import { TAG_ITEMS_RESERVED } from './thumbnail-store';
 import { isFolderColor, type FolderColor } from '../gallery/folder-colors';
@@ -56,7 +57,7 @@ export class FolderColorStore {
     return this.colors.get(key);
   }
 
-  /** Sets (or, with undefined, takes away) the color of `key`, written at once. */
+  /** Sets (or, with undefined, takes away) the color of `key`, in one write. */
   async set(key: string, color: FolderColor | undefined): Promise<void> {
     if (this.colors.get(key) === color) return;
     const next = new Map(this.colors);
@@ -65,16 +66,21 @@ export class FolderColorStore {
     await this.write(next);
   }
 
-  /** Carries colors from one key to another (folders renamed or moved), in one write. */
+  /**
+   * Carries colors from one key to another (folders renamed or moved), all at once and in one write:
+   * each color is read before any is moved, so folders that swapped names (a → b and b → a) or moved
+   * along a chain keep their own colors.
+   */
   async move(moves: readonly { from: string; to: string }[]): Promise<void> {
+    if (moves.length === 0) return;
+    const carried = moves.flatMap(({ from, to }) => {
+      const color = this.colors.get(from);
+      return color === undefined ? [] : [{ to, color }];
+    });
     const next = new Map(this.colors);
-    for (const { from, to } of moves) {
-      const color = next.get(from);
-      if (color === undefined) continue;
-      next.delete(from);
-      next.set(to, color);
-    }
-    if (moves.length > 0) await this.write(next);
+    for (const { from } of moves) next.delete(from);
+    for (const { to, color } of carried) next.set(to, color);
+    await this.write(next);
   }
 
   /** Calls `listener` when colors change (here or on another PC). */

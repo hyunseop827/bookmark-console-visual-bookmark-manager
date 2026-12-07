@@ -201,3 +201,25 @@ test('a color changed on another PC waits while a folder name is being edited', 
   await page.keyboard.press('Escape');
   await expect(folderTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'purple');
 });
+
+test('folders that swapped names while the gallery was closed keep their own colors', async ({ context, extensionId, serviceWorker }) => {
+  const { music, study } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await chooseColor(page, music, 'red');
+  await expect.poll(async () => Object.values((await storedColors(serviceWorker)) ?? {})).toEqual(['red']);
+  await chooseColor(page, study, 'blue');
+  await expect.poll(async () => Object.values((await storedColors(serviceWorker)) ?? {}).sort()).toEqual(['blue', 'red']);
+  await page.close();
+  // 음악 ↔ 공부, by a name in between.
+  await serviceWorker.evaluate(async ([a, b]) => {
+    await chrome.bookmarks.update(a!, { title: 'tmp' });
+    await chrome.bookmarks.update(b!, { title: '음악' });
+    await chrome.bookmarks.update(a!, { title: '공부' });
+  }, [music, study]);
+  const again = await context.newPage();
+  await openGallery(again, extensionId);
+  await expect(again.locator(`#cards .folder-card[data-folder-id="${music}"] .folder-thumb`)).toHaveAttribute('data-color', 'red');
+  await expect(again.locator(`#cards .folder-card[data-folder-id="${study}"] .folder-thumb`)).toHaveAttribute('data-color', 'blue');
+});
+

@@ -105,6 +105,22 @@ describe('FolderColorStore (057)', () => {
     expect(changes).toBe(3);
   });
 
+  it('moves all at once: folders that swapped names, or moved along a chain, keep their own colors', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'red', bbbbbbbb: 'blue' } });
+    const store = await FolderColorStore.open(area);
+    await store.move([{ from: 'aaaaaaaa', to: 'bbbbbbbb' }, { from: 'bbbbbbbb', to: 'aaaaaaaa' }]);
+    expect(area.items.fc).toEqual({ bbbbbbbb: 'red', aaaaaaaa: 'blue' });
+    // b → c, then a → b (in either order).
+    for (const moves of [
+      [{ from: 'bbbbbbbb', to: 'cccccccc' }, { from: 'aaaaaaaa', to: 'bbbbbbbb' }],
+      [{ from: 'aaaaaaaa', to: 'bbbbbbbb' }, { from: 'bbbbbbbb', to: 'cccccccc' }],
+    ]) {
+      const chain = fakeArea({ fc: { aaaaaaaa: 'red', bbbbbbbb: 'blue' } });
+      await (await FolderColorStore.open(chain)).move(moves);
+      expect(chain.items.fc).toEqual({ cccccccc: 'blue', bbbbbbbb: 'red' });
+    }
+  });
+
   it('follows another PC, and ignores the echo of its own write', async () => {
     const area = fakeArea();
     const store = await FolderColorStore.open(area);

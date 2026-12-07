@@ -1544,8 +1544,8 @@ const colorSwatches = document.getElementById('color-swatches')!;
 
 /**
  * Asks for the color of the folder of `tile` (057): 기본 (its name's) or one of FOLDER_COLORS, as
- * swatches. A swatch pressed takes its color and closes; the arrow keys move and take one at once
- * (Enter or Escape closes).
+ * swatches. A swatch pressed takes its color and closes; the arrow keys move and show one at once
+ * (Enter or Escape closes). The color is written once, when the dialog closes (keepColorTrial).
  */
 function askFolderColor(tile: HTMLElement): void {
   const id = tile.dataset.folderId;
