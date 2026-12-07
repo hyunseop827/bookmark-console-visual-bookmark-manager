@@ -112,6 +112,14 @@ test('the dock moves a bookmark to a folder chosen by typing, the last ones firs
   await page.locator('#dock .dock-action', { hasText: '폴더로 옮기기' }).click();
   await page.locator('#move-list .move-option', { hasText: '공부' }).click();
   await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(before.filter((title) => title !== 'B'));
+
+  // Back to the bookmark bar: 맨 위, and the toast says so (054).
+  await page.locator('#search').fill('b.example');
+  await tile(page, 'B').locator('.card-link').click();
+  await page.locator('#dock .dock-action', { hasText: '폴더로 옮기기' }).click();
+  await page.locator('#move-list .move-option', { hasText: '맨 위' }).click();
+  await expect.poll(() => childTitles(serviceWorker, '1')).toContain('B');
+  await expect(page.locator('#status')).toContainText('‘B’을(를) 맨 위로 옮겼습니다.');
 });
 
 test('a folder is not offered itself or the folders inside it', async ({ context, extensionId, serviceWorker }) => {

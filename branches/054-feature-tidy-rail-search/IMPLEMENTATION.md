@@ -18,12 +18,13 @@
 | `tests/e2e/tags.spec.ts` | 수정 | 범위 대신 `#` 검색, 범위 시험을 한 검색 시험(단추 없음·Tab·칩·이전 저장값)으로 바꿈 | R5~R7 |
 | `tests/e2e/home.spec.ts` | 수정 | crumb 없음, 폴더 카테고리에 북마크바 없음, 독 경로 | R1, R2, R4 |
 | `tests/e2e/cards.spec.ts` | 수정 | 카드 아래 글에 북마크바 없음 | R2 |
-| `tests/e2e/find-sort.spec.ts` | 수정 | 옮기기 창 경로 `음악` | R3 |
+| `tests/e2e/find-sort.spec.ts` | 수정 | 옮기기 창 경로 `음악`, `맨 위`로 옮긴 알림과 부모 | R3, R8 |
 | `tests/e2e/folders.spec.ts` | 수정 | 새 폴더 알림 글 | R8 |
 | `tests/e2e/shortcuts.spec.ts` | 수정 | 새 폴더 설명 글 | R8 |
 | `tests/e2e/language.spec.ts` | 수정 | crumb 줄 제거, 영어 자리표시 글, 남는 한글에서 북마크바 뺌 | R2, R4, R5 |
 | `docs/DECISIONS.md` | 수정 | "레일과 검색 정리 (054)" 절 | — |
-| `docs/HANDOFF.md` | 수정 | 054 반영, 다음 번호 055 | — |
+| `docs/HANDOFF.md` | 수정 | 054 반영(태그 칩 `#낱말`), 다음 번호 055 | — |
+| `docs/PRIVACY.md` | 수정 | 저장하는 화면 설정에서 검색 범위를 빼고 언어를 더함(한·영) | R5 |
 | `.workflow/PROJECT_CONTEXT.md` | 수정 | 상태 줄에 054 | — |
 
 ## 설계와 달라진 점
