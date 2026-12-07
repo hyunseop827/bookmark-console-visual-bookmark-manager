@@ -56,6 +56,9 @@ test('the page follows the browser’s Korean at first, and English chosen in th
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page).toHaveTitle('Bookmark Gallery');
   await expect(page.locator('#section-name')).toHaveText('All bookmarks');
+  // The clock in English order: the time, then AM or PM small after it (055).
+  expect(await page.locator('#clock > span').evaluateAll((spans) => spans.map((span) => span.className))).toEqual(['home-clock-digits', 'home-clock-period']);
+  await expect(page.locator('#clock .home-clock-period')).toHaveText(/^[AP]M$/);
   await expect(page.locator('#search')).toHaveAttribute('placeholder', 'Search titles, addresses, #tags');
   await expect(page.locator('#palette-button')).toHaveText('Settings');
   await expect(page.locator('#view option')).toHaveText(['Small tiles', 'Medium tiles', 'Large tiles', 'List']);
@@ -86,4 +89,65 @@ test('the page follows the browser’s Korean at first, and English chosen in th
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
   await expect(page.locator('#section-name')).toHaveText('전체 북마크');
   await expect(page.locator('#palette-button')).toHaveText('설정');
+});
+
+test('a long English date keeps the clock and the settings in one row, right of the search field when wide (055)', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  // A Wednesday in September: one of the longest dates in English.
+  await page.clock.setFixedTime(new Date(2026, 8, 30, 12, 59));
+  await page.addInitScript(() => localStorage.setItem('gallery.language', 'en'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openGallery(page, extensionId);
+  await expect(page.locator('#clock-date')).toHaveText('Wednesday, September 30');
+  const boxes = async () => ({
+    search: (await page.locator('.gallery-search-box').boundingBox())!,
+    clock: (await page.locator('.home-clock').boundingBox())!,
+    settings: (await page.locator('#palette-button').boundingBox())!,
+    scroll: await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  });
+  for (const width of [1440, 760, 740, 721]) {
+    await page.setViewportSize({ width, height: 900 });
+    const { search, clock, settings, scroll } = await boxes();
+    // One row: the clock and 설정 right of the search field.
+    expect(clock.x, `${width}`).toBeGreaterThanOrEqual(search.x + search.width);
+    expect(settings.x, `${width}`).toBeGreaterThan(clock.x + clock.width);
+    expect(settings.y, `${width}`).toBeLessThan(search.y + search.height);
+    expect(scroll, `${width}`).toBe(0);
+    // The search field gives up width first: the date shows whole.
+    expect(await page.locator('#clock-date').evaluate((date) => date.scrollWidth <= date.clientWidth + 1), `${width}`).toBe(true);
+  }
+  for (const width of [720, 360, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const { search, clock, settings, scroll } = await boxes();
+    // The search field below; the clock and 설정 side by side above it.
+    expect(search.y, `${width}`).toBeGreaterThanOrEqual(clock.y + clock.height - 1);
+    expect(settings.x, `${width}`).toBeGreaterThan(clock.x + clock.width);
+    expect(settings.y + settings.height / 2, `${width}`).toBeGreaterThan(clock.y);
+    expect(settings.y + settings.height / 2, `${width}`).toBeLessThan(clock.y + clock.height);
+    expect(scroll, `${width}`).toBe(0);
+    if (width >= 360) expect(await page.locator('#clock-date').evaluate((date) => date.scrollWidth <= date.clientWidth + 1), `${width}`).toBe(true);
+  }
+  // The sync warning (shown only when saving has a problem, 051) goes under the clock when there is
+  // no room beside it: never over it.
+  await page.evaluate(() => {
+    const line = document.querySelector<HTMLElement>('.home-sync')!;
+    line.hidden = false;
+    document.getElementById('sync-state')!.textContent = 'Check saving';
+  });
+  for (const width of [1440, 721, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    const time = (await page.locator('#clock').boundingBox())!;
+    const date = (await page.locator('#clock-date').boundingBox())!;
+    const sync = (await page.locator('.home-sync').boundingBox())!;
+    const apart = (a: typeof time, b: typeof time) => a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1;
+    expect(apart(time, sync) && apart(date, sync), `${width}`).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${width}`).toBe(0);
+  }
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('.home-sync')!.hidden = true;
+  });
+  await page.setViewportSize({ width: 320, height: 900 });
+  // The time stays whole; only the date may end in an ellipsis in the narrowest window.
+  expect(await page.locator('#clock').evaluate((clock) => clock.scrollWidth <= clock.clientWidth + 1)).toBe(true);
 });

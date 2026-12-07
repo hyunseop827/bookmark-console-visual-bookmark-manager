@@ -46,7 +46,7 @@ import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } f
 import { startTagEdit } from './tag-editor';
 import { TERM_SEPARATORS, fold } from './tags';
 import { startThumbnailEditor } from './thumbnail-editor';
-import { frameFolderWindow } from './folder-window';
+import { BOTTOM_EDGE, GUIDE_ROOM, frameFolderWindow } from './folder-window';
 import { VIEWS, alongTile, isView, readView, saveView, type View } from './view';
 import { isTagQuery, matchesSearch, parseSearch, searchScore } from './search';
 import { RECENT_FOLDERS_KEY, filterChoices, folderChoices, readRecent, withRecent, type FolderChoice } from './move-picker';
@@ -83,14 +83,17 @@ const folderPath = document.getElementById('folder-path')!;
 const folderCards = document.getElementById('folder-cards')!;
 const dockAside = document.getElementById('dock')!;
 const homeMain = document.querySelector<HTMLElement>('.home-main')!;
-// The folder window floats over the gallery (044); it opens and grows in the room left of the dock.
+// The folder window floats over the gallery (044); it opens and grows in the room left of the dock,
+// made large down to the key guide along the bottom of the page where that shows (055).
+const keyLegend = document.getElementById('key-legend')!;
 const folderFrame = frameFolderWindow(
   folderWindow,
   document.getElementById('folder-window-bar')!,
   document.getElementById('folder-maximize') as HTMLButtonElement,
   () => {
     const dockBox = dockAside.getBoundingClientRect();
-    return { x: 0, width: dockBox.width > 0 ? dockBox.left : window.innerWidth };
+    const guideShown = getComputedStyle(keyLegend).display !== 'none';
+    return { x: 0, width: dockBox.width > 0 ? dockBox.left : window.innerWidth, bottom: guideShown ? GUIDE_ROOM : BOTTOM_EDGE };
   },
 );
 const confirmDialog = document.getElementById('confirm') as HTMLDialogElement;
@@ -251,13 +254,33 @@ function offerShortcut(): void {
   });
 }
 
-/** The clock and date in the status row at the top right (048), kept to the minute. */
+/**
+ * The clock and date at the top right (048), kept to the minute: the time large, its 오전/오후 small
+ * beside it where the language puts it (오후 7:18, 7:18 PM), the date on a line under it (055).
+ */
 function startClock(): void {
   const time = document.getElementById('clock')!;
   const date = document.getElementById('clock-date')!;
   const show = () => {
     const now = new Date();
-    time.textContent = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(now);
+    const parts = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).formatToParts(now);
+    const at = parts.findIndex((part) => part.type === 'dayPeriod');
+    const digits = document.createElement('span');
+    digits.className = 'home-clock-digits';
+    digits.textContent = parts
+      .filter((part) => part.type !== 'dayPeriod')
+      .map((part) => part.value)
+      .join('')
+      .trim();
+    if (at < 0) {
+      time.replaceChildren(digits);
+    } else {
+      const period = document.createElement('span');
+      period.className = 'home-clock-period';
+      period.textContent = parts[at]!.value;
+      const hourAt = parts.findIndex((part) => part.type === 'hour');
+      time.replaceChildren(...(at < hourAt ? [period, digits] : [digits, period]));
+    }
     date.textContent = new Intl.DateTimeFormat(locale(), { month: 'long', day: 'numeric', weekday: 'long' }).format(now);
   };
   show();

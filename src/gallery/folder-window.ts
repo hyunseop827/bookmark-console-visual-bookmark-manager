@@ -14,8 +14,10 @@ export const MIN_WIDTH = 360;
 export const MIN_HEIGHT = 280;
 /** How far the window stays inside the edges of the screen. */
 export const EDGE = 8;
-/** Room kept under a large window for the key guide. */
+/** Room kept under a large window for the key guide along the bottom of the page, when it shows (055). */
 export const GUIDE_ROOM = 64;
+/** Room kept under a large window otherwise. */
+export const BOTTOM_EDGE = 16;
 
 /**
  * `rect` kept on a screen of `width` × `height`: no smaller than the least size (when the screen has
@@ -47,9 +49,12 @@ export function defaultRect(area: { x: number; width: number }, screenHeight: nu
   };
 }
 
-/** The window made large: all of `area` 16px in from its edges, above the key guide. */
-export function maximizedRect(area: { x: number; width: number }, screenHeight: number): Rect {
-  return { x: area.x + 16, y: 16, width: area.width - 32, height: screenHeight - 16 - GUIDE_ROOM };
+/**
+ * The window made large: all of `area` 16px in from its edges, `bottom` above the bottom of the
+ * screen (above the key guide, where it is along the bottom of the page).
+ */
+export function maximizedRect(area: { x: number; width: number }, screenHeight: number, bottom = GUIDE_ROOM): Rect {
+  return { x: area.x + 16, y: 16, width: area.width - 32, height: screenHeight - 16 - bottom };
 }
 
 /** What this PC kept: the window's own place and size (none until it was moved or resized), and whether it is large. */
@@ -91,7 +96,7 @@ export function frameFolderWindow(
   dialog: HTMLDialogElement,
   bar: HTMLElement,
   maximize: HTMLButtonElement,
-  area: () => { x: number; width: number },
+  area: () => { x: number; width: number; bottom?: number },
 ): FolderWindowFrame {
   let normal: Rect | undefined;
   let maximized = false;
@@ -123,7 +128,7 @@ export function frameFolderWindow(
   };
   const show = () => {
     const room = area();
-    apply(maximized ? maximizedRect(room, screen().height) : (normal ?? defaultRect(room, screen().height)));
+    apply(maximized ? maximizedRect(room, screen().height, room.bottom) : (normal ?? defaultRect(room, screen().height)));
     dialog.classList.toggle('folder-window--maximized', maximized);
     maximize.setAttribute('aria-pressed', String(maximized));
     maximize.setAttribute('aria-label', t(maximized ? 'window.restore' : 'window.maximize'));

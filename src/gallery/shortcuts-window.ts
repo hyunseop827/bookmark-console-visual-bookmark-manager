@@ -49,10 +49,12 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
   /** The action waiting for its new key, while one is. */
   let capturing: ShortcutAction | undefined;
 
-  /** The key guide along the bottom of the page: moving and opening, then the shortcuts that have keys. */
-  const legend = document.getElementById('key-legend');
+  /**
+   * The key guide: moving and opening, then the shortcuts that have keys. It shows at the bottom of
+   * the dock (055), and along the bottom of the page where there is no dock (the style sheet shows one).
+   */
+  const legends = ['dock-keys', 'key-legend'].map((id) => document.getElementById(id)).filter((legend) => legend !== null);
   const renderLegend = () => {
-    if (!legend) return;
     const entry = (keys: string[], label: string) => {
       const item = document.createElement('span');
       item.className = 'key-legend-item';
@@ -61,12 +63,43 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
         kbd.textContent = key;
         item.append(kbd, ' ');
       }
-      item.append(label);
+      const name = document.createElement('span');
+      name.className = 'key-legend-label';
+      name.textContent = label;
+      item.append(name);
+      item.title = `${keys.join(' ')} ${label}`;
       return item;
     };
-    const shown = SHORTCUT_ACTIONS.filter(({ action }) => shortcuts[action] !== '').map(({ action, legend: label }) => entry([showKey(shortcuts[action])], label));
-    legend.replaceChildren(entry(['⏎'], t('legend.open')), entry(['←', '↑', '↓', '→'], t('legend.move')), ...shown, entry(['Esc'], t('legend.close')));
+    for (const legend of legends) {
+      const shown = SHORTCUT_ACTIONS.filter(({ action }) => shortcuts[action] !== '').map(({ action, legend: label }) => entry([showKey(shortcuts[action])], label));
+      legend.replaceChildren(entry(['⏎'], t('legend.open')), entry(['←', '↑', '↓', '→'], t('legend.move')), ...shown, entry(['Esc'], t('legend.close')));
+    }
+    fitDockKeys(true);
   };
+
+  /**
+   * In the dock's two columns, an item too long for one (a long shortcut) takes the whole row (055),
+   * measured again when the dock's width changes (it shows only in a wide window).
+   */
+  const dockKeys = document.getElementById('dock-keys');
+  let fittedWidth = -1;
+  const fitDockKeys = (again = false) => {
+    if (!dockKeys) return;
+    // Hidden (no dock in a narrow window): measured once it shows again, whatever its width then.
+    if (dockKeys.clientWidth === 0) {
+      fittedWidth = -1;
+      return;
+    }
+    if (!again && dockKeys.clientWidth === fittedWidth) return;
+    fittedWidth = dockKeys.clientWidth;
+    const items = [...dockKeys.children] as HTMLElement[];
+    for (const item of items) item.classList.remove('key-legend-item--wide');
+    // Too long: the item overflows, or its name is cut short (it gives up its width first).
+    const over = (element: Element | null) => element !== null && element.scrollWidth > element.clientWidth + 1;
+    const long = items.filter((item) => over(item) || over(item.querySelector('.key-legend-label')));
+    for (const item of long) item.classList.add('key-legend-item--wide');
+  };
+  if (dockKeys) new ResizeObserver(() => fitDockKeys()).observe(dockKeys);
 
   const render = () => {
     renderLegend();
