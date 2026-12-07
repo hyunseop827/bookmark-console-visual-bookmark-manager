@@ -50,6 +50,29 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-005(차단), ISSUE-006(차단)
 
+## 서브 에이전트 3차
+
+대상 커밋: 3180b72 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R2 참: 전체 시험 통과(home.spec:365 포함), 독이 숨은 경로 경계 값 13개 모두 맞음, 키 안내는 독 맨 아래·두 칸, 긴 항목 줄 전체·잘림 없음.
+- R6 거짓: 모든 폭(1440~320)·한영에서 시간 34px·굵기 200, 오전오후 13px, 날짜 아래, 같은 색, 세로 줄 1px, 가로 스크롤 없음. 한국어는 자리 문장도 모든 폭에서 맞음. 영어 긴 날짜(`Wednesday, September 30`)에서 721·740px은 시계 묶음과 `설정`이 검색 칸 아래 줄로 내려가고, 320px은 `설정`이 시계 아래 줄로 내려감(ISSUE-007).
+- R8 참: `npm run build`, `npm run check` 통과.
+- R1·R3·R4·R5·R7: 이번 diff가 건드리지 않음, 전체 시험 통과만 확인.
+
+볼 것의 ISSUE:
+- ISSUE-005 고쳐짐(예): shortcuts-window.ts:87-93에서 폭 0이면 `fittedWidth = -1`. 보고 경로 e2e 통과, 다른 탭 저장·되돌리기·지우기·1000/1001 경계·창 연 채로 넓히기 모두 맞음.
+- ISSUE-006 고쳐짐(예, 보고된 경우에 한해): R6 문장이 한국어 720~320px, 영어 `Monday, December 7` 720~320px에서 실제와 맞음. 영어 긴 날짜는 새 문제(ISSUE-007).
+
+실행한 확인:
+- 다시 읽기: `ls branches/055-feature-clock-and-dock-keys/ && git log --oneline -6 && git status --short` → 문서 5개, HEAD 97d7970, 깨끗함. DESIGN·IMPLEMENTATION·ISSUES·FIXES, §17·package.json, 시험·CSS·index.html·gallery.ts 읽음
+- diff: `git diff 47aee05...3180b72 --stat && git diff 47aee05...3180b72` → 7개 파일, 소스는 shortcuts-window.ts(+7/−1)·home.spec.ts(+21). `git diff 97d7970 3180b72 --stat` → 기록 문서 3개뿐. `git diff main...3180b72 -- src/gallery/gallery.css` → 머리글 배치 규칙은 안 바뀜. `git show main:src/gallery/gallery.css | grep …` → 720px 이하 배치 규칙 같음. `git diff --name-status main...3180b72` → 17개, 변경 표와 맞음
+- 빌드·시험: `npm run build > …/build.log 2>&1` → build exit 0. `npm run check > …/check.log 2>&1` → exit 0(tsc 통과, Vitest 29·328, Playwright 177 passed (5.3m))
+- 경계 값: `node <스크래치>/rv055r3/keys.mjs` → bad=0(ISSUE-005 경로 13개). `node <스크래치>/rv055r3/clock.mjs` → bad=3(영어 `12:59 PM`/`Wednesday, September 30`의 740·721·320px). `node <스크래치>/rv055r3/scan.mjs` → 2026년 365일 영어 날짜: 721px 97일·740px 17일·750px 6일·760px 0일이 검색 칸 오른쪽 아님, 320px 57일·340px 8일·360px 0일 `설정`이 옆에 안 옴
+- 실행·검증 명령: 볼 것에 없어 하지 않음(§17 읽기만)
+
+발행한 ISSUE: ISSUE-007(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음

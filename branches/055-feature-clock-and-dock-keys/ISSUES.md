@@ -33,7 +33,7 @@
 - 근거: 리뷰 diff 읽기.
 
 ## ISSUE-005 (차단) 독이 숨은 동안 단축키가 바뀌면 다시 넓혀도 긴 항목을 다시 재지 않음
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R2
 - 위치: `src/gallery/shortcuts-window.ts:86-88`(`fitDockKeys`), `:77`, `:96`
 - 기대: 한 칸에 안 들어가는 항목은 줄 전체를 쓰고 키와 이름이 다 보인다(R2, DESIGN "독 폭이 바뀌면 다시 잰다").
@@ -41,10 +41,18 @@
 - 근거: 1000px 이하에서는 `clientWidth`가 0이라 `renderLegend`의 `fitDockKeys(true)`가 바로 돌아가고 `fittedWidth`가 예전 302로 남는다. 새로 그린 항목에는 wide 클래스가 없고, 다시 넓히면 ResizeObserver의 `fitDockKeys()`가 302 = 302라 재지 않는다. 새 시험은 새로 고치기만 해서 이 경로를 보지 못한다. 스크린샷 `scratchpad/rv055r2/keys-b-after-widen.png`.
 
 ## ISSUE-006 (차단) R6의 위치 문장이 720px 이하에서 맞지 않음
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R6
 - 위치: `branches/055-feature-clock-and-dock-keys/DESIGN.md:24`(R6), `src/gallery/gallery.css:2504`·`:2534`(720px 이하 `.gallery-search-box { order: 3; flex-basis: 100% }`)
 - 기대(R6 문장): 시계 묶음은 검색 칸 오른쪽, `설정` 단추 왼쪽.
 - 실제: 720px 이하에서 검색 칸이 시계 아래 줄 전체로 내려가고 시계는 왼쪽 위(x=16). 721px 이상은 맞다.
 - 근거: 이 배치는 main에도 있는 기존 동작이고 이 작업은 바꾸지 않았다. 다만 R6에 폭 조건이 없고 이번 수정이 "어느 폭에서나"를 더해 720px 이하도 R6 범위가 됐다. 고칠 곳은 R6(또는 설계와 이유)의 폭 범위 문장이다.
+
+## ISSUE-007 (차단) R6의 자리 문장이 영어의 긴 날짜에서 맞지 않음
+- 상태: 수정됨
+- 관련 R: R6
+- 위치: `branches/055-feature-clock-and-dock-keys/DESIGN.md:24`(R6), `src/gallery/gallery.css:508`(`.gallery-search-box { flex: 1 1 320px }`), `:548`(`.gallery-tools`의 `flex-wrap: wrap`), `:156-162`(`.palette-box`의 `padding-left: 18px`·세로 줄), `:461`(날짜 자간 0.06em)
+- 기대(R6): 721px 이상에서는 시계 묶음이 검색 칸 오른쪽. 720px 이하에서는 시계 묶음과 `설정`이 위 줄에 있고 시계 묶음이 `설정` 왼쪽.
+- 실제(영어, `12:59 PM`): `Wednesday, September 30`일 때 721·740px에서 시계 묶음과 `설정`이 검색 칸 아래 줄 왼쪽(x=48)으로 내려가고 757px부터 오른쪽. 320px에서는 `설정`이 시계 아래 줄로 내려가고 세로 줄이 홀로 남음, 349px부터 옆. 2026년 날짜로 721px 97일, 740px 17일, 750px 6일이 검색 칸 오른쪽이 아니고, 320px 57일, 340px 8일 `설정`이 옆에 오지 않음. 760px·360px은 0일.
+- 근거: R6은 폭 범위를 언어·날짜 조건 없이 적었다. 스크린샷 `scratchpad/rv055r3/clock-en-09-30-{721,740,320}.png`. main에서도 같은 줄바꿈이 나는지는 main에서 실행해 봐야 안다.
 
