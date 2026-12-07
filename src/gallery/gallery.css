@@ -547,9 +547,39 @@ body {
 
 .gallery-tools {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
+  /* The clock and 설정 keep one row (055): in a very narrow window a long date ends in an ellipsis. */
+  min-width: 0;
+}
+
+.gallery-tools .home-status {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.home-clock,
+.home-clock > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.home-clock-date {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* In a wide window the header is one row (055): the search field gives up width first (to 160px),
+   so the clock and 설정 stay to its right whatever the date. */
+@media (min-width: 721px) {
+  .gallery-bar {
+    flex-wrap: nowrap;
+  }
+
+  .gallery-search-box {
+    min-width: 160px;
+  }
 }
 
 .tool-button,
