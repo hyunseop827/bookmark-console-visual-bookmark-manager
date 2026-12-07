@@ -32,8 +32,11 @@ export interface FolderWindowsHooks {
   area: () => { x: number; width: number; bottom?: number };
   /** Called once for each window's parts: the gallery's handlers (the page's own window too, by the caller). */
   wire: (win: FolderWin) => void;
-  /** Called when a window has closed (it is out of the list then). */
-  closed: (win: FolderWin) => void;
+  /**
+   * Called when a window has closed (it is out of the list then), with the window made the active one
+   * in its place when it was the active one (the one in front now).
+   */
+  closed: (win: FolderWin, next: FolderWin | undefined) => void;
 }
 
 export interface FolderWindows {
@@ -100,6 +103,10 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
     restack();
   };
 
+  /** True while a window closes: Chrome gives focus back to what had it when the window opened (often
+      the gallery), which does not make the gallery the active one. */
+  let closing = false;
+
   const build = (dialog: HTMLDialogElement, primary: boolean, titleId: string): FolderWin => {
     const parts = partsOf(dialog);
     const win: FolderWin = {
@@ -115,22 +122,34 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
     dialog.addEventListener('focusin', () => {
       if (active !== win || order.at(-1) !== win) raise(win);
     });
-    dialog.addEventListener('close', () => {
-      const at = order.indexOf(win);
-      if (at >= 0) order.splice(at, 1);
-      const hadFocus = dialog.contains(document.activeElement) || document.activeElement === document.body || document.activeElement === null;
-      if (active === win) active = hadFocus ? order.at(-1) : undefined;
-      restack();
-      hooks.closed(win);
-      win.folderId = undefined;
-      win.openerId = undefined;
-      win.closingByKeyboard = false;
-      if (!win.primary) {
-        win.frame.dispose();
-        dialog.remove();
-      }
-    });
     return win;
+  };
+
+  /**
+   * Closes `win`. When it was the active one, the window in front of those left takes its place, as
+   * on a desktop; else the active one stays as it was.
+   */
+  const close = (win: FolderWin) => {
+    const at = order.indexOf(win);
+    if (at < 0) return;
+    const wasActive = active === win;
+    closing = true;
+    try {
+      win.dialog.close();
+    } finally {
+      closing = false;
+    }
+    order.splice(at, 1);
+    if (wasActive) active = order.at(-1);
+    restack();
+    hooks.closed(win, wasActive ? active : undefined);
+    win.folderId = undefined;
+    win.openerId = undefined;
+    win.closingByKeyboard = false;
+    if (!win.primary) {
+      win.frame.dispose();
+      win.dialog.remove();
+    }
   };
 
   const primary = build(primaryDialog, true, 'folder-window-title');
@@ -167,17 +186,35 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
     return win;
   };
 
-  // A press on the gallery (its tiles, rail, heading or header) makes it the active one, as does
-  // focus going there; the dock, the settings and dialogs leave it as it is.
+  // A press on the gallery (its tiles, rail, heading, header or the background around them) makes it
+  // the active one, as does focus going there; the dock, the settings, dialogs and messages leave it
+  // as it is. The press is taken at its click, before the gallery's own handlers (so a folder opened
+  // by it is the active one), and not the second click of a double press (which may just have opened
+  // a folder by its first).
   const onGallery = (target: EventTarget | null) => {
     const element = target instanceof Element ? target : null;
-    return element !== null && element.closest('.folder-window') === null && element.closest('.home-main, .gallery-header') !== null && element.closest('.palette') === null;
+    return element !== null && element.isConnected && element.closest('.folder-window, #dock, .palette, dialog, .gallery-status') === null;
   };
-  document.addEventListener('pointerdown', (event) => {
-    if (onGallery(event.target)) lower();
-  });
+  document.addEventListener(
+    'click',
+    (event) => {
+      if (event.detail <= 1 && onGallery(event.target)) lower();
+    },
+    true,
+  );
+  // Focus moved by a press is left to the click above (a double press's second press focuses the
+  // gallery's tile again); focus moved by the keyboard makes the gallery the active one.
+  let pressing = false;
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      pressing = true;
+      setTimeout(() => (pressing = false));
+    },
+    true,
+  );
   document.addEventListener('focusin', (event) => {
-    if (onGallery(event.target)) lower();
+    if (!closing && !pressing && onGallery(event.target)) lower();
   });
 
   return {
@@ -189,6 +226,6 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
     open,
     raise,
     lower,
-    close: (win) => win.dialog.close(),
+    close,
   };
 }

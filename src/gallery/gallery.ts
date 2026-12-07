@@ -91,7 +91,7 @@ const windows = startFolderWindows(document.getElementById('folder-window') as H
     return { x: 0, width: dockBox.width > 0 ? dockBox.left : window.innerWidth, bottom: guideShown ? GUIDE_ROOM : BOTTOM_EDGE };
   },
   wire: (win) => wireWindow(win),
-  closed: (win) => windowClosed(win),
+  closed: (win, next) => windowClosed(win, next),
 });
 const confirmDialog = document.getElementById('confirm') as HTMLDialogElement;
 const confirmMessage = document.getElementById('confirm-message')!;
@@ -686,10 +686,17 @@ function wireWindow(win: FolderWin): void {
   });
 }
 
-/** A folder window closed: closed from the keyboard, focus goes back to the gallery's folder tile it was opened from. */
-function windowClosed(win: FolderWin): void {
-  const opener = win.openerId === undefined ? null : tileOf(win.openerId, 'folder');
-  if (win.closingByKeyboard && opener) focusTile(opener);
+/**
+ * A folder window closed. Closed from the keyboard, focus goes into the window now in front and
+ * active (`next`, 056), or, with none, back to the gallery's folder tile it was opened from.
+ */
+function windowClosed(win: FolderWin, next: FolderWin | undefined): void {
+  if (win.closingByKeyboard && next) {
+    if (!focusTile(focusableTiles(next.cards)[0])) next.close.focus();
+  } else if (win.closingByKeyboard) {
+    const opener = win.openerId === undefined ? null : tileOf(win.openerId, 'folder');
+    if (opener) focusTile(opener);
+  }
   delete win.cards.dataset.folderId;
   win.cards.replaceChildren();
   // A tile chosen in the window is gone: the dock moves to the same one in the gallery, else the library.
@@ -1545,7 +1552,7 @@ function openFromTile(event: MouseEvent): void {
   if (!target || id === undefined) return;
   const from = windows.of(target);
   const apart = event.type === 'auxclick' || event.ctrlKey || event.metaKey || event.shiftKey;
-  const win = from && !apart ? openFolder(id, { into: from }) : openFolder(id);
+  const win = from && !apart ? openFolder(id, { into: from }) : openFolder(id, { fresh: from !== undefined });
   if (!from) win.openerId = id;
   if (event.detail !== 0) return;
   if (!focusTile(focusableTiles(win.cards)[0])) win.close.focus();

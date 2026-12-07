@@ -157,10 +157,12 @@ export function frameFolderWindow(
   };
   // Only its own place and size are kept: until it is moved or resized it has none, and opens
   // where it first opens (which follows the room).
+  // A window without its own place yet (056: one placed a step on from another) keeps the place kept.
   const save = () => {
     try {
-      if (normal === undefined && !maximized) localStorage.removeItem(FOLDER_WINDOW_KEY);
-      else localStorage.setItem(FOLDER_WINDOW_KEY, JSON.stringify({ ...normal, maximized }));
+      const rect = normal ?? readSaved(localStorage.getItem(FOLDER_WINDOW_KEY))?.rect;
+      if (rect === undefined && !maximized) localStorage.removeItem(FOLDER_WINDOW_KEY);
+      else localStorage.setItem(FOLDER_WINDOW_KEY, JSON.stringify({ ...rect, maximized }));
     } catch {
       // Without storage, the window opens in the middle again next time.
     }

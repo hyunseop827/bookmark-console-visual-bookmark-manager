@@ -178,3 +178,90 @@ test('N makes the new folder in the active window, or at the top level when the 
   await page.keyboard.press('Enter');
   await expect.poll(() => childTitles(serviceWorker, '1')).toContain('맨위것');
 });
+
+test('closing the active window makes the one in front active; from the keyboard, focus goes into it', async ({ context, extensionId, serviceWorker }) => {
+  const { music, study } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 40, y: 460, width: 520, height: 360 });
+  await folderTile(page.locator('#cards'), music).locator('.folder-open').dblclick();
+  await folderTile(page.locator('#cards'), study).locator('.folder-open').dblclick();
+  const first = windowOf(page, '음악');
+  const second = windowOf(page, '공부');
+  // Escape on the active one (focus in it): the other is active, focus on its first tile.
+  await second.locator('.card .card-link').first().focus();
+  await page.keyboard.press('Escape');
+  await expect(windows(page)).toHaveCount(1);
+  await expect(first).toHaveClass(/folder-window--active/);
+  await expect(page.locator('body')).toHaveAttribute('data-front', 'window');
+  await expect(first.locator('.folder-card .folder-open, .card .card-link').first()).toBeFocused();
+  // Escape again closes it; with no window left, focus goes back to the gallery's folder tile.
+  await page.keyboard.press('Escape');
+  await expect(windows(page)).toHaveCount(0);
+  await expect(folderTile(page.locator('#cards'), music).locator('.folder-open')).toBeFocused();
+
+  // With the mouse too: the one in front becomes active, and Escape closes it.
+  await folderTile(page.locator('#cards'), music).locator('.folder-open').dblclick();
+  await folderTile(page.locator('#cards'), study).locator('.folder-open').dblclick();
+  await windowOf(page, '공부').locator('.folder-close:not(.folder-maximize)').click();
+  await expect(windowOf(page, '음악')).toHaveClass(/folder-window--active/);
+  await page.keyboard.press('Escape');
+  await expect(windows(page)).toHaveCount(0);
+});
+
+test('a folder opened by a double press stays active; a press on the margin makes the gallery active', async ({ context, extensionId, serviceWorker }) => {
+  const { music } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 380, y: 460, width: 520, height: 360 });
+  // Chosen first, so the first press of the double press opens it.
+  const opener = folderTile(page.locator('#cards'), music).locator('.folder-open');
+  await opener.focus();
+  await opener.dblclick();
+  await expect(windows(page)).toHaveCount(1);
+  await expect(page.locator('#folder-window')).toHaveClass(/folder-window--active/);
+  await expect(page.locator('body')).toHaveAttribute('data-front', 'window');
+  // The empty margin left of the tiles, and the gap before the dock, are the gallery's background.
+  await page.mouse.click(20, 300);
+  await expect(page.locator('body')).toHaveAttribute('data-front', 'gallery');
+  await page.locator('#folder-window .folder-window-header').click({ position: { x: 120, y: 20 } });
+  await expect(page.locator('body')).toHaveAttribute('data-front', 'window');
+  const dock = (await page.locator('#dock').boundingBox())!;
+  await page.mouse.click(dock.x - 10, 300);
+  await expect(page.locator('body')).toHaveAttribute('data-front', 'gallery');
+  await page.keyboard.press('Escape');
+  await expect(windows(page)).toHaveCount(1);
+});
+
+test('Ctrl or the middle button opens a new window even when the folder is open in another', async ({ context, extensionId, serviceWorker }) => {
+  const { music, jazz } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 40, y: 460, width: 600, height: 420 });
+  await folderTile(page.locator('#cards'), music).locator('.folder-open').dblclick();
+  const window = page.locator('#folder-window');
+  await folderTile(window, jazz).locator('.folder-open').click({ modifiers: ['ControlOrMeta'] });
+  await expect(windows(page)).toHaveCount(2);
+  await window.locator('.folder-window-header').click({ position: { x: 120, y: 20 } });
+  await folderTile(window, jazz).locator('.folder-open').click({ modifiers: ['ControlOrMeta'] });
+  await expect(windows(page)).toHaveCount(3);
+  await window.locator('.folder-window-header').click({ position: { x: 120, y: 20 } });
+  await folderTile(window, jazz).locator('.folder-open').click({ button: 'middle' });
+  await expect(windows(page)).toHaveCount(4);
+  await expect(windowOf(page, '재즈')).toHaveCount(3);
+});
+
+test('a window placed a step on keeps the place this PC kept, made large and back', async ({ context, extensionId, serviceWorker }) => {
+  const { music, study } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const kept = { x: 40, y: 400, width: 520, height: 360 };
+  await placeFolderWindow(page, kept);
+  await folderTile(page.locator('#cards'), music).locator('.folder-open').dblclick();
+  await folderTile(page.locator('#cards'), study).locator('.folder-open').dblclick();
+  const second = windowOf(page, '공부');
+  await second.locator('.folder-maximize').click();
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('gallery.folderWindow')))!)).toEqual({ ...kept, maximized: true });
+  await second.locator('.folder-maximize').click();
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('gallery.folderWindow')))!)).toEqual({ ...kept, maximized: false });
+});
