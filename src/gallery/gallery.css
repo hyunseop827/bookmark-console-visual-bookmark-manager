@@ -18,6 +18,8 @@
   --panel-bg: rgba(246, 248, 252, 0.96);
   --surface-hover: rgba(255, 255, 255, 0.92);
   --line: rgba(22, 32, 72, 0.1);
+  /* Behind each tile with its name (051): the name and details read on any backdrop. */
+  --tile-bg: rgba(250, 251, 253, 0.82);
   --line-strong: rgba(22, 32, 72, 0.2);
   --accent: #2f6fe4;
   --accent-soft: rgba(47, 111, 228, 0.12);
@@ -66,6 +68,7 @@
   --panel-bg: rgba(16, 20, 40, 0.95);
   --surface-hover: rgba(255, 255, 255, 0.12);
   --line: rgba(255, 255, 255, 0.09);
+  --tile-bg: rgba(14, 18, 36, 0.72);
   --line-strong: rgba(255, 255, 255, 0.18);
   --accent: #5d9cff;
   --accent-soft: rgba(93, 156, 255, 0.18);
@@ -149,33 +152,40 @@ body {
   position: relative;
 }
 
-.tool-palette::before {
-  display: none;
+/* One 설정 button (051) for the theme, the backdrop and the shortcuts. */
+.tool-settings {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'/%3E%3C/svg%3E");
 }
 
-.palette-button-dots {
-  display: inline-flex;
+/* The shortcuts row at the bottom of the settings (051). */
+.palette-shortcuts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
 }
 
-.palette-button-dots > span {
-  width: 10px;
-  height: 10px;
-  margin-right: -3px;
-  border: 1.5px solid var(--surface-strong);
-  border-radius: 50%;
+.palette-shortcuts:hover,
+.palette-shortcuts:focus-visible {
+  background: var(--surface-hover);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-.palette-button-dots > span:nth-child(1) {
-  background: var(--backdrop-color, var(--bg));
-}
-
-.palette-button-dots > span:nth-child(2) {
-  background: var(--accent);
-}
-
-.palette-button-dots > span:nth-child(3) {
-  margin-right: 0;
-  background: var(--text);
+.palette-shortcuts kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  font: 600 0.8rem ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /* Placed under its button by palette.ts (fixed, kept inside the window). */
@@ -410,7 +420,11 @@ body {
 }
 
 .home-clock-date {
-  color: var(--text-dim);
+  color: var(--text);
+}
+
+.home-sync[hidden] {
+  display: none;
 }
 
 .home-sync {
@@ -436,48 +450,13 @@ body {
   box-shadow: 0 0 8px var(--warning);
 }
 
-/* The status row (050): the clock, sync and the library's numbers on one nearly solid pill, so they
-   read on any backdrop; the numbers keep their width (tabular figures) and do not change while
-   searching. */
+/* The status row (051): only the time and date, in the text color, nothing around them (the sync
+   line shows only when something is wrong). */
 .home-status {
-  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 14px;
-  padding: 7px 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel-bg);
-  text-shadow: none;
-}
-
-.home-stats {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
-  margin: 0;
-  color: var(--text-dim);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Each number stays whole; a narrow window wraps between them, not beyond the screen. */
-.home-stats > * {
-  white-space: nowrap;
-}
-
-.home-stat b {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.gallery-count {
-  margin: 0;
-  color: var(--text-dim);
-  font-size: 13px;
-  white-space: nowrap;
 }
 
 .gallery-search-box {
@@ -1071,8 +1050,18 @@ body {
   letter-spacing: 0.1em;
 }
 
-.dock-library .dock-kind {
-  margin-top: 0;
+/* With no tile chosen (051): only a faint icon in the middle (the hint is for screen readers). */
+.dock-library {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+.dock-empty {
+  width: 56px;
+  height: 56px;
+  color: var(--text-faint);
+  opacity: 0.7;
 }
 
 /* Each line keeps its room whatever it holds: two lines of name, one of address, of path, of tags. */
@@ -1173,12 +1162,6 @@ body {
   outline-offset: 2px;
 }
 
-.dock-hint {
-  margin: 16px 0 0;
-  color: var(--text-dim);
-  font-size: 13px;
-  line-height: 1.6;
-}
 
 kbd {
   display: inline-block;
@@ -1221,7 +1204,8 @@ kbd {
      shrink to fit and squash the cards (their text rows cut off). */
   grid-auto-rows: max-content;
   align-content: start;
-  gap: 2px 0;
+  /* Room between the tiles' boxes (051). */
+  gap: 12px;
   padding: 16px 20px 56px;
 }
 
@@ -1262,6 +1246,9 @@ kbd {
   border-radius: 20px;
   color: inherit;
   text-decoration: none;
+  /* A box behind the picture and the name (051), so they read on any backdrop. */
+  background: var(--tile-bg);
+  border: 1px solid var(--line);
   /* Off-screen cards skip layout and paint, which keeps thousands of bookmarks fast. */
   content-visibility: auto;
   contain-intrinsic-size: auto 200px;
@@ -1845,6 +1832,12 @@ kbd {
   visibility: hidden;
 }
 
+/* The slot shows only its dashed outline, not the tile's box (051). */
+.tile--dragging {
+  background: none;
+  border-color: transparent;
+}
+
 .tile--dragging::after {
   content: '';
   position: absolute;
@@ -2184,10 +2177,6 @@ kbd {
 .shortcuts-more > summary:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
-}
-
-.tool-shortcuts {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='6' width='19' height='12' rx='2.5'/%3E%3Cpath d='M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7.5 14h9'/%3E%3C/svg%3E");
 }
 
 .confirm-dialog::backdrop {

@@ -1,8 +1,7 @@
 // The dock beside the tiles: the tile chosen last (by a press on it, or by focus) shown large, with
 // its kind, name, address, folder and tags, and buttons for what can be done with it, which press
-// the tile's own buttons (so the tile's editors open as before). With no tile chosen, it shows a hint
-// (the library's numbers moved to the header in 050). A press on the page's background lets the
-// chosen tile go (050).
+// the tile's own buttons (so the tile's editors open as before). With no tile chosen, it shows only a
+// faint icon (051). A press on the page's background lets the chosen tile go (050).
 // A press on a tile only chooses it (042); a press on the chosen tile opens it, as Enter, a middle
 // press or a press with Ctrl, Cmd, Shift or Alt do at once.
 
@@ -55,12 +54,6 @@ export function tileKey(tile: HTMLElement): string | undefined {
   return undefined;
 }
 
-/** "38%", for storage in use from 0 to 1 (rounded down, so a little in use is not shown as full). */
-export function percent(ratio: number): string {
-  const value = Number.isFinite(ratio) ? Math.min(100, Math.max(0, Math.floor(ratio * 100))) : 0;
-  return `${value}%`;
-}
-
 export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: () => HTMLElement | null } {
   const item = document.getElementById('dock-item')!;
   const library = document.getElementById('dock-library')!;
@@ -87,7 +80,7 @@ export function startDock(hooks: DockHooks): { refresh: () => void; chosenTile: 
   };
   const isChosen = (tile: HTMLElement) => chosen !== undefined && tileKey(tile) === chosen && listOf(tile) === chosenList;
 
-  // With no tile chosen: the hint (the library's numbers are in the header's status row since 050).
+  // With no tile chosen: the faint icon (051; its hint is for screen readers).
   const showLibrary = () => {
     item.hidden = true;
     library.hidden = false;

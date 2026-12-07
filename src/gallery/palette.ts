@@ -158,7 +158,7 @@ export function startPalette(): void {
       swatch.dataset.layer = paint.layer;
     }
     const current = THEME_CHOICES.find((choice) => choice.value === theme)?.label ?? '';
-    button.title = `테마와 배경: ${current}`;
+    button.title = `설정: 테마 ${current}`;
   };
 
   /**
@@ -189,6 +189,8 @@ export function startPalette(): void {
   };
 
   button.addEventListener('click', () => (panel.hidden ? open() : close(false)));
+  // 단축키 in the settings opens its window (shortcuts-window.ts) and closes the panel (051).
+  document.getElementById('shortcuts-button')?.addEventListener('click', () => close(false));
   themes.addEventListener('click', (event) => {
     const option = (event.target as Element | null)?.closest<HTMLElement>('.palette-theme');
     if (option?.dataset.choice) saveTheme(option.dataset.choice as ThemeChoice);

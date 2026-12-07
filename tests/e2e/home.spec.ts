@@ -43,23 +43,31 @@ async function setTags(worker: Worker, tags: Record<string, string[]>) {
 
 const titles = (page: Page) => page.locator('#cards :is(.card, .folder-card):not([hidden]) .card-title').allTextContents();
 
-test('the header shows the time, the date, the sync line and the count', async ({ context, extensionId, serviceWorker }) => {
+test('the header shows only the time and the date, in the text color, then one 설정 button', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await expect(page.locator('#clock')).toHaveText(/\d{1,2}:\d{2}/);
   await expect(page.locator('#clock-date')).toHaveText(/\d+월 \d+일 .요일/);
+  // The sync line shows only when something is wrong (051); the count is for screen readers only.
   await expect(page.locator('#sync-state')).toHaveText('동기화됨');
+  await expect(page.locator('.home-sync')).toBeHidden();
   await expect(page.locator('#count')).toHaveText('북마크 4개');
-  // The clock is small, in the status row at the top right beside the sync line (048).
+  await expect(page.locator('#count')).toHaveClass(/visually-hidden/);
+  await expect(page.locator('#stat-folders, #stat-tags, #stat-storage')).toHaveCount(0);
+  // Small, at the top right: time and date in one color (white in the dark theme), no box behind.
   await expect(page.locator('.gallery-tools #clock')).toHaveCount(1);
   expect(await page.locator('#clock').evaluate((clock) => parseFloat(getComputedStyle(clock).fontSize))).toBeLessThanOrEqual(14);
+  const colors = await page.evaluate(() => [getComputedStyle(document.getElementById('clock')!).color, getComputedStyle(document.getElementById('clock-date')!).color]);
+  expect(colors[0]).toBe(colors[1]);
+  expect(colors[0]).toBe('rgb(238, 241, 255)');
+  expect(await page.locator('.home-status').evaluate((status) => getComputedStyle(status).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   const clock = (await page.locator('#clock').boundingBox())!;
-  const sync = (await page.locator('#sync-state').boundingBox())!;
-  expect(clock.x).toBeLessThan(sync.x);
-  expect(Math.abs(clock.y - sync.y)).toBeLessThan(8);
   const searchBox = (await page.locator('.gallery-search-box').boundingBox())!;
   expect(clock.x).toBeGreaterThan(searchBox.x + searchBox.width);
+  // Then one 설정 button: no 단축키 button of its own in the header (it is in the settings).
+  await expect(page.locator('.gallery-tools > .tool-button, .gallery-tools .palette-box > .tool-button')).toHaveText(['설정']);
+  await expect(page.locator('#shortcuts-button')).toBeHidden();
 });
 
 test('tiles keep one width per tile size: wider windows hold more of them, and a smaller folder window fewer', async ({
@@ -219,12 +227,11 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await openGallery(page, extensionId);
   const dock = page.locator('#dock');
   await expect(dock.locator('#dock-library')).toBeVisible();
-  // The library's numbers are in the header's status row (050), not in the dock.
+  // With nothing chosen, only a faint icon (051): no numbers, no words to see (the hint is for screen readers).
   await expect(dock.locator('.dock-stats')).toHaveCount(0);
-  await expect(page.locator('.home-status #count')).toHaveText('북마크 4개');
-  await expect(page.locator('.home-status #stat-folders')).toHaveText(/^\d+$/);
-  await expect(page.locator('.home-status #stat-tags')).toHaveText('1');
-  await expect(page.locator('.home-status #stat-storage')).toHaveText(/^\d+%$/);
+  await expect(dock.locator('.dock-empty')).toBeVisible();
+  await expect(dock.locator('.dock-kind:visible')).toHaveCount(0);
+  await expect(dock.locator('.dock-hint')).toHaveClass(/visually-hidden/);
 
   // A press on a bookmark chooses it (the pointer resting on it does not).
   const a = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) });
@@ -325,7 +332,8 @@ test('the key guide lists the keys, and follows a changed shortcut', async ({ co
   await openGallery(page, extensionId);
   const guide = page.locator('#key-legend');
   await expect(guide).toBeVisible();
-  await expect(guide.locator('.key-legend-item')).toHaveText([/⏎\s*열기/, /←\s*↑\s*↓\s*→\s*이동/, /\/\s*검색/, /T\s*테마/, /V\s*보기/, /N\s*새 폴더/, /\?\s*단축키/, /Esc\s*닫기/]);
+  await expect(guide.locator('.key-legend-item')).toHaveText([/⏎\s*열기/, /←\s*↑\s*↓\s*→\s*이동/, /\/\s*검색/, /T\s*설정/, /V\s*보기/, /N\s*새 폴더/, /\?\s*단축키/, /Esc\s*닫기/]);
+  await page.locator('#palette-button').click();
   await page.locator('#shortcuts-button').click();
   await page.locator('#shortcuts-list tr[data-action="view"] .shortcut-clear').click();
   await expect(guide.locator('.key-legend-item')).toHaveCount(7);
@@ -650,8 +658,10 @@ test('the tiles of the folder window follow the chosen tile size', async ({ cont
     await expect.poll(columns).toBeGreaterThan(0);
     counts.push(await columns());
   }
+  // Smaller tiles, more to a row (with the gaps between boxes since 051, 보통 and 큰 may share a count).
   expect(counts[0]).toBeGreaterThan(counts[1]!);
-  expect(counts[1]).toBeGreaterThan(counts[2]!);
+  expect(counts[1]).toBeGreaterThanOrEqual(counts[2]!);
+  expect(counts[0]).toBeGreaterThan(counts[2]!);
 });
 
 test('at the top of the page all of the dock is on the screen, its last button above the key guide', async ({ context, extensionId, serviceWorker }) => {
@@ -744,7 +754,6 @@ test('the header keeps its width while searching: the count is the whole library
     const now = (await status.boundingBox())!;
     expect([now.x, now.width]).toEqual([before.x, before.width]);
   }
-  expect(await page.locator('.home-stats').evaluate((stats) => getComputedStyle(stats).fontVariantNumeric)).toBe('tabular-nums');
 });
 
 test('the dock, the status row and the folder window are nearly solid, not glass, in both themes', async ({ context, extensionId, serviceWorker }) => {
@@ -760,7 +769,7 @@ test('the dock, the status row and the folder window are nearly solid, not glass
     });
   for (const theme of ['dark', 'light']) {
     await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme);
-    for (const selector of ['#dock', '.home-status', '#folder-window']) {
+    for (const selector of ['#dock', '#folder-window']) {
       const { alpha: value, blur } = await alpha(selector);
       expect(value).toBeGreaterThanOrEqual(0.9);
       expect(blur).toBe('none');

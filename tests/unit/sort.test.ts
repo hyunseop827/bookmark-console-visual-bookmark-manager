@@ -11,44 +11,39 @@ const entries: SortKey[] = [
   { id: 'b1', folder: false, name: 'apple', added: 500 },
 ];
 const ids = (list: SortKey[]) => list.map((entry) => entry.id);
-const noShuffle = () => 0;
 
 describe('sortEntries', () => {
   it('keeps Chrome’s order for bookmark order', () => {
-    expect(ids(sortEntries(entries, (e) => e, 'bookmark', noShuffle))).toEqual(['f1', 'b10', 'f2', 'b2', 'b1']);
+    expect(ids(sortEntries(entries, (e) => e, 'bookmark'))).toEqual(['f1', 'b10', 'f2', 'b2', 'b1']);
   });
 
   it('puts folders first, then sorts each group by name in Korean order (Hangul before Latin), numbers by value', () => {
-    expect(ids(sortEntries(entries, (e) => e, 'name', noShuffle))).toEqual(['f2', 'f1', 'b2', 'b10', 'b1']);
+    expect(ids(sortEntries(entries, (e) => e, 'name'))).toEqual(['f2', 'f1', 'b2', 'b10', 'b1']);
   });
 
   it('sorts names without regard to case', () => {
     const named = ['b', 'A', 'a', 'B'].map((name, i) => ({ id: String(i), folder: false, name, added: 0 }));
-    expect(sortEntries(named, (e) => e, 'name', noShuffle).map((e) => e.name)).toEqual(['A', 'a', 'b', 'B']);
+    expect(sortEntries(named, (e) => e, 'name').map((e) => e.name)).toEqual(['A', 'a', 'b', 'B']);
   });
 
   it('puts folders first, then the newest first; ties keep Chrome’s order', () => {
-    expect(ids(sortEntries(entries, (e) => e, 'recent', noShuffle))).toEqual(['f1', 'f2', 'b10', 'b1', 'b2']);
+    expect(ids(sortEntries(entries, (e) => e, 'recent'))).toEqual(['f1', 'f2', 'b10', 'b1', 'b2']);
   });
 
-  it('shuffles by the given ranks, folders first', () => {
-    const ranks: Record<string, number> = { f1: 0.9, f2: 0.1, b10: 0.5, b2: 0.2, b1: 0.7 };
-    expect(ids(sortEntries(entries, (e) => e, 'shuffle', (id) => ranks[id]!))).toEqual(['f2', 'f1', 'b2', 'b10', 'b1']);
-  });
 
   it('does not change the list it was given, and takes an empty one', () => {
     const copy = [...entries];
-    sortEntries(entries, (e) => e, 'name', noShuffle);
+    sortEntries(entries, (e) => e, 'name');
     expect(entries).toEqual(copy);
-    expect(sortEntries([], (e: SortKey) => e, 'recent', noShuffle)).toEqual([]);
+    expect(sortEntries([], (e: SortKey) => e, 'recent')).toEqual([]);
   });
 });
 
 describe('sort orders', () => {
-  it('offers bookmark order, name, recent and shuffle, and knows only those', () => {
-    expect(SORT_ORDERS.map((order) => order.label)).toEqual(['북마크 순서', '이름', '최근 추가', '섞기']);
+  it('offers bookmark order, name and recent (섞기 went in 051), and knows only those', () => {
+    expect(SORT_ORDERS.map((order) => order.label)).toEqual(['북마크 순서', '이름', '최근 추가']);
     for (const { value } of SORT_ORDERS) expect(isSortOrder(value)).toBe(true);
-    for (const value of [null, undefined, '', 'Name', 'random', 1]) expect(isSortOrder(value)).toBe(false);
+    for (const value of [null, undefined, '', 'Name', 'random', 'shuffle', 1]) expect(isSortOrder(value)).toBe(false);
   });
 });
 

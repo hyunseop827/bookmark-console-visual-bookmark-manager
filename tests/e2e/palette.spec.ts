@@ -159,6 +159,10 @@ test('the palette stays open while choosing, and closes when Tab leaves it', asy
   await checkedTheme(page).focus();
   await page.keyboard.press('Tab');
   await expect(checkedBackdrop(page)).toBeFocused();
+  // Then the shortcuts row (051), then out.
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#shortcuts-button')).toBeFocused();
+  await expect(page.locator('#palette')).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.locator('#palette')).toBeHidden();
 
@@ -200,5 +204,31 @@ test('Tab past the palette closes it even with nothing after it on the page', as
   await page.keyboard.press('Tab');
   await expect(checkedBackdrop(page)).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.locator('#shortcuts-button')).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.locator('#palette')).toBeHidden();
+});
+
+test('the settings hold the theme, the backdrop and the shortcuts: 단축키 opens its window and closes the panel', async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await expect(page.locator('#palette-button')).toHaveText('설정');
+  await page.locator('#palette-button').click();
+  await expect(page.locator('#palette')).toHaveAttribute('aria-label', '설정');
+  await page.locator('#shortcuts-button').click();
+  await expect(page.locator('#shortcuts-dialog')).toBeVisible();
+  await expect(page.locator('#palette')).toBeHidden();
+  await page.keyboard.press('Escape');
+  // Closed, focus comes back to the 설정 button (the panel it was opened from is closed), and Tab goes on from there.
+  await expect(page.locator('#palette-button')).toBeFocused();
+  // From the keyboard too.
+  await page.keyboard.press('Enter');
+  await page.locator('#shortcuts-button').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#shortcuts-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#palette-button')).toBeFocused();
+  // ? opens it straight away too.
+  await page.keyboard.press('?');
+  await expect(page.locator('#shortcuts-dialog')).toBeVisible();
 });

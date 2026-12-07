@@ -146,7 +146,7 @@ describe('assignKey and actionOf', () => {
 
   it('refuses a reserved key, or one another action has, saying why', () => {
     expect(assignKey(defaultShortcuts(), 'search', 'Enter')).toEqual({ ok: false, reason: 'Enter 키는 쓸 수 없습니다(화면 이동·열기·닫기에 씀).' });
-    expect(assignKey(defaultShortcuts(), 'search', 'T')).toEqual({ ok: false, reason: 'T 키는 이미 ‘테마 팔레트 열기’에 씁니다.' });
+    expect(assignKey(defaultShortcuts(), 'search', 'T')).toEqual({ ok: false, reason: 'T 키는 이미 ‘설정 열기 (테마·배경·단축키)’에 씁니다.' });
   });
 
   it('finds the action of a key, none for no key', () => {

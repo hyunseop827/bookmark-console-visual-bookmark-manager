@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CATEGORIES, duplicatesOf, isCategory, startShowing, turnWheel, wheelWindow } from '../../src/gallery/rail';
-import { percent } from '../../src/gallery/dock';
 
 describe('categories', () => {
   it('are 전체, 폴더, 태그 없음, 중복 in that order (최근 추가 went in 050)', () => {
@@ -43,17 +42,6 @@ describe('the tag wheel', () => {
     // Out of range or few tags: unchanged.
     expect(startShowing(10, 3, 12)).toBe(3);
     expect(startShowing(3, 0, 2)).toBe(0);
-  });
-});
-
-describe('percent', () => {
-  it('rounds down within 0 to 100%', () => {
-    expect(percent(0.384)).toBe('38%');
-    expect(percent(0.999)).toBe('99%');
-    expect(percent(1)).toBe('100%');
-    expect(percent(1.5)).toBe('100%');
-    expect(percent(-0.2)).toBe('0%');
-    expect(percent(Number.NaN)).toBe('0%');
   });
 });
 

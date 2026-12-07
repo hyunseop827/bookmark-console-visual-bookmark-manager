@@ -154,25 +154,20 @@ test('top-level folders, a card being edited and the search view cannot be dragg
   expect(await dragRefused(a)).toBe(false);
 });
 
-test('sorting by name, recent or shuffle changes the view only, and is remembered', async ({
+test('sorting by name or recent changes the view only, and is remembered', async ({
   context,
   extensionId,
   serviceWorker,
 }) => {
   const { music, otherTitle } = await seed(serviceWorker);
   const page = await context.newPage();
-  // A fixed "random" order: each call returns the next of these.
-  await page.addInitScript(() => {
-    const values = [0.5, 0.9, 0.1, 0.7, 0.3, 0.8, 0.2, 0.6, 0.4];
-    let next = 0;
-    Math.random = () => values[next++ % values.length]!;
-  });
   await openGallery(page, extensionId);
   const sort = page.locator('#sort');
 
   await expect(sort).toHaveValue('bookmark');
   await expect(sort).toHaveAttribute('aria-label', '정렬');
-  await expect(sort.locator('option')).toHaveText(['북마크 순서', '이름', '최근 추가', '섞기']);
+  // 섞기 went in 051.
+  await expect(sort.locator('option')).toHaveText(['북마크 순서', '이름', '최근 추가']);
   expect(await titlesIn(page, '#cards')).toEqual(['A', 'B', 'C', '음악', '공부', otherTitle]);
 
   // Folders first, by name; the other top-level folders stay last.
@@ -192,15 +187,14 @@ test('sorting by name, recent or shuffle changes the view only, and is remembere
   await expect(sort).toHaveValue('recent');
   expect(await titlesIn(page, '#cards')).toEqual(['공부', '음악', 'C', 'B', 'A', otherTitle]);
 
-  // Shuffled: folders first, then bookmarks by their random rank; a redraw keeps the order.
-  await sort.selectOption('shuffle');
-  const shuffled = await titlesIn(page, '#cards');
-  expect(shuffled.slice(0, 2).sort()).toEqual(['공부', '음악']);
-  expect(shuffled.slice(2, 5).sort()).toEqual(['A', 'B', 'C']);
-  expect(shuffled[5]).toBe(otherTitle);
+  // A redraw keeps the order (a new bookmark is the newest).
   await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: 'D', url: 'https://d.example/' }));
-  await expect.poll(() => titlesIn(page, '#cards')).toHaveLength(7);
-  expect((await titlesIn(page, '#cards')).filter((title) => title !== 'D')).toEqual(shuffled);
+  await expect.poll(() => titlesIn(page, '#cards')).toEqual(['공부', '음악', 'D', 'C', 'B', 'A', otherTitle]);
+  // A 섞기 kept from before shows Chrome's order.
+  await page.evaluate(() => localStorage.setItem('gallery.sort', 'shuffle'));
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(sort).toHaveValue('bookmark');
 
   // The search view (every bookmark, no folders) is sorted as well.
   await sort.selectOption('name');
