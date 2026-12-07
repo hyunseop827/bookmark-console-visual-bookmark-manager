@@ -352,3 +352,31 @@ test('the first window opens where a window was moved to last, even in the same 
   const again = (await page.locator('#folder-window').boundingBox())!;
   expect([Math.round(again.x), Math.round(again.y)]).toEqual([Math.round(moved.x), Math.round(moved.y)]);
 });
+
+test('Shift+Tab from the dock into the gallery makes the gallery active (the person moved focus there)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music, study } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 40, y: 460, width: 520, height: 360 });
+  await folderTile(page.locator('#cards'), music).locator('.folder-open').dblclick();
+  await folderTile(page.locator('#cards'), study).locator('.folder-open').dblclick();
+  // Only the copy (after the dock in the page) left open, and a gallery bookmark chosen.
+  await page.locator('#folder-window .folder-close:not(.folder-maximize)').click();
+  await page.locator('#cards .card .card-link').first().focus();
+  const second = windowOf(page, '공부');
+  await second.locator('.folder-window-header').click({ position: { x: 120, y: 20 } });
+  await expect(second).toHaveClass(/folder-window--active/);
+  await page.locator('#dock .dock-action').first().focus();
+  await expect(page.locator('body')).toHaveAttribute('data-front', 'window');
+  // A moment after the press, as a person's next key would be (focus moved by a press is the press's).
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('#cards :focus')).toHaveCount(1);
+  await expect(page.locator('body')).toHaveAttribute('data-front', 'gallery');
+  await page.keyboard.press('Escape');
+  await expect(windows(page)).toHaveCount(1);
+});
