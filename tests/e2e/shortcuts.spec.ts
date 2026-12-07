@@ -61,12 +61,14 @@ test('the window lists the keys, changes one by pressing it, refuses taken and r
   await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
+  // In the settings since 051.
+  await page.locator('#palette-button').click();
   await page.locator('#shortcuts-button').click();
   const dialog = page.locator('#shortcuts-dialog');
   await expect(dialog).toBeVisible();
   await expect(page.locator('#shortcuts-list th')).toHaveText([
     '검색창으로',
-    '테마 팔레트 열기',
+    '설정 열기 (테마·배경·단축키)',
     '보기 바꾸기 (작은·보통·큰 타일·목록 차례로)',
     '새 폴더 (열린 폴더 패널, 없으면 북마크바)',
     '단축키 보기·바꾸기',
@@ -85,7 +87,7 @@ test('the window lists the keys, changes one by pressing it, refuses taken and r
   // A key another action has, and a reserved key, are refused.
   await row(page, 'search').locator('.shortcut-change').click();
   await page.keyboard.press('t');
-  await expect(page.locator('#shortcuts-status')).toHaveText('T 키는 이미 ‘테마 팔레트 열기’에 씁니다.');
+  await expect(page.locator('#shortcuts-status')).toHaveText('T 키는 이미 ‘설정 열기 (테마·배경·단축키)’에 씁니다.');
   await expect(row(page, 'search').locator('.shortcut-key')).toHaveText('Ctrl+K');
   await row(page, 'search').locator('.shortcut-change').click();
   await page.keyboard.press('Enter');
@@ -121,6 +123,8 @@ test('the window lists the keys, changes one by pressing it, refuses taken and r
   // Remembered on this PC.
   await page.reload();
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  // In the settings since 051.
+  await page.locator('#palette-button').click();
   await page.locator('#shortcuts-button').click();
   await expect(page.locator('#shortcuts-list .shortcut-key')).toHaveText(['Ctrl+K', 'T', '없음', 'N', '?']);
 
@@ -133,6 +137,8 @@ test('the window lists the keys, changes one by pressing it, refuses taken and r
 test('the window opens Chrome’s own shortcut settings', async ({ context, extensionId }) => {
   const page = await context.newPage();
   await openGallery(page, extensionId);
+  // In the settings since 051.
+  await page.locator('#palette-button').click();
   await page.locator('#shortcuts-button').click();
   const opened = context.waitForEvent('page');
   await page.locator('#shortcuts-chrome').click();
@@ -152,6 +158,8 @@ async function fakeOpenKey(page: Page, key: string) {
 test('the key that opens the gallery from anywhere comes first: as installed, it is suggested', async ({ context, extensionId }) => {
   const page = await context.newPage();
   await openGallery(page, extensionId);
+  // In the settings since 051.
+  await page.locator('#palette-button').click();
   await page.locator('#shortcuts-button').click();
   // The extension suggests Alt+Shift+B (049): Chrome gives it on install.
   await expect(page.locator('#shortcuts-open-state .shortcut-key')).toHaveText(/B$/);

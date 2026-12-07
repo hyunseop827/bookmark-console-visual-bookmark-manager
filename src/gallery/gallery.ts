@@ -23,7 +23,7 @@ import { folderName } from './folder-name';
 import { startInlineEdit } from './inline-edit';
 import { categoryTarget, tileTarget } from './keyboard-nav';
 import { CATEGORIES, WHEEL_SIZE, duplicatesOf, isCategory, startShowing, turnWheel, wheelWindow, type Category } from './rail';
-import { percent, startDock } from './dock';
+import { startDock } from './dock';
 import { startPalette } from './palette';
 import { openGalleryKey, startShortcuts } from './shortcuts-window';
 import { PhotoStore, preparePhoto } from './photo-store';
@@ -142,8 +142,6 @@ let otherTiles: Tile[] = [];
 let sortOrder: SortOrder = readSortOrder();
 let searchMode: SearchMode = readSearchMode();
 let view: View = readView();
-/** Random rank of each id while shuffled, kept so a redraw does not reshuffle. */
-const shuffleRanks = new Map<string, number>();
 /** Folder shown in the folder window while it is open. */
 let openFolderId: string | undefined;
 /** The outer folder tile the panel was opened from: focus goes back to it when the panel closes. */
@@ -225,26 +223,6 @@ const dock = startDock({
   },
   move: (tile) => void moveToFolder(tile),
 });
-
-let statsSeq = 0;
-/**
- * The library's numbers in the header's status row (050, before in the dock): folders, tags and
- * how full the synced storage is (the bookmarks are the count beside them).
- */
-function showStats(): void {
-  const folders = [...nodesById.values()].filter((node) => node.url === undefined && node.id !== rootId).length;
-  document.getElementById('stat-folders')!.textContent = folders.toLocaleString('ko-KR');
-  document.getElementById('stat-tags')!.textContent = tagCounts().length.toLocaleString('ko-KR');
-  const seq = ++statsSeq;
-  void store.usage().then(
-    (usage) => {
-      if (seq === statsSeq) document.getElementById('stat-storage')!.textContent = percent(usage.ratio);
-    },
-    () => {
-      // Unknown usage shows as it was.
-    },
-  );
-}
 
 /** Where this PC keeps that the shortcut hint was shown (049). */
 const SHORTCUT_HINT_KEY = 'gallery.shortcutHint';
@@ -442,15 +420,6 @@ function readSortOrder(): SortOrder {
   }
 }
 
-function shuffleRank(id: string): number {
-  let rank = shuffleRanks.get(id);
-  if (rank === undefined) {
-    rank = Math.random();
-    shuffleRanks.set(id, rank);
-  }
-  return rank;
-}
-
 function itemKey(item: BookmarkItem): SortKey {
   return { id: item.id, folder: false, name: displayTitle(item), added: nodesById.get(item.id)?.dateAdded ?? 0 };
 }
@@ -462,14 +431,12 @@ function tileKey(tile: Tile): SortKey {
 }
 
 function sorted<T>(entries: readonly T[], keyOf: (entry: T) => SortKey): T[] {
-  return sortEntries(entries, keyOf, sortOrder, shuffleRank);
+  return sortEntries(entries, keyOf, sortOrder);
 }
 
 function changeSort(): void {
   if (!isSortOrder(sortSelect.value)) return;
   sortOrder = sortSelect.value;
-  // Choosing to shuffle again deals a new order.
-  if (sortOrder === 'shuffle') shuffleRanks.clear();
   try {
     localStorage.setItem(SORT_KEY, sortOrder);
   } catch {
@@ -839,7 +806,6 @@ function renderTagBar(): void {
     parts.push(separator, wheel);
   }
   tagBar.replaceChildren(...parts);
-  showStats();
   if (focused === undefined) return;
   // A press on ‹ or › leaves focus on that button, so the next press turns the wheel again.
   const again =
@@ -1016,6 +982,8 @@ function showStorageWarnings(): void {
   // The header's sync line: fine, or a problem the warning above explains.
   syncState.textContent = messages.length === 0 ? '동기화됨' : '저장 확인 필요';
   syncDot.classList.toggle('home-sync-dot--warning', messages.length > 0);
+  // Shown only when something is wrong (051): fine, the header keeps just the time and date.
+  syncState.closest<HTMLElement>('.home-sync')!.hidden = messages.length === 0;
 }
 
 async function checkUsage(): Promise<void> {
