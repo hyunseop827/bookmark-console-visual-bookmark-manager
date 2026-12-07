@@ -49,10 +49,34 @@
 - 근거: 이 배치는 main에도 있는 기존 동작이고 이 작업은 바꾸지 않았다. 다만 R6에 폭 조건이 없고 이번 수정이 "어느 폭에서나"를 더해 720px 이하도 R6 범위가 됐다. 고칠 곳은 R6(또는 설계와 이유)의 폭 범위 문장이다.
 
 ## ISSUE-007 (차단) R6의 자리 문장이 영어의 긴 날짜에서 맞지 않음
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R6
 - 위치: `branches/055-feature-clock-and-dock-keys/DESIGN.md:24`(R6), `src/gallery/gallery.css:508`(`.gallery-search-box { flex: 1 1 320px }`), `:548`(`.gallery-tools`의 `flex-wrap: wrap`), `:156-162`(`.palette-box`의 `padding-left: 18px`·세로 줄), `:461`(날짜 자간 0.06em)
 - 기대(R6): 721px 이상에서는 시계 묶음이 검색 칸 오른쪽. 720px 이하에서는 시계 묶음과 `설정`이 위 줄에 있고 시계 묶음이 `설정` 왼쪽.
 - 실제(영어, `12:59 PM`): `Wednesday, September 30`일 때 721·740px에서 시계 묶음과 `설정`이 검색 칸 아래 줄 왼쪽(x=48)으로 내려가고 757px부터 오른쪽. 320px에서는 `설정`이 시계 아래 줄로 내려가고 세로 줄이 홀로 남음, 349px부터 옆. 2026년 날짜로 721px 97일, 740px 17일, 750px 6일이 검색 칸 오른쪽이 아니고, 320px 57일, 340px 8일 `설정`이 옆에 오지 않음. 760px·360px은 0일.
 - 근거: R6은 폭 범위를 언어·날짜 조건 없이 적었다. 스크린샷 `scratchpad/rv055r3/clock-en-09-30-{721,740,320}.png`. main에서도 같은 줄바꿈이 나는지는 main에서 실행해 봐야 안다.
+
+## ISSUE-008 (차단) 721~756px 영어 긴 날짜에서 검색 칸보다 날짜가 먼저 줄어듦
+- 상태: 수정됨
+- 관련 R: R6
+- 위치: `src/gallery/gallery.css:508`(`.gallery-search-box { flex: 1 1 320px }`), `:548-555`(`.gallery-tools`: flex-shrink 기본 1, `min-width: 0`), `:574-583`(721px 이상 규칙), 시험 `tests/e2e/language.spec.ts:94-130`(721px 이상에서 날짜 잘림을 보지 않음)
+- 기대: R6 "721px 이상에서는 … 검색 칸이 먼저 줄어들어(최소 160px)", 설계와 이유 "아주 좁은 창에서 … 날짜만 말줄임", 말줄임 범위는 720px 이하 "약 350px 미만".
+- 실제: 721px에서 검색 칸이 302px인데 날짜가 "Wednesday, Septemb…"(164/181px). 2026년 기준 721px 90일, 730px 46일, 740px 16일, 750px 4일.
+- 근거: 두 flex 항목이 모두 flex-shrink 1이라 넘치는 폭을 basis 비율로 나눠 함께 줄어듦. 도구 묶음이 줄지 않게 흉내 내면 해결(검색 칸 285px, 날짜 전체). 스크린샷 `scratchpad/rv055r4/en-0930-721.png`.
+
+## ISSUE-009 (차단) 동기화 경고 줄이 보이면 시간이 경고 줄과 겹치고 날짜가 크게 잘림
+- 상태: 수정됨
+- 관련 R: R6
+- 위치: `src/gallery/gallery.css:557-560`(`.gallery-tools .home-status { flex-wrap: nowrap; min-width: 0 }`), `:562-566`
+- 기대: 요청·DESIGN이 정하지 않음. 기존 동작(main `gallery.css:470-475`, 3180b72)은 `.home-status`가 wrap이라 경고 줄이 시계 아래로 내려감.
+- 실제: 영어 360px "PM"이 빨간 점·"Check saving"과 겹치고 날짜 "Wednesda…". 영어 721px 시간이 빨간 점과 3px, 한국어 721px 8px 겹침. 영어는 800px부터 날짜가 잘림.
+- 근거: 6015411이 바꾼, 쓰는 쪽에 보이는 동작인데 설계와 이유에 없음. 기존 동작이 깨졌고 R6 "날짜는 아래 줄"·말줄임 범위와도 어긋남. 스크린샷 `scratchpad/rv055r4/sync-en-360.png`, `sync-en-721.png`, `sync-ko-721.png`.
+
+## ISSUE-010 (권고) DECISIONS.md에 이번에 정한 머리글 배치가 없음
+- 상태: 수정됨
+- 관련 R: R6
+- 위치: `docs/DECISIONS.md:294-299`("시계와 독 안의 키 안내 (055)")
+- 기대: `docs/HANDOFF.md:4`의 "정한 결정은 `docs/DECISIONS.md`"에 따라 이번 머리글 배치(721px 이상 한 줄·검색 칸 최소 160px, 시계·`설정` 줄바꿈 없음·좁으면 날짜 말줄임)가 결정 문서에 있음.
+- 실제: 055 절에 시계 모양만 있고 배치 결정은 없음.
+- 근거: `git diff 3180b72...6015411 --stat`에 DECISIONS.md가 없음.
 

@@ -73,6 +73,27 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-007(차단)
 
+## 서브 에이전트 4차
+
+대상 커밋: 6015411 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R6 거짓: 자리(721px 이상 검색 칸 오른쪽 한 줄, 720px 이하 검색 칸 아래 줄·`설정`은 시계 옆, 한영·2026년 365일), 머리글로 인한 가로 스크롤 없음, 720px 이하 날짜 말줄임 범위(349px까지 다 보임, 340px부터 줄어듦), 시간 크기·글꼴·오전오후·날짜 줄·색·세로 줄은 참. 그러나 721~756px 영어 긴 날짜에서 검색 칸이 300px 넘게 남았는데 날짜가 먼저 말줄임됨(ISSUE-008), 동기화 경고 줄이 보이면 시간이 그 줄과 겹치고 날짜가 크게 줄어듦(ISSUE-009).
+- R8(볼 것 밖) 참: `npm run build`, `npm run check` 통과.
+
+볼 것의 ISSUE:
+- ISSUE-007 고쳐짐(예): 721·730·740·750·757·760px 영어 365일 모두 검색 칸 오른쪽, 720·360·349·340·320px 365일 모두 `설정`이 시계 옆·검색 칸 아래 줄, 가로 스크롤 0. DESIGN·IMPLEMENTATION이 CSS와 맞음. 고친 방식에서 새 문제(ISSUE-008·009).
+
+실행한 확인:
+- 다시 읽기: `ls branches/055-feature-clock-and-dock-keys/ && git log --oneline -8 && git status --short` → 문서 5개, HEAD 445f9ac, 깨끗함. DESIGN·IMPLEMENTATION·ISSUES·FIXES 읽음. 코드 읽기(gallery.css 머리글 규칙, index.html, gallery.ts 동기화 줄, main의 같은 규칙, 시험 파일, DECISIONS) → 읽음. main은 `.gallery-bar`·`.gallery-tools`·`.home-status`가 모두 wrap
+- diff: `git diff 3180b72...6015411 --stat && git diff 3180b72...6015411` → 7개 파일 +127 −9(소스는 gallery.css +31 −1, language.spec.ts +38). `git diff 6015411 HEAD --stat && git diff --name-status main...6015411` → 기록 문서 3개만 다름, 변경 표와 맞음
+- 빌드·시험: `npm run build 2>&1 | tail -5 && npm run check > …/rv055r4/check.log 2>&1; echo "exit=$?"` → `built dist/`, exit=0(tsc 통과, Vitest 29·328, Playwright 178 passed (5.1m), language.spec.ts:94 통과)
+- 경계 값: `node place.mjs widths`, `node over.mjs`, `node place.mjs sync`, `node place.mjs scan`, `node cause.mjs`(스크래치 rv055r4) — 영어 `Wednesday, September 30` 1440~757px 맞음, 750·740·730·725·721px 검색 칸 317~302px인데 날짜 178~164/181px 말줄임(ISSUE-008), 720~349px 맞음, 340~300px 말줄임(R6대로), 280px 머리글은 화면 안(가로 스크롤 11px은 레일, 작업 밖 원인). 영어 `Monday, December 7`·한국어 두 날짜 모든 폭 맞음. 365일 훑기: 자리 문제 0일, 721px 90일·730px 46일·740px 16일·750px 4일 날짜 잘림. 동기화 경고 줄 보임: 영어 800px부터 날짜 잘림, 721px 시간이 빨간 점과 3px 겹침, 360·320px 겹침, 한국어 721px 8px 겹침·320px 겹침(ISSUE-009). `.gallery-tools { flex-shrink: 0 }`을 임시로 넣으면 721px 검색 칸 285px·날짜 전체
+- 실행·검증 명령: 볼 것에 없어 하지 않음
+
+발행한 ISSUE: ISSUE-008(차단), ISSUE-009(차단), ISSUE-010(권고)
+작업 밖 원인: 영어 290px 이하 가로 스크롤(290px 1px, 280px 11px, 260px 31px)은 `.rail-categories`에서 생김(이 작업의 diff 밖, main에서 같은지는 확인하지 않음). 문제로 쓰지 않음.
+
 ## 최종 확인
 
 대상 커밋: 없음

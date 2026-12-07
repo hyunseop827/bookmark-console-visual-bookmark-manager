@@ -20,3 +20,12 @@
 
 ## ISSUE-007
 - 수정: 배치를 고쳐 R6이 언어·날짜와 상관없이 맞게 함. `src/gallery/gallery.css`: `.gallery-tools`와 그 안 `.home-status`를 줄바꿈 없이(최소 폭 0) 두고, 시계 묶음이 모자라면 날짜만 말줄임. 721px 이상은 `.gallery-bar`를 한 줄로 두고 검색 칸이 먼저 줄어듦(최소 160px). DESIGN R6·설계와 이유·검증 방법을 맞추고, language.spec에 영어 `Wednesday, September 30`(시계 고정)으로 1440·760·740·721px(검색 칸 오른쪽 한 줄)과 720·360·320px(`설정`이 시계 옆, 검색 칸 아래 줄), 가로 스크롤 없음, 시간 잘림 없음 시험을 더함. 커밋 6015411.
+
+## ISSUE-008
+- 수정: `src/gallery/gallery.css` 721px 이상 규칙에 `.gallery-tools { flex-shrink: 0 }`을 더해 시계 묶음·`설정`은 줄지 않고 검색 칸만 줄어듦. DESIGN 설계와 이유를 맞추고, language.spec에 1440·760·740·721px에서 날짜가 다 보이는지 확인을 더함. 커밋 6bd80ff.
+
+## ISSUE-009
+- 수정: `.gallery-tools .home-status`의 `flex-wrap: nowrap`을 지워 동기화 경고 줄이 전처럼 자리가 없으면 시계 아래 줄로 내려감. DESIGN 설계와 이유에 적고, language.spec에 경고 줄을 보이게 한 뒤 1440·721·360px에서 시간·날짜와 겹치지 않고 가로 스크롤이 없는지 확인을 더함. 커밋 6bd80ff.
+
+## ISSUE-010
+- 수정: `docs/DECISIONS.md` 055 절에 머리글 배치 결정(721px 이상 한 줄·검색 칸만 최소 160px까지 줄어듦, 720px 이하 검색 칸 아래 줄, 시계·`설정` 한 줄·아주 좁으면 날짜 말줄임, 경고 줄은 아래 줄)을 더함. 커밋 6bd80ff.
