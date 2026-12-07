@@ -219,6 +219,15 @@ test('the settings hold the theme, the backdrop and the shortcuts: 단축키 ope
   await expect(page.locator('#shortcuts-dialog')).toBeVisible();
   await expect(page.locator('#palette')).toBeHidden();
   await page.keyboard.press('Escape');
+  // Closed, focus comes back to the 설정 button (the panel it was opened from is closed), and Tab goes on from there.
+  await expect(page.locator('#palette-button')).toBeFocused();
+  // From the keyboard too.
+  await page.keyboard.press('Enter');
+  await page.locator('#shortcuts-button').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#shortcuts-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#palette-button')).toBeFocused();
   // ? opens it straight away too.
   await page.keyboard.press('?');
   await expect(page.locator('#shortcuts-dialog')).toBeVisible();

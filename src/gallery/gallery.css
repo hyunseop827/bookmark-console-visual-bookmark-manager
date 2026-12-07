@@ -459,13 +459,6 @@ body {
   gap: 4px 14px;
 }
 
-.gallery-count {
-  margin: 0;
-  color: var(--text-dim);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
 .gallery-search-box {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M20 20l-4.2-4.2'/%3E%3C/svg%3E");
   position: relative;
@@ -1839,6 +1832,12 @@ kbd {
   visibility: hidden;
 }
 
+/* The slot shows only its dashed outline, not the tile's box (051). */
+.tile--dragging {
+  background: none;
+  border-color: transparent;
+}
+
 .tile--dragging::after {
   content: '';
   position: absolute;
@@ -2178,10 +2177,6 @@ kbd {
 .shortcuts-more > summary:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
-}
-
-.tool-shortcuts {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='6' width='19' height='12' rx='2.5'/%3E%3Cpath d='M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7.5 14h9'/%3E%3C/svg%3E");
 }
 
 .confirm-dialog::backdrop {
