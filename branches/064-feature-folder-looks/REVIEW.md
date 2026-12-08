@@ -158,6 +158,37 @@
 - ISSUE-015 (권고) 옮기기가 실패해 되돌려도 알리지 않음. 고쳐 수정됨.
 - ISSUE-016 (권고) FIXES ISSUE-012·013의 커밋 표기. 고쳐 수정됨.
 
+## A 6차
+
+대상 커밋: a3e1674 (리뷰: 서브 에이전트)
+
+### R별 판정
+
+- R2·R4 참: 옮기기 중에도 `자동으로`가 지우기를 쓰고, 그 사이 적용한 값이 남는다(T1a·T1b, e2e EA).
+- R5 거짓: 옮기기 중 `자동으로`의 지우기가 실패하면, 글자가 다른 폴더로 가거나 두 곳에 남는다(ISSUE-017).
+- R9 참: DESIGN "저장"과 DECISIONS 064가 a3e1674와 맞다. 시험 수(375, 243)와 IMPLEMENTATION 줄 번호도 맞다.
+- R10 참: `npm run check` EXIT 0.
+- R1, R3, R6~R8: 이번 차이가 건드리지 않았고, 전체 시험이 통과했다.
+
+### 실행한 확인
+
+`<S>`는 세션 scratchpad 폴더다.
+
+- 다시 읽기: DESIGN, IMPLEMENTATION, ISSUES·FIXES를 읽었다. `ls branches/064-feature-folder-looks/ && git log --oneline -12 && git status --short` → HEAD 38e666f, 작업 트리 깨끗. 두 store와 `gallery.ts`의 연결 코드를 읽었다.
+- diff: `git diff --stat f4963fe...a3e1674 && git diff f4963fe...a3e1674` → 11개 파일, +211/−25. `git diff --stat a3e1674 HEAD` → 기록 문서만.
+- 빌드·시험: `npm run check` → tsc 통과, vitest 32개 파일 375개, playwright 243개(8.2분), EXIT 0. 새 시험 셋은 f4963fe의 store 사본에서 실패한다.
+- 경계 값:
+  - 단위(`<S>/bv`): 옮기기 중 지우기(T1a·T1b·T2), 새 열쇠 정하기(T3, 색·글자), 지우기까지 실패(T4b·T5), 옮기기 직전의 색(T7), 실패 알림(T8~T11).
+  - e2e: `<S>`의 `issue014.spec.ts`·`issue014b.spec.ts`. 지우기 실패 경우(T4b·T5, e2e)가 기대와 달랐고(ISSUE-017), 색의 T3·T7은 글자와 다르게 끝났다(ISSUE-018). 나머지는 기대와 같다.
+- 실행·검증 명령: 볼 것에 없어 하지 않음.
+
+### 발행한 ISSUE
+
+- ISSUE-014~016: 고쳐져 확인됨.
+- ISSUE-017 (차단) 옮기기 중 `자동으로`의 지우기가 실패해도 그 열쇠를 붙잡은 채로 남음. 고쳐 수정됨.
+- ISSUE-018 (권고) 색 저장소는 옮기기 중의 쓰기가 글자 저장소와 다르게 끝남. 고쳐 수정됨.
+- ISSUE-019 (권고) FIXES ISSUE-016에 커밋 해시가 없음. 고쳐 수정됨.
+
 ## 최종 확인
 
 대상 커밋: 없음
