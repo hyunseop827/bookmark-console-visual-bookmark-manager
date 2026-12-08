@@ -1,5 +1,5 @@
 # 059 검색창 안의 보기와 목록 보기 독
-상태: A 작업
+상태: 병합 가능
 
 ## 서브 에이전트 1차
 
@@ -51,14 +51,37 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-006(차단), ISSUE-007(권고)
 
+## 서브 에이전트 3차
+
+대상 커밋: 0841917 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R3 참: 북마크가 하나도 없을 때(N1, N2, N3, N8, N9, N13, N14, N15) 폴더 범위에 타일이 있고 맞는 것이 없으면 "‘…’에 맞는 폴더가 없습니다."(낭독도 같음). 범위가 비었을 때(N5, N6, N7, N11) 검색어가 있어도 범위의 빈 글만. 검색어 없이 범위만(E1, E2, E2b, E5)·공백만(E3)일 때 검색창 Enter는 아무것도 안 함. 검색어가 있을 때(E4, E6, E7) Enter가 첫 결과를 엶(폴더 범위면 폴더 창, 포커스는 창의 첫 타일, 폭 1000·1440 같음). 북마크가 있을 때 기존 동작(N10a~c) 그대로, `npm run check`의 R3 관련 시험 통과.
+- 그 밖의 R: 이번 차수에 바뀐 소스는 `gallery.ts` `applyFilter` 한 줄과 시험 하나뿐, 전체 시험 통과(R10 참)로 깨지지 않음.
+
+볼 것의 ISSUE:
+- ISSUE-006 고쳐짐(예): 조건이 `terms.length > 0 && shown === 0 && all.length > 0`(gallery.ts:1010). `render.ts:350~355` `renderTiles`는 타일이 0개일 때만 `.cards-empty`를 넣어, 빼낸 `.cards-empty` 검사는 `all.length > 0`과 같은 뜻이고 빈 범위는 전처럼 빈 글만. 새 프로필의 "기타 북마크"도 폴더 범위에 보이고 안내 글이 나옴(N1). 새 e2e(`search-scope.spec.ts:196`) 통과.
+- ISSUE-007 고쳐짐(예): DESIGN.md:19 R3에 "검색어가 있을 때"와 "검색어 없이 범위만 고른 때는 전처럼 아무것도 하지 않음", 동작이 문구와 맞음(E1~E7).
+- 기록 문서: 변경 표 파일 14개가 모두 `git diff --name-status main...0841917`에 있음, 시험 수(단위 340·브라우저 207)가 실행 결과·HANDOFF와 같음.
+
+실행한 확인:
+- 다시 읽기: `ls branches/059-feature-search-scope/ && git log --oneline -6 && git status --short` → 기록 문서 5개, HEAD a901f7a, 깨끗함. DESIGN·IMPLEMENTATION·ISSUES·FIXES 읽음. `git diff --stat 0841917 HEAD && git diff --name-status main...0841917 && sed -n 930,1080p src/gallery/gallery.ts` → HEAD는 기록 폴더 문서만 다름, 파일 19개. 코드·시험 도구 읽기(`grep -n "cards-empty\|function render\b…" src/gallery/gallery.ts`, `sed -n 470,520p …; sed -n 560,720p …`, `grep -n "cards-empty" -r src; grep -n "export function renderTiles\|export function renderCards" -A25 src/gallery/render.ts; grep -n "function allFolders\|function emptyText" -A15 src/gallery/gallery.ts`, `sed -n 368,410p src/gallery/render.ts; sed -n 1895,1945p src/gallery/gallery.ts; …PROJECT_CONTEXT 실행·검증 명령; grep -n '"scripts"' -A15 package.json`, `cat playwright.config.ts && sed -n 1,80p tests/e2e/fixtures.ts && …search-scope.spec.ts…; ls $S`, `cat $S/pw.config.mjs; …`, `head -20 $S/e2e/boundary.spec.ts; …`, `grep -rn "press('Enter')" tests/e2e/*.ts | grep -i search; …`, `sed -n 50,75p tests/e2e/find-sort.spec.ts; sed -n 535,580p tests/e2e/home.spec.ts; …`, `grep -n "sectionName =\|…" src/gallery/gallery.ts; …`, `grep -n "en\b\|English\|locale\|lang" tests/e2e/search-scope.spec.ts`, `sed -n 240,290p tests/e2e/search-scope.spec.ts; grep -rn "function setLanguage\|uiLanguage\|getUILanguage" src tests`), `git show 0841917 --stat --format='%h %s' && git diff main...0841917 -- docs/HANDOFF.md | grep '^[+-]' | grep -n "207\|206"` → 파일 5개, HANDOFF "브라우저 207개"
+- diff: `git diff 1c2120b...0841917 --stat && git diff 1c2120b...0841917` → 파일 8개(98+/8-), 소스는 gallery.ts 한 줄과 주석, 시험 search-scope.spec 하나, 나머지는 기록 문서와 HANDOFF 시험 수
+- 빌드·시험: `npm run check > $S/check.log 2>&1; echo "EXIT $?" >> $S/check.log`(백그라운드) → tsc 통과, vitest 30 files·340 passed, playwright 207 passed(5.6m), EXIT 0(`tail -5 $S/check.log`, `grep -c "✓" $S/check.log; grep -E "✘|failed" $S/check.log | head`, `until grep -q "^EXIT" $S/check.log; …` 등으로 확인)
+- 경계 값: `$S/rv059r2`에 임시 설정·spec(`r2.spec.ts`)을 두고 `npx playwright test --config $S/rv059r2/pw.config.mjs > $S/rv059r2/run.log 2>&1; echo "EXIT $?"; grep -E "RESULT|passed|failed|Error|✘" $S/rv059r2/run.log` → 5 passed, EXIT 0. N1 새 프로필(북마크 0, 기타 북마크만) 폴더 "zzz" → 타일 1, "‘zzz’에 맞는 폴더가 없습니다.", 빈 글 없음, 낭독 같음, Enter 아무것도 안 함; N2 북마크 0 + 빈폴더, 폴더 "빈" → [빈폴더], 안내 없음, "폴더 · ‘빈’", "폴더 2개 중 1개"; N3 "#빈" → "‘#빈’에 맞는 폴더가 없습니다."; N4 "   " → 모두 보임, 제목 "폴더"; E3 N4에서 Enter → 아무것도 안 함; N8 "zzz" → 안내, Enter 아무것도 안 함, "빈" → 안내 사라짐; N9 "zzz"에서 태그 없음 → "모든 북마크에 태그가 있습니다.", #no-results 숨김, 폴더로 돌아오면 안내; N13 "빈" 중 빈폴더 삭제 → "‘빈’에 맞는 폴더가 없습니다."; N14 "zzz" 중 북마크 추가 → 안내 유지; N15 영어 → "No folders match “zzz”."; N5 북마크 0 태그 없음 "zzz" → 빈 글만(낭독 "태그 없음 0개 중 0개"); N6 중복 "zzz" → 빈 글만; N7 전체 "zzz" → "북마크가 없습니다.", 안내 없음(main과 같음); N10 북마크 있음 "zzz" → 폴더 폴더 안내, 태그 없음·전체 "‘zzz’에 맞는 북마크가 없습니다."; N11 중복 없음 중복 "zzz" → "중복된 북마크가 없습니다.", 안내 없음; E1 폴더·E2 태그 없음·E2b 중복·E5 전체 검색어 없음 + Enter → 새 탭 0, 창 없음, 포커스 검색창; E4 태그 없음 "a.example" → [A], Enter로 탭, "태그 없음 4개 중 1개"; E6 중복 "b" → [B, B copy] 순서 그대로, Enter로 탭; E7 폴더 "음악" → Enter로 음악 창, 포커스 card-link(폭 1000·1440 같음)
+- 실행·검증 명령: 볼 것에 없어 하지 않음(`npm run check`가 package.json scripts와 맞는 것까지 확인)
+
+발행한 ISSUE: 없음
+A 확인: `git diff --name-only 0841917 HEAD -- . ':!branches/'` → 출력 없음(대상 커밋 뒤 기록 폴더 밖 변경 없음)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 0841917
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
