@@ -1,5 +1,5 @@
 import type { Page, Worker } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, grantPreviews, test } from './fixtures';
 
 /** Opens the gallery and waits until it is drawn (`timeout`: how long, in ms, when not the default). */
 async function openGallery(page: Page, extensionId: string, timeout?: number) {
@@ -42,7 +42,8 @@ test('a change to one bookmark replaces only its tile; the others stay, thumbnai
   extensionId,
   serviceWorker,
 }) => {
-  // The thumbnail request is answered here with a 480×360 image, so it counts as loaded.
+  // Previews on (061), and the thumbnail request answered here with a 480×360 image, so it counts as loaded.
+  await grantPreviews(context);
   await context.route('https://i.ytimg.com/**', (route) =>
     route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"/>' }),
   );

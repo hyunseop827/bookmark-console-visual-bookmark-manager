@@ -1,5 +1,5 @@
 import type { BrowserContext, Locator, Page, Worker } from '@playwright/test';
-import { expect, installModule, test } from './fixtures';
+import { expect, grantPreviews, installModule, test } from './fixtures';
 import { solidPng } from './png';
 
 const GOOD = 'https://img.example/good.png';
@@ -66,6 +66,8 @@ test('an image address is checked, synced under the page key, and shown on every
   extensionId,
   serviceWorker,
 }) => {
+  // Previews on (061), so Y shows its video's thumbnail when nothing chosen shows.
+  await grantPreviews(context);
   await serveImages(context);
   await seed(serviceWorker);
   const keyA = await keyOf(serviceWorker, 'https://same.example/');

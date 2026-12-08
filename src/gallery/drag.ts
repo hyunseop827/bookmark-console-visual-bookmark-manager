@@ -182,7 +182,10 @@ function enableEdgeScroll(doc: Document): void {
     // Elsewhere in a panel or dialog (its header), neither it nor the page behind it scrolls.
     if (!area && under?.closest('dialog')) return;
     const view = doc.defaultView;
-    const top = area ? area.getBoundingClientRect().top : 0;
+    // The page's top edge is the bottom of the top bar that stays over it (061, --bar-height set by
+    // gallery.ts): a pointer over the bar scrolls up fastest.
+    const pageTop = parseFloat(doc.documentElement.style.getPropertyValue('--bar-height')) || 0;
+    const top = area ? area.getBoundingClientRect().top : pageTop;
     const bottom = area ? area.getBoundingClientRect().bottom : (view?.innerHeight ?? 0);
     const up = edgeStep(event.clientY - top);
     const down = edgeStep(bottom - event.clientY);

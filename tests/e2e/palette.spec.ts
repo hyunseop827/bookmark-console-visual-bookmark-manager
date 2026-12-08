@@ -159,11 +159,14 @@ test('the palette stays open while choosing, and closes when Tab leaves it', asy
   await checkedTheme(page).focus();
   await page.keyboard.press('Tab');
   await expect(checkedBackdrop(page)).toBeFocused();
-  // Then the language menu (053), the shortcuts row (051), then out.
+  // Then the language menu (053), the shortcuts row (051), the maker's link at the bottom (061), then out.
   await page.keyboard.press('Tab');
   await expect(page.locator('#palette-language')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#shortcuts-button')).toBeFocused();
+  await expect(page.locator('#palette')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#palette-credit-link')).toBeFocused();
   await expect(page.locator('#palette')).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.locator('#palette')).toBeHidden();
@@ -209,6 +212,8 @@ test('Tab past the palette closes it even with nothing after it on the page', as
   await expect(page.locator('#palette-language')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#shortcuts-button')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#palette-credit-link')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#palette')).toBeHidden();
 });

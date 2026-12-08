@@ -25,6 +25,18 @@ describe('clampRect', () => {
   it('rounds to whole pixels', () => {
     expect(clampRect({ x: 10.4, y: 20.6, width: 400.5, height: 300.2 }, screen)).toEqual({ x: 10, y: 21, width: 401, height: 300 });
   });
+
+  it('keeps it below the top bar, its edge in from the bar (061)', () => {
+    const below = { ...screen, top: 80 };
+    expect(clampRect({ x: 100, y: 200, width: 600, height: 400 }, below)).toEqual({ x: 100, y: 200, width: 600, height: 400 });
+    expect(clampRect({ x: 100, y: 20, width: 600, height: 400 }, below)).toEqual({ x: 100, y: 80 + EDGE, width: 600, height: 400 });
+    expect(clampRect({ x: 100, y: -500, width: 600, height: 400 }, below)).toEqual({ x: 100, y: 80 + EDGE, width: 600, height: 400 });
+    expect(clampRect({ x: 100, y: 5000, width: 600, height: 400 }, below)).toEqual({ x: 100, y: 800 - EDGE - 400, width: 600, height: 400 });
+    // No taller than the room below the bar.
+    expect(clampRect({ x: 0, y: 0, width: 9999, height: 9999 }, below)).toEqual({ x: EDGE, y: 80 + EDGE, width: 1280 - 2 * EDGE, height: 800 - 80 - 2 * EDGE });
+    // A screen shorter than the bar: no room, and still below the bar.
+    expect(clampRect({ x: 100, y: 0, width: 600, height: 400 }, { width: 700, height: 120, top: 125 })).toEqual({ x: 700 - EDGE - 600, y: 125 + EDGE, width: 600, height: 0 });
+  });
 });
 
 describe('defaultRect and maximizedRect', () => {
@@ -37,6 +49,15 @@ describe('defaultRect and maximizedRect', () => {
     expect(maximizedRect({ x: 0, width: 892 }, 800)).toEqual({ x: 16, y: 16, width: 860, height: 720 });
     expect(maximizedRect({ x: 0, width: 892 }, 800, 64)).toEqual({ x: 16, y: 16, width: 860, height: 720 });
     expect(maximizedRect({ x: 0, width: 892 }, 800, 16)).toEqual({ x: 16, y: 16, width: 860, height: 768 });
+  });
+
+  it('opens and is made large below the top bar, in the room under it (061)', () => {
+    // The room under an 80px bar is 720px high: 600px in its middle, a little above.
+    expect(defaultRect({ x: 0, width: 892, top: 80 }, 800)).toEqual({ x: 46, y: 80 + 40, width: 800, height: 600 });
+    expect(defaultRect({ x: 0, width: 700, top: 80 }, 500)).toEqual({ x: 24, y: 80 + 40, width: 652, height: 300 });
+    expect(defaultRect({ x: 0, width: 892, top: 0 }, 800)).toEqual(defaultRect({ x: 0, width: 892 }, 800));
+    expect(maximizedRect({ x: 0, width: 892, top: 80 }, 800, 16)).toEqual({ x: 16, y: 96, width: 860, height: 800 - 80 - 16 - 16 });
+    expect(maximizedRect({ x: 0, width: 892, top: 80 }, 800)).toEqual({ x: 16, y: 96, width: 860, height: 800 - 80 - 16 - 64 });
   });
 });
 
@@ -72,5 +93,14 @@ describe('cascadeRect (056)', () => {
 
   it('keeps a window as large as the room on it', () => {
     expect(cascadeRect({ x: 8, y: 8, width: 984, height: 784 }, screen)).toEqual({ x: 8, y: 8, width: 984, height: 784 });
+  });
+
+  it('starts again near the top left of the room below the top bar (061)', () => {
+    const below = { ...screen, top: 80 };
+    expect(cascadeRect({ x: 100, y: 120, width: 500, height: 400 }, below)).toEqual({ x: 132, y: 152, width: 500, height: 400 });
+    expect(cascadeRect({ x: 480, y: 120, width: 500, height: 400 }, below)).toEqual({ x: EDGE + 32, y: 80 + EDGE + 32, width: 500, height: 400 });
+    expect(cascadeRect({ x: 100, y: 380, width: 500, height: 400 }, below)).toEqual({ x: EDGE + 32, y: 80 + EDGE + 32, width: 500, height: 400 });
+    // A window as tall as the room below the bar stays on it, under the bar.
+    expect(cascadeRect({ x: 8, y: 88, width: 984, height: 704 }, below)).toEqual({ x: 8, y: 88, width: 984, height: 704 });
   });
 });

@@ -55,6 +55,10 @@
               <button id="shortcuts-button" class="palette-shortcuts" type="button" aria-haspopup="dialog">
                 <span data-i18n="settings.shortcuts">단축키 보기·바꾸기</span><kbd>?</kbd>
               </button>
+              <div class="palette-credit">
+                <p class="palette-credit-note" data-i18n="settings.credit">Claude와 바이브 코딩으로 만들었습니다</p>
+                <a id="palette-credit-link" class="palette-credit-link" href="https://github.com/hyunseop827" target="_blank" rel="noopener noreferrer" data-i18n="settings.creditLink">만든 이 · GitHub hyunseop827</a>
+              </div>
             </div>
           </div>
         </div>
@@ -74,13 +78,13 @@
               id="web-previews"
               class="new-folder tool-button tool-previews"
               type="button"
-              title="북마크한 사이트에서 대표 이미지를 직접 가져옵니다. 모든 사이트 접근 권한을 요청합니다."
+              title="유튜브 썸네일과 웹 페이지 미리보기(북마크한 사이트의 대표 이미지)를 보여 줍니다. 모든 사이트 접근 권한을 요청합니다."
               data-i18n-attr="title:tools.previewsTitle"
               aria-pressed="false"
               data-i18n="tools.previewsOn"
               hidden
             >
-              웹 미리보기 켜기
+              미리보기 켜기
             </button>
             <span class="select-box"><select id="sort" class="gallery-sort" aria-label="정렬" data-i18n-attr="aria-label:tools.sort"></select></span>
             <span class="select-box"><select id="view" class="gallery-sort" aria-label="보기" data-i18n-attr="aria-label:tools.view"></select></span>

@@ -1,4 +1,6 @@
-import { expect, test } from './fixtures';
+// YouTube thumbnails (004) and playlist thumbnails (019), shown while previews are on (061): each test
+// starts with them on.
+import { expect, grantPreviews, test } from './fixtures';
 import { solidPng } from './png';
 
 const REAL = 'aaaaaaaaaaa';
@@ -10,6 +12,7 @@ test('shows YouTube thumbnails and keeps the fallback art when there is none', a
   extensionId,
   serviceWorker,
 }) => {
+  await grantPreviews(context);
   const requested: string[] = [];
   await context.route('https://i.ytimg.com/**', (route) => {
     const url = route.request().url();
@@ -76,6 +79,7 @@ test('playlist cards show the thumbnail YouTube gives for the playlist, cached f
   extensionId,
   serviceWorker,
 }) => {
+  await grantPreviews(context);
   await context.route('https://i.ytimg.com/**', (route) =>
     route.request().url() === PLAYLIST_IMAGE
       ? route.fulfill({ contentType: 'image/png', body: solidPng(480, 360) })
@@ -140,6 +144,7 @@ test('playlist cards show the thumbnail YouTube gives for the playlist, cached f
 });
 
 test('loads thumbnails lazily', async ({ context, extensionId, serviceWorker }) => {
+  await grantPreviews(context);
   const requested = new Set<string>();
   await context.route('https://i.ytimg.com/**', (route) => {
     requested.add(route.request().url());

@@ -28,8 +28,11 @@ export interface FolderWin {
 }
 
 export interface FolderWindowsHooks {
-  /** The room the windows open and grow in (left of the dock), and the room kept under a large one. */
-  area: () => { x: number; width: number; bottom?: number };
+  /**
+   * The room the windows open and grow in (left of the dock, below `top`: the top bar's bottom, 061),
+   * and the room kept under a large one.
+   */
+  area: () => { x: number; width: number; bottom?: number; top?: number };
   /** Called once for each window's parts: the gallery's handlers (the page's own window too, by the caller). */
   wire: (win: FolderWin) => void;
   /**
@@ -72,7 +75,21 @@ function partsOf(dialog: HTMLDialogElement) {
 }
 
 /** The lowest stacking level of the windows (gallery.css); each one in front is one higher. */
-const BASE_Z = 10;
+export const BASE_Z = 10;
+/**
+ * How many windows in front have a level of their own (061): the levels stop under the top bar's (40,
+ * gallery.css), which stays over every window with the settings in it.
+ */
+export const LEVELS = 30;
+
+/**
+ * The stacking level of the window `index` places from the back of `count` open ones: one higher for
+ * each window behind it, up to LEVELS windows; any further back share the lowest level (the page's
+ * order of their elements decides among them).
+ */
+export function windowLevel(index: number, count: number): number {
+  return BASE_Z + Math.max(0, index - Math.max(0, count - LEVELS));
+}
 
 export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: FolderWindowsHooks): FolderWindows {
   // A clean copy of the page's own window, before anything is drawn in it: new windows are made from it.
@@ -83,7 +100,7 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
   let active: FolderWin | undefined;
 
   const restack = () => {
-    order.forEach((win, index) => (win.dialog.style.zIndex = String(BASE_Z + index)));
+    order.forEach((win, index) => (win.dialog.style.zIndex = String(windowLevel(index, order.length))));
     for (const win of order) win.dialog.classList.toggle('folder-window--active', win === active);
     document.body.dataset.front = active ? 'window' : order.length > 0 ? 'gallery' : '';
   };
@@ -175,7 +192,9 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
     if (front) {
       const room = hooks.area();
       const from = front.frame.isMaximized() ? defaultRect(room, window.innerHeight) : front.frame.rect();
-      win.frame.placeAt(cascadeRect(from, { width: Math.min(window.innerWidth, Math.round(room.x + room.width)), height: window.innerHeight }));
+      win.frame.placeAt(
+        cascadeRect(from, { width: Math.min(window.innerWidth, Math.round(room.x + room.width)), height: window.innerHeight, top: room.top }),
+      );
     } else {
       win.frame.place();
     }

@@ -18,8 +18,9 @@ Bookmark Tile Gallery(이하 "확장")는 크롬 북마크를 썸네일 타일�
 
 확장이 보내는 요청은 아래 경우뿐이며, 모두 사용자의 브라우저에서 해당 사이트로 바로 갑니다.
 
-- **유튜브 썸네일:** 유튜브 영상 북마크의 썸네일을 `i.ytimg.com`에서, 재생목록 북마크의 썸네일 주소를 `www.youtube.com/oembed`에서 받습니다. 이때 해당 영상·재생목록 ID가 유튜브에 전달됩니다.
-- **웹 미리보기(선택):** 사용자가 `웹 미리보기 켜기`를 눌러 사이트 접근 권한을 허락했을 때만, 북마크한 웹 페이지를 쿠키 없이 받아 대표 이미지(`og:image` 등) 주소를 찾고 그 이미지를 보여 줍니다. 내부망 주소는 요청하지 않습니다. `끄기`를 누르면 권한을 돌려주고 요청을 멈춥니다.
+- **미리보기(선택):** 사용자가 `미리보기 켜기`를 눌러 사이트 접근 권한을 허락했을 때만 아래 두 가지를 요청합니다. `미리보기 끄기`를 누르면 권한을 돌려주고 요청을 멈춥니다.
+  - **유튜브 썸네일:** 유튜브 영상 북마크의 썸네일을 `i.ytimg.com`에서, 재생목록 북마크의 썸네일 주소를 `www.youtube.com/oembed`에서 받습니다. 이때 해당 영상·재생목록 ID가 유튜브에 전달됩니다.
+  - **웹 미리보기:** 북마크한 웹 페이지를 쿠키 없이 받아 대표 이미지(`og:image` 등) 주소를 찾고 그 이미지를 보여 줍니다. 내부망 주소는 요청하지 않습니다.
 - **직접 지정한 이미지 주소:** 사용자가 넣은 이미지 주소의 이미지를 불러옵니다.
 
 이미지 요청에는 리퍼러를 보내지 않습니다.
@@ -50,8 +51,9 @@ Bookmark Tile Gallery ("the extension") shows your Chrome bookmarks as thumbnail
 
 The extension makes only these requests, straight from your browser to the site concerned:
 
-- **YouTube thumbnails:** thumbnails of YouTube video bookmarks from `i.ytimg.com`, and the thumbnail address of playlist bookmarks from `www.youtube.com/oembed`. YouTube receives the video or playlist ID.
-- **Web previews (optional):** only after you press "turn web previews on" and grant access to websites, the extension fetches your bookmarked web pages without cookies to find the image they name (`og:image` and the like) and shows it. Addresses on the local network are not requested. Turning previews off returns the permission and stops the requests.
+- **Previews (optional):** only after you press "Turn on previews" and grant access to websites, the extension makes the two kinds of requests below. Turning previews off returns the permission and stops the requests.
+  - **YouTube thumbnails:** thumbnails of YouTube video bookmarks from `i.ytimg.com`, and the thumbnail address of playlist bookmarks from `www.youtube.com/oembed`. YouTube receives the video or playlist ID.
+  - **Web previews:** your bookmarked web pages are fetched without cookies to find the image they name (`og:image` and the like), which is then shown. Addresses on the local network are not requested.
 - **Image URLs you set:** the image at an address you enter is loaded.
 
 Image requests are sent without a referrer.

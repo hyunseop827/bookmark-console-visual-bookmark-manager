@@ -1,7 +1,8 @@
 // Thumbnails of YouTube playlists, asked from YouTube's oEmbed endpoint (it allows extension pages
-// by CORS, so no host permission is needed) and cached per PC in chrome.storage.local, by playlist
-// id: found thumbnails for 30 days, none found for a day. A failed request (offline, or cut off
-// while reading the answer) is not cached, so the next load asks again.
+// by CORS, so it needs no host permission of its own) and cached per PC in chrome.storage.local, by
+// playlist id: found thumbnails for 30 days, none found for a day. A failed request (offline, or cut
+// off while reading the answer) is not cached, so the next load asks again. The gallery asks, and
+// shows what it found, only while previews are on (061: the access to websites the user grants).
 import { RequestLimiter } from './request-limiter';
 import { isYouTubeImageUrl, playlistOembedUrl } from './youtube';
 

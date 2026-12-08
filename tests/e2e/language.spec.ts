@@ -104,11 +104,15 @@ test('a long English date keeps the clock and the settings in one row, right of 
     search: (await page.locator('.gallery-search-box').boundingBox())!,
     clock: (await page.locator('.home-clock').boundingBox())!,
     settings: (await page.locator('#palette-button').boundingBox())!,
+    bar: (await page.locator('.gallery-header').boundingBox())!,
     scroll: await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   });
   for (const width of [1440, 760, 740, 721]) {
     await page.setViewportSize({ width, height: 900 });
-    const { search, clock, settings, scroll } = await boxes();
+    const { search, clock, settings, bar, scroll } = await boxes();
+    // The top bar across the whole window (061), all in it.
+    expect([bar.x, bar.width], `${width}`).toEqual([0, width]);
+    expect(search.y + search.height, `${width}`).toBeLessThanOrEqual(bar.y + bar.height);
     // One row: the clock and 설정 right of the search field.
     expect(clock.x, `${width}`).toBeGreaterThanOrEqual(search.x + search.width);
     expect(settings.x, `${width}`).toBeGreaterThan(clock.x + clock.width);
@@ -119,8 +123,11 @@ test('a long English date keeps the clock and the settings in one row, right of 
   }
   for (const width of [720, 360, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    const { search, clock, settings, scroll } = await boxes();
-    // The search field below; the clock and 설정 side by side above it.
+    const { search, clock, settings, bar, scroll } = await boxes();
+    // The top bar across the whole window (061), in two rows: the search field below, in it too; the
+    // clock and 설정 side by side above it.
+    expect([bar.x, bar.width], `${width}`).toEqual([0, width]);
+    expect(search.y + search.height, `${width}`).toBeLessThanOrEqual(bar.y + bar.height);
     expect(search.y, `${width}`).toBeGreaterThanOrEqual(clock.y + clock.height - 1);
     expect(settings.x, `${width}`).toBeGreaterThan(clock.x + clock.width);
     expect(settings.y + settings.height / 2, `${width}`).toBeGreaterThan(clock.y);

@@ -32,6 +32,7 @@ import { PhotoStore, preparePhoto } from './photo-store';
 import { PlaylistThumbnails } from './playlist-thumbnails';
 import {
   createCard,
+  createFolderCard,
   createFolderPicture,
   folderSummary,
   renderCards,
@@ -39,9 +40,10 @@ import {
   setCardTags,
   setCardThumbnail,
   setCustomThumbnail,
-  setExtraThumbnail,
   setFolderCardTitle,
+  setPaperThumbnail,
   setWebPreview,
+  setYouTubeThumbnail,
   FOLDER_PREVIEWS,
   type FolderPreview,
   type Tile,
@@ -56,7 +58,7 @@ import { VIEWS, alongTile, isView, readView, saveView, type View } from './view'
 import { isTagQuery, matchesSearch, parseSearch, searchScore, type Searchable } from './search';
 import { RECENT_FOLDERS_KEY, filterChoices, folderChoices, readRecent, withRecent, type FolderChoice } from './move-picker';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
-import { parseYouTubeUrl, playlistOnlyId } from './youtube';
+import { parseYouTubeUrl, playlistOnlyId, youtubeThumbnailUrl } from './youtube';
 import { applyI18n, locale, num, t } from './i18n';
 import type { MessageKey } from './messages';
 
@@ -86,13 +88,19 @@ const cards = document.getElementById('cards')!;
 const dockAside = document.getElementById('dock')!;
 const homeMain = document.querySelector<HTMLElement>('.home-main')!;
 // Folder windows float over the gallery (044), several at once (056); they open and grow in the room
-// left of the dock, made large down to the key guide along the bottom of the page where that shows (055).
+// left of the dock, made large down to the key guide along the bottom of the page where that shows (055),
+// and below the top bar (061), which stays over them like a desktop's menu bar.
 const keyLegend = document.getElementById('key-legend')!;
 const windows = startFolderWindows(document.getElementById('folder-window') as HTMLDialogElement, {
   area: () => {
     const dockBox = dockAside.getBoundingClientRect();
     const guideShown = getComputedStyle(keyLegend).display !== 'none';
-    return { x: 0, width: dockBox.width > 0 ? dockBox.left : window.innerWidth, bottom: guideShown ? GUIDE_ROOM : BOTTOM_EDGE };
+    return {
+      x: 0,
+      width: dockBox.width > 0 ? dockBox.left : window.innerWidth,
+      bottom: guideShown ? GUIDE_ROOM : BOTTOM_EDGE,
+      top: barBottom(),
+    };
   },
   wire: (win) => wireWindow(win),
   closed: (win, next) => windowClosed(win, next),
@@ -179,10 +187,6 @@ try {
 } catch {
   // Without the cache, playlists are asked again.
 }
-setExtraThumbnail((url) => {
-  const id = playlistOnlyId(url);
-  return id === undefined ? undefined : (playlistThumbnails.get(id) ?? undefined);
-});
 const webPreviews = new WebPreviews(chrome.storage.local);
 try {
   await webPreviews.load();
@@ -190,8 +194,17 @@ try {
   // Without the cache, pages are asked again.
 }
 const previewButton = document.getElementById('web-previews') as HTMLButtonElement;
-/** True while the user granted access to websites: web previews are fetched and shown. */
+/**
+ * True while the user granted access to websites: previews are on. One switch for every picture the
+ * gallery fetches from the web (061): YouTube thumbnails (a video's, a playlist's) and web previews
+ * are asked for and shown only then; thumbnails the user chose show either way.
+ */
 let previewsOn = await previewsGranted();
+setYouTubeThumbnail((url) => {
+  if (!previewsOn) return undefined;
+  const id = playlistOnlyId(url);
+  return youtubeThumbnailUrl(url) ?? (id === undefined ? undefined : (playlistThumbnails.get(id) ?? undefined));
+});
 setWebPreview((url) => {
   const key = keysByUrl.get(url);
   return !previewsOn || key === undefined ? undefined : (webPreviews.get(key) ?? undefined);
@@ -387,20 +400,34 @@ async function load(): Promise<void> {
 }
 
 /**
- * Asks for the thumbnails of the playlists not cached yet, and shows each one found on the cards
- * of that playlist (wherever they are shown).
+ * While previews are on (061), asks for the thumbnails of the playlists not cached yet, and shows each
+ * one found on the tiles of that playlist (wherever they are shown) unless previews went off since.
  */
 function requestPlaylistThumbnails(): void {
+  if (!previewsOn) return;
   const ids = new Set(items.map((item) => playlistOnlyId(item.url)).filter((id) => id !== undefined));
   for (const id of ids) {
     if (playlistThumbnails.get(id) !== undefined) continue;
     void playlistThumbnails.request(id).then((url) => {
-      if (!url) return;
-      for (const card of document.querySelectorAll<HTMLElement>('.card')) {
-        const item = itemsById.get(card.dataset.id ?? '');
-        if (item && playlistOnlyId(item.url) === id) setCardThumbnail(card, url);
-      }
+      if (!url || !previewsOn) return;
+      showFetched((shown) => playlistOnlyId(shown) === id, url, true);
     });
+  }
+}
+
+/**
+ * Shows `src`, just fetched (a playlist's thumbnail, a web preview), on the bookmarks shown already
+ * whose URL `shows` picks, unless they have an image: their cards and (061) their papers on folder
+ * tiles, in the gallery, in the folder windows and in the dock's picture of a window's folder. The
+ * dock's copy of the chosen tile's picture is copied again once the image shows (render.ts).
+ */
+function showFetched(shows: (url: string) => boolean, src: string, youtube: boolean): void {
+  for (const card of document.querySelectorAll<HTMLElement>('.card')) {
+    const item = itemsById.get(card.dataset.id ?? '');
+    if (item && shows(item.url)) setCardThumbnail(card, src, youtube);
+  }
+  for (const paper of document.querySelectorAll<HTMLElement>('.folder-paper[data-url]')) {
+    if (shows(paper.dataset.url!)) setPaperThumbnail(paper, src, youtube);
   }
 }
 
@@ -771,15 +798,33 @@ function rememberFocus(): () => void {
   };
 }
 
+/** The top bar's height measured last (061): open folder windows are placed again when it changes. */
+let barHeight = 0;
+
 /**
- * Where the dock starts on the page (below the header), for its height (gallery.css, 045): kept
- * while scrolling, so it does not change size then.
+ * How tall the top bar is (061, --bar-height: where the dock sticks, gallery.css, and where scrolling
+ * while dragging starts, drag.ts), and where the dock starts on the page (below the bar), for its
+ * height (gallery.css, 045): kept while scrolling, so it does not change size then.
  */
 function syncDockTop(): void {
+  // Rounded up, so the dock sticking 16px below it never reaches under its bottom edge.
+  const height = Math.ceil(header.getBoundingClientRect().height);
+  document.documentElement.style.setProperty('--bar-height', `${height}px`);
+  // Grown while the page is open (a storage warning shown in it), the bar would come over the top of
+  // a window right under it: the windows move down below it (and back up when it shrinks again).
+  if (height !== barHeight) {
+    barHeight = height;
+    for (const win of windows.all()) win.frame.fit();
+  }
   // Measured by the column beside it, which starts where it does but is not sticky: the dock itself
-  // sits 16px from the top of the screen once scrolled.
+  // sits 16px below the bar once scrolled.
   const top = Math.max(16, Math.round(homeMain.getBoundingClientRect().top + window.scrollY));
   document.documentElement.style.setProperty('--dock-top', `${top}px`);
+}
+
+/** Where the top bar ends on the screen (061): it stays at the top, so this is its height. */
+function barBottom(): number {
+  return Math.max(0, Math.ceil(header.getBoundingClientRect().bottom));
 }
 
 /** Draws the path and tiles of the folder `win` shows; closes the window when the folder is gone. */
@@ -1221,7 +1266,8 @@ function showPreviewState(): void {
 
 /**
  * True for bookmarks a web preview is fetched for: public web pages (isPublicWebUrl) that are not
- * YouTube links (they have their own thumbnails) and have no thumbnail chosen on this PC.
+ * YouTube links (they have their own thumbnails, shown while previews are on too) and have no
+ * thumbnail chosen on this PC.
  */
 function wantsPreview(item: BookmarkItem): boolean {
   const key = keysByUrl.get(item.url);
@@ -1239,20 +1285,22 @@ function requestWebPreviews(): void {
     asked.add(key);
     void webPreviews.request(key, item.url).then((src) => {
       if (!src || !previewsOn) return;
-      for (const card of document.querySelectorAll<HTMLElement>('.card')) {
-        const shown = itemsById.get(card.dataset.id ?? '');
-        if (shown && keysByUrl.get(shown.url) === key) setCardThumbnail(card, src, false);
-      }
+      showFetched((shown) => keysByUrl.get(shown) === key, src, false);
     });
   }
 }
 
-/** Turns web previews on or off as the permission now is: cards are rebuilt with or without them. */
+/**
+ * Turns previews on or off as the permission now is: tiles are rebuilt with or without YouTube
+ * thumbnails and web previews (061: the cards, the folder tiles' papers, in the gallery and in every
+ * open folder window, and the dock's picture), and those not cached are asked for when turned on.
+ */
 function setPreviewsOn(on: boolean): void {
   if (previewsOn === on) return;
   previewsOn = on;
   showPreviewState();
   onThumbnailsChanged([...new Set(items.map((item) => keysByUrl.get(item.url)).filter((key) => key !== undefined))]);
+  requestPlaylistThumbnails();
   requestWebPreviews();
 }
 
@@ -1282,20 +1330,33 @@ async function syncPreviewPermission(): Promise<void> {
 }
 
 /**
- * Rebuilds the cards of the bookmarks whose URL key is in `keys`, so they show the thumbnail chosen
- * now (cards keep their tags, whether the search hides them, and the focused button).
+ * Rebuilds the cards of the bookmarks whose URL key is in `keys`, and the folder tiles showing one of
+ * them on their papers (061), so they show the thumbnail chosen now, with or without previews (tiles
+ * keep their tags, whether the search hides them and their place in its order, and the focused
+ * button); the dock then shows the chosen tile as it is now.
  */
 function refreshThumbnails(keys: Iterable<string>): void {
   const changed = new Set(keys);
   const restoreFocus = rememberFocus();
+  const replace = (tile: HTMLElement, rebuilt: HTMLElement) => {
+    rebuilt.hidden = tile.hidden;
+    if (tile.dataset.searchOrder !== undefined) rebuilt.dataset.searchOrder = tile.dataset.searchOrder;
+    tile.replaceWith(rebuilt);
+  };
   for (const card of document.querySelectorAll<HTMLElement>('.card')) {
     const item = itemsById.get(card.dataset.id ?? '');
     const key = item ? keysByUrl.get(item.url) : undefined;
     if (!item || key === undefined || !changed.has(key)) continue;
-    const rebuilt = createCard(item, tagsOf(item));
-    rebuilt.hidden = card.hidden;
-    card.replaceWith(rebuilt);
+    replace(card, createCard(item, tagsOf(item)));
   }
+  for (const tile of document.querySelectorAll<HTMLElement>('.folder-card')) {
+    const node = nodesById.get(tile.dataset.folderId ?? '');
+    const [shown] = node && node.url === undefined ? tilesOf([node]) : [];
+    if (shown?.kind !== 'folder') continue;
+    const papers = shown.folder.previews.flatMap((preview) => (preview.kind === 'bookmark' ? [keysByUrl.get(preview.item.url)] : []));
+    if (papers.some((key) => key !== undefined && changed.has(key))) replace(tile, createFolderCard(shown.folder));
+  }
+  dock.refresh();
   restoreFocus();
 }
 
