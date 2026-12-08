@@ -366,6 +366,35 @@ describe('FolderLookStore (064)', () => {
     expect(`fl.${B}` in data).toBe(false);
   });
 
+  it('says whether a key has an item as before the write being made, so a step put back is never seen', async () => {
+    const { area, data, writes } = fakeArea({ [`fl.${A}`]: { t: '노래' } });
+    const store = await FolderLookStore.open(area);
+    const seen: boolean[] = [];
+    store.onChange(() => seen.push(store.has(A)));
+    // No text over 노래, and the color fails: taken away, then put back.
+    await expect(
+      store.setText(A, undefined, async () => {
+        seen.push(store.has(A));
+        throw new Error('막힘');
+      }),
+    ).rejects.toThrow('막힘');
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every(Boolean)).toBe(true);
+    expect(store.has(A)).toBe(true);
+    expect(data[`fl.${A}`]).toEqual({ t: '노래' });
+    // The same text and a color that fails: nothing written, nothing put back.
+    const before = writes.length;
+    await expect(
+      store.setText(A, '노래', async () => {
+        throw new Error('막힘');
+      }),
+    ).rejects.toThrow('막힘');
+    expect(writes.length).toBe(before);
+    // Once a write is made, it is said as it is.
+    await store.set(A, undefined);
+    expect(store.has(A)).toBe(false);
+  });
+
   it('takes a failed move back as stored, with what part of it was written', async () => {
     const { area, data } = fakeArea({ [`fl.${A}`]: { t: '노래' } });
     const store = await FolderLookStore.open(area);

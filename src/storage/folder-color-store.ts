@@ -49,6 +49,8 @@ export class FolderColorStore {
    * last left (a color applied while colors are being carried over is written after it, as it ended).
    */
   private writes: Promise<unknown> = Promise.resolve();
+  /** The colors as they were when the write being made began (`has` answers from them meanwhile). */
+  private held: ReadonlyMap<string, FolderColor> | undefined;
 
   private constructor(private readonly area: FolderColorArea) {}
 
@@ -63,6 +65,14 @@ export class FolderColorStore {
   /** The color kept for folder key `key`, if any. */
   get(key: string): FolderColor | undefined {
     return this.colors.get(key);
+  }
+
+  /**
+   * Whether a color is kept for folder key `key` (064: what is carried over and remembered, gallery.ts):
+   * while a write is being made, as it was before it, never by a step that may yet be put back.
+   */
+  has(key: string): boolean {
+    return (this.held ?? this.colors).has(key);
   }
 
   /** Sets (or, with undefined, takes away) the color of `key`, in one write, after the writes before it. */
@@ -107,7 +117,15 @@ export class FolderColorStore {
 
   /** Runs `write` once the writes before it are done (whether they worked or not). */
   private inTurn<T>(write: () => Promise<T>): Promise<T> {
-    const done = this.writes.then(write, write);
+    const run = async () => {
+      this.held = new Map(this.colors);
+      try {
+        return await write();
+      } finally {
+        this.held = undefined;
+      }
+    };
+    const done = this.writes.then(run, run);
     this.writes = done.catch(() => undefined);
     return done;
   }

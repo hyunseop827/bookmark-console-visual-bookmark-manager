@@ -701,6 +701,30 @@ test('a carrying over one store fails is tried again at the next load, though th
   await expect(galleryTile(page, music).locator('.folder-glyph')).toHaveText('다');
   await expect(galleryTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
   expect((await synced(serviceWorker))[`fl.${await kept()}`]).toEqual({ t: '다' });
+
+  // 공부's carrying fails; 음악, renamed to 공부's old name, shows what was left there. No text and a color
+  // applied to it, the color not written: nothing changed, and 공부's look is carried at the next load.
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  const studyText = (await galleryTile(page, study).locator('.folder-glyph').textContent())!;
+  await writes('fail');
+  await rename('공부9', study);
+  await expect(failed).toBeVisible();
+  await rename('공부2');
+  await expect(galleryTile(page, music).locator('.card-title')).toHaveText('공부2');
+  await expect(galleryTile(page, music).locator('.folder-glyph')).toHaveText(studyText);
+  await writes('fail', 'fc');
+  await openEditor(page, music);
+  await part(page, '글자·색').click();
+  await editor(page).locator('.card-thumb-text').fill('');
+  await editor(page).locator('.card-thumb-swatch').nth(1).click();
+  await editor(page).locator('.card-thumb-look-apply').click();
+  await expect(page.locator('#status')).toHaveText('썸네일을 바꾸지 못했습니다: 막힘');
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(galleryTile(page, study).locator('.card-title')).toHaveText('공부9');
+  await expect(galleryTile(page, study).locator('.folder-glyph')).toHaveText(studyText);
+  await expect(galleryTile(page, music).locator('.folder-glyph')).toHaveText('다');
 });
 
 test('the folder shape is chosen in the settings: every folder takes it at once, and it is there before the page is drawn', async ({

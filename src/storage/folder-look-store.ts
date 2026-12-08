@@ -63,6 +63,8 @@ export class FolderLookStore {
    * left (a look applied while a folder's look is being carried over is written after it, as it ended).
    */
   private writes: Promise<unknown> = Promise.resolve();
+  /** The items as they were when the write being made began (`has` answers from them meanwhile). */
+  private held: ReadonlyMap<string, unknown> | undefined;
 
   private constructor(private readonly area: FolderLookArea) {}
 
@@ -85,10 +87,12 @@ export class FolderLookStore {
 
   /**
    * Whether an item is kept for folder key `key`, read or not (a value of another shape, which shows
-   * no look here, too): its folder carries it along when renamed or moved, as it is (move).
+   * no look here, too): its folder carries it along when renamed or moved, as it is (move). While a
+   * write is being made, as it was before it: what is carried over and remembered (gallery.ts) never
+   * goes by a step of a write that may yet be put back.
    */
   has(key: string): boolean {
-    return this.stored.has(key);
+    return (this.held ?? this.stored).has(key);
   }
 
   /**
@@ -116,8 +120,9 @@ export class FolderLookStore {
    * 글자·색 applied to `key`, in one turn: its text set (undefined: text taken away, an image or a value
    * this version cannot read left as it is), then `after` (the color's write). When `after` fails, what
    * was stored under `key` when this turn began is put back (so the folder never shows half of what was
-   * applied, and nothing written by an earlier turn, such as a move, is undone), and its error thrown.
-   * Whether the text was set or taken away.
+   * applied, and nothing written by an earlier turn, such as a move, is undone), and its error thrown;
+   * nothing is put back when nothing was written (the same text), and when putting back fails too, the
+   * text stays as written. Whether the text was set or taken away.
    */
   setText(key: string, text: string | undefined, after: () => Promise<void>): Promise<boolean> {
     const typed = text === undefined ? '' : normalizeThumbnailText(text);
@@ -129,7 +134,7 @@ export class FolderLookStore {
       try {
         await after();
       } catch (error) {
-        if (changes) {
+        if (this.stored.get(key) !== previous) {
           await this.putBack(key, previous).catch(() => {
             // Left as written: the next look applied replaces it.
           });
@@ -219,7 +224,15 @@ export class FolderLookStore {
 
   /** Runs `write` once the writes before it are done (whether they worked or not). */
   private inTurn<T>(write: () => Promise<T>): Promise<T> {
-    const done = this.writes.then(write, write);
+    const run = async () => {
+      this.held = new Map(this.stored);
+      try {
+        return await write();
+      } finally {
+        this.held = undefined;
+      }
+    };
+    const done = this.writes.then(run, run);
     this.writes = done.catch(() => undefined);
     return done;
   }

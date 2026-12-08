@@ -230,6 +230,25 @@ describe('FolderColorStore (057)', () => {
     expect(area.items.fc).toEqual({ aaaaaaaa: 'red', bbbbbbbb: 'blue' });
   });
 
+  it('says whether a key has a color as before the write being made', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'red' } });
+    const store = await FolderColorStore.open(area);
+    const set = area.set.bind(area);
+    let seen: boolean | undefined;
+    area.set = async (items) => {
+      seen = store.has('bbbbbbbb');
+      throw new Error('막힘');
+    };
+    await expect(store.move([{ from: 'aaaaaaaa', to: 'bbbbbbbb' }])).rejects.toThrow('막힘');
+    // While written, not yet at bbbbbbbb; failed, as it was.
+    expect(seen).toBe(false);
+    expect(store.has('aaaaaaaa')).toBe(true);
+    area.set = set;
+    await store.move([{ from: 'aaaaaaaa', to: 'bbbbbbbb' }]);
+    expect(store.has('bbbbbbbb')).toBe(true);
+    expect(store.has('aaaaaaaa')).toBe(false);
+  });
+
   it('refuses a color that does not fit, keeping what it had', async () => {
     const area = fakeArea({ big: 'x'.repeat(102_390) });
     const store = await FolderColorStore.open(area);

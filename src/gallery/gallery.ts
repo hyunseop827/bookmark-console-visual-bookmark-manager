@@ -278,7 +278,7 @@ const colorCarrier: Carrier = {
   item: 'folderColorIds',
   kept: await keptFolders('folderColorIds'),
   carrying: new Map(),
-  has: (key) => folderColors.get(key) !== undefined,
+  has: (key) => folderColors.has(key),
   move: (moves) => folderColors.move(moves),
 };
 const lookCarrier: Carrier = {
