@@ -19,3 +19,19 @@
 ## ISSUE-005
 
 수정: DESIGN "저장"(`branches/064-feature-folder-looks/DESIGN.md:59`~`:61`)과 `docs/DECISIONS.md` 064 옮기기에 고친 규칙을 적었다. 옮기는 동안 옛 열쇠를 지키고, 다 옮기면 옮겨 간 열쇠로 기록한다. 실패하면 옛 열쇠에 남은 것이 있는 동안 기록을 지킨다. 다른 폴더의 기록은 바뀐다. 이 PC에서 적용한 것이 남는다. 다른 PC가 새 자리에 쓴 값은 다시 옮길 때 덮인다. 같은 이름의 폴더 때문에 옮기지 않은 것도 같다. 커밋 d737b08.
+
+## ISSUE-006
+
+수정: 옮기기 기록을 저장소마다 둔다. `Carrier`(`src/gallery/gallery.ts:254`)를 쓰고, 색은 057의 `folderColorIds`(`colorCarrier`, `:277`), 글자·이미지 주소는 새 `folderLookIds`(`lookCarrier`, `:284`)다. `carryFolderLooks`(`:554`)는 저장소마다 `carryFolders`(`:568`)를 부른다. 그래서 한쪽만 실패하면 그 저장소만 다시 하고, 이미 옮긴 쪽은 다시 옮기지 않는다. 시험 `tests/e2e/folder-looks.spec.ts:505`에 두 부분을 더했다. 하나는 `fl` 쓰기가 실패하는 동안 이름을 한 번에 맞바꾼 뒤 다시 열면 각 폴더에 자기 글자와 색이 있는지 본다. 다른 하나는 쓰기가 늦을 때 두 번 이름 바꾸기다. 커밋 fc28187.
+
+## ISSUE-007
+
+수정: `settleFolder`(`:604`)는 적용한 저장소에서만 그 폴더를 지금 열쇠로 정한다. 이미지 주소는 글자·이미지, 글자·색은 색과(글자를 쓰거나 지웠으면) 글자·이미지, `자동으로`는 둘 다다. 이때 다른 폴더가 이 열쇠에서 옮겨 가려고 지키던 것도 그 폴더의 지금 열쇠로 정해 옮기지 않는다. 그 자리의 값은 이제 이 폴더의 것이기 때문이다. 시험에는 실패 중에 이름을 다시 맞바꾸고, 쓰기를 살린 뒤 음악에 "다"를 적용하는 부분을 더했다. 다시 열어도 음악에 "다"가 남고, "다"는 한 곳에만 있으며, 공부에는 없는지 본다. DESIGN "저장"(`branches/064-feature-folder-looks/DESIGN.md:57`~`:62`)과 `docs/DECISIONS.md` 064에 적었다. 커밋 fc28187.
+
+## ISSUE-008
+
+수정: `docs/DECISIONS.md` 064의 옮기기 문장을 저장소마다의 기록에 맞게 다시 썼다. 앞부분의 "한쪽이라도 실패하면 기록을 바꾸지 않아"는 없앴다. 커밋 fc28187.
+
+## ISSUE-009
+
+수정: ISSUE-002의 위치는 d737b08의 `src/gallery/gallery.ts:560`(`carryingFolders.delete`)이 맞다. 그 코드는 이제 `carryFolders`(`:568`)의 `carrier.carrying.delete`다.

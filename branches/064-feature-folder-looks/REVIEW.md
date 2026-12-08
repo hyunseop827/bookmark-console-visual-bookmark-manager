@@ -66,6 +66,38 @@
 - ISSUE-004 (차단) 옮기는 동안 다음 불러오기가 오면 글자를 잃음. 고쳐 수정됨.
 - ISSUE-005 (차단) 기록 문서가 실패 뒤 기록 동작과 다름. 고쳐 수정됨.
 
+## A 3차
+
+대상 커밋: d737b08 (리뷰: 서브 에이전트)
+
+### R별 판정
+
+- R4 거짓: 실패 뒤 적용한 값을 다른 폴더의 다시 하기가 가져간다(ISSUE-007).
+- R5 거짓: 한쪽 저장소만 실패한 뒤 다시 하면 옮긴 쪽을 또 옮긴다(ISSUE-006). ISSUE-002~004의 보고된 경우는 고쳐졌다.
+- R9 거짓: DESIGN·DECISIONS의 규칙과 ISSUE-006·007의 실제 동작이 다르다. DECISIONS 문장 앞부분도 어긋난다(ISSUE-008).
+- R10 참: `npm run check` EXIT 0.
+- R1~R3, R6~R8: 이번 차이가 건드리지 않았고, 전체 시험이 통과했다.
+
+### 실행한 확인
+
+`<S>`는 세션 scratchpad 폴더다.
+
+- 다시 읽기: DESIGN, IMPLEMENTATION, ISSUES·FIXES의 ISSUE-002~005를 읽었다. `ls branches/064-feature-folder-looks && git log --oneline -8 && git status --short` → HEAD e31e1f9, 작업 트리 깨끗. 코드는 `gallery.ts`, `folder-colors.ts`, `folder-look-store.ts`, `folder-color-store.ts`, `thumbnail-editor.ts`를 읽었다.
+- diff: `git diff c815d4c...d737b08 --stat && git diff c815d4c...d737b08` → 8개 파일, +188/−36, 코드는 `gallery.ts`뿐. `git diff --name-status d737b08 e31e1f9` → 기록 문서만.
+- 빌드·시험: `npm run check` → tsc 통과, vitest 32개 파일 370개, playwright 243개(7.9분), EXIT 0.
+- 경계 값: playwright(`<S>/e2e/boundary.spec.ts`, 쓰기 실패와 늦음은 페이지의 `storage.sync.set`을 바꿔 흉내).
+  - 기대와 같음: 실패 뒤 글자를 비우고 파랑 적용(B4), 실패 뒤 `자동으로`(B6), 보고된 ISSUE-002~004의 경우.
+  - 기대와 다름: `fl`·`fc` 실패 중 이름 맞바꾸기(B1, ISSUE-006), 맞바꾼 뒤 적용(B2, ISSUE-007), 실패 중 다른 폴더를 옛 이름으로 바꾼 뒤 적용(B3, ISSUE-007), 늦고 실패하는 쓰기에서 두 번 이름 바꾸기(B5, ISSUE-006).
+- 실행·검증 명령: 볼 것에 없어 하지 않음.
+
+### 발행한 ISSUE
+
+- ISSUE-002~005: 보고된 경우는 고쳐져 확인됨.
+- ISSUE-006 (차단) 한쪽 저장소만 실패한 뒤 다시 하면 옮긴 쪽을 또 옮김. 고쳐 수정됨.
+- ISSUE-007 (차단) 실패 뒤 적용한 값을 다른 폴더의 다시 하기가 가져감. 고쳐 수정됨.
+- ISSUE-008 (권고) DECISIONS의 옮기기 문장 앞부분이 어긋남. 고쳐 수정됨.
+- ISSUE-009 (권고) FIXES의 ISSUE-002 위치가 틀림. 고쳐 수정됨.
+
 ## 최종 확인
 
 대상 커밋: 없음
