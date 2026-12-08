@@ -58,6 +58,8 @@ export class FolderLookStore {
   /** Every "fl.<key>" item as stored, read or not: a folder renamed or moved carries its own as it is. */
   private readonly stored = new Map<string, unknown>();
   private readonly listeners = new Set<(keys: string[]) => void>();
+  /** Moves being written: the keys each touches, and those set here meanwhile (`claimed`), which stand. */
+  private readonly writing = new Set<{ readonly keys: ReadonlySet<string>; readonly claimed: Set<string> }>();
 
   private constructor(private readonly area: FolderLookArea) {}
 
@@ -104,7 +106,9 @@ export class FolderLookStore {
       const text = normalizeThumbnailText(look.text);
       kept = text === '' ? undefined : { text };
     }
-    if (sameLook(this.looks.get(key), kept)) return;
+    // While a move is written for `key`, what is here is the move's (it may yet fail): written all the same.
+    const moving = [...this.writing].filter((move) => move.keys.has(key));
+    if (moving.length === 0 && sameLook(this.looks.get(key), kept)) return;
     const item = KEY_PREFIX + key;
     const previous = this.stored.get(key);
     const value = kept === undefined ? undefined : kept.url !== undefined ? { u: kept.url } : { t: kept.text };
@@ -119,6 +123,7 @@ export class FolderLookStore {
     }
     // Known before the write, so its onChanged echo (which may come first) is not a change.
     this.remember(key, value);
+    for (const move of moving) move.claimed.add(key);
     try {
       if (value === undefined) await this.area.remove(item);
       else await this.area.set({ [item]: value });
@@ -136,8 +141,8 @@ export class FolderLookStore {
    * stays), as for colors (057). Each item is carried as it is stored (fields this version does not
    * know too); those carried are written in one write, and the old ones removed in another. A move
    * takes no more room than there was, so nothing is checked. A look set meanwhile (while the write is
-   * on its way) under an old key or a new one stands: the old key is not removed then, and a failed
-   * move does not take it back.
+   * on its way) under an old key or a new one, or taken away, stands: the old key is not removed then,
+   * and a failed move does not take it back. When the move fails, the rest is read again as stored.
    */
   async move(moves: readonly { from: string; to: string }[]): Promise<void> {
     const carried = moves.flatMap(({ from, to }) => (this.stored.has(from) ? [{ to, value: this.stored.get(from) }] : []));
@@ -147,18 +152,22 @@ export class FolderLookStore {
     const before = new Map(this.stored);
     for (const from of gone) this.remember(from, undefined);
     for (const { to, value } of carried) this.remember(to, value);
-    // Still as the move left it: nothing set there since.
-    const untouched = (key: string) => this.stored.get(key) === carried.find(({ to }) => to === key)?.value;
+    const move = { keys: new Set([...gone, ...targets]), claimed: new Set<string>() };
+    this.writing.add(move);
     try {
       await this.area.set(Object.fromEntries(carried.map(({ to, value }) => [KEY_PREFIX + to, value])));
-      const leaving = gone.filter((from) => !this.stored.has(from));
+      const leaving = gone.filter((from) => !move.claimed.has(from));
       if (leaving.length > 0) await this.area.remove(leaving.map((from) => KEY_PREFIX + from));
     } catch (error) {
-      // As it was here, but for looks set meanwhile; what did reach storage comes back through onChanged.
-      for (const from of gone) if (!this.stored.has(from)) this.remember(from, before.get(from));
-      for (const to of targets) if (untouched(to)) this.remember(to, before.get(to));
+      // What storage has now (part of the move may have been written), but for the looks set meanwhile.
+      const back = [...move.keys].filter((key) => !move.claimed.has(key));
+      const stored = await this.area.get(null).catch(() => undefined);
+      for (const key of back) this.remember(key, stored ? stored[KEY_PREFIX + key] : before.get(key));
+      this.writing.delete(move);
+      if (back.length > 0) this.emit(back);
       throw error;
     }
+    this.writing.delete(move);
     this.emit([...gone, ...targets]);
   }
 

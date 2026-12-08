@@ -44,6 +44,8 @@ export function parseFolderColors(value: unknown): Map<string, FolderColor> {
 export class FolderColorStore {
   private colors = new Map<string, FolderColor>();
   private readonly listeners = new Set<() => void>();
+  /** The keys of the moves being written (064): a color set for one meanwhile is written all the same. */
+  private readonly writing = new Set<ReadonlySet<string>>();
 
   private constructor(private readonly area: FolderColorArea) {}
 
@@ -62,7 +64,9 @@ export class FolderColorStore {
 
   /** Sets (or, with undefined, takes away) the color of `key`, in one write. */
   async set(key: string, color: FolderColor | undefined): Promise<void> {
-    if (this.colors.get(key) === color) return;
+    // While a move is written for `key`, its color here is the move's (it may yet fail).
+    const moving = [...this.writing].some((keys) => keys.has(key));
+    if (!moving && this.colors.get(key) === color) return;
     const next = new Map(this.colors);
     if (color === undefined) next.delete(key);
     else next.set(key, color);
@@ -73,7 +77,8 @@ export class FolderColorStore {
    * Carries colors from one key to another (folders renamed or moved), all at once and in one write:
    * each color is read before any is moved, so folders that swapped names (a → b and b → a) or moved
    * along a chain keep their own colors. A move from a key with no color does nothing (064: the folder
-   * moved has a look of its own but no color), and nothing is written when no color moves.
+   * moved has a look of its own but no color), and nothing is written when no color moves. When it fails,
+   * the colors are read again as stored (with a color set meanwhile, written after it).
    */
   async move(moves: readonly { from: string; to: string }[]): Promise<void> {
     const carried = moves.flatMap(({ from, to }) => {
@@ -84,7 +89,18 @@ export class FolderColorStore {
     const next = new Map(this.colors);
     for (const { from } of carried) next.delete(from);
     for (const { to, color } of carried) next.set(to, color);
-    await this.write(next);
+    const keys = new Set(carried.flatMap(({ from, to }) => [from, to]));
+    this.writing.add(keys);
+    try {
+      await this.write(next);
+    } catch (error) {
+      const stored = await this.area.get(null).catch(() => undefined);
+      if (stored) this.colors = parseFolderColors(stored[FOLDER_COLORS_ITEM]);
+      this.writing.delete(keys);
+      this.emit();
+      throw error;
+    }
+    this.writing.delete(keys);
   }
 
   /** Calls `listener` when colors change (here or on another PC). */

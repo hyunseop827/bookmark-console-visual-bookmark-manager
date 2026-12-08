@@ -231,4 +231,51 @@ describe('FolderLookStore (064)', () => {
     expect(data[`fl.${B}`]).toEqual({ t: '다' });
     expect(data[`fl.${A}`]).toEqual({ t: '노래' });
   });
+
+  it('keeps a look taken away while a move is being written, whether the move fails or not, and says when it fails', async () => {
+    for (const fails of [true, false]) {
+      const { area, data } = fakeArea({ [`fl.${A}`]: { t: '노래' } });
+      const store = await FolderLookStore.open(area);
+      const changed: string[][] = [];
+      store.onChange((keys) => changed.push(keys));
+      const set = area.set;
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((done) => (release = done));
+      let first = true;
+      area.set = async (items) => {
+        if (first) {
+          first = false;
+          await held;
+          if (fails) throw new Error('막힘');
+        }
+        return set(items);
+      };
+      const moving = store.move([{ from: A, to: B }]);
+      await Promise.resolve();
+      // A (where another folder is now) set and then taken away (자동으로), while A shows nothing here.
+      await store.set(A, undefined);
+      expect(`fl.${A}` in data).toBe(false);
+      release();
+      if (fails) await expect(moving).rejects.toThrow('막힘');
+      else await moving;
+      expect(store.get(A)).toBeUndefined();
+      expect(`fl.${A}` in data).toBe(false);
+      // Failed: B as stored (nothing), and said; carried: B has it.
+      expect(store.get(B)).toEqual(fails ? undefined : { text: '노래' });
+      if (fails) expect(changed.at(-1)).toEqual([B]);
+    }
+  });
+
+  it('takes a failed move back as stored, with what part of it was written', async () => {
+    const { area, data } = fakeArea({ [`fl.${A}`]: { t: '노래' } });
+    const store = await FolderLookStore.open(area);
+    // The write reaches storage; removing the old key fails.
+    area.remove = async () => {
+      throw new Error('막힘');
+    };
+    await expect(store.move([{ from: A, to: B }])).rejects.toThrow('막힘');
+    expect(data[`fl.${B}`]).toEqual({ t: '노래' });
+    expect(store.get(B)).toEqual({ text: '노래' });
+    expect(store.get(A)).toEqual({ text: '노래' });
+  });
 });
