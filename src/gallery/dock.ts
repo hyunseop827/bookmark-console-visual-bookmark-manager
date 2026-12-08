@@ -258,9 +258,11 @@ export function startDock(hooks: DockHooks): Dock {
   };
   /** Whether the tile pressed was chosen before the press (the press focuses it, which chooses it). */
   let pressedChosen = false;
-  /** True during a press of the pointer: focus it gives a window (Chrome focuses the window or the
-      control pressed, by any button) is left to the press itself (060). */
-  let pressing = false;
+  /** What the pointer pressed last, until focus next moves (060): focus a press gives (Chrome focuses
+      the control pressed, or the window, by any button) is left to the press itself. Told apart by
+      where it goes (the element pressed or one holding it), not by time, so focus moved right after a
+      press (by a script, or a key) still counts. */
+  let pressedAt: Element | null = null;
   /** Whether the first press of the presses going on (a double press) already opened its tile. */
   let opened = false;
   // The gallery's tiles and every folder window's (056: windows come and go, so the page listens).
@@ -272,8 +274,7 @@ export function startDock(hooks: DockHooks): Dock {
     document.addEventListener('pointerdown', (event) => {
       const tile = inList(event);
       pressedChosen = tile !== null && isChosen(tile);
-      pressing = true;
-      setTimeout(() => (pressing = false));
+      pressedAt = event.target instanceof Element ? event.target : null;
       // A press on a window, not on its tiles, chooses it at once, as it comes to the front (060, by
       // any button, as the window comes to the front by any); not its close button, which closes it
       // (the window then in front is chosen in its place).
@@ -299,13 +300,15 @@ export function startDock(hooks: DockHooks): Dock {
       choose(tile);
     }, true);
     document.addEventListener('focusin', (event) => {
+      const byPress = pressedAt !== null && event.target instanceof Node && event.target.contains(pressedAt);
+      pressedAt = null;
       const tile = inList(event);
       if (tile) {
         choose(tile);
         return;
       }
       // Focus coming into a window from outside it (Tab, or a dialog closing), not onto a tile (060).
-      const dialog = pressing ? null : windowAt(event);
+      const dialog = byPress ? null : windowAt(event);
       const from = event.relatedTarget;
       if (dialog && !(from instanceof Node && dialog.contains(from))) showWindow(dialog);
     });

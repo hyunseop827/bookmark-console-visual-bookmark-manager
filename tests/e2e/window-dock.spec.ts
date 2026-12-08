@@ -210,6 +210,12 @@ test('other bookmarks offer only color and close; focus into a window shows it, 
   await expect(page.locator('#dock-title')).toHaveText('A');
   await page.locator('#folder-window .folder-maximize').focus();
   await expect(page.locator('#dock-title')).toHaveText('기타 북마크');
+  // Also right after a press on the gallery tile (focus a press gives is left to the press, not this).
+  for (let round = 0; round < 5; round += 1) {
+    await a.locator('.card-link').click();
+    await page.locator('#folder-window .folder-maximize').focus();
+    await expect(page.locator('#dock-title')).toHaveText('기타 북마크');
+  }
   // Escape in the dock goes back to the window (its close button), and the dock stays on it.
   await action(page, 'color').focus();
   await page.keyboard.press('Escape');
