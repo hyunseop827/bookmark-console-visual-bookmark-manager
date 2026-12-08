@@ -15,6 +15,9 @@
 // with focus in the editor (the file chooser opens) does not. A check that fails (empty or bad
 // address, a file that is not a usable image, no text and no color) is shown in the editor, which
 // stays open; the warning goes once another part is shown.
+// A folder's look is edited by the same editor (064, `folder`): its 자동 is its papers (no previews to
+// turn on), its 이미지 has no page to capture, its 기본 color is its name's, and applying 글자·색 sets
+// the color, and with text the text in place of the image (without text, the image stays).
 import { lockCard, returnFocus, type FocusReturn } from './inline-edit';
 import { PhotoError } from './photo-store';
 import { FOLDER_COLORS, hueOf, type FolderColor } from './folder-colors';
@@ -23,27 +26,33 @@ import { MESSAGES } from './messages';
 import { languageFor, t } from './i18n';
 
 export interface ThumbnailEditorOptions {
+  /** True for a folder's look (064) rather than a bookmark's thumbnail. */
+  folder?: boolean;
   /** The address chosen now (synced), if any. */
   currentUrl: string | undefined;
   /** The text and color chosen now (synced, 063), if any. */
   currentLook: ThumbnailLook | undefined;
   /** True when this PC has a photo for the card. */
   hasPhoto: boolean;
-  /** Whether previews (YouTube thumbnails and web previews, 061) are on now. */
-  previewsOn: boolean;
+  /** Whether previews (YouTube thumbnails and web previews, 061) are on now (a bookmark's only). */
+  previewsOn?: boolean;
   /** Turns previews on as the toolbar's button does: called in the press, as Chrome asks for access then. */
-  turnOnPreviews(): void;
+  turnOnPreviews?(): void;
   /** Element that gets focus back when the editor closes after a press or a key (the button that opened it). */
   returnFocusTo?: FocusReturn;
   /** Saves a checked image address. */
   setUrl(url: string): Promise<void>;
   /** Shrinks and stores a photo; throws PhotoError for a file that cannot be used. */
   setPhoto(file: File): Promise<void>;
-  /** Saves a checked look (063), removing the address and this PC's photo. */
+  /**
+   * Saves a checked look (063), removing the address and this PC's photo; a folder's (064) sets its
+   * color, and with text its text, removing the address and this PC's photo (without text, removing
+   * only its text).
+   */
   setLook(look: ThumbnailLook): Promise<void>;
   /** Removes the photo, the address and the look. */
   reset(): Promise<void>;
-  /** A copy of the card's picture as it is. */
+  /** A copy of the card's (or folder's) picture as it is. */
   picture(): HTMLElement;
   /** Draws `look` on `picture`, a copy of the card's picture, as the card would show it once applied. */
   drawLook(picture: HTMLElement, look: ThumbnailLook): void;
@@ -80,10 +89,12 @@ function captureMenuName(): string {
 
 /**
  * Edits the thumbnail of `card` in `host`: the dock's place for an editor, or a panel floating over
- * the page (063). The card stays as it is, marked as the one being edited.
+ * the page (063). The card stays as it is, marked as the one being edited. Without a card (064: the
+ * folder of a folder window, edited from the dock), no tile is marked.
  */
-export function startThumbnailEditor(host: HTMLElement, card: HTMLElement, options: ThumbnailEditorOptions): ThumbnailEditor {
-  const doc = card.ownerDocument;
+export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null, options: ThumbnailEditorOptions): ThumbnailEditor {
+  const doc = host.ownerDocument;
+  const folder = options.folder === true;
   const uid = Math.random().toString(36).slice(2);
   const editor = doc.createElement('div');
   editor.className = 'card-thumb-editor';
@@ -147,12 +158,18 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement, optio
   autoActions.append(previews, reset);
   panelOf.auto.append(about, autoActions);
   const showPreviewState = (on: boolean) => {
+    // A folder shows its papers whether previews are on or not (064): nothing to turn on.
+    if (folder) {
+      about.textContent = t('thumb.autoFolder');
+      previews.hidden = true;
+      return;
+    }
     about.textContent = t(on ? 'thumb.autoOn' : 'thumb.autoOff');
     // Its button goes once they are on: focus on it moves to the part's tab, staying in the editor.
     if (on && doc.activeElement === previews) tabOf.auto.focus();
     previews.hidden = on;
   };
-  showPreviewState(options.previewsOn);
+  showPreviewState(options.previewsOn ?? false);
 
   // 이미지
   const form = doc.createElement('form');
@@ -191,7 +208,8 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement, optio
   const capture = doc.createElement('p');
   capture.className = 'card-thumb-note card-thumb-capture';
   capture.textContent = t('thumb.capture', { menu: captureMenuName() });
-  panelOf.image.append(form, imageActions, note, capture);
+  // A folder has no page whose view could be its picture (064).
+  panelOf.image.append(form, imageActions, note, ...(folder ? [] : [capture]));
 
   // 글자·색
   const lookForm = doc.createElement('form');
@@ -216,7 +234,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement, optio
   const swatches = doc.createElement('div');
   swatches.className = 'card-thumb-swatches';
   swatches.setAttribute('role', 'radiogroup');
-  swatches.setAttribute('aria-label', t('thumb.colors'));
+  swatches.setAttribute('aria-label', t(folder ? 'thumb.folderColors' : 'thumb.colors'));
   let color: FolderColor | undefined = options.currentLook?.color;
   for (const value of [undefined, ...FOLDER_COLORS.map((entry) => entry.value)]) {
     const swatch = doc.createElement('button');
@@ -224,7 +242,8 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement, optio
     swatch.className = 'card-thumb-swatch';
     swatch.setAttribute('role', 'radio');
     swatch.dataset.color = value ?? '';
-    const label = value === undefined ? t('thumb.colorDefault') : FOLDER_COLORS.find((entry) => entry.value === value)!.label;
+    // 기본 is the site's color for a bookmark, the name's for a folder (057's words, 064).
+    const label = value === undefined ? t(folder ? 'color.none' : 'thumb.colorDefault') : FOLDER_COLORS.find((entry) => entry.value === value)!.label;
     swatch.setAttribute('aria-label', label);
     swatch.title = label;
     if (value !== undefined) swatch.style.setProperty('--swatch-hue', String(hueOf(value)));
@@ -242,8 +261,9 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement, optio
   lookFoot.className = 'card-thumb-look-foot';
   const lookNote = doc.createElement('p');
   lookNote.className = 'card-thumb-note';
-  lookNote.textContent = t('thumb.lookNote');
-  // Only when applying removes something.
+  // A folder's says what text does to its image, and that without text the image stays (064).
+  lookNote.textContent = t(folder ? 'thumb.folderLookNote' : 'thumb.lookNote');
+  // Only when applying removes something (or, for a folder, may).
   lookNote.hidden = options.currentUrl === undefined && !options.hasPhoto;
   const lookApply = doc.createElement('button');
   lookApply.type = 'submit';
@@ -259,7 +279,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement, optio
   warning.hidden = true;
 
   editor.append(head, tabs, ...PARTS.map((part) => panelOf[part]), warning);
-  const unlock = lockCard(card, editor, { apart: true });
+  const unlock = card ? lockCard(card, editor, { apart: true }) : () => {};
   host.append(editor);
 
   const warn = (message: string) => {
@@ -400,7 +420,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement, optio
     void change(() => options.reset());
   });
   // In the press itself: Chrome asks for access to websites then (061). The parts say when it is on.
-  previews.addEventListener('click', () => options.turnOnPreviews());
+  previews.addEventListener('click', () => options.turnOnPreviews?.());
 
   /**
    * Takes what is typed as the text: cut to MAX_THUMBNAIL_TEXT characters (not while an input method
@@ -446,13 +466,16 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement, optio
     event.preventDefault();
     if (composing || busy) return;
     const look = formLook();
-    if (look.text === undefined && look.color === undefined) {
+    // A folder always has a color (its name's, 기본): no text and 기본 take its text and color away.
+    if (!folder && look.text === undefined && look.color === undefined) {
       warn(t('thumb.lookEmpty'));
       return;
     }
-    // The same look again: nothing to write, unless a photo hides it (applying removes the photo).
-    const now = options.currentLook;
-    if (now !== undefined && now.text === look.text && now.color === look.color && !options.hasPhoto) {
+    // The same look again: nothing to write, unless an image would go (applying text removes the
+    // address and the photo; a bookmark's look removes them always).
+    const now = options.currentLook ?? {};
+    const removesImage = (folder ? look.text !== undefined : true) && (options.hasPhoto || options.currentUrl !== undefined);
+    if (now.text === look.text && now.color === look.color && !removesImage && (folder || options.currentLook !== undefined)) {
       finish({ committed: false }, true);
       return;
     }

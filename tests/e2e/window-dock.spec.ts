@@ -42,7 +42,7 @@ test('a press on a folder window, not on its tiles, shows its folder in the dock
   await expect(page.locator('#dock-sub')).toHaveText('북마크 1 · 폴더 1');
   await expect(page.locator('#dock-path')).toBeHidden();
   await expect(page.locator('#dock-preview .folder-thumb .folder-paper')).toHaveCount(2);
-  await expect(actionNames(page)).toHaveText(['이름 바꾸기', '색 바꾸기', '폴더로 옮기기', '지우기', '창 닫기']);
+  await expect(actionNames(page)).toHaveText(['이름 바꾸기', '썸네일 바꾸기', '폴더로 옮기기', '지우기', '창 닫기']);
   await expect(action(page, 'close').locator('kbd')).toHaveText('Esc');
   await expect(page.locator('#dock .dock-action--main')).toHaveCount(0);
   await expect(action(page, 'rename')).toHaveAttribute('aria-label', '이름 바꾸기: 음악');
@@ -127,7 +127,7 @@ test('the dock follows the folder shown: brought to the front, gone into another
   await expect(page.locator('#dock-kind')).toHaveText('폴더');
 });
 
-test('the dock’s buttons act on the window’s folder: rename, color, move, delete and close', async ({ context, extensionId, serviceWorker }) => {
+test('the dock’s buttons act on the window’s folder: rename, thumbnail, move, delete and close', async ({ context, extensionId, serviceWorker }) => {
   const { music, study } = await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
@@ -160,10 +160,14 @@ test('the dock’s buttons act on the window’s folder: rename, color, move, de
   await expect(nameDialog).toBeHidden();
   await expect(page.locator('#dock-title')).toHaveText('공부 노트');
 
-  // 색 바꾸기: the window's folder takes the color.
-  await action(page, 'color').click();
-  await expect(page.locator('#color-title')).toHaveText('‘공부 노트’ 폴더 색');
-  await page.locator('#color-swatches .color-swatch').nth(1).click();
+  // 썸네일 바꾸기 (064; 057's 색 바꾸기): edited in the dock, the window's folder takes the color.
+  await action(page, 'thumb').click();
+  await expect(page.locator('#dock-editor .card-thumb-editor')).toBeVisible();
+  await expect(page.locator('#dock-title')).toHaveText('공부 노트');
+  await page.locator('#dock-editor .card-thumb-part', { hasText: '글자·색' }).click();
+  await page.locator('#dock-editor .card-thumb-swatch').nth(1).click();
+  await page.locator('#dock-editor .card-thumb-look-apply').click();
+  await expect(page.locator('#dock-editor')).toBeHidden();
   await expect(windowOf(page, '공부 노트')).toHaveAttribute('data-color', /.+/);
   await expect(page.locator('#dock-preview .folder-thumb')).toHaveAttribute('data-color', /.+/);
 
@@ -189,7 +193,7 @@ test('the dock’s buttons act on the window’s folder: rename, color, move, de
   await expect(page.locator('#dock-library')).toBeVisible();
 });
 
-test('other bookmarks offer only color and close; focus into a window shows it, Escape in the dock goes back to it', async ({
+test('other bookmarks offer only its thumbnail and close; focus into a window shows it, Escape in the dock goes back to it', async ({
   context,
   extensionId,
   serviceWorker,
@@ -202,7 +206,7 @@ test('other bookmarks offer only color and close; focus into a window shows it, 
   await placeFolderWindow(page, { x: 40, y: 460, width: 520, height: 360 });
   await folderTile(page.locator('#cards'), '2').locator('.folder-open').dblclick();
   await expect(page.locator('#dock-title')).toHaveText('기타 북마크');
-  await expect(actionNames(page)).toHaveText(['색 바꾸기', '창 닫기']);
+  await expect(actionNames(page)).toHaveText(['썸네일 바꾸기', '창 닫기']);
 
   // A gallery tile chosen by focus; then focus comes into the window, not onto a tile.
   const a = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) });
@@ -217,7 +221,7 @@ test('other bookmarks offer only color and close; focus into a window shows it, 
     await expect(page.locator('#dock-title')).toHaveText('기타 북마크');
   }
   // Escape in the dock goes back to the window (its close button), and the dock stays on it.
-  await action(page, 'color').focus();
+  await action(page, 'thumb').focus();
   await page.keyboard.press('Escape');
   await expect(page.locator('#folder-window .folder-close:not(.folder-maximize)')).toBeFocused();
   await expect(page.locator('#dock-title')).toHaveText('기타 북마크');
@@ -234,7 +238,7 @@ test('other bookmarks offer only color and close; focus into a window shows it, 
   await expect(page.locator('#dock-title')).toHaveText('M1');
 });
 
-test('any button chooses a window; 색 바꾸기 from the keyboard keeps focus on it; a name only trimmed is not changed', async ({
+test('any button chooses a window; 썸네일 바꾸기 from the keyboard keeps focus on it; a name only trimmed is not changed', async ({
   context,
   extensionId,
   serviceWorker,
@@ -256,35 +260,42 @@ test('any button chooses a window; 색 바꾸기 from the keyboard keeps focus o
   await page.mouse.click(second.x + 100, second.y + second.height - 20, { button: 'middle' });
   await expect(page.locator('#dock-title')).toHaveText('공부');
 
-  // 색 바꾸기 from the keyboard, for the window: back on the button once the dialog closes (by a
-  // swatch, or by Escape after trying one), and still there once the color is kept.
-  await action(page, 'color').focus();
+  /** In the dock's thumbnail editor (064), from the keyboard: 글자·색, the color after 기본, 적용. */
+  const firstColor = async () => {
+    await expect(page.locator('#dock-editor .card-thumb-editor')).toBeVisible();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#dock-editor .card-thumb-look-apply')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#dock-editor')).toBeHidden();
+  };
+  // 썸네일 바꾸기 from the keyboard, for the window: back on the button once the editor closes (by 적용,
+  // or by Escape after trying a color), and still there once the color is kept.
+  await action(page, 'thumb').focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#color-dialog')).toBeVisible();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#color-dialog')).toBeHidden();
-  await expect(action(page, 'color')).toBeFocused();
+  await firstColor();
+  await expect(action(page, 'thumb')).toBeFocused();
   await expect(windowOf(page, '공부')).toHaveAttribute('data-color', /.+/);
   await page.waitForTimeout(500);
-  await expect(action(page, 'color')).toBeFocused();
+  await expect(action(page, 'thumb')).toBeFocused();
   await page.keyboard.press('Enter');
-  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#dock-editor .card-thumb-editor')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('#color-dialog')).toBeHidden();
-  await expect(action(page, 'color')).toBeFocused();
+  await expect(page.locator('#dock-editor')).toBeHidden();
+  await expect(action(page, 'thumb')).toBeFocused();
   // And for a folder tile chosen in the gallery.
   await folderTile(page.locator('#cards'), music).locator('.folder-open').focus();
   await expect(page.locator('#dock-kind')).toHaveText('폴더');
-  await action(page, 'color').focus();
+  await action(page, 'thumb').focus();
   await page.keyboard.press('Enter');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#color-dialog')).toBeHidden();
-  await expect(action(page, 'color')).toBeFocused();
+  await firstColor();
+  await expect(action(page, 'thumb')).toBeFocused();
   await expect(folderTile(page.locator('#cards'), music)).toHaveAttribute('data-color', /.+/);
   await page.waitForTimeout(500);
-  await expect(action(page, 'color')).toBeFocused();
+  await expect(action(page, 'thumb')).toBeFocused();
 
   // Its name has spaces around it (set before the page opened); left as it is, it is not written
   // (only trimmed, as a tile's own field).
@@ -306,7 +317,7 @@ test('an open folder in the dock speaks English too', async ({ context, extensio
   await folderTile(page.locator('#cards'), study).locator('.folder-open').dblclick();
   await expect(page.locator('#dock-kind')).toHaveText('Open folder');
   await expect(page.locator('#dock-sub')).toHaveText('1 bookmark');
-  await expect(actionNames(page)).toHaveText(['Rename', 'Change color', 'Move to folder', 'Delete', 'Close window']);
+  await expect(actionNames(page)).toHaveText(['Rename', 'Change thumbnail', 'Move to folder', 'Delete', 'Close window']);
   await action(page, 'rename').click();
   await expect(page.locator('#folder-name-label')).toHaveText('Folder name');
   await expect(page.locator('#folder-name-create')).toHaveText('Rename');

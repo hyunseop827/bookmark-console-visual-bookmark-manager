@@ -320,7 +320,7 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await expect(dock.locator('#dock-sub')).toHaveText('폴더 1');
   // Its path, from the top like a bookmark's: none right in the bookmark bar.
   await expect(dock.locator('#dock-path')).toBeHidden();
-  await expect(dock.locator('.dock-action > span')).toHaveText(['열기', '이름 바꾸기', '색 바꾸기', '폴더로 옮기기', '지우기']);
+  await expect(dock.locator('.dock-action > span')).toHaveText(['열기', '이름 바꾸기', '썸네일 바꾸기', '폴더로 옮기기', '지우기']);
   await dock.locator('.dock-action', { hasText: /^열기/ }).click();
   await expect(page.locator('#folder-window')).toBeVisible();
   // The dock stays where it was beside the folder panel (043), and a tile of the panel shows in it.
@@ -365,7 +365,8 @@ test('the chosen tile stands out: lifted with a ring, the others of its list dim
   await expect(a).toHaveClass(/tile--selected/);
   await expect.poll(async () => (await look(a)).transform).not.toBe('none');
   await expect.poll(async () => (await look(b)).opacity).toBe('0.72');
-  expect(await a.locator('.card-thumb').evaluate((thumb) => getComputedStyle(thumb).boxShadow)).toContain('0px 0px 0px 3px');
+  // Polled: the ring comes in with the shadow's transition (260ms), which a busy machine may still be in.
+  await expect.poll(() => a.locator('.card-thumb').evaluate((thumb) => getComputedStyle(thumb).boxShadow)).toContain('0px 0px 0px 3px');
   // The pointer on another brings it back.
   await b.hover();
   await expect.poll(async () => (await look(b)).opacity).toBe('1');

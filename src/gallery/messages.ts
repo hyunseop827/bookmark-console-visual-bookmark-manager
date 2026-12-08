@@ -18,6 +18,12 @@ export const MESSAGES = m({
   'settings.theme': { ko: '테마', en: 'Theme' },
   'settings.backdrop': { ko: '배경', en: 'Backdrop' },
   'settings.language': { ko: '언어 · Language', en: 'Language · 언어' },
+  // How every folder is drawn (064, folder-shape.ts).
+  'settings.folderShape': { ko: '폴더 모양', en: 'Folder shape' },
+  'shape.classic': { ko: '기본', en: 'Classic' },
+  'shape.flat': { ko: '평면', en: 'Flat' },
+  'shape.pocket': { ko: '주머니', en: 'Pocket' },
+  'shape.box': { ko: '상자', en: 'Box' },
   'language.auto': { ko: '자동 (브라우저 언어)', en: 'Automatic (browser language)' },
   // Each language is named in itself, in both (so it can be found whatever the page shows).
   'language.ko': { ko: '한국어', en: '한국어' },
@@ -129,7 +135,6 @@ export const MESSAGES = m({
   'dock.openTab': { ko: '새 탭에서 열기', en: 'Open in new tab' },
   'dock.open': { ko: '열기', en: 'Open' },
   'dock.openApart': { ko: '새 창으로 열기', en: 'Open in new window' },
-  'dock.color': { ko: '색 바꾸기', en: 'Change color' },
   'dock.rename': { ko: '이름 바꾸기', en: 'Rename' },
   'dock.tags': { ko: '태그', en: 'Tags' },
   'dock.thumb': { ko: '썸네일 바꾸기', en: 'Change thumbnail' },
@@ -167,8 +172,7 @@ export const MESSAGES = m({
   // The bookmark bar, as a folder to move to (054): the gallery's outer view, the top.
   'move.top': { ko: '맨 위', en: 'Top level' },
   'move.doneTop': { ko: '‘{name}’을(를) 맨 위로 옮겼습니다.', en: 'Moved “{name}” to the top level.' },
-  // Folder colors (057, folder-colors.ts)
-  'color.title': { ko: '‘{name}’ 폴더 색', en: 'Color of “{name}”' },
+  // Folder colors (057, folder-colors.ts), chosen in the thumbnail editor since 064.
   'color.none': { ko: '기본 (이름에 따라)', en: 'Default (by name)' },
   'color.red': { ko: '빨강', en: 'Red' },
   'color.orange': { ko: '주황', en: 'Orange' },
@@ -178,7 +182,8 @@ export const MESSAGES = m({
   'color.blue': { ko: '파랑', en: 'Blue' },
   'color.purple': { ko: '보라', en: 'Purple' },
   'color.pink': { ko: '분홍', en: 'Pink' },
-  'color.failed': { ko: '폴더 색을 저장하지 못했습니다: {error}', en: 'Could not save the folder color: {error}' },
+  // A folder renamed or moved: its color, text and image could not follow it (064).
+  'color.moveFailed': { ko: '폴더의 색과 썸네일을 새 자리로 옮기지 못했습니다: {error}', en: 'Could not carry the folder’s color and thumbnail over: {error}' },
   'color.quota': { ko: '폴더 색을 더 저장할 자리가 동기화 저장 공간에 없습니다.', en: 'There is no room left in sync storage for more folder colors.' },
   'move.failed': { ko: '옮기지 못했습니다: {error}', en: 'Could not move: {error}' },
   'delete.folderWith': { ko: '‘{name}’ 폴더와 안의 {parts}를 모두 지울까요?', en: 'Delete the folder “{name}” and the {parts} in it?' },
@@ -248,6 +253,16 @@ export const MESSAGES = m({
   'thumb.colorDefault': { ko: '기본 (사이트에 따라)', en: 'Default (by site)' },
   'thumb.lookEmpty': { ko: '글자를 넣거나 색을 골라 주세요.', en: 'Type some text or choose a color.' },
   'thumb.lookNote': { ko: '적용하면 이미지 주소와 이 PC의 사진은 지워집니다.', en: 'Applying removes the image address and the photo on this computer.' },
+  // The thumbnail editor for a folder (064).
+  'thumb.autoFolder': {
+    ko: '폴더 안의 처음 항목들이 종이처럼 보입니다.',
+    en: 'The folder shows its first items as papers.',
+  },
+  'thumb.folderColors': { ko: '폴더 색', en: 'Folder color' },
+  'thumb.folderLookNote': {
+    ko: '글자를 넣어 적용하면 이미지 주소와 이 PC의 사진은 지워집니다. 글자가 없으면 이미지는 그대로 두고 색만 바꿉니다.',
+    en: 'Applying with text removes the image address and the photo on this computer. Without text, the image stays and only the color changes.',
+  },
   'photo.notImage': { ko: '이미지 파일만 올릴 수 있습니다.', en: 'Only image files can be uploaded.' },
   'photo.tooBig': { ko: '20MB 이하 사진만 올릴 수 있습니다.', en: 'Photos must be 20 MB or smaller.' },
   'photo.unreadable': { ko: '이미지를 읽을 수 없습니다.', en: 'The image cannot be read.' },

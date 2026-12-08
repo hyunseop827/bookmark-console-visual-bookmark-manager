@@ -328,6 +328,13 @@ export interface FolderTile {
   previews: readonly FolderPreview[];
   /** The color chosen for it (057), else the one its name gives. */
   color?: FolderColor;
+  /** The text typed for it (064), shown large on it in place of its papers. */
+  text?: string;
+  /**
+   * The images chosen for it (064), most preferred first: this PC's photo, then the synced address.
+   * The first that comes in fills it, over its text; with none coming in, it shows as without them.
+   */
+  images?: readonly string[];
 }
 
 /** "북마크 3 · 폴더 1", or "비어 있음". */
@@ -362,14 +369,73 @@ function createPaper(preview: FolderPreview, doc: Document): HTMLElement {
 }
 
 /**
+ * Adds the first of `sources` (064: a folder's photo, then its image address) as the cover of the
+ * folder picture `thumb`, filling its body under the tab; when it fails it is removed and the next one
+ * is tried. Until one comes in (and with none), the folder shows as without it: its text, or its papers.
+ */
+function addFolderCover(thumb: HTMLElement, sources: readonly string[], doc: Document): void {
+  const [src, ...rest] = sources;
+  if (src === undefined) return;
+  const img = doc.createElement('img');
+  img.className = 'folder-cover';
+  img.alt = '';
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.referrerPolicy = 'no-referrer';
+  img.draggable = false;
+  img.addEventListener('load', () => {
+    thumb.classList.add('folder-thumb--image');
+    // The dock copies the chosen tile's picture again (061), as for a card's image.
+    thumb.dispatchEvent(new Event(THUMBNAIL_SHOWN, { bubbles: true }));
+  });
+  img.addEventListener('error', () => {
+    img.remove();
+    addFolderCover(thumb, rest, doc);
+  });
+  img.src = src;
+  thumb.append(img);
+}
+
+/**
+ * Draws on the folder picture `thumb` the text typed for it (064; `text`, large in the middle of its
+ * body, sized to fit as a card's typed text, 063) and its images (`images`, the first that comes in
+ * covering its body), in place of any drawn before. With either, the style sheet hides its papers and
+ * its front flap; an image hides the text too.
+ */
+function drawFolderLook(thumb: HTMLElement, text: string | undefined, images: readonly string[], doc: Document): void {
+  thumb.querySelector(':scope > .folder-glyph')?.remove();
+  for (const cover of thumb.querySelectorAll(':scope > .folder-cover')) cover.remove();
+  thumb.classList.remove('folder-thumb--image');
+  // The text's size follows the picture's width (container units, gallery.css).
+  thumb.classList.toggle('folder-thumb--glyph', text !== undefined);
+  if (text !== undefined) {
+    const glyph = doc.createElement('span');
+    glyph.className = 'folder-glyph';
+    glyph.setAttribute('aria-hidden', 'true');
+    glyph.textContent = text;
+    glyph.style.setProperty('--text-em', String(emWidth(text)));
+    thumb.append(glyph);
+  }
+  addFolderCover(thumb, images, doc);
+}
+
+/** Colors the folder picture `thumb`: in `color` (057), else in the hue its name (`title`) gives. */
+function colorFolder(thumb: HTMLElement, title: string, color: FolderColor | undefined): void {
+  thumb.style.setProperty('--hue', String(color ? hueOf(color) : artHueOf(folderName(title))));
+  if (color) thumb.dataset.color = color;
+  else delete thumb.dataset.color;
+}
+
+/**
  * A folder's picture, as its tile shows it (and the dock an open folder, 060): a folder with a tab
- * and a front flap, in its color, and its first items sticking out of it as papers.
+ * and a front flap, in its color, and its first items sticking out of it as papers; or (064) the text
+ * or the image chosen for it on its body, in place of the papers and the flap. Its shape is the one
+ * chosen for every folder (folder-shape.ts), which the style sheet draws.
  */
 export function createFolderPicture(folder: FolderTile, doc: Document = document): HTMLElement {
   const thumb = doc.createElement('div');
   thumb.className = 'card-thumb folder-thumb';
-  thumb.style.setProperty('--hue', String(folder.color ? hueOf(folder.color) : artHueOf(folderName(folder.title))));
-  if (folder.color) thumb.dataset.color = folder.color;
+  colorFolder(thumb, folder.title, folder.color);
   const papers = doc.createElement('span');
   papers.className = 'folder-papers';
   papers.append(...folder.previews.map((preview) => createPaper(preview, doc)));
@@ -377,13 +443,31 @@ export function createFolderPicture(folder: FolderTile, doc: Document = document
   flap.className = 'folder-flap';
   flap.setAttribute('aria-hidden', 'true');
   thumb.append(papers, flap);
+  drawFolderLook(thumb, folder.text, folder.images ?? [], doc);
   return thumb;
 }
 
 /**
+ * Shows `look` on `thumb`, a copy of the picture of the folder named `title` (064: the dock's, while
+ * its look is being chosen), as its tile would show it once applied: in its color (or its name's), and
+ * with text, the text without images (applying text removes the image address and this PC's photo);
+ * without text, its images as they are (applying keeps them), else its papers.
+ */
+export function previewFolderLook(thumb: HTMLElement, title: string, look: ThumbnailLook): void {
+  colorFolder(thumb, title, look.color);
+  if (look.text !== undefined) {
+    drawFolderLook(thumb, look.text, [], thumb.ownerDocument);
+    return;
+  }
+  thumb.querySelector(':scope > .folder-glyph')?.remove();
+  thumb.classList.remove('folder-thumb--glyph');
+}
+
+/**
  * A folder tile, laid out like a card: a button that opens the folder window (in the card-link
- * slot, so renaming locks it like a card) and, for folders that may change, rename and delete. Its
- * picture is a folder, with a tab and a front flap, and its first items stick out of it as papers.
+ * slot, so renaming locks it like a card), 썸네일 바꾸기 (064: for every folder, as its look is the
+ * gallery's own, not Chrome's) and, for folders that may change, rename and delete. Its picture is a
+ * folder, with a tab and a front flap, and its first items stick out of it as papers.
  */
 export function createFolderCard(folder: FolderTile, doc: Document = document): HTMLElement {
   const name = folderName(folder.title);
@@ -409,11 +493,12 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   open.append(thumb, body);
   card.append(open);
 
+  // In the place a bookmark card has it (064).
+  const buttons = [actionButton(doc, 'card-thumb-edit', t('tile.thumb'), name)];
   if (folder.changeable) {
-    card.append(
-      actionBar(doc, [actionButton(doc, 'card-edit', t('tile.folderRename'), name), actionButton(doc, 'card-delete', t('tile.folderDelete'), name)]),
-    );
+    buttons.push(actionButton(doc, 'card-edit', t('tile.folderRename'), name), actionButton(doc, 'card-delete', t('tile.folderDelete'), name));
   }
+  card.append(actionBar(doc, buttons));
   setFolderCardTitle(card, folder.title);
   markEntrance(card, `f${folder.id}`);
   return card;
@@ -425,6 +510,7 @@ export function setFolderCardTitle(card: HTMLElement, title: string): void {
   const shown = card.querySelector('.folder-name');
   if (shown) shown.textContent = name;
   card.querySelector('.folder-open')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderOpen'), name }));
+  card.querySelector('.card-thumb-edit')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.thumb'), name }));
   card.querySelector('.card-edit')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderRename'), name }));
   card.querySelector('.card-delete')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderDelete'), name }));
 }
@@ -461,7 +547,7 @@ function lookOf(url: string): [string, string] | null {
 /**
  * What a tile shows, as one string: a tile whose signature is unchanged is kept as it is (tags are
  * updated separately, by setCardTags). A look typed for a bookmark (063) is part of it, on its card
- * and on a folder's paper.
+ * and on a folder's paper; so are a folder's text and images (064).
  */
 function signatureOf(tile: ListEntry): string {
   if (tile.kind === 'bookmark') {
@@ -472,11 +558,11 @@ function signatureOf(tile: ListEntry): string {
     const { label, urls, ids, removable } = tile.header;
     return JSON.stringify(['group', label, urls, ids, removable]);
   }
-  const { title, counts, changeable, previews, color } = tile.folder;
+  const { title, counts, changeable, previews, color, text, images } = tile.folder;
   const shown = previews.map((preview) =>
     preview.kind === 'folder' ? ['f', preview.title, preview.color ?? ''] : ['b', preview.item.title, preview.item.url, lookOf(preview.item.url)],
   );
-  return JSON.stringify(['folder', title, counts.bookmarks, counts.folders, changeable, shown, color ?? '']);
+  return JSON.stringify(['folder', title, counts.bookmarks, counts.folders, changeable, shown, color ?? '', text ?? '', images ?? []]);
 }
 
 /**

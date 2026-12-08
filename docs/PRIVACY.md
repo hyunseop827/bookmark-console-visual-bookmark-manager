@@ -9,10 +9,10 @@ Bookmark Tile Gallery(이하 "확장")는 크롬 북마크를 썸네일 타일�
 | 데이터 | 저장 위치 | 설명 |
 | --- | --- | --- |
 | 북마크(제목, 주소, 폴더) | 크롬 북마크 | 갤러리에 보이고, 사용자가 이름 바꾸기·폴더 만들기·옮기기·지우기를 할 때만 바꿉니다. 크롬의 북마크 동기화를 따릅니다. |
-| 태그, 직접 지정한 썸네일(이미지 주소, 또는 직접 넣은 글자와 고른 색), 폴더 색(폴더 자리를 줄인 값과 색 이름) | `chrome.storage.sync` | 사용자의 구글 계정으로 크롬이 동기화합니다. |
-| 웹 미리보기·유튜브 재생목록 썸네일 주소 캐시, 색을 고른 폴더의 이 PC 북마크 번호 | `chrome.storage.local` | 이 PC에만 있습니다. |
-| 사용자가 고른 썸네일 사진, 사용자가 캡처한 페이지 화면 | 확장의 IndexedDB | 이 PC에만 있고 동기화하지 않습니다. 줄인 사본만 저장합니다. 화면은 사용자가 그 페이지의 우클릭 메뉴로 요청할 때만, 북마크한 페이지일 때만 찍습니다. |
-| 화면 설정(정렬 방식, 보기, 테마, 배경, 언어, 단축키) | 확장 페이지의 localStorage | 이 PC에만 있습니다. |
+| 태그, 직접 지정한 썸네일(이미지 주소, 또는 직접 넣은 글자와 고른 색), 폴더 색(폴더 자리를 줄인 값과 색 이름), 폴더 썸네일(직접 넣은 글자 또는 이미지 주소, 폴더 자리를 줄인 값으로) | `chrome.storage.sync` | 사용자의 구글 계정으로 크롬이 동기화합니다. |
+| 웹 미리보기·유튜브 재생목록 썸네일 주소 캐시, 색이나 썸네일을 고른 폴더의 이 PC 북마크 번호 | `chrome.storage.local` | 이 PC에만 있습니다. |
+| 사용자가 고른 썸네일 사진(북마크와 폴더), 사용자가 캡처한 페이지 화면 | 확장의 IndexedDB | 이 PC에만 있고 동기화하지 않습니다. 줄인 사본만 저장합니다. 폴더 사진은 이 PC의 폴더 번호로 저장하고, 폴더가 없어지면 지웁니다. 화면은 사용자가 그 페이지의 우클릭 메뉴로 요청할 때만, 북마크한 페이지일 때만 찍습니다. |
+| 화면 설정(정렬 방식, 보기, 테마, 배경, 폴더 모양, 언어, 단축키) | 확장 페이지의 localStorage | 이 PC에만 있습니다. |
 
 ## 네트워크 요청
 
@@ -21,7 +21,7 @@ Bookmark Tile Gallery(이하 "확장")는 크롬 북마크를 썸네일 타일�
 - **미리보기(선택):** 사용자가 `미리보기 켜기`를 눌러 사이트 접근 권한을 허락했을 때만 아래 두 가지를 요청합니다. `미리보기 끄기`를 누르면 권한을 돌려주고 요청을 멈춥니다.
   - **유튜브 썸네일:** 유튜브 영상 북마크의 썸네일을 `i.ytimg.com`에서, 재생목록 북마크의 썸네일 주소를 `www.youtube.com/oembed`에서 받습니다. 이때 해당 영상·재생목록 ID가 유튜브에 전달됩니다.
   - **웹 미리보기:** 북마크한 웹 페이지를 쿠키 없이 받아 대표 이미지(`og:image` 등) 주소를 찾고 그 이미지를 보여 줍니다. 내부망 주소는 요청하지 않습니다.
-- **직접 지정한 이미지 주소:** 사용자가 넣은 이미지 주소의 이미지를 불러옵니다.
+- **직접 지정한 이미지 주소:** 사용자가 북마크나 폴더에 넣은 이미지 주소의 이미지를 불러옵니다.
 
 이미지 요청에는 리퍼러를 보내지 않습니다.
 
@@ -42,10 +42,10 @@ Bookmark Tile Gallery ("the extension") shows your Chrome bookmarks as thumbnail
 | Data | Where | Notes |
 | --- | --- | --- |
 | Bookmarks (titles, URLs, folders) | Chrome bookmarks | Shown in the gallery; changed only when you rename, create folders, move or delete. Synced by Chrome's own bookmark sync. |
-| Tags, thumbnails you set (image URLs, or text you type and the color you choose), folder colors (a short hash of the folder's place and the color name) | `chrome.storage.sync` | Synced by Chrome through your Google account. |
-| Cached web preview and YouTube playlist thumbnail URLs, this computer's bookmark ids of the folders you colored | `chrome.storage.local` | This computer only. |
-| Thumbnail photos you choose, page screens you capture | The extension's IndexedDB | This computer only, not synced; a reduced copy is stored. A page is captured only when you ask from its right-click menu, and only if it is bookmarked. |
-| Display settings (sort order, view, theme, backdrop, language, shortcuts) | The extension page's localStorage | This computer only. |
+| Tags, thumbnails you set (image URLs, or text you type and the color you choose), folder colors (a short hash of the folder's place and the color name), folder thumbnails (text you type or an image URL, by that short hash) | `chrome.storage.sync` | Synced by Chrome through your Google account. |
+| Cached web preview and YouTube playlist thumbnail URLs, this computer's bookmark ids of the folders you gave a color or a thumbnail | `chrome.storage.local` | This computer only. |
+| Thumbnail photos you choose (for bookmarks and folders), page screens you capture | The extension's IndexedDB | This computer only, not synced; a reduced copy is stored. A folder's photo is kept by the folder's id on this computer and removed once the folder is gone. A page is captured only when you ask from its right-click menu, and only if it is bookmarked. |
+| Display settings (sort order, view, theme, backdrop, folder shape, language, shortcuts) | The extension page's localStorage | This computer only. |
 
 ## Network requests
 
@@ -54,7 +54,7 @@ The extension makes only these requests, straight from your browser to the site 
 - **Previews (optional):** only after you press "Turn on previews" and grant access to websites, the extension makes the two kinds of requests below. Turning previews off returns the permission and stops the requests.
   - **YouTube thumbnails:** thumbnails of YouTube video bookmarks from `i.ytimg.com`, and the thumbnail address of playlist bookmarks from `www.youtube.com/oembed`. YouTube receives the video or playlist ID.
   - **Web previews:** your bookmarked web pages are fetched without cookies to find the image they name (`og:image` and the like), which is then shown. Addresses on the local network are not requested.
-- **Image URLs you set:** the image at an address you enter is loaded.
+- **Image URLs you set:** the image at an address you enter for a bookmark or a folder is loaded.
 
 Image requests are sent without a referrer.
 

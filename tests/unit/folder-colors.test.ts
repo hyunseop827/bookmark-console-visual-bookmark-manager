@@ -57,6 +57,21 @@ describe('folder colors (057)', () => {
     const twins = new Map([...now, ['10', 'k9']]);
     expect(colorMoves({ 9: 'k9old' }, twins, has)).toEqual([]);
   });
+
+  it('carries a folder with a color or a look (064): the gallery asks for either', () => {
+    const now = new Map([
+      ['4', 'k4new'],
+      ['5', 'k5new'],
+      ['6', 'k6new'],
+    ]);
+    const colors = new Set(['k4old']);
+    const looks = new Set(['k5old']);
+    const hasLook = (key: string) => colors.has(key) || looks.has(key);
+    expect(colorMoves({ 4: 'k4old', 5: 'k5old', 6: 'k6old' }, now, hasLook)).toEqual([
+      { from: 'k4old', to: 'k4new' },
+      { from: 'k5old', to: 'k5new' },
+    ]);
+  });
 });
 
 /** chrome.storage.sync in memory. */
@@ -121,6 +136,24 @@ describe('FolderColorStore (057)', () => {
     }
   });
 
+  it('moves only colors there are (064: a folder carried for its look alone), writing nothing when none moves', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'red', cccccccc: 'blue' } });
+    const store = await FolderColorStore.open(area);
+    let changes = 0;
+    store.onChange(() => (changes += 1));
+    const before = area.items.fc;
+    // A folder with a look but no color moved onto a key with a color left: that color stays.
+    await store.move([{ from: 'bbbbbbbb', to: 'cccccccc' }]);
+    expect(area.items.fc).toBe(before);
+    expect(changes).toBe(0);
+    await store.move([
+      { from: 'bbbbbbbb', to: 'dddddddd' },
+      { from: 'aaaaaaaa', to: 'eeeeeeee' },
+    ]);
+    expect(area.items.fc).toEqual({ cccccccc: 'blue', eeeeeeee: 'red' });
+    expect(changes).toBe(1);
+  });
+
   it('follows another PC, and ignores the echo of its own write', async () => {
     const area = fakeArea();
     const store = await FolderColorStore.open(area);
@@ -132,6 +165,104 @@ describe('FolderColorStore (057)', () => {
     area.fire({ fc: { newValue: { aaaaaaaa: 'blue' } } });
     expect(store.get('aaaaaaaa')).toBe('blue');
     expect(changes).toBe(2);
+  });
+
+  it('takes a color away after a move being written that fails, which reads the colors again as stored', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'red' } });
+    const store = await FolderColorStore.open(area);
+    let changes = 0;
+    store.onChange(() => (changes += 1));
+    const set = area.set.bind(area);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => (release = done));
+    let first = true;
+    let entered: () => void = () => undefined;
+    const writing = new Promise<void>((done) => (entered = done));
+    area.set = async (items) => {
+      if (first) {
+        first = false;
+        entered();
+        await held;
+        throw new Error('막힘');
+      }
+      return set(items);
+    };
+    const moving = store.move([{ from: 'aaaaaaaa', to: 'bbbbbbbb' }]);
+    // The move's write is on its way.
+    await writing;
+    // aaaaaaaa (where another folder is now) given no color (자동으로), while it shows none here.
+    const clearing = store.set('aaaaaaaa', undefined);
+    release();
+    await expect(moving).rejects.toThrow('막힘');
+    // Read again as stored (red at aaaaaaaa) and said; then taken away: nothing left.
+    await clearing;
+    expect(changes).toBe(2);
+    expect('fc' in area.items).toBe(false);
+    expect(store.get('aaaaaaaa')).toBeUndefined();
+    expect(store.get('bbbbbbbb')).toBeUndefined();
+  });
+
+  it('writes a color set while a move is being written after it, with what the move left', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'red' } });
+    const store = await FolderColorStore.open(area);
+    const set = area.set.bind(area);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => (release = done));
+    let first = true;
+    let entered: () => void = () => undefined;
+    const writing = new Promise<void>((done) => (entered = done));
+    area.set = async (items) => {
+      if (first) {
+        first = false;
+        entered();
+        await held;
+        throw new Error('막힘');
+      }
+      return set(items);
+    };
+    const moving = store.move([{ from: 'aaaaaaaa', to: 'bbbbbbbb' }]);
+    await writing;
+    // bbbbbbbb given blue while the move (that fails) is being written: red stays at aaaaaaaa.
+    const setting = store.set('bbbbbbbb', 'blue');
+    release();
+    await expect(moving).rejects.toThrow('막힘');
+    await setting;
+    expect(area.items.fc).toEqual({ aaaaaaaa: 'red', bbbbbbbb: 'blue' });
+  });
+
+  it('says whether a key has a color as before the write being made', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'red' } });
+    const store = await FolderColorStore.open(area);
+    const set = area.set.bind(area);
+    let seen: boolean | undefined;
+    area.set = async (items) => {
+      seen = store.has('bbbbbbbb');
+      throw new Error('막힘');
+    };
+    await expect(store.move([{ from: 'aaaaaaaa', to: 'bbbbbbbb' }])).rejects.toThrow('막힘');
+    // While written, not yet at bbbbbbbb; failed, as it was.
+    expect(seen).toBe(false);
+    expect(store.has('aaaaaaaa')).toBe(true);
+    area.set = set;
+    await store.move([{ from: 'aaaaaaaa', to: 'bbbbbbbb' }]);
+    expect(store.has('bbbbbbbb')).toBe(true);
+    expect(store.has('aaaaaaaa')).toBe(false);
+  });
+
+  it('says another PC\'s color as it is while a write is being made', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'red' } });
+    const store = await FolderColorStore.open(area);
+    const set = area.set.bind(area);
+    let seen: boolean | undefined;
+    area.set = async (items) => {
+      // Another PC gives cccccccc a color while this one's is written.
+      area.items.fc = { aaaaaaaa: 'red', cccccccc: 'green' };
+      area.fire({ fc: { newValue: { aaaaaaaa: 'red', cccccccc: 'green' } } });
+      seen = store.has('cccccccc');
+      return set(items);
+    };
+    await store.set('bbbbbbbb', 'blue');
+    expect(seen).toBe(true);
   });
 
   it('refuses a color that does not fit, keeping what it had', async () => {
