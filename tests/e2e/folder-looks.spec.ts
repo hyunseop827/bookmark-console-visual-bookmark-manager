@@ -519,10 +519,17 @@ test('a carrying over one store fails is tried again at the next load, though th
   const first = Object.keys(await synced(serviceWorker))[0]!.slice(3);
   await serviceWorker.evaluate((key) => chrome.storage.sync.set({ fc: { [key]: 'pink' } }), first);
   await expect(galleryTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
-  /** What this PC keeps of the folders with a color or a look (057's "folderColorIds"): folder `id`'s key. */
-  const kept = (id = music) =>
-    serviceWorker.evaluate(async (id) => ((await chrome.storage.local.get('folderColorIds')).folderColorIds as Record<string, string> | undefined)?.[id], id);
+  /**
+   * What this PC keeps of the folders with a look ("folderLookIds") or a color (057's "folderColorIds"),
+   * one record per store: folder `id`'s key.
+   */
+  const kept = (id = music, item = 'folderLookIds') =>
+    serviceWorker.evaluate(
+      async ([id, item]) => ((await chrome.storage.local.get(item!))[item!] as Record<string, string> | undefined)?.[id!],
+      [id, item],
+    );
   await expect.poll(() => kept()).toBe(first);
+  await expect.poll(() => kept(music, 'folderColorIds')).toBe(first);
   type SyncSet = (items: Record<string, unknown>) => Promise<void>;
   /**
    * Writes to storage.sync on this page of the items starting with `prefix`: failing, a second late, or
@@ -551,26 +558,28 @@ test('a carrying over one store fails is tried again at the next load, though th
     await expect(galleryTile(page, id).locator('.folder-glyph')).toHaveText(text);
   };
 
-  for (const [prefix, title] of [
-    ['fl.', 'Music'],
-    ['fc', '음악 모음'],
+  for (const [prefix, title, item] of [
+    ['fl.', 'Music', 'folderLookIds'],
+    ['fc', '음악 모음', 'folderColorIds'],
   ] as const) {
     const before = (await kept())!;
     await writes('fail', prefix);
     await rename(title);
     await expect(failed).toBeVisible();
-    // The other store moved; a change after it (another PC's look for a folder not here) changes nothing kept.
+    // The other store moved; a change after it (another PC's look for a folder not here) changes nothing
+    // kept of the store that failed.
     await serviceWorker.evaluate(() => chrome.storage.sync.set({ 'fl.00000000': { t: '남' } }));
     await page.waitForTimeout(300);
-    expect(await kept()).toBe(before);
+    expect(await kept(music, item)).toBe(before);
     // Opened again (writes work): carried over now, both of them.
     await page.reload();
     await expect(page.locator('body[data-ready="true"]')).toBeVisible();
     await expect(galleryTile(page, music).locator('.card-title')).toHaveText(title);
     await expect(galleryTile(page, music).locator('.folder-glyph')).toHaveText('노래');
     await expect(galleryTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
-    await expect.poll(() => kept()).not.toBe(before);
+    await expect.poll(() => kept(music, item)).not.toBe(before);
     const now = (await kept())!;
+    expect(await kept(music, 'folderColorIds')).toBe(now);
     const after = await synced(serviceWorker);
     expect(after[`fl.${now}`]).toEqual({ t: '노래' });
     expect(after[`fl.${before}`]).toBeUndefined();
@@ -610,6 +619,43 @@ test('a carrying over one store fails is tried again at the next load, though th
   expect(both[`fl.${await kept(study)}`]).toEqual({ t: '책' });
   expect(both[`fl.${await kept()}`]).toEqual({ t: '가' });
 
+  // Names swapped (in one go) while looks cannot be written: the colors are swapped at once, and the
+  // looks once the page is opened again, each folder's to it (the colors not swapped back).
+  const swap = (names: readonly [string, string]) =>
+    serviceWorker.evaluate(
+      async ([music, study, [musicName, studyName]]) => {
+        await chrome.bookmarks.update(music!, { title: '잠깐' });
+        await chrome.bookmarks.update(study!, { title: studyName });
+        await chrome.bookmarks.update(music!, { title: musicName });
+      },
+      [music, study, names] as const,
+    );
+  await writes('fail');
+  await swap(['공부2', 'Music']);
+  await expect(failed).toBeVisible();
+  await expect(galleryTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(galleryTile(page, music).locator('.card-title')).toHaveText('공부2');
+  await expect(galleryTile(page, music).locator('.folder-glyph')).toHaveText('가');
+  await expect(galleryTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
+  await expect(galleryTile(page, study).locator('.folder-glyph')).toHaveText('책');
+  await expect(galleryTile(page, study).locator('.folder-thumb')).not.toHaveAttribute('data-color', /./);
+
+  // Swapped back while looks cannot be written, and then a look applied to 음악 (where 공부's text was
+  // left to carry): it stands, and 공부's is not carried over it (what was under that key is 음악's now).
+  await writes('fail');
+  await swap(['Music', '공부2']);
+  await expect(failed).toBeVisible();
+  await writes('normal');
+  await apply(music, '다');
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(galleryTile(page, music).locator('.folder-glyph')).toHaveText('다');
+  await expect(galleryTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
+  await expect(galleryTile(page, study).locator('.folder-glyph')).not.toHaveText('다');
+  expect((await looks(serviceWorker)).filter((look) => (look as { t?: string }).t === '다')).toHaveLength(1);
+
   // Renamed again while the last carrying is still being written (a slow storage): carried on.
   await writes('slow');
   await rename('음악');
@@ -618,11 +664,11 @@ test('a carrying over one store fails is tried again at the next load, though th
   await expect(galleryTile(page, music).locator('.card-title')).toHaveText('Musik');
   await expect
     .poll(async () => (await synced(serviceWorker))[`fl.${await kept()}`], { timeout: 10_000 })
-    .toEqual({ t: '가' });
+    .toEqual({ t: '다' });
   await page.reload();
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
-  await expect(galleryTile(page, music).locator('.folder-glyph')).toHaveText('가');
-  expect((await looks(serviceWorker)).filter((look) => (look as { t?: string }).t === '가')).toHaveLength(1);
+  await expect(galleryTile(page, music).locator('.folder-glyph')).toHaveText('다');
+  expect((await looks(serviceWorker)).filter((look) => (look as { t?: string }).t === '다')).toHaveLength(1);
 });
 
 test('the folder shape is chosen in the settings: every folder takes it at once, and it is there before the page is drawn', async ({

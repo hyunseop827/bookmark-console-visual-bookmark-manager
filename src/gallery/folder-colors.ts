@@ -74,8 +74,7 @@ export function folderKey(nodesById: ReadonlyMap<string, BookmarkNode>, id: stri
  * its color was under): for each of them still here under another key, from the old key to the new
  * one. A color kept under the new key already stays only when another folder here has that key (a
  * folder of the same name in the same place); one left by a folder deleted since gives way. Since 064
- * `hasColor` says whether a key has a color or a look (text, image): folders with either are carried,
- * for both.
+ * the same for looks (text, image): `seen` and `hasColor` are then those of the looks' store.
  */
 export function colorMoves(
   seen: Readonly<Record<string, string>>,
