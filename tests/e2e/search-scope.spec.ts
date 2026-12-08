@@ -193,6 +193,18 @@ test('Enter in the search field opens the first result, a folder too, and findin
   await expect(page.locator('#no-results')).toHaveText('‘M1’에 맞는 폴더가 없습니다.');
 });
 
+test('with no bookmarks at all, finding no folder in 폴더 still says so', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: '빈폴더' }));
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#scope').selectOption('folders');
+  await expect(page.locator('#cards .folder-card')).not.toHaveCount(0);
+  await page.locator('#search').fill('zzz');
+  await expect(page.locator('#cards .folder-card:not([hidden])')).toHaveCount(0);
+  await expect(page.locator('#no-results')).toHaveText('‘zzz’에 맞는 폴더가 없습니다.');
+  await expect(page.locator('#cards .cards-empty')).toHaveCount(0);
+});
+
 test('the dock shows the chosen tile’s picture the same in every view', async ({ context, extensionId, serviceWorker }) => {
   const { a, music } = await seed(serviceWorker);
   const page = await context.newPage();

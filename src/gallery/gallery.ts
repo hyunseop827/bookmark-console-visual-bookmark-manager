@@ -1005,8 +1005,9 @@ function applyFilter(): void {
     scope === 'all'
       ? t('count.found', { total, n: num(shown) })
       : t('count.foundIn', { scope: CATEGORIES.find((entry) => entry.value === scope)!.label, total: num(all.length), n: num(shown) });
-  // A scope with nothing in it says so itself (its empty text), not that nothing matched.
-  const empty = terms.length > 0 && shown === 0 && items.length > 0 && cards.querySelector('.cards-empty') === null;
+  // Nothing matched among the tiles searched; a scope with nothing in it says so itself (its empty
+  // text), not that nothing matched. Folders are searched in 폴더 with no bookmarks at all, too (059).
+  const empty = terms.length > 0 && shown === 0 && all.length > 0;
   noResults.hidden = !empty;
   const query = search.value.trim();
   // In 폴더 it is folders that were looked for (059).
