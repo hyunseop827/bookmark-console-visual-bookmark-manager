@@ -1425,6 +1425,146 @@ body {
   outline-offset: 2px;
 }
 
+/* While a bookmark's tags or thumbnail are edited in the dock (063), its editor takes the buttons'
+   place, under the picture, name, address and tags, which stay; a low dock scrolls it in view. */
+.dock-actions[hidden],
+.dock-editor[hidden] {
+  display: none;
+}
+
+.dock-editor {
+  position: relative;
+  margin-top: 18px;
+}
+
+/* The tag editor in the dock: the box and the tags in use at the dock's width, in its flow (the
+   tile's editor sits over its text: more specific than its rules, the list view's among them). */
+.dock-editor-panel {
+  position: relative;
+}
+
+.dock .dock-editor .card-tags-form {
+  position: static;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  transform: none;
+}
+
+.dock .dock-editor .card-tags-form-field {
+  min-height: 40px;
+  padding: 6px 8px;
+}
+
+.dock .dock-editor .card-tags-form .card-tags-form-input {
+  font-size: 0.92rem;
+}
+
+.dock .dock-editor .card-tags-suggestions {
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* A tag wider than the dock (25 wide letters) breaks onto a second line rather than being cut. */
+.dock .dock-editor .card-tags-suggestion {
+  max-width: 100%;
+  padding: 3px 10px;
+  font-size: 12.5px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+/* Its bubble is in the editor's flow under the box (tag-editor.ts), pointing up at it: over neither
+   the heading and 완료 nor the box. */
+.dock .dock-editor .card-tags-bubble {
+  position: relative;
+  inset: auto;
+  margin-top: 10px;
+}
+
+.dock .dock-editor .card-tags-bubble::after {
+  top: -6px;
+  bottom: auto;
+  border: none;
+  border-top: 1px solid var(--warning);
+  border-left: 1px solid var(--warning);
+}
+
+.dock .dock-editor .card-tags-bubble + .card-tags-suggestions {
+  margin-top: 8px;
+}
+
+/* An editor's heading (063, in the dock and floating): what is edited, and 완료 or 닫기. */
+.editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.editor-title {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.editor-done,
+.card-thumb-editor .editor-close {
+  flex: none;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.editor-done {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg);
+}
+
+.editor-done:hover {
+  filter: brightness(1.1);
+}
+
+.editor-done:focus-visible,
+.card-thumb-editor .editor-close:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* The thumbnail editor without a dock (063): a panel floating by its tile, on the screen whole
+   (gallery.ts places it, under the top bar while the window has room), over the folder windows, and
+   over the top bar only in a window too low for it, under the messages. */
+.editor-float {
+  position: fixed;
+  z-index: 50;
+  width: min(340px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--surface-strong);
+  color: var(--text);
+  box-shadow: var(--shadow-panel);
+  animation: editor-float-in 160ms ease-out;
+}
+
+@keyframes editor-float-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 /* A low screen (055): the dock's lines and buttons closer together, so it all fits with the key guide. */
 @media (max-height: 820px) {
   .dock-kind {
@@ -1435,7 +1575,8 @@ body {
     margin-top: 8px;
   }
 
-  .dock-actions {
+  .dock-actions,
+  .dock-editor {
     margin-top: 12px;
   }
 
@@ -1784,6 +1925,39 @@ kbd {
   font-weight: 700;
 }
 
+/* A bookmark's typed text (063) in the first letter's place: large in the middle, on one line, as
+   large as fits the picture's width (container units: the picture is its container, so it fits in
+   every view, on a folder's paper and in the dock alike). render.ts measures it in ems (--text-em). */
+.thumb--text {
+  container-type: inline-size;
+}
+
+.card-text-art {
+  max-width: 92%;
+  overflow: hidden;
+  color: var(--art-ink);
+  font-size: min(30cqi, calc(84cqi / var(--text-em, 1)));
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: pre;
+  text-overflow: clip;
+}
+
+/* On a paper, high in it: the folder's front covers its lower half. */
+.folder-paper > .card-text-art {
+  margin-bottom: 40%;
+}
+
+/* The dock's picture is lower than 16:9 in a low dock (it gives up its height first, 045), so its
+   text follows its height too: as tall for it as on a card (53% of the height is 30% of a 16:9 width). */
+.dock-preview .dock-picture.thumb--text {
+  container-type: size;
+}
+
+.dock-preview .dock-picture > .card-text-art {
+  font-size: min(30cqi, calc(84cqi / var(--text-em, 1)), 53cqh);
+}
+
 /* Folder tiles: a folder seen from the front, with a tab on top, its first items sticking out of
    it as papers, and a front flap over them. The tab sits above the picture, which leaves room for
    it at its top. */
@@ -2009,52 +2183,107 @@ kbd {
   visibility: hidden;
 }
 
-/* While editing, presses on the link or the card's buttons reach the card itself instead. */
+/* While editing, presses on the link or the card's buttons reach the card itself instead. The card
+   edited from the dock or a floating editor (063) keeps its text, marked only as the chosen one. */
 .card--editing .card-link,
-.card--editing .card-action {
+.card--editing .card-action,
+.card--editing-apart .card-link,
+.card--editing-apart .card-action {
   pointer-events: none;
 }
 
-/* The thumbnail editor over a tile: a solid panel; it scrolls when the tile is too small for it. */
+/* The thumbnail editor (063: in the dock or floating by its tile): tabs for its three parts, then the
+   part shown. */
 .card-thumb-editor {
-  position: absolute;
-  inset: 8px;
-  z-index: 3;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
-  border: 1px solid var(--line-strong);
-  border-radius: 14px;
+  gap: 10px;
+}
+
+.card-thumb-editor .editor-head {
+  margin-bottom: 0;
+}
+
+.card-thumb-parts {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+}
+
+.card-thumb-editor .card-thumb-part {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.card-thumb-editor .card-thumb-part:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.card-thumb-editor .card-thumb-part[aria-selected='true'] {
   background: var(--surface-strong);
+  color: var(--text);
+  font-weight: 600;
   box-shadow: var(--shadow);
 }
 
-.card-thumb-editor {
-  justify-content: center;
+.card-thumb-panel {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  padding: 12px;
+}
+
+.card-thumb-panel[hidden] {
+  display: none;
+}
+
+.card-thumb-about {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  line-height: 1.5;
 }
 
 .card-thumb-form,
 .card-thumb-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
-.card-thumb-url {
+.card-thumb-url,
+.card-thumb-text {
   flex: 1;
   min-width: 0;
-  padding: 6px 10px;
-  border: 1px solid var(--accent);
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: var(--field);
   color: var(--text);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
+  outline: none;
+}
+
+.card-thumb-url:focus,
+.card-thumb-text:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .card-thumb-editor button {
-  padding: 5px 10px;
+  padding: 6px 12px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: var(--surface);
@@ -2068,9 +2297,22 @@ kbd {
   background: var(--surface-hover);
 }
 
-.card-thumb-editor button:focus-visible,
-.card-thumb-url:focus-visible {
-  outline: 2px solid var(--accent);
+/* What saves: 적용, in the accent color. */
+.card-thumb-editor .card-thumb-apply,
+.card-thumb-editor .card-thumb-look-apply {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.card-thumb-editor .card-thumb-apply:hover,
+.card-thumb-editor .card-thumb-look-apply:hover {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+.card-thumb-editor button:focus-visible {
+  outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
 
@@ -2079,10 +2321,15 @@ kbd {
   opacity: 0.5;
 }
 
+.card-thumb-editor [hidden] {
+  display: none;
+}
+
 .card-thumb-note,
 .card-thumb-warning {
   margin: 0;
   font-size: 0.75rem;
+  line-height: 1.45;
 }
 
 .card-thumb-note {
@@ -2091,6 +2338,92 @@ kbd {
 
 .card-thumb-warning {
   color: var(--warning);
+}
+
+/* 글자·색: the text (beside its own picture where there is no dock), the colors, then 적용. */
+.card-thumb-look {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-thumb-text-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-thumb-look-preview {
+  flex: none;
+  width: 104px;
+}
+
+.card-thumb-look-preview .card-thumb {
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+/* In the dock, the dock's picture shows the look. A screen 720px high or lower leaves that picture
+   small (its height goes first, 045) or scrolled away with the text field in view, so the editor's
+   own shows it too, beside the field. */
+.dock-editor .card-thumb-look-preview {
+  display: none;
+}
+
+@media (max-height: 720px) {
+  .dock-editor .card-thumb-look-preview {
+    display: block;
+  }
+}
+
+/* The first letter's plate, small as in the list view's pictures. */
+.card-thumb-look-preview .card-initial {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 0.95rem;
+}
+
+.card-thumb-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.card-thumb-editor .card-thumb-swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: hsl(var(--swatch-hue) 62% 56%);
+}
+
+.card-thumb-editor .card-thumb-swatch:hover {
+  background: hsl(var(--swatch-hue) 62% 56%);
+  filter: brightness(1.08);
+}
+
+/* 기본: the bookmark's own color, by its site. */
+.card-thumb-editor .card-thumb-swatch[data-color=''],
+.card-thumb-editor .card-thumb-swatch[data-color='']:hover {
+  background: linear-gradient(135deg, hsl(200 40% 60%), hsl(290 40% 60%), hsl(20 50% 62%));
+}
+
+.card-thumb-editor .card-thumb-swatch[aria-checked='true'] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 3px var(--ring-glow);
+}
+
+.card-thumb-look-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.card-thumb-look-foot .card-thumb-note {
+  flex: 1;
 }
 
 /* Name and tag fields, at the bottom of the tile over its hidden name. */
@@ -2496,17 +2829,25 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
 }
 
 /* Folder colors (057): a colored folder is more vivid than one colored by its name; the color
-   dialog lists 기본 and the colors as swatches. */
-.folder-thumb[data-color],
-.folder-paper--folder[data-color] {
+   dialog lists 기본 and the colors as swatches. A bookmark's picture in a color chosen for it (063,
+   on its card, a folder's paper and the dock) is as vivid. */
+.card-thumb[data-color],
+.folder-paper[data-color] {
   --art-s: 64%;
 }
 
-:root[data-theme='dark'] .folder-thumb[data-color],
-:root[data-theme='dark'] .folder-paper--folder[data-color] {
+:root[data-theme='dark'] .card-thumb[data-color],
+:root[data-theme='dark'] .folder-paper[data-color] {
   --art-s: 56%;
   --art-l1: 47%;
   --art-l2: 31%;
+}
+
+/* Typed text on a color (063) is often small (8 to 12 characters), and the light ink of the dark theme
+   needs a deeper color under it to read: 4.5:1 or more in the middle of every color. */
+:root[data-theme='dark'] .thumb--text[data-color] {
+  --art-l1: 34%;
+  --art-l2: 22%;
 }
 
 .folder-window[data-color] .folder-window-header::before {
@@ -2916,13 +3257,6 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
   transform: translateY(-50%);
 }
 
-[data-view='list'] .card-thumb-editor {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  padding: 6px 12px;
-}
-
 [data-view='list'] .tile--dragging::after {
   inset: 4px;
   aspect-ratio: auto;
@@ -2975,7 +3309,8 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
   .folder-card,
   .dup-group,
   .folder-window[open],
-  .card-tags-form-field--warning {
+  .card-tags-form-field--warning,
+  .editor-float {
     animation: none;
   }
 

@@ -1,9 +1,13 @@
-// Thumbnail addresses chosen for bookmarks, kept in chrome.storage.sync so every PC shows them. Each
-// URL key (url-key.ts) has its own item "th.<key>" holding the address, apart from the tag document
-// (codec.ts: "m", "c0"...): older versions that do not know these items ignore them and keep
-// reading and saving tags. Addresses are set one at a time by hand, so each change is written at
-// once (one write), after checking that it fits in the sync quota.
+// Thumbnails chosen for bookmarks, kept in chrome.storage.sync so every PC shows them. Each URL key
+// (url-key.ts) has its own item "th.<key>" holding the address of an image, or (063) a look typed
+// for it, { t?: text, c?: color }, apart from the tag document (codec.ts: "m", "c0"...): older
+// versions that do not know these items ignore them and keep reading and saving tags, and versions
+// before 063 take a look as no address (isStoredUrl), showing the automatic picture and leaving it
+// as it is. An address and a look share the item, so a bookmark has one or the other. They are set
+// one at a time by hand, so each change is written at once (one write), after checking that it fits
+// in the sync quota.
 import { MAX_ITEMS, QUOTA_BYTES, QUOTA_BYTES_PER_ITEM, itemBytes } from './codec';
+import { isFolderColor, type FolderColor } from '../gallery/folder-colors';
 import { num, t } from '../gallery/i18n';
 
 /**
@@ -69,7 +73,75 @@ function isStoredUrl(value: unknown): value is string {
   return typeof value === 'string' && normalizeThumbnailUrl(value).ok;
 }
 
-/** Thrown by set() when the address does not fit in what is left of the sync quota (bytes or items). */
+/** Most characters of a thumbnail's text (063), counted as they show (graphemes: 👍🏽 or 한 is one). */
+export const MAX_THUMBNAIL_TEXT = 12;
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** The characters of `text` as they show (graphemes). */
+export function textCharacters(text: string): string[] {
+  return [...graphemes.segment(text)].map((part) => part.segment);
+}
+
+/**
+ * Typed thumbnail text as it is kept (063): on one line (blanks, line breaks among them, as one
+ * space; other control characters dropped), trimmed, and its first MAX_THUMBNAIL_TEXT characters.
+ */
+export function normalizeThumbnailText(raw: string): string {
+  // Control characters that are not blanks go first, so blanks on both sides of one still make one space.
+  const line = raw.replace(/[^\P{Cc}\s]/gu, '').replace(/\s+/g, ' ').trim();
+  return textCharacters(line).slice(0, MAX_THUMBNAIL_TEXT).join('').trimEnd();
+}
+
+/**
+ * A look typed for a bookmark's picture (063): its text, shown large, and its color, the background
+ * (FolderColor, as folders take, 057). Either may be missing, not both.
+ */
+export interface ThumbnailLook {
+  text?: string;
+  color?: FolderColor;
+}
+
+/** `look` as kept, checked: undefined when nothing of it is left (no text once normalized, no known color). */
+export function normalizeLook(look: ThumbnailLook): ThumbnailLook | undefined {
+  const text = look.text === undefined ? '' : normalizeThumbnailText(look.text);
+  const color = isFolderColor(look.color) ? look.color : undefined;
+  if (text === '' && color === undefined) return undefined;
+  return { ...(text !== '' && { text }), ...(color !== undefined && { color }) };
+}
+
+/**
+ * The look of a stored value { t?: text, c?: color } (063): its text normalized and a known color.
+ * Other values (an array, a color another version added, other fields) give what is known of them,
+ * or nothing; they are left in storage as they are.
+ */
+function storedLook(value: unknown): ThumbnailLook | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const { t: text, c: color } = value as { t?: unknown; c?: unknown };
+  return normalizeLook({ ...(typeof text === 'string' && { text }), ...(isFolderColor(color) && { color }) });
+}
+
+/** What a bookmark has chosen: an image address, or a look (063). */
+type Choice = string | ThumbnailLook;
+
+/** A stored value as a choice: an address that passes the check, else a look, else nothing. */
+function storedChoice(value: unknown): Choice | undefined {
+  return isStoredUrl(value) ? value : storedLook(value);
+}
+
+/** Whether two choices are the same (looks by their text and color). */
+function sameChoice(a: Choice | undefined, b: Choice | undefined): boolean {
+  if (typeof a === 'object' && typeof b === 'object') return a.text === b.text && a.color === b.color;
+  return a === b;
+}
+
+/** A choice as it is written: the address, or { t, c } with only what the look has. */
+function toStored(choice: Choice): unknown {
+  if (typeof choice === 'string') return choice;
+  return { ...(choice.text !== undefined && { t: choice.text }), ...(choice.color !== undefined && { c: choice.color }) };
+}
+
+/** Thrown by set() and setLook() when the choice does not fit in what is left of the sync quota (bytes or items). */
 export class ThumbnailQuotaError extends Error {
   constructor() {
     super(t('thumb.quota'));
@@ -77,7 +149,8 @@ export class ThumbnailQuotaError extends Error {
 }
 
 export class ThumbnailStore {
-  private readonly urls = new Map<string, string>();
+  /** The address or look chosen for each URL key. */
+  private readonly chosen = new Map<string, Choice>();
   private readonly listeners = new Set<(keys: string[]) => void>();
 
   private constructor(private readonly area: ThumbnailArea) {}
@@ -87,27 +160,52 @@ export class ThumbnailStore {
     area.onChanged.addListener((changes) => store.handleChanges(changes));
     const items = await area.get(null);
     for (const [item, value] of Object.entries(items)) {
-      if (item.startsWith(KEY_PREFIX) && isStoredUrl(value)) store.urls.set(item.slice(KEY_PREFIX.length), value);
+      const choice = item.startsWith(KEY_PREFIX) ? storedChoice(value) : undefined;
+      if (choice !== undefined) store.chosen.set(item.slice(KEY_PREFIX.length), choice);
     }
     return store;
   }
 
   /** The thumbnail address chosen for URL key `key`, if any. */
   get(key: string): string | undefined {
-    return this.urls.get(key);
+    const choice = this.chosen.get(key);
+    return typeof choice === 'string' ? choice : undefined;
+  }
+
+  /** The look (text and color) chosen for URL key `key`, if any (063). */
+  getLook(key: string): ThumbnailLook | undefined {
+    const choice = this.chosen.get(key);
+    return typeof choice === 'object' ? { ...choice } : undefined;
   }
 
   /**
-   * Sets (or, with undefined, removes) the address of `key` and writes it to storage.sync. Throws
-   * ThumbnailQuotaError when it does not fit, or the error of the write.
+   * Sets the address of `key` (in place of its look, if it has one), or with undefined removes what
+   * it has chosen (address or look), and writes it to storage.sync. Throws ThumbnailQuotaError when
+   * it does not fit, or the error of the write.
    */
   async set(key: string, url: string | undefined): Promise<void> {
-    const previous = this.urls.get(key);
-    if (previous === url) return;
+    await this.write(key, url);
+  }
+
+  /**
+   * Sets the look of `key` (063; in place of its address, if it has one), or with undefined (or a look
+   * with nothing left once checked, normalizeLook) removes its look, leaving an address as it is.
+   * Throws as set().
+   */
+  async setLook(key: string, look: ThumbnailLook | undefined): Promise<void> {
+    const kept = look === undefined ? undefined : normalizeLook(look);
+    if (kept === undefined && typeof this.chosen.get(key) !== 'object') return;
+    await this.write(key, kept);
+  }
+
+  private async write(key: string, choice: Choice | undefined): Promise<void> {
+    const previous = this.chosen.get(key);
+    if (sameChoice(previous, choice)) return;
     const item = KEY_PREFIX + key;
-    if (url !== undefined) {
+    const stored = choice === undefined ? undefined : toStored(choice);
+    if (stored !== undefined) {
       const otherBytes = (await this.area.getBytesInUse(null)) - (await this.area.getBytesInUse(item));
-      const bytes = itemBytes(item, url);
+      const bytes = itemBytes(item, stored);
       if (bytes > QUOTA_BYTES_PER_ITEM || otherBytes + bytes > QUOTA_BYTES) throw new ThumbnailQuotaError();
       if (previous === undefined) {
         const items = Object.keys(await this.area.get(null)).length;
@@ -115,10 +213,10 @@ export class ThumbnailStore {
       }
     }
     // Known before the write, so its onChanged echo (which may come first) is not a change.
-    this.remember(key, url);
+    this.remember(key, choice);
     try {
-      if (url === undefined) await this.area.remove(item);
-      else await this.area.set({ [item]: url });
+      if (stored === undefined) await this.area.remove(item);
+      else await this.area.set({ [item]: stored });
     } catch (error) {
       this.remember(key, previous);
       throw error;
@@ -126,7 +224,7 @@ export class ThumbnailStore {
     this.emit([key]);
   }
 
-  /** Calls `listener` with the URL keys whose address changed (here or on another PC). */
+  /** Calls `listener` with the URL keys whose address or look changed (here or on another PC). */
   onChange(listener: (keys: string[]) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -137,17 +235,17 @@ export class ThumbnailStore {
     for (const [item, { newValue }] of Object.entries(changes)) {
       if (!item.startsWith(KEY_PREFIX)) continue;
       const key = item.slice(KEY_PREFIX.length);
-      const url = isStoredUrl(newValue) ? newValue : undefined;
-      if (this.urls.get(key) === url) continue; // already known (the echo of a write here)
-      this.remember(key, url);
+      const choice = storedChoice(newValue);
+      if (sameChoice(this.chosen.get(key), choice)) continue; // already known (the echo of a write here)
+      this.remember(key, choice);
       changed.push(key);
     }
     if (changed.length > 0) this.emit(changed);
   }
 
-  private remember(key: string, url: string | undefined): void {
-    if (url === undefined) this.urls.delete(key);
-    else this.urls.set(key, url);
+  private remember(key: string, choice: Choice | undefined): void {
+    if (choice === undefined) this.chosen.delete(key);
+    else this.chosen.set(key, choice);
   }
 
   private emit(keys: string[]): void {

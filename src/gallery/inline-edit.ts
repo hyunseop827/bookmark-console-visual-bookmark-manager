@@ -11,11 +11,23 @@ export interface InlineEditOptions {
   className: string;
   placeholder?: string;
   /** Element that gets focus back when editing is cancelled (the button that opened the field). */
-  returnFocusTo?: HTMLElement | null;
+  returnFocusTo?: FocusReturn;
   /** Saves the new text. Called only when the trimmed text differs from the trimmed starting text. */
   commit(value: string): Promise<void>;
   /** Called once when editing ends: after a commit (successful or not) or a cancel. */
   end(result: { committed: boolean; error?: unknown }): void;
+}
+
+/**
+ * The element that gets focus back when an editor closes by a key or a button (the button that
+ * opened it), or (063) a function finding it then: the dock's button, drawn again meanwhile.
+ */
+export type FocusReturn = HTMLElement | null | undefined | (() => HTMLElement | null | undefined);
+
+/** Puts focus on `target` (found now when it is a function). */
+export function returnFocus(target: FocusReturn): void {
+  const element = typeof target === 'function' ? target() : target;
+  element?.focus();
 }
 
 /**
@@ -27,11 +39,16 @@ export interface InlineEditOptions {
  * mousedown is cancelled: pressing anywhere on the card except the field (or, for an editor made
  * of several controls, inside it) does nothing, other than what a click handler of the editor
  * itself does.
+ *
+ * With `apart` (063: the editor is in the dock or floats over the page, not on the card), the card
+ * keeps showing its text (.card--editing-apart, not .card--editing, which hides it under the field)
+ * and is only marked as the one being edited.
  */
-export function lockCard(card: HTMLElement, field: HTMLElement): () => void {
+export function lockCard(card: HTMLElement, field: HTMLElement, { apart = false }: { apart?: boolean } = {}): () => void {
   const link = card.querySelector<HTMLElement>('.card-link');
   const actions = [...card.querySelectorAll<HTMLButtonElement>('.card-action')];
-  card.classList.add('card--editing');
+  const marked = apart ? 'card--editing-apart' : 'card--editing';
+  card.classList.add(marked);
   link?.setAttribute('tabindex', '-1');
   for (const button of actions) button.disabled = true;
   const keepFocus = (event: MouseEvent) => {
@@ -39,7 +56,7 @@ export function lockCard(card: HTMLElement, field: HTMLElement): () => void {
   };
   card.addEventListener('mousedown', keepFocus);
   return () => {
-    card.classList.remove('card--editing');
+    card.classList.remove(marked);
     link?.removeAttribute('tabindex');
     for (const button of actions) button.disabled = false;
     card.removeEventListener('mousedown', keepFocus);
@@ -93,7 +110,7 @@ export function startInlineEdit(card: HTMLElement, options: InlineEditOptions): 
     }
     form.remove();
     unlock();
-    if (!save) options.returnFocusTo?.focus();
+    if (!save) returnFocus(options.returnFocusTo);
     options.end({ committed, ...(error !== undefined && { error }) });
   };
 

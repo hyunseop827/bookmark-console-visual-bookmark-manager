@@ -6,8 +6,12 @@
 // tags beyond MAX_TAGS are dropped, and a bubble above the box says why. There is nothing to
 // cancel: Enter in the empty field, Escape and leaving the field all close the editor, keeping any
 // text still in the field as tags (when they fit).
+// In the dock (063, a wide window), the editor is drawn there instead of on the card, which keeps
+// showing its text: it has a heading and 완료, its bubble is under the box (the suggestions move down
+// while it shows), and it closes with 완료, Escape or Enter in the empty field (focus going back to the
+// button that opened it) or when focus leaves it.
 import { MAX_TAG_LENGTH, MAX_TAGS, isTooLong, uniqueTags } from '../storage/metadata-store';
-import { lockCard } from './inline-edit';
+import { lockCard, returnFocus, type FocusReturn } from './inline-edit';
 import { fold, splitTypedTags, tagOfWord, tagWords } from './tags';
 import { t } from './i18n';
 
@@ -22,16 +26,27 @@ export interface TagEditOptions {
   tags: readonly string[];
   /** Tags already in use, most used first: offered while typing (047). */
   suggestions?: readonly string[];
-  /** Element that gets focus back when the editor is closed with Escape (the button that opened it). */
-  returnFocusTo?: HTMLElement | null;
+  /**
+   * Element that gets focus back when the editor is closed with Escape (the button that opened it);
+   * in the dock (063), with 완료 and Enter in the empty field too.
+   */
+  returnFocusTo?: FocusReturn;
   /** Saves the card's tags. Called after each change, only when the tags differ. */
   save(tags: string[]): void;
+  /** Called once the editor is gone, before focus goes back and `end` (063: the dock shows its buttons again). */
+  closed?(): void;
   /** Called once when the editor closes; `committed` is true when any change was saved. */
   end(result: { committed: boolean }): void;
 }
 
-export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
+/**
+ * Edits the tags of `card` in `host`: the card itself (the editor laid over its text), or (063) the
+ * dock's place for an editor. Returns a function that closes the editor as leaving it does (the
+ * dock moved on to something else), without moving focus.
+ */
+export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagEditOptions): () => void {
   const doc = card.ownerDocument;
+  const docked = host !== card;
   let tags = [...options.tags];
   let committed = false;
   /** The last chip is marked by a first Backspace; a second one removes it. */
@@ -77,8 +92,41 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
     bubble.textContent = '';
     field.classList.remove('card-tags-form-field--warning');
   };
-  /** Puts the bubble just above the box (which grows upward from the card's bottom), inside the card. */
+  /**
+   * In the dock (063): the editor with its heading and 완료. The bubble is in its flow, between the box
+   * and the suggestions, so it covers neither the heading and 완료 nor the box.
+   */
+  const panel = docked ? doc.createElement('div') : null;
+  const done = docked ? doc.createElement('button') : null;
+  if (panel && done) {
+    panel.className = 'dock-editor-panel';
+    panel.setAttribute('role', 'group');
+    panel.setAttribute('aria-label', t('tile.tags'));
+    const head = doc.createElement('div');
+    head.className = 'editor-head';
+    const title = doc.createElement('p');
+    title.className = 'editor-title';
+    title.textContent = t('tile.tags');
+    done.type = 'button';
+    done.className = 'editor-done';
+    done.textContent = t('tags.done');
+    head.append(title, done);
+    form.insertBefore(bubble, offer);
+    panel.append(head, form);
+  }
+
+  /**
+   * Puts the bubble just above the box (which grows upward from the card's bottom), inside the card.
+   * In the dock (063), where the bubble is in the editor's flow, this keeps the field, the bubble and
+   * the suggestions in view as they change instead (a low dock scrolls; the box grows with its chips).
+   */
   const placeBubble = () => {
+    if (panel) {
+      if (!panel.isConnected) return;
+      // The field typed in last: it stays in view when they do not all fit (its chips above may not).
+      for (const element of [offer, bubble, input]) if (!element.hidden) element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      return;
+    }
     if (bubble.hidden) return;
     // From the box's top in the card's layout (the form sits at the card's bottom; the suggestions
     // under the box, 047): 6px above it when there is room, else at the card's top (047, which also
@@ -226,9 +274,12 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
 
   drawChips();
   drawSuggestions();
-  const unlock = lockCard(card, input);
-  card.append(form, bubble);
+  const unlock = lockCard(card, input, { apart: docked });
+  if (panel) host.append(panel);
+  else card.append(form, bubble);
   input.focus();
+  // The suggestions too, in a low dock (063).
+  if (panel) placeBubble();
 
   // While an input method is composing (Korean, Japanese...), a space or comma ends the
   // composition; the text is split once the composition has ended.
@@ -248,15 +299,17 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
   });
 
   let finished = false;
-  const finish = (returnFocus: boolean) => {
+  const finish = (focusBack: boolean) => {
     if (finished) return;
     finished = true;
     clearTimeout(warningTimer);
     addWords(tagWords(input.value), false);
     form.remove();
     bubble.remove();
+    panel?.remove();
     unlock();
-    if (returnFocus) options.returnFocusTo?.focus();
+    options.closed?.();
+    if (focusBack) returnFocus(options.returnFocusTo);
     options.end({ committed });
   };
 
@@ -264,7 +317,8 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
     event.preventDefault();
     if (composing) return;
     if (input.value.trim() === '') {
-      finish(false);
+      // A key closes it: in the dock focus goes back to its button (063).
+      finish(docked);
       return;
     }
     input.value = addWords(tagWords(input.value), true).join(' ');
@@ -308,5 +362,30 @@ export function startTagEdit(card: HTMLElement, options: TagEditOptions): void {
     setTags(tags.filter((_, i) => i !== Number(index)));
     input.focus();
   });
-  input.addEventListener('blur', () => finish(false));
+  const stop = () => finish(false);
+  if (!panel || !done) {
+    input.addEventListener('blur', stop);
+    return stop;
+  }
+  // In the dock (063): presses in the editor keep focus in the field (its chips' ×, the suggestions,
+  // the gaps), 완료 closes it, Escape closes it from 완료 too, and it closes when focus leaves it, not
+  // when focus moves between its field and 완료. The page losing focus with focus still in it (another
+  // window) is not leaving it: the page keeps its focused element, the field, for when it comes back.
+  // Tab past its last control is: focus goes to the browser's own controls, and the page keeps none.
+  panel.addEventListener('mousedown', (event) => {
+    if (event.target !== input) event.preventDefault();
+  });
+  done.addEventListener('click', () => finish(true));
+  done.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    finish(true);
+  });
+  panel.addEventListener('focusout', (event) => {
+    if (panel.contains(event.relatedTarget as Node | null)) return;
+    setTimeout(() => {
+      if (!panel.contains(doc.activeElement)) stop();
+    });
+  });
+  return stop;
 }
