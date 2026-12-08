@@ -49,8 +49,11 @@ export class FolderColorStore {
    * last left (a color applied while colors are being carried over is written after it, as it ended).
    */
   private writes: Promise<unknown> = Promise.resolve();
-  /** The colors as they were when the write being made began (`has` answers from them meanwhile). */
-  private held: ReadonlyMap<string, FolderColor> | undefined;
+  /**
+   * The write being made (its turn): the colors of the keys it changes as they were before it (`has`
+   * answers from them meanwhile), said changed once it is done.
+   */
+  private turn: { readonly held: Map<string, FolderColor | undefined>; said: boolean } | undefined;
 
   private constructor(private readonly area: FolderColorArea) {}
 
@@ -69,10 +72,13 @@ export class FolderColorStore {
 
   /**
    * Whether a color is kept for folder key `key` (064: what is carried over and remembered, gallery.ts):
-   * while a write is being made, as it was before it, never by a step that may yet be put back.
+   * for a key the write being made changes, as it was before it, never by a step that may yet be put
+   * back; other keys (another PC's changes among them) as they are.
    */
   has(key: string): boolean {
-    return (this.held ?? this.colors).has(key);
+    const held = this.turn?.held;
+    if (held?.has(key)) return held.get(key) !== undefined;
+    return this.colors.has(key);
   }
 
   /** Sets (or, with undefined, takes away) the color of `key`, in one write, after the writes before it. */
@@ -109,7 +115,7 @@ export class FolderColorStore {
       } catch (error) {
         const stored = await this.area.get(null).catch(() => undefined);
         if (stored) this.colors = parseFolderColors(stored[FOLDER_COLORS_ITEM]);
-        this.emit();
+        this.say();
         throw error;
       }
     });
@@ -118,11 +124,14 @@ export class FolderColorStore {
   /** Runs `write` once the writes before it are done (whether they worked or not). */
   private inTurn<T>(write: () => Promise<T>): Promise<T> {
     const run = async () => {
-      this.held = new Map(this.colors);
+      const turn = { held: new Map<string, FolderColor | undefined>(), said: false };
+      this.turn = turn;
       try {
         return await write();
       } finally {
-        this.held = undefined;
+        this.turn = undefined;
+        // Said once, as they are now (put back or not): listeners see no step between.
+        if (turn.said || turn.held.size > 0) this.emit();
       }
     };
     const done = this.writes.then(run, run);
@@ -148,6 +157,12 @@ export class FolderColorStore {
       }
     }
     const previous = this.colors;
+    const held = this.turn?.held;
+    if (held) {
+      for (const key of new Set([...previous.keys(), ...next.keys()])) {
+        if (previous.get(key) !== next.get(key) && !held.has(key)) held.set(key, previous.get(key));
+      }
+    }
     // Known before the write, so its onChanged echo is not a change.
     this.colors = next;
     try {
@@ -157,7 +172,13 @@ export class FolderColorStore {
       this.colors = previous;
       throw error;
     }
-    this.emit();
+    this.say();
+  }
+
+  /** Says the colors changed: once the write being made is done, or now outside one. */
+  private say(): void {
+    if (this.turn) this.turn.said = true;
+    else this.emit();
   }
 
   private handleChanges(changes: Record<string, chrome.storage.StorageChange>): void {

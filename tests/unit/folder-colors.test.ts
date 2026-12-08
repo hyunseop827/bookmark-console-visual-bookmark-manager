@@ -249,6 +249,22 @@ describe('FolderColorStore (057)', () => {
     expect(store.has('aaaaaaaa')).toBe(false);
   });
 
+  it('says another PC\'s color as it is while a write is being made', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'red' } });
+    const store = await FolderColorStore.open(area);
+    const set = area.set.bind(area);
+    let seen: boolean | undefined;
+    area.set = async (items) => {
+      // Another PC gives cccccccc a color while this one's is written.
+      area.items.fc = { aaaaaaaa: 'red', cccccccc: 'green' };
+      area.fire({ fc: { newValue: { aaaaaaaa: 'red', cccccccc: 'green' } } });
+      seen = store.has('cccccccc');
+      return set(items);
+    };
+    await store.set('bbbbbbbb', 'blue');
+    expect(seen).toBe(true);
+  });
+
   it('refuses a color that does not fit, keeping what it had', async () => {
     const area = fakeArea({ big: 'x'.repeat(102_390) });
     const store = await FolderColorStore.open(area);

@@ -395,6 +395,38 @@ describe('FolderLookStore (064)', () => {
     expect(store.has(A)).toBe(false);
   });
 
+  it('says another PC\'s look as it is while a write is being made, and puts back none of it', async () => {
+    const { area, data, change } = fakeArea({ [`fl.${A}`]: { t: '노래' } });
+    const store = await FolderLookStore.open(area);
+    /** Another PC writes `value` under `key`. */
+    const remote = (key: string, value: unknown) => {
+      data[`fl.${key}`] = value;
+      change({ [`fl.${key}`]: { newValue: value } });
+    };
+    const seen: Record<string, boolean>[] = [];
+    store.onChange(() => seen.push({ A: store.has(A), C: store.has(C) }));
+    // Another key, changed while text is written for A: said and seen at once.
+    await store.setText(A, '가', async () => {
+      remote(C, { t: '원격' });
+      expect(store.has(C)).toBe(true);
+    });
+    expect(seen[0]).toEqual({ A: true, C: true });
+    expect(store.has(C)).toBe(true);
+    // A written by another PC while this one's color is written, which fails: nothing of this one's put
+    // back over it, whether it wrote text, the same text, or no text.
+    const fail = async (key: string, value: unknown) => {
+      remote(key, value);
+      throw new Error('막힘');
+    };
+    await expect(store.setText(A, '나', () => fail(A, { t: '원격1' }))).rejects.toThrow('막힘');
+    expect(data[`fl.${A}`]).toEqual({ t: '원격1' });
+    await expect(store.setText(A, '원격1', () => fail(A, { t: '원격2' }))).rejects.toThrow('막힘');
+    expect(data[`fl.${A}`]).toEqual({ t: '원격2' });
+    await expect(store.setText(B, undefined, () => fail(B, { t: '원격3' }))).rejects.toThrow('막힘');
+    expect(data[`fl.${B}`]).toEqual({ t: '원격3' });
+    expect(store.get(B)).toEqual({ text: '원격3' });
+  });
+
   it('takes a failed move back as stored, with what part of it was written', async () => {
     const { area, data } = fakeArea({ [`fl.${A}`]: { t: '노래' } });
     const store = await FolderLookStore.open(area);

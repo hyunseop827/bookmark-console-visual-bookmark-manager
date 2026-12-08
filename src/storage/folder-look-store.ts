@@ -63,8 +63,11 @@ export class FolderLookStore {
    * left (a look applied while a folder's look is being carried over is written after it, as it ended).
    */
   private writes: Promise<unknown> = Promise.resolve();
-  /** The items as they were when the write being made began (`has` answers from them meanwhile). */
-  private held: ReadonlyMap<string, unknown> | undefined;
+  /**
+   * The write being made (its turn): the items it writes as they were before it (`held`: `has`
+   * answers from them meanwhile), and the keys it changed (`said` once it is done, with those held).
+   */
+  private turn: { readonly held: Map<string, unknown>; readonly said: Set<string> } | undefined;
 
   private constructor(private readonly area: FolderLookArea) {}
 
@@ -87,12 +90,15 @@ export class FolderLookStore {
 
   /**
    * Whether an item is kept for folder key `key`, read or not (a value of another shape, which shows
-   * no look here, too): its folder carries it along when renamed or moved, as it is (move). While a
-   * write is being made, as it was before it: what is carried over and remembered (gallery.ts) never
-   * goes by a step of a write that may yet be put back.
+   * no look here, too): its folder carries it along when renamed or moved, as it is (move). For a key
+   * the write being made writes, as it was before it: what is carried over and remembered (gallery.ts)
+   * never goes by a step that may yet be put back. Other keys (another PC's changes among them) as
+   * they are; the keys written are said changed once the write is done.
    */
   has(key: string): boolean {
-    return (this.held ?? this.stored).has(key);
+    const held = this.turn?.held;
+    if (held?.has(key)) return held.get(key) !== undefined;
+    return this.stored.has(key);
   }
 
   /**
@@ -113,28 +119,34 @@ export class FolderLookStore {
       const text = normalizeThumbnailText(look.text);
       kept = text === '' ? undefined : { text };
     }
-    return this.inTurn(() => this.write(key, kept));
+    return this.inTurn(async () => {
+      await this.write(key, kept);
+    });
   }
 
   /**
    * 글자·색 applied to `key`, in one turn: its text set (undefined: text taken away, an image or a value
    * this version cannot read left as it is), then `after` (the color's write). When `after` fails, what
    * was stored under `key` when this turn began is put back (so the folder never shows half of what was
-   * applied, and nothing written by an earlier turn, such as a move, is undone), and its error thrown;
-   * nothing is put back when nothing was written (the same text), and when putting back fails too, the
-   * text stays as written. Whether the text was set or taken away.
+   * applied, and nothing written by an earlier turn, such as a move, is undone), and its error thrown.
+   * Only what this turn wrote is put back, and only while it is still there: nothing when nothing was
+   * written (the same text, or no text over none), nor over another PC's write since. When putting back
+   * fails too, the text stays as written. Whether the text was set or taken away.
    */
   setText(key: string, text: string | undefined, after: () => Promise<void>): Promise<boolean> {
     const typed = text === undefined ? '' : normalizeThumbnailText(text);
     return this.inTurn(async () => {
       const previous = this.stored.get(key);
       const changes = typed !== '' || this.looks.get(key)?.text !== undefined;
-      if (typed !== '') await this.write(key, { text: typed });
-      else if (changes) await this.write(key, undefined);
+      let wrote = false;
+      if (typed !== '') wrote = await this.write(key, { text: typed });
+      else if (changes) wrote = await this.write(key, undefined);
+      // What this turn left under `key` (another PC's write replaces it, and is then not undone).
+      const written = this.stored.get(key);
       try {
         await after();
       } catch (error) {
-        if (this.stored.get(key) !== previous) {
+        if (wrote && this.stored.get(key) === written) {
           await this.putBack(key, previous).catch(() => {
             // Left as written: the next look applied replaces it.
           });
@@ -149,6 +161,7 @@ export class FolderLookStore {
   private async putBack(key: string, value: unknown): Promise<void> {
     const item = KEY_PREFIX + key;
     const now = this.stored.get(key);
+    this.hold(key);
     this.remember(key, value);
     try {
       if (value === undefined) await this.area.remove(item);
@@ -157,11 +170,12 @@ export class FolderLookStore {
       this.remember(key, now);
       throw error;
     }
-    this.emit([key]);
+    this.say([key]);
   }
 
-  private async write(key: string, kept: FolderLook | undefined): Promise<void> {
-    if (sameLook(this.looks.get(key), kept)) return;
+  /** Writes the look of `key`, in a turn; whether anything was written. */
+  private async write(key: string, kept: FolderLook | undefined): Promise<boolean> {
+    if (sameLook(this.looks.get(key), kept)) return false;
     const item = KEY_PREFIX + key;
     const previous = this.stored.get(key);
     const value = kept === undefined ? undefined : kept.url !== undefined ? { u: kept.url } : { t: kept.text };
@@ -175,6 +189,7 @@ export class FolderLookStore {
       }
     }
     // Known before the write, so its onChanged echo (which may come first) is not a change.
+    this.hold(key);
     this.remember(key, value);
     try {
       if (value === undefined) await this.area.remove(item);
@@ -183,7 +198,8 @@ export class FolderLookStore {
       this.remember(key, previous);
       throw error;
     }
-    this.emit([key]);
+    this.say([key]);
+    return true;
   }
 
   /**
@@ -206,6 +222,7 @@ export class FolderLookStore {
     const targets = new Set(carried.map(({ to }) => to));
     const gone = [...new Set(moves.filter(({ from }) => this.stored.has(from)).map(({ from }) => from))].filter((from) => !targets.has(from));
     const before = new Map(this.stored);
+    for (const key of [...gone, ...targets]) this.hold(key);
     for (const from of gone) this.remember(from, undefined);
     for (const { to, value } of carried) this.remember(to, value);
     try {
@@ -216,20 +233,36 @@ export class FolderLookStore {
       const keys = [...gone, ...targets];
       const stored = await this.area.get(null).catch(() => undefined);
       for (const key of keys) this.remember(key, stored ? stored[KEY_PREFIX + key] : before.get(key));
-      this.emit(keys);
+      this.say(keys);
       throw error;
     }
-    this.emit([...gone, ...targets]);
+    this.say([...gone, ...targets]);
+  }
+
+  /** Keeps what `key` holds now as it was before the write being made, for `has`. */
+  private hold(key: string): void {
+    const held = this.turn?.held;
+    if (held && !held.has(key)) held.set(key, this.stored.get(key));
+  }
+
+  /** Says `keys` changed: once the write being made is done, or now outside one. */
+  private say(keys: string[]): void {
+    if (this.turn) for (const key of keys) this.turn.said.add(key);
+    else this.emit(keys);
   }
 
   /** Runs `write` once the writes before it are done (whether they worked or not). */
   private inTurn<T>(write: () => Promise<T>): Promise<T> {
     const run = async () => {
-      this.held = new Map(this.stored);
+      const turn = { held: new Map<string, unknown>(), said: new Set<string>() };
+      this.turn = turn;
       try {
         return await write();
       } finally {
-        this.held = undefined;
+        this.turn = undefined;
+        // The keys written, as they are now (put back or not), said once: listeners see no step between.
+        const keys = new Set([...turn.said, ...turn.held.keys()]);
+        if (keys.size > 0) this.emit([...keys]);
       }
     };
     const done = this.writes.then(run, run);
