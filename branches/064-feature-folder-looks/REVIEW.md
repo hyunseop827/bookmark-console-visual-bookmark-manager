@@ -248,6 +248,36 @@
 - ISSUE-023 (차단) 되돌리기 쓰기마저 실패할 때의 동작이 설계와 이유에 없음. 고쳐 수정됨.
 - ISSUE-024 (권고) 같은 글자에서 바뀌지 않은 항목을 다시 씀. 고쳐 수정됨.
 
+## A 9차
+
+대상 커밋: 2ff6afd (리뷰: 서브 에이전트)
+
+### R별 판정
+
+- R4 참: 고친 적용 규칙이 보고된 입력에서 기대대로다(U1, U2, U4, E1, E2). 다만 실패한 적용이 다른 PC의 값을 지우는 경우가 있다(ISSUE-026).
+- R5 거짓: 쓰는 동안 들어온 다른 PC의 글자가 이름 바꾸기에서 따라가지 않는다(ISSUE-025). 실패한 색만의 적용이 다른 PC의 글자를 지운다(ISSUE-026).
+- R9 참: 문서가 ISSUE-022~024의 동작과 맞고, 시험 수(381, 243)도 맞다. "쓴 것이 없으면 되돌리지 않는다"는 ISSUE-026의 입력에서 맞지 않는다.
+- R10 참: `npm run check` EXIT 0.
+- 나머지 R: 이번 차이 밖이고, 전체 시험이 통과했다.
+
+### 실행한 확인
+
+`<S>`는 세션 scratchpad 폴더다.
+
+- 다시 읽기: DESIGN, IMPLEMENTATION, ISSUES·FIXES, 두 store를 읽었다. `ls branches/064-feature-folder-looks && git log --oneline -12 && git status --short && ls` → HEAD 7f3a0fc, 작업 트리 깨끗. IMPLEMENTATION 줄 번호와 변경 표의 파일이 맞다.
+- diff: `git diff --stat 4c06685...2ff6afd && git diff 4c06685...2ff6afd` → 13개 파일, +185/−24. `git diff --stat 2ff6afd 7f3a0fc` → 기록 문서 3개.
+- 빌드·시험: `npm run check` → tsc 통과, vitest 32개 파일 381개, playwright 243개(8.2분), EXIT 0.
+- 경계 값:
+  - 단위(`<S>/r9/unit`의 probe, esbuild와 node): U1a~h(같은 글자 등 쓰기 0회)와 U2·U3a·U4는 기대와 같다. U3c(차례 중 다른 PC의 글자에 `has`가 거짓, ISSUE-025)와 U5a~c(다른 PC의 값을 되돌리기가 덮음, ISSUE-026)는 기대와 달랐다.
+  - e2e(`<S>/r9`, 1440px): E1·E2·E3c·E3d는 기대와 같다. E3(3/3, ISSUE-025)과 E4(2/2, ISSUE-026)는 기대와 달랐다.
+- 실행·검증 명령: 볼 것에 없어 하지 않음.
+
+### 발행한 ISSUE
+
+- ISSUE-020·022·023·024: 고쳐져 확인됨.
+- ISSUE-025 (차단) 쓰는 동안 `has`가 다른 PC의 바뀜까지 가림. 고쳐 수정됨.
+- ISSUE-026 (차단) `setText`가 다른 PC의 바뀜도 쓴 것으로 보고 되돌림. 고쳐 수정됨.
+
 ## 최종 확인
 
 대상 커밋: 없음

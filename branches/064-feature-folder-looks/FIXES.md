@@ -118,3 +118,15 @@ e2e `tests/e2e/folder-looks.spec.ts:505`의 끝에 리뷰의 E4를 더했다. �
 ## ISSUE-024
 
 수정: `setText`는 쓴 것이 있을 때만(저장된 값이 차례 시작 때와 다를 때만) 되돌린다. 단위 시험 `tests/unit/folder-look-store.test.ts:369`는 같은 글자와 실패한 색에서 쓰기가 없는지 본다. 커밋 2ff6afd.
+
+## ISSUE-025
+
+수정: 쓰기 전의 상태로 답하는 것을, 그 쓰기가 쓰는 열쇠로만 좁혔다. 글자 저장소는 `hold`가 쓰기·되돌리기·옮기기가 건드리는 열쇠만 떠 둔다. 색 저장소는 `write`가 바뀌는 열쇠만 떠 둔다. 다른 열쇠(다른 PC의 바뀜 포함)는 `has`(`src/storage/folder-look-store.ts:98`, `src/storage/folder-color-store.ts:78`)가 지금 상태로 답한다. 차례 안의 알림은 차례가 끝난 뒤 쓴 열쇠와 함께 한 번 보낸다(`inTurn`, 글자 `:255`, 색 `:125`). 그래서 갤러리가 지금 상태로 다시 기록한다. 시험은 둘이다.
+- 단위 `tests/unit/folder-look-store.test.ts:398`: 글자를 쓰는 동안 다른 PC가 쓴 다른 열쇠가 바로 참으로 보이고 알려지는지 본다.
+- 단위 `tests/unit/folder-colors.test.ts:252`: 색으로 같은 것을 본다.
+
+2ff6afd에서는 둘 다 실패한다. DESIGN "저장"과 `docs/DECISIONS.md` 064에 적었다. 커밋 2b4b283.
+
+## ISSUE-026
+
+수정: `setText`(`src/storage/folder-look-store.ts:136`)는 이 차례가 실제로 쓴 것(`write`가 참을 돌려줌)이 아직 그대로일 때만 되돌린다. 같은 글자, 글자 없는 폴더의 빈 글자, 이미지 폴더의 빈 글자는 쓴 것이 없어 되돌리지 않는다. 색을 쓰는 동안 다른 PC가 같은 열쇠에 쓴 값도 덮지 않는다. 단위 시험 `tests/unit/folder-look-store.test.ts:398`은 세 경우(글자를 씀, 같은 글자, 빈 글자)에서 다른 PC의 값이 남는지 본다. 2ff6afd에서는 실패한다. DESIGN 편집기 절과 `docs/DECISIONS.md` 064에 적었다. 커밋 2b4b283.
