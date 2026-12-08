@@ -189,7 +189,8 @@ test('the scope menu in the search pill shows the bookmark bar, every folder, th
   // "#" words look in tags, which folders have none of.
   await page.locator('#search').fill('#음악');
   await expect.poll(() => titles(page)).toEqual([]);
-  await expect(page.locator('#no-results')).toHaveText('‘#음악’에 맞는 북마크가 없습니다.');
+  // It was folders that were looked for.
+  await expect(page.locator('#no-results')).toHaveText('‘#음악’에 맞는 폴더가 없습니다.');
 
   // Changing the scope keeps the words.
   await page.locator('#search').fill('a.example');

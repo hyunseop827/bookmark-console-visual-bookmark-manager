@@ -197,6 +197,8 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
   await expect(page.locator('#section-name')).toHaveText('#공부');
   expect(await visibleTitles()).toEqual(['A']);
   await page.locator('#scope').selectOption('duplicates');
+  // In another scope the heading reads the words as typed, as for any search there.
+  await expect(page.locator('#section-name')).toHaveText('중복 · ‘#공부’');
   await chip.click();
   await expect(search).toHaveValue('');
   await expect(page.locator('#scope')).toHaveValue('duplicates');

@@ -42,6 +42,7 @@ export const MESSAGES = m({
   'empty.none': { ko: '북마크가 없습니다.', en: 'No bookmarks.' },
   'empty.folder': { ko: '빈 폴더입니다.', en: 'This folder is empty.' },
   'empty.noMatch': { ko: '‘{query}’에 맞는 북마크가 없습니다.', en: 'No bookmarks match “{query}”.' },
+  'empty.noMatchFolders': { ko: '‘{query}’에 맞는 폴더가 없습니다.', en: 'No folders match “{query}”.' },
   // Scopes (rail.ts; the search pill's menu since 059)
   'category.all': { ko: '전체', en: 'All' },
   'category.allTitle': { ko: '전체 북마크', en: 'All bookmarks' },

@@ -1009,7 +1009,8 @@ function applyFilter(): void {
   const empty = terms.length > 0 && shown === 0 && items.length > 0 && cards.querySelector('.cards-empty') === null;
   noResults.hidden = !empty;
   const query = search.value.trim();
-  noResults.textContent = empty ? t('empty.noMatch', { query }) : '';
+  // In 폴더 it is folders that were looked for (059).
+  noResults.textContent = empty ? t(scope === 'folders' ? 'empty.noMatchFolders' : 'empty.noMatch', { query }) : '';
   announceResult(terms.length > 0 ? (empty ? noResults.textContent : found) : '');
   for (const chip of tagBar.querySelectorAll<HTMLElement>('.tag-chip')) {
     chip.setAttribute('aria-pressed', String(isChipActive(chip.dataset.tag ?? '', terms)));
@@ -1047,7 +1048,8 @@ function showSection(terms: ReturnType<typeof parseSearch>, shown: number): void
   const pressedTag = [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.getAttribute('aria-pressed') === 'true')?.dataset.tag;
   const current = CATEGORIES.find((entry) => entry.value === scope)!;
   const query = search.value.trim();
-  const words = pressedTag !== undefined ? `#${pressedTag}` : `‘${query}’`;
+  // A tag chip's words alone as the tag (in 전체), else the words as typed in quotes.
+  const words = pressedTag !== undefined && scope === 'all' ? `#${pressedTag}` : `‘${query}’`;
   sectionName.textContent = terms.length === 0 ? current.title : scope === 'all' ? words : `${current.label} · ${words}`;
   const tiles = terms.length > 0 ? shown : cards.querySelectorAll('.card, .folder-card').length;
   sectionCount.textContent = num(tiles);
@@ -1892,27 +1894,26 @@ function moveAlongRail(event: KeyboardEvent): void {
 }
 
 /**
- * Escape in the search field (059): clears the words, or with none the scope; with neither it does
- * nothing (a folder window does not close from the field, closePanelOnEscape).
+ * Escape in the search field (059): clears the words, or with none (spaces alone are none) the scope
+ * too; with neither it does nothing (a folder window does not close from the field, closePanelOnEscape).
  */
 function clearSearchOnEscape(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || event.isComposing) return;
   event.preventDefault();
-  if (search.value !== '') {
-    search.value = '';
-    applyFilter();
-  } else if (scope !== 'all') {
-    setScope('all');
-  }
+  const hadWords = parseSearch(search.value).length > 0;
+  search.value = '';
+  if (hadWords || scope === 'all') applyFilter();
+  else setScope('all');
 }
 
 /** ArrowDown in the search field goes to the first tile shown (the first result while searching). */
 function searchToTiles(event: KeyboardEvent): void {
   if (!isPlainKey(event) || event.isComposing) return;
   if (event.key === 'ArrowDown' && focusTile(focusableTiles(cards)[0])) event.preventDefault();
-  // Enter opens the first (best) result, as Enter on it would (047).
+  // Enter opens the first (best) result, as Enter on it would (047): a bookmark, or (in 폴더, 059) a
+  // folder, in a window.
   if (event.key === 'Enter' && searching) {
-    const first = focusableTiles(cards)[0]?.querySelector<HTMLElement>('a.card-link');
+    const first = focusableTiles(cards)[0]?.querySelector<HTMLElement>(TILE_FOCUS);
     if (!first) return;
     event.preventDefault();
     first.click();

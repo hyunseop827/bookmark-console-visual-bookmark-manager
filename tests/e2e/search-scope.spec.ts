@@ -159,6 +159,38 @@ test('Escape in the search field clears the words, then the scope; with neither,
   // Nothing left to clear: the folder window does not close from the field (as before 059).
   await search.press('Escape');
   await expect(page.locator('#folder-window')).toBeVisible();
+
+  // Spaces alone are no words: the first Escape clears the scope too.
+  await page.locator('#scope').selectOption('duplicates');
+  await search.fill('   ');
+  await expect(page.locator('#section-name')).toHaveText('중복된 북마크');
+  await search.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(page.locator('#scope')).toHaveValue('all');
+  await expect(page.locator('#search-clear')).toBeHidden();
+});
+
+test('Enter in the search field opens the first result, a folder too, and finding no folder says so', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1400, height: 1000 });
+  await openGallery(page, extensionId);
+  const search = page.locator('#search');
+  // In 폴더, the best match is a folder: Enter opens it in a window, with focus on its first tile.
+  await page.locator('#scope').selectOption('folders');
+  await search.fill('음악');
+  await search.press('Enter');
+  await expect(page.locator('#folder-window')).toBeVisible();
+  await expect(page.locator('#folder-path .folder-path-current')).toHaveText('음악');
+  await expect(page.locator('#folder-cards .card-link').first()).toBeFocused();
+  await page.locator('#folder-close').click();
+  // Nothing matches: it says folders.
+  await search.fill('M1');
+  await expect(page.locator('#no-results')).toHaveText('‘M1’에 맞는 폴더가 없습니다.');
 });
 
 test('the dock shows the chosen tile’s picture the same in every view', async ({ context, extensionId, serviceWorker }) => {
