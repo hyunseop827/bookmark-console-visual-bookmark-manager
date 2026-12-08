@@ -1,9 +1,13 @@
 // What the outer list shows and the rail above it. The scopes (전체, 폴더, and two for tidying up:
 // 태그 없음 and 중복) were the rail's categories until 059, when they went into the search pill's menu:
 // 전체 is the bookmark bar (every bookmark while searching), the others are results gathered from all
-// over, searched within. The rail is the tags, as a wheel that shows a few at a time and turns to
-// show the others. The functions here only decide; the gallery draws the pill, the rail and the tiles.
+// over, searched within. 중복 is the duplicate check (062): each page's bookmarks under a header that
+// names the page, with one kept and the others deleted on request. The rail is the tags, as a wheel
+// that shows a few at a time and turns to show the others. The functions here only decide; the
+// gallery draws the pill, the rail and the tiles.
+import { normalizeUrl } from '../storage/url-key';
 import { t } from './i18n';
+import { hostToUnicode } from './punycode';
 
 export type Category = 'all' | 'folders' | 'untagged' | 'duplicates';
 
@@ -55,11 +59,18 @@ export function startShowing(count: number, start: number, index: number, size =
   return forward <= backward ? turnWheel(count, first, forward, size) : turnWheel(count, first, -backward, size);
 }
 
+/** The entries of one page (url-key.ts) that another entry shares (062): the page's key, and its entries. */
+export interface DuplicateGroup<T> {
+  key: string;
+  entries: T[];
+}
+
 /**
- * The entries whose key (the page, url-key.ts) another entry shares, each page's together in the
- * order its first one comes, and in their own order within it.
+ * The pages more than one entry has (062: 중복 shows each under a header of its own), in the order
+ * each page's first entry comes, each with its entries in their own order. Entries without a key are
+ * left out.
  */
-export function duplicatesOf<T>(entries: readonly T[], keyOf: (entry: T) => string | undefined): T[] {
+export function duplicateGroups<T>(entries: readonly T[], keyOf: (entry: T) => string | undefined): DuplicateGroup<T>[] {
   const groups = new Map<string, T[]>();
   for (const entry of entries) {
     const key = keyOf(entry);
@@ -68,5 +79,70 @@ export function duplicatesOf<T>(entries: readonly T[], keyOf: (entry: T) => stri
     if (group) group.push(entry);
     else groups.set(key, [entry]);
   }
-  return [...groups.values()].filter((group) => group.length > 1).flat();
+  return [...groups].filter(([, group]) => group.length > 1).map(([key, group]) => ({ key, entries: group }));
+}
+
+/**
+ * The entries whose key (the page, url-key.ts) another entry shares, each page's together in the
+ * order its first one comes, and in their own order within it.
+ */
+export function duplicatesOf<T>(entries: readonly T[], keyOf: (entry: T) => string | undefined): T[] {
+  return duplicateGroups(entries, keyOf).flatMap((group) => group.entries);
+}
+
+/**
+ * What 하나만 남기기 does to the bookmarks of one page (062), given in Chrome's order (the bookmark bar
+ * first): it keeps the first one that cannot be changed (managed by an administrator, which cannot be
+ * deleted anyway), else the first one, and deletes the others that can be changed.
+ */
+export function keepOne<T extends { editable: boolean }>(entries: readonly T[]): { keep: T | undefined; remove: T[] } {
+  const keep = entries.find((entry) => !entry.editable) ?? entries[0];
+  return { keep, remove: entries.filter((entry) => entry !== keep && entry.editable) };
+}
+
+/** What normalizeUrl gives a YouTube video: "youtube:" and its id. */
+const YOUTUBE_PAGE = 'youtube:';
+
+/** An http(s) address as normalizeUrl gives it: its scheme, its user info and host (and port), the rest. */
+const WEB_PAGE = /^(https?:\/\/)([^/?]*)(.*)$/;
+
+/** A run of percent-escapes. */
+const ESCAPES = /(?:%[0-9A-Fa-f]{2})+/g;
+
+/** A character an escape is shown as: a letter, mark or digit that shows (Hangul in a path, …). */
+const SHOWN_AS_IS = /^[\p{L}\p{M}\p{N}]$/u;
+const INVISIBLE = /\p{Default_Ignorable_Code_Point}/u;
+
+/**
+ * `text` with the percent-escapes of letters shown as the letters ("/w/%EB%8C%80" → "/w/대"). Spaces,
+ * "/", "?", "&" and the like stay escaped, so the address still reads as it is; escapes that are not
+ * UTF-8 stay as they are.
+ */
+function showLetters(text: string): string {
+  return text.replace(ESCAPES, (run) => {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(run);
+    } catch {
+      return run;
+    }
+    return [...decoded].map((char) => (SHOWN_AS_IS.test(char) && !INVISIBLE.test(char) ? char : encodeURIComponent(char))).join('');
+  });
+}
+
+/**
+ * The page bookmarks of 중복 share (062), as their header names it: the address they were compared by
+ * (normalizeUrl), without "https://" (an "http://" one keeps it, as http and https are told apart),
+ * written to be read: an international host in its own letters (hostToUnicode, as the tiles show it)
+ * and escaped letters in the path and query as the letters. A YouTube video is "YouTube 영상 · <id>".
+ */
+export function pageLabel(url: string): string {
+  const page = normalizeUrl(url);
+  if (page.startsWith(YOUTUBE_PAGE)) return t('dup.youtube', { id: page.slice(YOUTUBE_PAGE.length) });
+  const web = WEB_PAGE.exec(page);
+  if (!web) return page;
+  const [, scheme = '', authority = '', rest = ''] = web;
+  const at = authority.lastIndexOf('@') + 1;
+  const address = `${authority.slice(0, at)}${hostToUnicode(authority.slice(at))}${showLetters(rest)}`;
+  return scheme === 'https://' ? address : `${scheme}${address}`;
 }

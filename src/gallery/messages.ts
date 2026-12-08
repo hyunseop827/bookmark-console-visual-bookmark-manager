@@ -58,6 +58,20 @@ export const MESSAGES = m({
   'category.duplicates': { ko: '중복', en: 'Duplicates' },
   'category.duplicatesTitle': { ko: '중복된 북마크', en: 'Duplicate bookmarks' },
   'category.duplicatesEmpty': { ko: '중복된 북마크가 없습니다.', en: 'No duplicate bookmarks.' },
+  // 중복 as the duplicate check (062): the rule, each page's header, and tidying up.
+  'dup.rule': {
+    ko: '같은 페이지로 보는 기준: www.·# 뒤·추적 변수(utm_ 등)·변수 순서·빈 경로의 /는 무시하고, 유튜브는 영상 ID로 비교합니다. http와 https, 경로의 대소문자, 변수 값은 구분합니다.',
+    en: 'Counted as the same page: addresses that differ only in www., anything after #, tracking parameters (utm_ and the like), parameter order or the / of an empty path, and YouTube links to the same video. http and https, letter case in the path and parameter values count as different.',
+  },
+  'dup.youtube': { ko: 'YouTube 영상 · {id}', en: 'YouTube video · {id}' },
+  'dup.count': { ko: '{n}개', en: '{n} bookmarks' },
+  'dup.keepOne': { ko: '하나만 남기기', en: 'Keep one' },
+  'dup.keepOneTitle': { ko: '크롬 북마크 순서(북마크바 먼저)로 첫 북마크만 남기고 나머지를 지웁니다.', en: 'Keeps the first bookmark in Chrome’s order (the bookmark bar first) and deletes the others.' },
+  'dup.cleanAll': { ko: '모두 정리', en: 'Clean up all' },
+  'dup.cleanAllTitle': { ko: '중복마다 하나만 남기고 나머지를 지웁니다.', en: 'Keeps one bookmark of each duplicated page and deletes the others.' },
+  'dup.keepOneConfirm': { ko: '‘{name}’ 중복 {count}개 중 하나만 남기고 {n}개를 지울까요?', en: 'Keep one of the {count} bookmarks of “{name}” and delete {n}?' },
+  'dup.cleanAllConfirm': { ko: '{pages}곳의 중복에서 하나씩만 남기고 {n}개를 지울까요?', en: 'Keep one bookmark of each of the {pages} duplicated pages and delete {n}?' },
+  'dup.done': { ko: '중복 {n}개를 지웠습니다.', en: 'Deleted {n} duplicates.', enOne: 'Deleted 1 duplicate.' },
   // Sort and view menus
   'sort.bookmark': { ko: '북마크 순서', en: 'Bookmark order' },
   'sort.name': { ko: '이름', en: 'Name' },

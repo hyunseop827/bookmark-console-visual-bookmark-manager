@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { CATEGORIES, duplicatesOf, isCategory, startShowing, turnWheel, wheelWindow } from '../../src/gallery/rail';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLang } from '../../src/gallery/i18n';
+import { CATEGORIES, duplicateGroups, duplicatesOf, isCategory, keepOne, pageLabel, startShowing, turnWheel, wheelWindow } from '../../src/gallery/rail';
 
 describe('categories', () => {
   it('are 전체, 폴더, 태그 없음, 중복 in that order (최근 추가 went in 050)', () => {
@@ -59,5 +60,79 @@ describe('duplicatesOf', () => {
     expect(duplicatesOf(entries, (entry) => entry.key).map((entry) => entry.id)).toEqual(['a1', 'a2', 'a3', 'c1', 'c2']);
     expect(duplicatesOf([{ key: 'A' }], (entry) => entry.key)).toEqual([]);
     expect(duplicatesOf([], () => 'A')).toEqual([]);
+  });
+});
+
+describe('duplicateGroups (062)', () => {
+  it('gives each page more than one entry has, in the order of its first, its entries in their order', () => {
+    const entries = [
+      { id: 'a1', key: 'A' },
+      { id: 'b', key: 'B' },
+      { id: 'c1', key: 'C' },
+      { id: 'a2', key: 'A' },
+      { id: 'x', key: undefined },
+      { id: 'c2', key: 'C' },
+      { id: 'a3', key: 'A' },
+    ];
+    expect(duplicateGroups(entries, (entry) => entry.key).map(({ key, entries: group }) => [key, group.map((entry) => entry.id)])).toEqual([
+      ['A', ['a1', 'a2', 'a3']],
+      ['C', ['c1', 'c2']],
+    ]);
+    expect(duplicateGroups([{ key: 'A' }, { key: 'B' }], (entry) => entry.key)).toEqual([]);
+    expect(duplicateGroups([], () => 'A')).toEqual([]);
+  });
+});
+
+describe('keepOne (062)', () => {
+  const entry = (id: string, editable = true) => ({ id, editable });
+  const ids = ({ keep, remove }: { keep: { id: string } | undefined; remove: { id: string }[] }) => [keep?.id, remove.map((item) => item.id)];
+
+  it('keeps the first (Chrome’s order) and deletes the others', () => {
+    expect(ids(keepOne([entry('a'), entry('b'), entry('c')]))).toEqual(['a', ['b', 'c']]);
+    expect(ids(keepOne([entry('a'), entry('b')]))).toEqual(['a', ['b']]);
+  });
+
+  it('keeps a managed one (it cannot be deleted) and never deletes one', () => {
+    expect(ids(keepOne([entry('a'), entry('m', false), entry('c')]))).toEqual(['m', ['a', 'c']]);
+    // Two managed: the first is kept, the other stays as well.
+    expect(ids(keepOne([entry('a'), entry('m1', false), entry('m2', false)]))).toEqual(['m1', ['a']]);
+    // All managed: nothing to delete.
+    expect(ids(keepOne([entry('m1', false), entry('m2', false)]))).toEqual(['m1', []]);
+    expect(ids(keepOne([]))).toEqual([undefined, []]);
+  });
+});
+
+describe('pageLabel (062)', () => {
+  afterEach(() => setLang('ko'));
+
+  it('names a page by the address compared, without https://', () => {
+    expect(pageLabel('https://www.a.example/?utm_source=x')).toBe('a.example');
+    expect(pageLabel('https://a.example/path/?b=2&a=1#top')).toBe('a.example/path/?a=1&b=2');
+    // http is told apart from https, so it shows.
+    expect(pageLabel('http://a.example/')).toBe('http://a.example');
+    expect(pageLabel('chrome://settings')).toBe('chrome://settings');
+  });
+
+  it('shows an international host and escaped letters as they are written, other escapes as they are', () => {
+    // As the tiles show the host (hostToUnicode), and Hangul in the path as Hangul.
+    expect(pageLabel('https://www.한국.example/')).toBe('한국.example');
+    expect(pageLabel('https://namu.wiki/w/%EB%8C%80%ED%95%9C%EB%AF%BC%EA%B5%AD')).toBe('namu.wiki/w/대한민국');
+    expect(pageLabel('https://namu.wiki/w/대한민국#개요')).toBe('namu.wiki/w/대한민국');
+    expect(pageLabel('https://a.example/검색?q=%ED%95%9C+%EA%B8%80')).toBe('a.example/검색?q=한+글');
+    // A space, a "/" or a bidi control stays escaped; so does an escape that is not UTF-8.
+    expect(pageLabel('https://a.example/%EB%8C%80%20%ED%95%9C')).toBe('a.example/대%20한');
+    expect(pageLabel('https://a.example/a%2Fb')).toBe('a.example/a%2Fb');
+    expect(pageLabel('https://a.example/%E2%80%AEtxt')).toBe('a.example/%E2%80%AEtxt');
+    expect(pageLabel('https://a.example/%FF')).toBe('a.example/%FF');
+    // A look-alike host stays in Punycode (hostToUnicode); user info and the port stay.
+    expect(pageLabel('https://xn--pple-43d.example/')).toBe('xn--pple-43d.example');
+    expect(pageLabel('http://me@한국.example:8080/')).toBe('http://me@한국.example:8080');
+  });
+
+  it('names a YouTube video by its id, in the page’s language', () => {
+    expect(pageLabel('https://www.youtube.com/watch?v=aaaaaaaaaaa&t=10')).toBe('YouTube 영상 · aaaaaaaaaaa');
+    expect(pageLabel('https://youtu.be/aaaaaaaaaaa')).toBe('YouTube 영상 · aaaaaaaaaaa');
+    setLang('en');
+    expect(pageLabel('https://youtu.be/aaaaaaaaaaa')).toBe('YouTube video · aaaaaaaaaaa');
   });
 });

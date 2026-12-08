@@ -338,40 +338,107 @@ export function setFolderCardTitle(card: HTMLElement, title: string): void {
   card.querySelector('.card-delete')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderDelete'), name }));
 }
 
-/** One tile of a folder view: a bookmark card or a folder tile. */
-export type Tile = { kind: 'bookmark'; item: BookmarkItem } | { kind: 'folder'; folder: FolderTile };
+/**
+ * One tile of a folder view: a bookmark card or a folder tile. A bookmark of 중복 (062) has the key of
+ * its page (`group`), which its card carries as `data-group` (the search hides a page's header with
+ * its last shown card).
+ */
+export type Tile = { kind: 'bookmark'; item: BookmarkItem; group?: string } | { kind: 'folder'; folder: FolderTile };
+
+/**
+ * The header of one page in 중복 (062), over its bookmarks: the page's key, the address the bookmarks
+ * were compared by (as shown), each bookmark's own address (in their order), their ids, and how many
+ * of them 하나만 남기기 deletes (none: no button).
+ */
+export interface DuplicateHeader {
+  key: string;
+  label: string;
+  urls: readonly string[];
+  ids: readonly string[];
+  removable: number;
+}
+
+/** What a list of tiles holds: tiles, and (중복, 062) a header before each page's bookmarks. */
+export type ListEntry = Tile | { kind: 'group'; header: DuplicateHeader };
 
 /**
  * What a tile shows, as one string: a tile whose signature is unchanged is kept as it is (tags are
  * updated separately, by setCardTags).
  */
-function signatureOf(tile: Tile): string {
+function signatureOf(tile: ListEntry): string {
   if (tile.kind === 'bookmark') {
     const { title, url, folderPath, editable } = tile.item;
     return JSON.stringify(['bookmark', title, url, folderPath, editable]);
+  }
+  if (tile.kind === 'group') {
+    const { label, urls, ids, removable } = tile.header;
+    return JSON.stringify(['group', label, urls, ids, removable]);
   }
   const { title, counts, changeable, previews, color } = tile.folder;
   const shown = previews.map((preview) => (preview.kind === 'folder' ? ['f', preview.title, preview.color ?? ''] : ['b', preview.item.title, preview.item.url]));
   return JSON.stringify(['folder', title, counts.bookmarks, counts.folders, changeable, shown, color ?? '']);
 }
 
-/** Identifies a tile element across redraws: "b<id>" for a bookmark card, "f<id>" for a folder tile. */
+/**
+ * Identifies a tile element across redraws: "b<id>" for a bookmark card, "f<id>" for a folder tile,
+ * "g<key>" for a page's header in 중복 (062).
+ */
 function keyOfElement(element: Element): string | undefined {
   if (!(element instanceof HTMLElement)) return undefined;
   if (element.classList.contains('card') && element.dataset.id !== undefined) return `b${element.dataset.id}`;
   if (element.classList.contains('folder-card') && element.dataset.folderId !== undefined) return `f${element.dataset.folderId}`;
+  if (element.classList.contains('dup-group') && element.dataset.groupKey !== undefined) return `g${element.dataset.groupKey}`;
   return undefined;
+}
+
+/** The key under which `entry`'s element is kept across redraws (keyOfElement). */
+function keyOfEntry(entry: ListEntry): string {
+  if (entry.kind === 'bookmark') return `b${entry.item.id}`;
+  return entry.kind === 'folder' ? `f${entry.folder.id}` : `g${entry.header.key}`;
+}
+
+/**
+ * The header of a page in 중복 (062), across the whole row before its bookmarks: the address they were
+ * compared by, how many there are, and 하나만 남기기 (the gallery does it). Its title lists each
+ * bookmark's own address, one a line. Not a tile (no .card): counts of tiles, moving between them by
+ * the arrow keys and dragging pass it by. It comes in with a short fade, once (markEntrance).
+ */
+export function createGroupHeader(header: DuplicateHeader, doc: Document = document): HTMLElement {
+  const row = doc.createElement('div');
+  row.className = 'dup-group';
+  row.dataset.groupKey = header.key;
+  row.dataset.signature = signatureOf({ kind: 'group', header });
+  row.title = header.urls.join('\n');
+  const label = doc.createElement('h3');
+  label.className = 'dup-group-label';
+  label.textContent = header.label;
+  const count = doc.createElement('span');
+  count.className = 'dup-group-count';
+  count.textContent = t('dup.count', { n: num(header.ids.length) });
+  const keep = doc.createElement('button');
+  keep.type = 'button';
+  keep.className = 'dup-keep-one';
+  keep.textContent = t('dup.keepOne');
+  keep.setAttribute('aria-label', t('tile.labelled', { action: t('dup.keepOne'), name: header.label }));
+  // Which one it keeps, on hover: its own, not the header's list of addresses.
+  keep.title = t('dup.keepOneTitle');
+  // Nothing to delete (every other copy is managed): no button.
+  keep.hidden = header.removable === 0;
+  row.append(label, count, keep);
+  markEntrance(row, `g${header.key}`);
+  return row;
 }
 
 /**
  * Fills `container` with tiles, or with `emptyText` when there are none. Tiles already shown that
  * show the same are kept (moved if their place changed, their tags updated, unhidden); only new or
  * changed ones are built, and tiles no longer listed are removed. So a change to one bookmark
- * touches one card, and the other cards keep their loaded thumbnails.
+ * touches one card, and the other cards keep their loaded thumbnails. Pages' headers (중복, 062) are
+ * kept the same way, and each card has the page it is listed under (`data-group`) or none.
  */
 export function renderTiles(
   container: HTMLElement,
-  tiles: readonly Tile[],
+  tiles: readonly ListEntry[],
   tagsOf: (item: BookmarkItem) => readonly string[],
   emptyText: string,
   doc: Document = document,
@@ -389,16 +456,23 @@ export function renderTiles(
     if (key !== undefined) shown.set(key, child as HTMLElement);
   }
   const wanted = tiles.map((tile) => {
-    const key = tile.kind === 'bookmark' ? `b${tile.item.id}` : `f${tile.folder.id}`;
+    const key = keyOfEntry(tile);
     const signature = signatureOf(tile);
     const kept = shown.get(key);
+    let element: HTMLElement;
     if (kept && kept.dataset.signature === signature) {
       shown.delete(key);
       kept.hidden = false;
       if (tile.kind === 'bookmark') setCardTags(kept, tagsOf(tile.item), doc);
-      return kept;
+      element = kept;
+    } else if (tile.kind === 'bookmark') element = createCard(tile.item, tagsOf(tile.item), doc);
+    else if (tile.kind === 'folder') element = createFolderCard(tile.folder, doc);
+    else element = createGroupHeader(tile.header, doc);
+    if (tile.kind === 'bookmark') {
+      if (tile.group === undefined) delete element.dataset.group;
+      else element.dataset.group = tile.group;
     }
-    return tile.kind === 'bookmark' ? createCard(tile.item, tagsOf(tile.item), doc) : createFolderCard(tile.folder, doc);
+    return element;
   });
   // Put each wanted tile in its place, moving only those that are not there yet.
   let next: ChildNode | null = container.firstChild;
