@@ -757,19 +757,31 @@ test('a tile chosen in the panel, the panel moved to another folder: the dock fo
   await page.locator('#folder-cards .folder-open').dblclick();
   await page.locator('#folder-cards .card .card-link').click();
   await expect(page.locator('#dock-title')).toHaveText('재즈 라디오');
-  // Up to 음악 by the path: 재즈 라디오 is shown nowhere now, so the dock shows the library.
+  // Up to 음악 by the path: the dock shows the folder the panel shows now (060), even where 재즈
+  // 라디오 shows in the gallery too (태그 없음).
   await page.locator('#folder-path .folder-path-step', { hasText: '음악' }).click();
   await expect(page.locator('#folder-path .folder-path-current')).toHaveText('음악');
   await expect(page.locator('.tile--selected')).toHaveCount(0);
-  await expect(page.locator('#dock-library')).toBeVisible();
-
-  // In 태그 없음 it shows in the gallery too: the dock moves there.
+  await expect(page.locator('#dock-kind')).toHaveText('열린 폴더');
+  await expect(page.locator('#dock-title')).toHaveText('음악');
   await page.locator('#folder-cards .folder-open').dblclick();
   await page.locator('#scope').selectOption('untagged');
   await page.locator('#folder-cards .card .card-link').click();
   await expect(page.locator('#folder-cards .card')).toHaveClass(/tile--selected/);
   await page.locator('#folder-path .folder-path-step', { hasText: '음악' }).click();
+  await expect(page.locator('.tile--selected')).toHaveCount(0);
+  await expect(page.locator('#dock-title')).toHaveText('음악');
+  // A tile chosen in the panel that the panel no longer shows by a change made elsewhere (moved out
+  // of its folder) still moves to the same one in the gallery (043).
+  await page.locator('#folder-cards .folder-open').dblclick();
+  await page.locator('#folder-cards .card .card-link').click();
+  await expect(page.locator('#folder-cards .card')).toHaveClass(/tile--selected/);
+  await serviceWorker.evaluate(async () => {
+    const [radio] = await chrome.bookmarks.search({ title: '재즈 라디오' });
+    await chrome.bookmarks.move(radio!.id, { parentId: '1' });
+  });
   const outside = page.locator('#cards .card', { has: page.locator('.card-title', { hasText: '재즈 라디오' }) });
+  await expect(page.locator('#folder-cards .card')).toHaveCount(0);
   await expect(outside).toHaveClass(/tile--selected/);
   await expect(page.locator('.tile--selected')).toHaveCount(1);
   await expect(page.locator('#dock-title')).toHaveText('재즈 라디오');

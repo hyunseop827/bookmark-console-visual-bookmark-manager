@@ -105,8 +105,8 @@ export const MESSAGES = m({
   // The dock (dock.ts)
   'dock.label': { ko: '고른 항목', en: 'Chosen item' },
   'dock.hint': {
-    ko: '타일을 누르거나 방향키로 고르면 여기에 이름, 주소, 태그와 할 수 있는 일이 보입니다. 고른 타일을 한 번 더 누르면 열립니다.',
-    en: 'Press a tile or move to it with the arrow keys to see its name, address, tags and what you can do. Press the chosen tile again to open it.',
+    ko: '타일을 누르거나 방향키로 고르면 여기에 이름, 주소, 태그와 할 수 있는 일이 보입니다. 고른 타일을 한 번 더 누르면 열립니다. 폴더 창을 누르면 그 창의 폴더가 보입니다.',
+    en: 'Press a tile or move to it with the arrow keys to see its name, address, tags and what you can do. Press the chosen tile again to open it. Press a folder window to see its folder.',
   },
   'dock.openTab': { ko: '새 탭에서 열기', en: 'Open in new tab' },
   'dock.open': { ko: '열기', en: 'Open' },
@@ -117,7 +117,9 @@ export const MESSAGES = m({
   'dock.thumb': { ko: '썸네일 바꾸기', en: 'Change thumbnail' },
   'dock.move': { ko: '폴더로 옮기기', en: 'Move to folder' },
   'dock.delete': { ko: '지우기', en: 'Delete' },
+  'dock.closeWindow': { ko: '창 닫기', en: 'Close window' },
   'kind.folder': { ko: '폴더', en: 'Folder' },
+  'kind.openFolder': { ko: '열린 폴더', en: 'Open folder' },
   'kind.bookmark': { ko: '북마크', en: 'Bookmark' },
   'kind.video': { ko: '유튜브 영상', en: 'YouTube video' },
   'kind.playlist': { ko: '유튜브 재생목록', en: 'YouTube playlist' },
@@ -137,6 +139,8 @@ export const MESSAGES = m({
   // Dialogs
   'name.label': { ko: '새 폴더 이름', en: 'New folder name' },
   'name.default': { ko: '새 폴더', en: 'New folder' },
+  'name.renameLabel': { ko: '폴더 이름', en: 'Folder name' },
+  'name.renameButton': { ko: '바꾸기', en: 'Rename' },
   'move.filter': { ko: '폴더 이름으로 찾기', en: 'Find a folder by name' },
   'move.list': { ko: '옮길 폴더', en: 'Folders to move to' },
   'move.title': { ko: '‘{name}’ 옮길 폴더', en: 'Move “{name}” to' },
