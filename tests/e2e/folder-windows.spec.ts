@@ -149,9 +149,9 @@ test('in a window a folder opens in that window; with Ctrl or from the dock, in 
   await expect(windows(page)).toHaveCount(2);
   await expect(windowOf(page, '재즈')).toHaveClass(/folder-window--active/);
   await windowOf(page, '재즈').locator('.folder-close:not(.folder-maximize)').click();
-  // The dock offers 새 창으로 열기 for a folder in a window (not for one in the gallery). (재즈 is the
-  // chosen tile already, so a press would open it: focus chooses it again.)
-  await folderTile(window, jazz).locator('.folder-open').focus();
+  // The dock offers 새 창으로 열기 for a folder in a window (not for one in the gallery). (The window
+  // now in front is the one chosen, 060, so a press on 재즈 chooses it.)
+  await folderTile(window, jazz).locator('.folder-open').click();
   await expect(page.locator('#dock .dock-action > span')).toHaveText(['열기', '새 창으로 열기', '이름 바꾸기', '색 바꾸기', '폴더로 옮기기', '지우기']);
   await page.locator('#dock .dock-action', { hasText: '새 창으로 열기' }).click();
   await expect(windows(page)).toHaveCount(2);
@@ -296,7 +296,7 @@ test('a window opened from another closes cleanly: the one left is active and cl
   await expect(windows(page)).toHaveCount(0);
 });
 
-test('the dock pressing a gallery tile’s button keeps the window active; a path step opens apart by the middle button', async ({
+test('the dock’s buttons keep the window active; a path step opens apart by the middle button', async ({
   context,
   extensionId,
   serviceWorker,
@@ -307,17 +307,30 @@ test('the dock pressing a gallery tile’s button keeps the window active; a pat
   await placeFolderWindow(page, { x: 40, y: 460, width: 600, height: 420 });
   await folderTile(page.locator('#cards'), music).locator('.folder-open').dblclick();
   const window = page.locator('#folder-window');
-  // A bookmark of the gallery chosen (by focus), then the window pressed: it is the active one.
+  // A bookmark of the gallery chosen (by focus), then the window pressed: it is the active one, and
+  // (060) the dock shows its folder.
   await page.locator('#cards .card .card-link').first().focus();
   await window.locator('.folder-window-header').click({ position: { x: 120, y: 20 } });
   await expect(window).toHaveClass(/folder-window--active/);
-  // 지우기 in the dock presses the gallery tile's own button: the window stays active.
+  await expect(page.locator('#dock-title')).toHaveText('음악');
+  // 지우기 in the dock asks: the window stays active.
   await page.locator('#dock .dock-action', { hasText: /^지우기/ }).click();
   await expect(page.locator('#confirm')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(window).toHaveClass(/folder-window--active/);
   await expect(page.locator('body')).toHaveAttribute('data-front', 'window');
-  // 이름 바꾸기 pressed as a person does (held a moment) opens the tile's field: the window stays active.
+  // 이름 바꾸기 pressed as a person does (held a moment) asks for the name: the window stays active.
+  await page.locator('#dock .dock-action', { hasText: /^이름 바꾸기/ }).click({ delay: 150 });
+  await expect(page.locator('#folder-name-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(window).toHaveClass(/folder-window--active/);
+  await expect(page.locator('body')).toHaveAttribute('data-front', 'window');
+  // A gallery tile's button pressed by the dock keeps it too (the tile chosen by focus that came from
+  // nowhere, which leaves the window active).
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.locator('#cards .card .card-link').first().focus();
+  await expect(page.locator('#dock-kind')).toHaveText('북마크');
+  await expect(window).toHaveClass(/folder-window--active/);
   await page.locator('#dock .dock-action', { hasText: /^이름 바꾸기/ }).click({ delay: 150 });
   await expect(page.locator('#cards .card-rename-input')).toBeFocused();
   await expect(window).toHaveClass(/folder-window--active/);

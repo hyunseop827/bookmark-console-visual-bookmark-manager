@@ -249,6 +249,25 @@ function createPaper(preview: FolderPreview, doc: Document): HTMLElement {
 }
 
 /**
+ * A folder's picture, as its tile shows it (and the dock an open folder, 060): a folder with a tab
+ * and a front flap, in its color, and its first items sticking out of it as papers.
+ */
+export function createFolderPicture(folder: FolderTile, doc: Document = document): HTMLElement {
+  const thumb = doc.createElement('div');
+  thumb.className = 'card-thumb folder-thumb';
+  thumb.style.setProperty('--hue', String(folder.color ? hueOf(folder.color) : artHueOf(folderName(folder.title))));
+  if (folder.color) thumb.dataset.color = folder.color;
+  const papers = doc.createElement('span');
+  papers.className = 'folder-papers';
+  papers.append(...folder.previews.map((preview) => createPaper(preview, doc)));
+  const flap = doc.createElement('span');
+  flap.className = 'folder-flap';
+  flap.setAttribute('aria-hidden', 'true');
+  thumb.append(papers, flap);
+  return thumb;
+}
+
+/**
  * A folder tile, laid out like a card: a button that opens the folder window (in the card-link
  * slot, so renaming locks it like a card) and, for folders that may change, rename and delete. Its
  * picture is a folder, with a tab and a front flap, and its first items stick out of it as papers.
@@ -264,20 +283,8 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   const open = doc.createElement('button');
   open.type = 'button';
   open.className = 'card-link folder-open';
-  const thumb = doc.createElement('div');
-  thumb.className = 'card-thumb folder-thumb';
-  thumb.style.setProperty('--hue', String(folder.color ? hueOf(folder.color) : artHueOf(name)));
-  if (folder.color) {
-    thumb.dataset.color = folder.color;
-    card.dataset.color = folder.color;
-  }
-  const papers = doc.createElement('span');
-  papers.className = 'folder-papers';
-  papers.append(...folder.previews.map((preview) => createPaper(preview, doc)));
-  const flap = doc.createElement('span');
-  flap.className = 'folder-flap';
-  flap.setAttribute('aria-hidden', 'true');
-  thumb.append(papers, flap);
+  const thumb = createFolderPicture(folder, doc);
+  if (folder.color) card.dataset.color = folder.color;
   const body = doc.createElement('span');
   body.className = 'card-body';
   const title = doc.createElement('span');

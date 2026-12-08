@@ -32,6 +32,8 @@ import { PhotoStore, preparePhoto } from './photo-store';
 import { PlaylistThumbnails } from './playlist-thumbnails';
 import {
   createCard,
+  createFolderPicture,
+  folderSummary,
   renderCards,
   renderTiles,
   setCardTags,
@@ -100,6 +102,7 @@ const confirmMessage = document.getElementById('confirm-message')!;
 const nameDialog = document.getElementById('folder-name-dialog') as HTMLDialogElement;
 const nameInput = document.getElementById('folder-name-input') as HTMLInputElement;
 const nameCreate = document.getElementById('folder-name-create') as HTMLButtonElement;
+const nameLabel = document.getElementById('folder-name-label')!;
 const count = document.getElementById('count')!;
 const status = document.getElementById('status')!;
 const search = document.getElementById('search') as HTMLInputElement;
@@ -236,12 +239,42 @@ const dock = startDock({
     const kind = t(video?.videoId ? 'kind.video' : video ? 'kind.playlist' : 'kind.bookmark');
     return { kind, title: displayTitle(item), sub: displayHost(item.url) || item.url, path: item.folderPath.join(' › '), tags: tagsOf(item) };
   },
-  move: (tile) => void moveToFolder(tile),
-  color: (tile) => askFolderColor(tile),
+  move: (tile) => void moveToFolder(tile.dataset.folderId ?? tile.dataset.id),
+  color: (tile) => askFolderColor(tile.dataset.folderId),
   // A folder of a folder window in a new window of its own (056).
   openApart: (tile) => {
     const id = tile.dataset.folderId;
     if (id !== undefined) openFolder(id, { fresh: true });
+  },
+  // The folder a window shows (060), as its tile would show it.
+  describeWindow: (dialog) => {
+    const id = windows.of(dialog)?.folderId;
+    const node = id === undefined ? undefined : nodesById.get(id);
+    const [tile] = node && node.url === undefined ? tilesOf([node]) : [];
+    if (!node || tile?.kind !== 'folder') return undefined;
+    const { folder } = tile;
+    return {
+      kind: t('kind.openFolder'),
+      title: folderName(folder.title),
+      sub: folderSummary(folder.counts),
+      path: pathAbove(node).join(' › '),
+      tags: [],
+      picture: createFolderPicture(folder),
+      changeable: folder.changeable,
+    };
+  },
+  windowAction: (dialog, action, byKeyboard) => {
+    const win = windows.of(dialog);
+    const id = win?.folderId;
+    if (!win || id === undefined) return;
+    if (action === 'close') {
+      // As its close button: from the keyboard, focus goes into the window then in front.
+      win.closingByKeyboard = byKeyboard;
+      windows.close(win);
+    } else if (action === 'rename') void renameFolder(id);
+    else if (action === 'color') askFolderColor(id);
+    else if (action === 'move') void moveToFolder(id);
+    else void deleteNode(id, true);
   },
 });
 
@@ -699,6 +732,19 @@ function rememberFocus(): () => void {
   const active = document.activeElement;
   // Focus on a dock button stands for the tile the dock shows (046).
   const inDock = active !== null && dockAside.contains(active);
+  // Or for the window it shows (060): the same button again, or (that window closed: its folder gone)
+  // the first button for the window the dock shows now, so focus stays in the dock.
+  const shownWindow = inDock ? dock.chosenWindow() : null;
+  if (shownWindow) {
+    const action = active instanceof HTMLElement ? active.dataset.action : undefined;
+    return () => {
+      if (document.activeElement !== document.body && document.activeElement !== null) return;
+      const now = dock.chosenWindow();
+      if (!now) return;
+      const same = now === shownWindow && action !== undefined ? dockAside.querySelector<HTMLElement>(`.dock-action[data-action="${action}"]`) : null;
+      (same ?? dockAside.querySelector<HTMLElement>('.dock-action'))?.focus();
+    };
+  }
   const tile = inDock ? dock.chosenTile() : active?.closest<HTMLElement>('.folder-card, .card');
   // Every class, since the action buttons share `card-action` and differ in the next one.
   const selector = inDock ? '' : [...(active?.classList ?? [])].map((name) => `.${CSS.escape(name)}`).join('');
@@ -788,6 +834,8 @@ function openFolder(id: string, { into, fresh = false }: { into?: FolderWin; fre
   win.folderId = id;
   renderFolderWindow(win);
   win.cards.scrollTop = 0;
+  // The dock shows the folder it shows now (060; focus going to one of its tiles then chooses that).
+  dock.showWindow(win.dialog);
   return win;
 }
 
@@ -824,6 +872,8 @@ function wireWindow(win: FolderWin): void {
  * active (`next`, 056), or, with none, back to the gallery's folder tile it was opened from.
  */
 function windowClosed(win: FolderWin, next: FolderWin | undefined): void {
+  // The window now in front and active, in the dock (060), unless focus goes to one of its tiles.
+  if (next) dock.showWindow(next.dialog);
   if (win.closingByKeyboard && next) {
     if (!focusTile(focusableTiles(next.cards)[0])) next.close.focus();
   } else if (win.closingByKeyboard) {
@@ -1585,12 +1635,11 @@ const colorDialog = document.getElementById('color-dialog') as HTMLDialogElement
 const colorSwatches = document.getElementById('color-swatches')!;
 
 /**
- * Asks for the color of the folder of `tile` (057): 기본 (its name's) or one of FOLDER_COLORS, as
- * swatches. A swatch pressed takes its color and closes; the arrow keys move and show one at once
- * (Enter or Escape closes). The color is written once, when the dialog closes (keepColorTrial).
+ * Asks for the color of folder `id` (057): 기본 (its name's) or one of FOLDER_COLORS, as swatches. A
+ * swatch pressed takes its color and closes; the arrow keys move and show one at once (Enter or
+ * Escape closes). The color is written once, when the dialog closes (keepColorTrial).
  */
-function askFolderColor(tile: HTMLElement): void {
-  const id = tile.dataset.folderId;
+function askFolderColor(id: string | undefined): void {
   const node = id === undefined ? undefined : nodesById.get(id);
   const key = id === undefined ? undefined : folderKeys.get(id);
   if (!node || key === undefined) return;
@@ -1687,11 +1736,10 @@ colorDialog.addEventListener('close', () => {
 });
 
 /**
- * Moves the bookmark or folder of `tile` to a folder chosen in the move dialog (047), to its end;
- * the toast can put it back where it was. The folders moved to last are offered first.
+ * Moves bookmark or folder `id` to a folder chosen in the move dialog (047), to its end; the toast
+ * can put it back where it was. The folders moved to last are offered first.
  */
-async function moveToFolder(tile: HTMLElement): Promise<void> {
-  const id = tile.dataset.folderId ?? tile.dataset.id;
+async function moveToFolder(id: string | undefined): Promise<void> {
   const node = id === undefined ? undefined : nodesById.get(id);
   if (!node || node.parentId === undefined || node.parentId === rootId || editing) return;
   const name = node.url !== undefined ? displayTitle(itemsById.get(node.id) ?? { url: node.url, title: node.title }) : folderName(node.title);
@@ -1731,7 +1779,14 @@ async function deleteFromButton(event: MouseEvent): Promise<void> {
   if (!button) return;
   const folderId = button.closest<HTMLElement>('.folder-card')?.dataset.folderId;
   const id = folderId ?? button.closest<HTMLElement>('.card')?.dataset.id;
-  if (id === undefined || id === editingId) return;
+  if (id === undefined) return;
+  await deleteNode(id, folderId !== undefined);
+}
+
+/** Deletes bookmark or folder `id` after asking (from its 🗑, or the dock for a window's folder, 060). */
+async function deleteNode(id: string, isFolder: boolean): Promise<void> {
+  if (id === editingId) return;
+  const folderId = isFolder ? id : undefined;
   try {
     if (folderId !== undefined) {
       const folder = nodesById.get(folderId);
@@ -1922,12 +1977,15 @@ function searchToTiles(event: KeyboardEvent): void {
 }
 
 /**
- * Asks for a new folder's name: resolves the trimmed name when create is pressed (or Enter), or
- * undefined on cancel or Escape. The field starts as "새 폴더", selected, so typing replaces it.
+ * Asks for a folder's name: resolves the trimmed name when create is pressed (or Enter), or
+ * undefined on cancel or Escape. For a new folder the field starts as "새 폴더"; to rename one (060),
+ * as its name, under its own label and button. Either way selected, so typing replaces it.
  */
-function askFolderName(): Promise<string | undefined> {
-  nameInput.value = t('name.default');
-  nameCreate.disabled = false;
+function askFolderName(rename?: { value: string }): Promise<string | undefined> {
+  nameLabel.textContent = t(rename ? 'name.renameLabel' : 'name.label');
+  nameCreate.textContent = t(rename ? 'name.renameButton' : 'common.create');
+  nameInput.value = rename ? rename.value : t('name.default');
+  nameCreate.disabled = nameInput.value.trim() === '';
   nameDialog.returnValue = '';
   nameDialog.showModal();
   nameInput.select();
@@ -1938,6 +1996,22 @@ function askFolderName(): Promise<string | undefined> {
       { once: true },
     );
   });
+}
+
+/**
+ * Renames folder `id` by the name dialog (060: the dock's 이름 바꾸기 for a window's folder, which has
+ * no tile of its own to edit in place). The window and the dock show the new name once it is saved.
+ */
+async function renameFolder(id: string): Promise<void> {
+  const folder = nodesById.get(id);
+  if (!folder || !isChangeable(folder, rootId) || editing) return;
+  const title = await askFolderName({ value: folder.title });
+  if (title === undefined || title === folder.title) return;
+  try {
+    await chrome.bookmarks.update(id, { title });
+  } catch (error) {
+    showStatus(t('edit.renameFailed', { error: error instanceof Error ? error.message : String(error) }), 'error');
+  }
 }
 
 /** Asks for a name, then makes the folder at the end of `parentId` and shows its tile. */
