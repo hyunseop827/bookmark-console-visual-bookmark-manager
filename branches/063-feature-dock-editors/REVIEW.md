@@ -1,5 +1,5 @@
 # 063 독에서 편집과 글자 색 썸네일
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -40,14 +40,41 @@
 - ISSUE-004 (권고) 스토어 문안이 글자·색 동기화를 적지 않음. 고쳐 수정됨.
 - ISSUE-005 (권고) 저장 중에 독이 바뀌면 실패 알림이 사라짐. 반박해 철회.
 
+## A 2차
+
+대상 커밋: 15626f1 (리뷰: 서브 에이전트)
+
+### R별 판정
+
+- R4 참: 글 정리가 빈칸이 아닌 제어 문자를 먼저 지운 뒤 빈칸을 묶는다(`src/storage/thumbnail-store.ts:92`). 미리 보기, 저장값 읽기, 적용 뒤 저장값과 타일 모두 빈칸 하나다.
+- R6 참: 다른 곳에서 쓴 `{t:"a \u0001 b"}`는 "a b"로 보이고, 저장값은 그대로이며 다시 쓰지 않는다.
+- R10 참: `docs/STORE.md:29`·`:49`에 글자·색과 그 동기화가 있다.
+- R11 참: `npm run check` EXIT 0.
+- R1~R3, R5, R7~R9: 이번 차이가 건드리지 않았고, 관련 e2e가 전체 시험에서 통과했다.
+
+### 실행한 확인
+
+`<S>`는 세션 scratchpad 폴더다.
+
+- 다시 읽기: DESIGN, IMPLEMENTATION, ISSUES·FIXES의 ISSUE-001·004를 읽었다. `git log --oneline -6 && git status --short` → HEAD 07973ef, 작업 트리 깨끗. `git diff --name-only 15626f1 07973ef` → 기록 폴더 문서만. `git show 15626f1:src/storage/thumbnail-store.ts | grep -n …` → IMPLEMENTATION의 줄 번호가 맞다.
+- diff: `git diff f34cbec...15626f1 --stat`와 본문 → 3개 파일, +6/−3. `git diff --name-status main...15626f1` → 21개 파일, 변경 표와 맞다.
+- 빌드·시험: `npm run build` → built dist/. `npm run check` → tsc 통과, vitest 31개 파일 359개, playwright 234개(7.4분), EXIT 0.
+- 경계 값: esbuild로 묶은 저장소 모듈을 node로 실행했다. `normalizeThumbnailText`의 제어 문자 17가지(\u0001~\u009f, \r\n, \v\f, 전각 빈칸, 빈 값, 13자, 이모지), `normalizeLook` 2가지, 가짜 저장소의 읽기 3가지와 `setLook` 2가지가 모두 기대와 같다. playwright(`<S>/rv063r2`) 1440px: 저장값 읽기, 독 미리 보기, 적용 뒤 저장값과 타일이 모두 "a b"·"x y"다.
+- 실행·검증 명령: 볼 것에 없어 하지 않음.
+- A 확인: `git diff --name-only 15626f1 HEAD -- . ':!branches/'` → 빈 출력.
+
+### 발행한 ISSUE
+
+없음. ISSUE-001과 ISSUE-004는 고쳐져 확인됨.
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 15626f1
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
