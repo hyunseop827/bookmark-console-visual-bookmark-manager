@@ -26,6 +26,31 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(차단), ISSUE-003(차단), ISSUE-004(권고), ISSUE-005(권고)
 
+## 서브 에이전트 2차
+
+대상 커밋: 1c2120b (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1 참: 보기별 그림 규칙이 `.cards` 안(gallery.css:2603, 2618, 2654~2676, 2744), 이름·편집 칸 규칙(2599, 2614, 2722~2731, 2748~2749)은 그대로이고 DESIGN.md:30과 맞음. e2e "the dock shows the chosen tile's picture the same in every view" 통과.
+- R3 거짓(경계 값 한 경우): 폴더 범위 Enter, 폴더 안내 글(ko·en), 범위 제목 표기는 맞음(E·H·N). 북마크가 0개이고 폴더만 있을 때 폴더 범위에서 맞는 것이 없으면 안내 글이 나오지 않음(ISSUE-006).
+- R6 참: 공백·탭·`#`·`##`·` , `는 첫 Esc에 홈(범위 전체, × 숨김, 제목 "전체 북마크"), 검색어가 있으면 Esc 두 번에 홈, 홈의 Esc는 폴더 창을 닫지 않음.
+
+볼 것의 ISSUE:
+- ISSUE-001 고쳐짐(예): `searchToTiles`가 `TILE_FOCUS`(gallery.ts:1915~). "재즈" + Enter → 재즈 창, J1 포커스, 새 탭 0. 빈 폴더 "공부" + Enter → 창, 닫기 단추 포커스. "음악" → 첫째인 음악. 맞는 것 없으면 아무것도 안 함. e2e 추가.
+- ISSUE-002 고쳐짐(예): `clearSearchOnEscape`가 `parseSearch`로 검색어 유무(gallery.ts:1903), 위 R6과 같음.
+- ISSUE-003 고쳐짐(예): DESIGN.md:30이 실제 CSS와 맞음.
+- ISSUE-004 고쳐짐(예): gallery.ts:1052 범위가 전체일 때만 `#태그`, 다른 범위는 `중복 · ‘#공부’`, `태그 없음 · ‘#x’`, `폴더 · ‘음악 재즈’`(바깥 공백만 자름). tags.spec 확인 추가·통과.
+- ISSUE-005 고쳐짐(예, 보고된 경우): 폴더 + "M1"/"zzz" → "…에 맞는 폴더가 없습니다.", 영어 "No folders match “zzz”.", 범위를 바꾸면 글이 따라 바뀜. 같은 글의 경계 값 하나는 ISSUE-006.
+
+실행한 확인:
+- 다시 읽기: `git log --oneline -6`, `git status --short` → HEAD 11d6747, 깨끗함. `git diff 1c2120b HEAD --stat` → 기록 폴더 문서 3개만 다름(코드는 HEAD에서 시험). `git show main:src/gallery/gallery.ts | grep -n ...`(searchToTiles, showSection, searching, empty 조건) → main 동작과 비교
+- diff: `git diff 6b4646b...1c2120b --stat` → 8개 파일 +61 −24. `git diff --name-status main...1c2120b` → 17개 파일, 변경 표 파일 모두 있음. `git diff 6b4646b...1c2120b` 읽음. `git diff main...1c2120b -- src/gallery/gallery.css | grep -n "data-view"`, `git show 1c2120b:src/gallery/gallery.css | grep -n "data-view"` → ISSUE-003 확인
+- 빌드·시험: `npm run build` → "built dist/". `npm run check`(exit 0) → tsc 통과, Vitest 30 files·340 passed, Playwright 206 passed(5.5m)
+- 경계 값: `npx playwright test --config …/scratchpad/bv/bv.config.ts` 두 번(첫 실행 실패 2건은 리뷰 스크립트 오류, 고쳐 다시 통과). 시드: 북마크바 A, B, C, A2(A와 같은 주소), 음악/[M1, 재즈/[J1]], 공부(빈 폴더), 기타 북마크 O1. E1 폴더 "재즈" + Enter → 재즈 창, 경로 "재즈", J1 포커스, 새 탭 0; E2 "공부" + Enter → 창, `folder-close` 포커스; E3 "M1" + Enter → 아무것도 안 함, 안내 "‘M1’에 맞는 폴더가 없습니다."; E6 "음악" + Enter → [음악, 재즈], 음악 창; E7 전체 "a.example" + Enter → 새 탭; E4 폴더 "   "·E5 폴더 ""·E8 태그 없음 "" + Enter → 문구 모호(ISSUE-007), 아무것도 안 함, × 보임; S1 태그 없음 "   " + Esc → 홈; 폴더 "#", 중복 " , ", 폴더 "\t", 태그 없음 "##" + Esc → 홈; S3 중복 "a" + Esc → 검색어만, 다시 Esc → 홈; S4 전체 "   " + Esc(창 열림) → 창 유지, 빈 검색창 Esc → 창 유지; 폴더 "  zzz  " → `폴더 · ‘zzz’`, 폴더 안내 글(낭독 같음); 태그 없음·중복 "zzz" → 북마크 안내 글; 전체 "zzz" → `‘zzz’`; 폴더 "#음악" → 폴더 안내 글; 중복 "  a   b  " → `중복 · ‘a   b’`; 태그 없음 "#x" → `태그 없음 · ‘#x’`; 폴더 "음악 재즈" → 1개, 낭독 "폴더 4개 중 1개"; N5 폴더 "zzz" → 전체로 → 북마크 글, 다시 폴더 → 폴더 글; N4 영어 폴더 "zzz" → "No folders match “zzz”."; N7 북마크 0개, 빈 폴더 "빈폴더"만 + 폴더 "zzz" → 기대 "‘zzz’에 맞는 폴더가 없습니다.", 결과 안내 숨김(타일 [빈폴더, 기타 북마크] 모두 숨김, 제목 "폴더 · ‘zzz’", 낭독 "폴더 2개 중 0개")(ISSUE-006). 마지막 `git status --short` → 변경 없음
+- 실행·검증 명령: 볼 것에 없어 하지 않음
+
+발행한 ISSUE: ISSUE-006(차단), ISSUE-007(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음
