@@ -98,6 +98,36 @@
 - ISSUE-008 (권고) DECISIONS의 옮기기 문장 앞부분이 어긋남. 고쳐 수정됨.
 - ISSUE-009 (권고) FIXES의 ISSUE-002 위치가 틀림. 고쳐 수정됨.
 
+## A 4차
+
+대상 커밋: fc28187 (리뷰: 서브 에이전트)
+
+### R별 판정
+
+- R4 거짓: 다른 폴더의 옮기기를 쓰는 동안 같은 열쇠에 적용한 글자를 그 옮기기가 지운다(ISSUE-010). 실패 뒤의 적용(E4~E6)은 설계대로다.
+- R5 거짓: ISSUE-010 때문이다. 한쪽 실패 뒤 다시 하기, 실패 중 맞바꾸기, 실패 뒤 다시 이름 바꾸기, 늦고 실패하는 쓰기(E1~E3)는 기대대로다.
+- R9 거짓: `docs/HANDOFF.md:13`이 저장소마다의 기록과 다르다(ISSUE-011). DECISIONS·DESIGN·PRIVACY는 맞다.
+- R10 참: `npm run check` EXIT 0.
+- R1~R3, R6~R8: 이번 차이가 건드리지 않았고, 전체 시험이 통과했다.
+
+### 실행한 확인
+
+`<S>`는 세션 scratchpad 폴더다.
+
+- 다시 읽기: DESIGN, IMPLEMENTATION, ISSUES·FIXES를 읽었다. `ls branches/064-feature-folder-looks/ && git log --oneline -12 && git status --short` → HEAD 2ab69d5, 작업 트리 깨끗. IMPLEMENTATION의 `gallery.ts`·`folder-colors.ts`·시험 줄 번호가 맞다. d737b08 `gallery.ts:560`도 맞다.
+- diff: `git diff --stat d737b08...fc28187 && git diff --name-status main...fc28187` → 10개 파일, +263/−94. main 기준 33개 파일이 변경 표와 맞다. `git diff d737b08...fc28187` → 경로 없이 596줄을 읽었다.
+- 빌드·시험: `npm run check` → tsc 통과, vitest 32개 파일 370개, playwright 243개(7.9분), EXIT 0.
+- 경계 값: playwright(`<S>/r4/r4-boundary.spec.ts`, 9개). E1~E6은 기대와 같다(맞바꾸기, 실패 뒤 다시 이름 바꾸기, 늦고 실패하는 쓰기, 실패 뒤 다른 폴더·색·`자동으로` 적용). E7(첫 `fl` 쓰기를 6초 늦춘 옮기기 중의 적용)은 기대와 달랐다(ISSUE-010).
+- 실행·검증 명령: 볼 것에 없어 하지 않음.
+
+### 발행한 ISSUE
+
+- ISSUE-006~009: 고쳐져 확인됨.
+- ISSUE-010 (차단) 다른 폴더의 옮기기를 쓰는 동안 적용한 글자를 그 옮기기가 지움. 고쳐 수정됨.
+- ISSUE-011 (차단) HANDOFF의 064 항목이 저장소마다의 기록과 다름. 고쳐 수정됨.
+- ISSUE-012 (차단) FIXES ISSUE-006의 시험 설명이 실제 변경과 다름. 고쳐 수정됨.
+- ISSUE-013 (권고) FIXES ISSUE-009에 커밋이 없음. 고쳐 수정됨.
+
 ## 최종 확인
 
 대상 커밋: 없음
