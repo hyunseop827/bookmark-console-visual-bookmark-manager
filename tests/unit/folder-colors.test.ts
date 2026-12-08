@@ -167,7 +167,7 @@ describe('FolderColorStore (057)', () => {
     expect(changes).toBe(2);
   });
 
-  it('keeps a color taken away while a move is being written that fails, and reads the rest as stored', async () => {
+  it('takes a color away after a move being written that fails, which reads the colors again as stored', async () => {
     const area = fakeArea({ fc: { aaaaaaaa: 'red' } });
     const store = await FolderColorStore.open(area);
     let changes = 0;
@@ -191,14 +191,43 @@ describe('FolderColorStore (057)', () => {
     // The move's write is on its way.
     await writing;
     // aaaaaaaa (where another folder is now) given no color (자동으로), while it shows none here.
-    await store.set('aaaaaaaa', undefined);
+    const clearing = store.set('aaaaaaaa', undefined);
     release();
     await expect(moving).rejects.toThrow('막힘');
-    // What storage has: the write made meanwhile, which carried red to bbbbbbbb with it.
-    expect(area.items.fc).toEqual({ bbbbbbbb: 'red' });
+    // Read again as stored (red at aaaaaaaa) and said; then taken away: nothing left.
+    await clearing;
+    expect(changes).toBe(2);
+    expect('fc' in area.items).toBe(false);
     expect(store.get('aaaaaaaa')).toBeUndefined();
-    expect(store.get('bbbbbbbb')).toBe('red');
-    expect(changes).toBeGreaterThan(0);
+    expect(store.get('bbbbbbbb')).toBeUndefined();
+  });
+
+  it('writes a color set while a move is being written after it, with what the move left', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'red' } });
+    const store = await FolderColorStore.open(area);
+    const set = area.set.bind(area);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => (release = done));
+    let first = true;
+    let entered: () => void = () => undefined;
+    const writing = new Promise<void>((done) => (entered = done));
+    area.set = async (items) => {
+      if (first) {
+        first = false;
+        entered();
+        await held;
+        throw new Error('막힘');
+      }
+      return set(items);
+    };
+    const moving = store.move([{ from: 'aaaaaaaa', to: 'bbbbbbbb' }]);
+    await writing;
+    // bbbbbbbb given blue while the move (that fails) is being written: red stays at aaaaaaaa.
+    const setting = store.set('bbbbbbbb', 'blue');
+    release();
+    await expect(moving).rejects.toThrow('막힘');
+    await setting;
+    expect(area.items.fc).toEqual({ aaaaaaaa: 'red', bbbbbbbb: 'blue' });
   });
 
   it('refuses a color that does not fit, keeping what it had', async () => {

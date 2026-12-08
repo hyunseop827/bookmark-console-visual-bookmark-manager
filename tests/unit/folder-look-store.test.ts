@@ -179,7 +179,7 @@ describe('FolderLookStore (064)', () => {
     expect(writes.length).toBe(before);
   });
 
-  it('keeps a look set while a move is being written: the old key it was set under is not removed', async () => {
+  it('writes a look set while a move is being written after it: the old key it was set under keeps it', async () => {
     const { area, data } = fakeArea({ [`fl.${A}`]: { t: '노래' } });
     const store = await FolderLookStore.open(area);
     // The move's write waits until the look is set (another folder renamed to A and given text).
@@ -197,15 +197,16 @@ describe('FolderLookStore (064)', () => {
     const moving = store.move([{ from: A, to: B }]);
     await Promise.resolve();
     expect(store.get(A)).toBeUndefined();
-    await store.set(A, { text: '다' });
+    const setting = store.set(A, { text: '다' });
     release();
     await moving;
+    await setting;
     expect(data[`fl.${B}`]).toEqual({ t: '노래' });
     expect(data[`fl.${A}`]).toEqual({ t: '다' });
     expect(store.get(A)).toEqual({ text: '다' });
   });
 
-  it('keeps a look set while a move is being written when the move fails: only the rest goes back', async () => {
+  it('writes a look set while a move is being written after it, when the move fails: as stored, then the look', async () => {
     const { area, data } = fakeArea({ [`fl.${A}`]: { t: '노래' } });
     const store = await FolderLookStore.open(area);
     const set = area.set;
@@ -222,17 +223,18 @@ describe('FolderLookStore (064)', () => {
     };
     const moving = store.move([{ from: A, to: B }]);
     await Promise.resolve();
-    await store.set(B, { text: '다' });
+    const setting = store.set(B, { text: '다' });
     release();
     await expect(moving).rejects.toThrow('막힘');
-    // B was set meanwhile: it stays; A goes back to what it had.
+    await setting;
+    // B was set meanwhile: it is written after the move; A goes back to what it had.
     expect(store.get(B)).toEqual({ text: '다' });
     expect(store.get(A)).toEqual({ text: '노래' });
     expect(data[`fl.${B}`]).toEqual({ t: '다' });
     expect(data[`fl.${A}`]).toEqual({ t: '노래' });
   });
 
-  it('keeps a look taken away while a move is being written, whether the move fails or not, and says when it fails', async () => {
+  it('takes a look away after a move being written, whether the move fails or not, and says when it fails', async () => {
     for (const fails of [true, false]) {
       const { area, data } = fakeArea({ [`fl.${A}`]: { t: '노래' } });
       const store = await FolderLookStore.open(area);
@@ -252,17 +254,60 @@ describe('FolderLookStore (064)', () => {
       };
       const moving = store.move([{ from: A, to: B }]);
       await Promise.resolve();
-      // A (where another folder is now) set and then taken away (자동으로), while A shows nothing here.
-      await store.set(A, undefined);
-      expect(`fl.${A}` in data).toBe(false);
+      // A (where another folder is now) taken away (자동으로) while A shows nothing here: after the move.
+      const clearing = store.set(A, undefined);
       release();
       if (fails) await expect(moving).rejects.toThrow('막힘');
       else await moving;
+      await clearing;
+      // Failed: A and B read as stored (노래 back at A) and said, before A was taken away.
+      if (fails) expect(changed).toContainEqual([A, B]);
       expect(store.get(A)).toBeUndefined();
       expect(`fl.${A}` in data).toBe(false);
-      // Failed: B as stored (nothing), and said; carried: B has it.
+      // Failed: B as stored (nothing); carried: B has it.
       expect(store.get(B)).toEqual(fails ? undefined : { text: '노래' });
-      if (fails) expect(changed.at(-1)).toEqual([B]);
+    }
+  });
+
+  it('leaves what the move left when a look set after it fails', async () => {
+    for (const fails of [true, false]) {
+      const { area, data } = fakeArea({ [`fl.${A}`]: { t: '노래' } });
+      const store = await FolderLookStore.open(area);
+      const set = area.set;
+      const remove = area.remove;
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((done) => (release = done));
+      let first = true;
+      area.set = async (items) => {
+        if (first) {
+          first = false;
+          await held;
+          if (fails) throw new Error('막힘');
+        }
+        return set(items);
+      };
+      const moving = store.move([{ from: A, to: B }]);
+      await Promise.resolve();
+      // A taken away (자동으로) meanwhile, and that write fails too.
+      area.remove = async (keys) => {
+        if ([keys].flat().includes(`fl.${A}`) && !first && !fails) return remove(keys);
+        throw new Error('막힘');
+      };
+      const clearing = store.set(A, undefined);
+      release();
+      await moving.catch(() => undefined);
+      await clearing.catch(() => undefined);
+      if (fails) {
+        // Nothing moved, nothing taken away: A as stored, for the next load to carry again.
+        expect(store.get(A)).toEqual({ text: '노래' });
+        expect(data[`fl.${A}`]).toEqual({ t: '노래' });
+        expect(`fl.${B}` in data).toBe(false);
+      } else {
+        // Carried; A was empty already, so taking it away wrote nothing.
+        expect(store.get(A)).toBeUndefined();
+        expect(`fl.${A}` in data).toBe(false);
+        expect(data[`fl.${B}`]).toEqual({ t: '노래' });
+      }
     }
   });
 

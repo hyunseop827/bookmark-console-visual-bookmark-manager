@@ -58,8 +58,11 @@ export class FolderLookStore {
   /** Every "fl.<key>" item as stored, read or not: a folder renamed or moved carries its own as it is. */
   private readonly stored = new Map<string, unknown>();
   private readonly listeners = new Set<(keys: string[]) => void>();
-  /** Moves being written: the keys each touches, and those set here meanwhile (`claimed`), which stand. */
-  private readonly writing = new Set<{ readonly keys: ReadonlySet<string>; readonly claimed: Set<string> }>();
+  /**
+   * The last write (a set or a move), which the next waits for: one at a time, each with what the last
+   * left (a look applied while a folder's look is being carried over is written after it, as it ended).
+   */
+  private writes: Promise<unknown> = Promise.resolve();
 
   private constructor(private readonly area: FolderLookArea) {}
 
@@ -94,7 +97,7 @@ export class FolderLookStore {
    * kept normalized (text of blanks only is no look: as undefined); an address must pass the check it
    * is typed with. A value this version cannot read is replaced by a look set, and left as it is by
    * undefined (it shows no look here). Throws ThumbnailQuotaError when it does not fit, or the error
-   * of the write.
+   * of the write. Written after the writes before it.
    */
   async set(key: string, look: FolderLook | undefined): Promise<void> {
     let kept: FolderLook | undefined;
@@ -106,9 +109,11 @@ export class FolderLookStore {
       const text = normalizeThumbnailText(look.text);
       kept = text === '' ? undefined : { text };
     }
-    // While a move is written for `key`, what is here is the move's (it may yet fail): written all the same.
-    const moving = [...this.writing].filter((move) => move.keys.has(key));
-    if (moving.length === 0 && sameLook(this.looks.get(key), kept)) return;
+    return this.inTurn(() => this.write(key, kept));
+  }
+
+  private async write(key: string, kept: FolderLook | undefined): Promise<void> {
+    if (sameLook(this.looks.get(key), kept)) return;
     const item = KEY_PREFIX + key;
     const previous = this.stored.get(key);
     const value = kept === undefined ? undefined : kept.url !== undefined ? { u: kept.url } : { t: kept.text };
@@ -123,7 +128,6 @@ export class FolderLookStore {
     }
     // Known before the write, so its onChanged echo (which may come first) is not a change.
     this.remember(key, value);
-    for (const move of moving) move.claimed.add(key);
     try {
       if (value === undefined) await this.area.remove(item);
       else await this.area.set({ [item]: value });
@@ -140,11 +144,15 @@ export class FolderLookStore {
    * chain keep their own. A move from a key with no item does nothing (what is under the new key
    * stays), as for colors (057). Each item is carried as it is stored (fields this version does not
    * know too); those carried are written in one write, and the old ones removed in another. A move
-   * takes no more room than there was, so nothing is checked. A look set meanwhile (while the write is
-   * on its way) under an old key or a new one, or taken away, stands: the old key is not removed then,
-   * and a failed move does not take it back. When the move fails, the rest is read again as stored.
+   * takes no more room than there was, so nothing is checked. When it fails, the keys it touched are
+   * read again as stored (part of it may have been written) and said changed. Written after the writes
+   * before it; a look set meanwhile is written after it.
    */
-  async move(moves: readonly { from: string; to: string }[]): Promise<void> {
+  move(moves: readonly { from: string; to: string }[]): Promise<void> {
+    return this.inTurn(() => this.carry(moves));
+  }
+
+  private async carry(moves: readonly { from: string; to: string }[]): Promise<void> {
     const carried = moves.flatMap(({ from, to }) => (this.stored.has(from) ? [{ to, value: this.stored.get(from) }] : []));
     if (carried.length === 0) return;
     const targets = new Set(carried.map(({ to }) => to));
@@ -152,23 +160,25 @@ export class FolderLookStore {
     const before = new Map(this.stored);
     for (const from of gone) this.remember(from, undefined);
     for (const { to, value } of carried) this.remember(to, value);
-    const move = { keys: new Set([...gone, ...targets]), claimed: new Set<string>() };
-    this.writing.add(move);
     try {
       await this.area.set(Object.fromEntries(carried.map(({ to, value }) => [KEY_PREFIX + to, value])));
-      const leaving = gone.filter((from) => !move.claimed.has(from));
-      if (leaving.length > 0) await this.area.remove(leaving.map((from) => KEY_PREFIX + from));
+      if (gone.length > 0) await this.area.remove(gone.map((from) => KEY_PREFIX + from));
     } catch (error) {
-      // What storage has now (part of the move may have been written), but for the looks set meanwhile.
-      const back = [...move.keys].filter((key) => !move.claimed.has(key));
+      // What storage has now: part of the move may have been written.
+      const keys = [...gone, ...targets];
       const stored = await this.area.get(null).catch(() => undefined);
-      for (const key of back) this.remember(key, stored ? stored[KEY_PREFIX + key] : before.get(key));
-      this.writing.delete(move);
-      if (back.length > 0) this.emit(back);
+      for (const key of keys) this.remember(key, stored ? stored[KEY_PREFIX + key] : before.get(key));
+      this.emit(keys);
       throw error;
     }
-    this.writing.delete(move);
     this.emit([...gone, ...targets]);
+  }
+
+  /** Runs `write` once the writes before it are done (whether they worked or not). */
+  private inTurn<T>(write: () => Promise<T>): Promise<T> {
+    const done = this.writes.then(write, write);
+    this.writes = done.catch(() => undefined);
+    return done;
   }
 
   /** Calls `listener` with the folder keys whose look changed (here or on another PC). */

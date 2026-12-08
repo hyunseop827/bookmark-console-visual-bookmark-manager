@@ -44,8 +44,11 @@ export function parseFolderColors(value: unknown): Map<string, FolderColor> {
 export class FolderColorStore {
   private colors = new Map<string, FolderColor>();
   private readonly listeners = new Set<() => void>();
-  /** The keys of the moves being written (064): a color set for one meanwhile is written all the same. */
-  private readonly writing = new Set<ReadonlySet<string>>();
+  /**
+   * The last write (064: a set or a move), which the next waits for: one at a time, each with what the
+   * last left (a color applied while colors are being carried over is written after it, as it ended).
+   */
+  private writes: Promise<unknown> = Promise.resolve();
 
   private constructor(private readonly area: FolderColorArea) {}
 
@@ -62,15 +65,15 @@ export class FolderColorStore {
     return this.colors.get(key);
   }
 
-  /** Sets (or, with undefined, takes away) the color of `key`, in one write. */
-  async set(key: string, color: FolderColor | undefined): Promise<void> {
-    // While a move is written for `key`, its color here is the move's (it may yet fail).
-    const moving = [...this.writing].some((keys) => keys.has(key));
-    if (!moving && this.colors.get(key) === color) return;
-    const next = new Map(this.colors);
-    if (color === undefined) next.delete(key);
-    else next.set(key, color);
-    await this.write(next);
+  /** Sets (or, with undefined, takes away) the color of `key`, in one write, after the writes before it. */
+  set(key: string, color: FolderColor | undefined): Promise<void> {
+    return this.inTurn(async () => {
+      if (this.colors.get(key) === color) return;
+      const next = new Map(this.colors);
+      if (color === undefined) next.delete(key);
+      else next.set(key, color);
+      await this.write(next);
+    });
   }
 
   /**
@@ -78,29 +81,35 @@ export class FolderColorStore {
    * each color is read before any is moved, so folders that swapped names (a → b and b → a) or moved
    * along a chain keep their own colors. A move from a key with no color does nothing (064: the folder
    * moved has a look of its own but no color), and nothing is written when no color moves. When it fails,
-   * the colors are read again as stored (with a color set meanwhile, written after it).
+   * the colors are read again as stored and said changed. After the writes before it; a color set
+   * meanwhile is written after it.
    */
-  async move(moves: readonly { from: string; to: string }[]): Promise<void> {
-    const carried = moves.flatMap(({ from, to }) => {
-      const color = this.colors.get(from);
-      return color === undefined ? [] : [{ from, to, color }];
+  move(moves: readonly { from: string; to: string }[]): Promise<void> {
+    return this.inTurn(async () => {
+      const carried = moves.flatMap(({ from, to }) => {
+        const color = this.colors.get(from);
+        return color === undefined ? [] : [{ from, to, color }];
+      });
+      if (carried.length === 0) return;
+      const next = new Map(this.colors);
+      for (const { from } of carried) next.delete(from);
+      for (const { to, color } of carried) next.set(to, color);
+      try {
+        await this.write(next);
+      } catch (error) {
+        const stored = await this.area.get(null).catch(() => undefined);
+        if (stored) this.colors = parseFolderColors(stored[FOLDER_COLORS_ITEM]);
+        this.emit();
+        throw error;
+      }
     });
-    if (carried.length === 0) return;
-    const next = new Map(this.colors);
-    for (const { from } of carried) next.delete(from);
-    for (const { to, color } of carried) next.set(to, color);
-    const keys = new Set(carried.flatMap(({ from, to }) => [from, to]));
-    this.writing.add(keys);
-    try {
-      await this.write(next);
-    } catch (error) {
-      const stored = await this.area.get(null).catch(() => undefined);
-      if (stored) this.colors = parseFolderColors(stored[FOLDER_COLORS_ITEM]);
-      this.writing.delete(keys);
-      this.emit();
-      throw error;
-    }
-    this.writing.delete(keys);
+  }
+
+  /** Runs `write` once the writes before it are done (whether they worked or not). */
+  private inTurn<T>(write: () => Promise<T>): Promise<T> {
+    const done = this.writes.then(write, write);
+    this.writes = done.catch(() => undefined);
+    return done;
   }
 
   /** Calls `listener` when colors change (here or on another PC). */
