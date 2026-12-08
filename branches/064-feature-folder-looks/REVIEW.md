@@ -128,6 +128,36 @@
 - ISSUE-012 (차단) FIXES ISSUE-006의 시험 설명이 실제 변경과 다름. 고쳐 수정됨.
 - ISSUE-013 (권고) FIXES ISSUE-009에 커밋이 없음. 고쳐 수정됨.
 
+## A 5차
+
+대상 커밋: f4963fe (리뷰: 서브 에이전트)
+
+### R별 판정
+
+- R2 거짓: 다른 폴더의 옮기기가 쓰는 중에 실패하면, 그 사이 `자동으로`를 한 폴더에 그 폴더의 글자가 나온다(ISSUE-014).
+- R4·R5 거짓: 같은 이유다(ISSUE-014). ISSUE-010이 말한 경우(옮기기를 쓰는 동안 적용한 글자)는 성공·실패 모두 남는다.
+- R9 참: HANDOFF `:13`과 DECISIONS 064가 저장소마다의 기록과 맞고, 시험 수(372, 243)도 맞다.
+- R10 참: `npm run check` EXIT 0.
+
+### 실행한 확인
+
+`<S>`는 세션 scratchpad 폴더다.
+
+- 다시 읽기: DESIGN, IMPLEMENTATION, ISSUES·FIXES를 읽었다. `ls branches/064-feature-folder-looks && git log --oneline -12 && git status --short` → HEAD a40a30f, 작업 트리 깨끗. IMPLEMENTATION 줄 번호가 맞다.
+- diff: `git diff --stat fc28187...f4963fe && git diff fc28187...f4963fe` → 10개 파일, +180/−22, 소스는 `folder-look-store.ts`뿐. `git diff --stat f4963fe a40a30f` → 기록 문서만.
+- 빌드·시험: `npm run check` → tsc 통과, vitest 32개 파일 372개, playwright 243개(8.4분), EXIT 0. 새 단위 시험 둘은 fc28187의 store에서 실패한다.
+- 경계 값:
+  - 단위(`<S>/unit`): 옮기기를 쓰는 동안의 글자(U1), 주소(U2), 옛 열쇠 지우기(U3), 정한 뒤 지우기(U4), 새 열쇠 지우기(U5), 맞바꾸기(U6). U3·U4가 기대와 달랐다.
+  - e2e(`<S>/r5`): 첫 `fl` 쓰기를 늦게 성공·실패시키고 옛 열쇠의 폴더에 글자 적용(E7·E7F)은 기대와 같다. `자동으로`(EA)와 글자 뒤 `자동으로`·이름 바꾸기(EC)는 기대와 달랐다(ISSUE-014). 실패 뒤 다시 열 때까지 화면이 그대로다(ISSUE-015).
+- 실행·검증 명령: 볼 것에 없어 하지 않음.
+
+### 발행한 ISSUE
+
+- ISSUE-010~013: 고쳐져 확인됨.
+- ISSUE-014 (차단) 옮기기가 쓰는 중에 실패하면 그 사이 `자동으로`로 지운 것이 되돌려짐. 고쳐 수정됨.
+- ISSUE-015 (권고) 옮기기가 실패해 되돌려도 알리지 않음. 고쳐 수정됨.
+- ISSUE-016 (권고) FIXES ISSUE-012·013의 커밋 표기. 고쳐 수정됨.
+
 ## 최종 확인
 
 대상 커밋: 없음
