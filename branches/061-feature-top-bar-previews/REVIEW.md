@@ -1,5 +1,5 @@
 # 061 상단 바, 만든 이 정보, 미리보기 하나로
-상태: A 작업
+상태: 병합 가능
 
 ## 서브 에이전트 1차
 
@@ -56,14 +56,42 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-004(차단), ISSUE-005(차단)
 
+## 서브 에이전트 3차
+
+대상 커밋: bb84b50 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1 참: 전체 시험 통과(top-bar.spec `:30`). R1 글의 "동기화·개수"가 `index.html` 머리글의 `.home-sync`·`#count`와 맞음.
+- R2 참: 바 아래가 거의 없는 화면과 바보다 낮은 화면에서도 위끝이 바 아래이고 창 자기 크기가 남음. top-bar.spec `:131`, drag-sort 창 시험, 단위 `clampRect` 통과.
+- R3 참: language·home·theme 폭 시험 통과.
+- R4 참: top-bar.spec `:239`, palette 시험 통과. 기록 문서는 ISSUE-006(권고).
+- R5·R6·R7 참: web-previews·youtube·custom-thumbnails·redraw 통과, bb84b50은 이 부분을 바꾸지 않음.
+- R8 참: i18n 단위 시험과 영어 e2e 통과.
+- R9 참: DECISIONS의 새 글(그려진 크기만 다르고 `style`이 그대로면 모서리로 바꾼 크기로 보지 않음)이 `folder-window.ts:250`과 맞음.
+- R10 참: `npm run check` 종료 0.
+
+볼 것의 ISSUE:
+- ISSUE-004 고쳐짐(예): `clampRect`가 위끝을 마지막에 `top + EDGE` 이상으로(`folder-window.ts:35`), ResizeObserver는 `style` 폭·높이가 준 값이면 저장 안 함(`:250`). 700x140~142에서 2px로 그려져도 자기 크기를 덮어쓰지 않고, 1280x800으로 돌아오면 600x500 그대로·localStorage 그대로. 400x120 위끝 133 ≥ 바 125. 모서리로 바꾼 크기는 여전히 저장(두 방향·세로만·화면 아래를 넘겨). DESIGN 설계와 맞음.
+- ISSUE-005 고쳐짐(예): `top-bar.spec.ts` `:239`, `folder-window.ts` `:35`·`:250`·`:260` 맞음, 변경 표의 다른 줄 번호 26개도 맞음. 같은 칸 `:115`만 한 줄 밀림(ISSUE-006).
+
+실행한 확인:
+- 다시 읽기: `git show bb84b50:<파일> | sed -n "<줄>p"`로 변경 표 줄 번호 33개 → `folder-window.ts:115`만 어긋남(실제 `fit(): void;`는 `:116`). `git show 5413f79:src/gallery/folder-window.ts | grep -n "fit"` → 5413f79에서는 `:115`가 맞았음
+- diff: `git diff 5413f79...bb84b50 --stat && git diff 5413f79...bb84b50` → 9파일(코드 `folder-window.ts` +6/−1, `top-bar.spec.ts` +17, `folder-window.test.ts` +2, 문서 `DECISIONS.md`·기록 문서). `git diff 5413f79...bb84b50 -- src tests docs branches/061-feature-top-bar-previews/DESIGN.md branches/061-feature-top-bar-previews/IMPLEMENTATION.md` → 같은 내용. `git diff --stat bb84b50 HEAD` → FIXES·ISSUES만. `git diff --name-status main...bb84b50` → 변경 표 파일 모두 있음
+- 빌드·시험: `npm run build` → built dist/. `npm run check` → typecheck 통과, Vitest 31파일·345개, Playwright 218개(5.8분), 종료 0. `npx playwright test tests/e2e/top-bar.spec.ts --repeat-each=5` → 15 통과(320px 패널 측정 흔들림 없음)
+- 경계 값: `npx playwright test --config <scratchpad>/bnd/playwright.config.ts` → 5개 시나리오 통과. 모서리로 600x500(46,118) → 저장됨. 700x144·143·142·141·140·133·125·120, 400x120, 700x60, 700x1 → 기대 위끝 ≥ 바·저장값 그대로 → 모두 y 133·높이 3(144)·2, 저장값 그대로. 1280x800 → 600x500(46,118) 그대로, 새로 고침 뒤에도. 세로만 50px 끌기 → 450 저장. 자기 크기 없는 창 700x150·142·141·140·130·100 → y 133·저장 null, 돌아오면 800x600(46,118). 1280x500에서 모서리를 499까지 → 750x387 저장, y 115 → 105(main과 같은 맞추기). 창 2개로 700x142·140·100 → 둘 다 y 133, 1440x1000으로 돌아오면 (40,460,520x360)·(72,492,520x360)과 저장값 그대로. 721·730·740·760폭은 독이 없어 해당 없음, 600x500 유지
+- 실행·검증 명령: 없음(볼 것에 없음)
+
+발행한 ISSUE: ISSUE-006(권고)
+A 확인: `git diff --name-only bb84b50 HEAD -- . ':!branches/'` → 출력 없음(대상 커밋 뒤 기록 폴더 밖 변경 없음)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: bb84b50
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |

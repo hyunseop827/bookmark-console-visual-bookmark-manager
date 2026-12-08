@@ -19,3 +19,6 @@
 ## ISSUE-005
 - 수정: IMPLEMENTATION 변경 표의 줄 번호를 지금 파일에 맞춤(`top-bar.spec.ts` `:239`, `folder-window.ts` `:35`·`:250`·`:260`).
 - 커밋: bb84b50
+
+## ISSUE-006
+- 수정: IMPLEMENTATION 변경 표의 `folder-window.ts` 줄 번호를 `:116`으로 고침(기록 폴더 안 문서만). 고친 문서를 다시 읽어 `sed -n 116p src/gallery/folder-window.ts`가 `fit(): void;`임을 확인.

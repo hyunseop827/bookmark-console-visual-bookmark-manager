@@ -22,15 +22,22 @@
 - 근거: main의 `refreshThumbnails`는 `.card`만 다시 만들고 독을 새로 그리지 않음(`git show main:`).
 
 ## ISSUE-004 (차단) 바 아래 공간이 17px 이하이거나 바가 화면보다 높으면 창이 2px로 줄고 자기 크기를 잃음
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R2
 - 위치: `src/gallery/folder-window.ts:239-249`(ResizeObserver의 `apply(rect)`, `normal = applied`, `save()`), `src/gallery/gallery.css:2195`·`2197`(최소·최대 높이 0px)·`:2202`(테두리 1px, border-box로 2px), `src/gallery/folder-window.ts:34`(`clampRect`의 `y`), `DESIGN.md:52`
 - 기대·실제: 작은 화면에서는 작게 보이고 자기 크기는 큰 화면을 위해 남아야 하며(052) 위끝은 바 아래(R2). 700x142·700x140에서 창 높이 2px(제목 줄·모서리 안 보임), 1280x800으로 돌아오면 높이 600 → 280·위끝 118 → 133, localStorage에 높이 1(또는 0)이 저장되어 전 자기 크기를 덮어씀. 400x120에서 위끝 112 < 바 125.
 - 근거: 바 아래 공간 − 16이 0·1이면 `applied.height`는 0·1인데 테두리 때문에 `offsetHeight`는 2라, ResizeObserver가 모서리로 바꾼 크기로 보고 저장함. 문턱은 화면 높이 ≤ 바 아래끝 + 17(700폭 142 이하 측정). main은 700x142에서 공간 126이라 생기지 않음(main 코드로 계산, 실행 안 함).
 
 ## ISSUE-005 (차단) IMPLEMENTATION.md 변경 표의 줄 번호가 실제와 다름
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R4(기록 문서)
 - 위치: `IMPLEMENTATION.md:19`의 `tests/e2e/top-bar.spec.ts` 줄
 - 기대·실제: "만든 이 줄·Tab 순서·새 탭·영어·320px(`:202`)"인데 5413f79에서 그 시험은 `:224`, `:202`는 창 시험 안의 줄.
 - 근거: 5413f79가 창 시험에 22줄을 더하고 같은 표 줄을 고쳤지만 `:202`를 그대로 둠.
+
+## ISSUE-006 (권고) IMPLEMENTATION.md 변경 표의 `fit()` 줄 번호가 한 줄 밀림
+- 상태: 확인됨
+- 관련 R: R4(기록 문서)
+- 위치: `IMPLEMENTATION.md:9`의 `src/gallery/folder-window.ts` 줄 "`fit()`을 밖으로(`:115`, `:260`)"
+- 기대·실제: `fit(): void;`는 bb84b50 기준 `:116`, `:115`는 그 위 설명 주석의 끝.
+- 근거: bb84b50이 `:34`에 주석 한 줄을 더해 밀렸는데 ISSUE-005 수정 때 `:255`→`:260`만 고침.

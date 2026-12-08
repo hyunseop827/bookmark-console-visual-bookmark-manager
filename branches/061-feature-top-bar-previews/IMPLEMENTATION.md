@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | `src/gallery/gallery.css` | 수정 | 머리글을 화면 폭 sticky 상단 바로(`:467`, z 40), 유리판·아래 테두리는 `::before`(`:480`). 시계 30px, 검색 알약 위 여백 없앰, 720px 이하 두 줄 간격. 독 `top`을 바 높이 + 16px(`:1182`). 폴더 창 최소·최대 높이를 바 아래 높이로(`.folder-window`, `:2188`). 페이지 안 요소만 `scroll-margin-top`(`:118`, 바 안 단추에 포커스해도 스크롤 안 함). 만든 이 줄(`:210`) | R1, R3, R4 |
 | `src/gallery/gallery.ts` | 수정 | `syncDockTop`(`:809`)이 `--bar-height`를 재고, 바 높이가 바뀌면 열린 창을 다시 맞춤(`fit`). `barBottom`(`:826`)을 창 `area().top`으로. 유튜브 썸네일 훅은 미리보기가 켜졌을 때만(`:203`). 재생목록 요청도 켜졌을 때만(`:406`), 켤 때 시작(`:1298`). 늦게 받은 그림은 카드와 폴더 종이에도(`showFetched` `:424`). `refreshThumbnails`(`:1338`)가 폴더 타일도 다시 만들고 독을 새로 그림 | R1, R2, R5, R6 |
-| `src/gallery/folder-window.ts` | 수정 | `clampRect`·`defaultRect`·`maximizedRect`·`cascadeRect`에 `top`(없으면 0), 창 틀이 `top`을 넘겨받음, `fit()`을 밖으로(`:115`, `:260`). 바가 화면보다 높으면 위끝을 바 아래로(`:35`). 그려진 크기만 다르고 준 크기(`style`)가 그대로면 모서리로 바꾼 것으로 보지 않음(`:250`) | R2 |
+| `src/gallery/folder-window.ts` | 수정 | `clampRect`·`defaultRect`·`maximizedRect`·`cascadeRect`에 `top`(없으면 0), 창 틀이 `top`을 넘겨받음, `fit()`을 밖으로(`:116`, `:260`). 바가 화면보다 높으면 위끝을 바 아래로(`:35`). 그려진 크기만 다르고 준 크기(`style`)가 그대로면 모서리로 바꾼 것으로 보지 않음(`:250`) | R2 |
 | `src/gallery/folder-windows.ts` | 수정 | 계단식 자리에 `top`. `windowLevel`(`:90`): 앞의 30개 창만 자기 층(10~39)이라 바(40)를 넘지 않음 | R2 |
 | `src/gallery/drag.ts` | 수정 | 끄는 동안 위쪽 자동 스크롤 구역을 바 아래끝부터(`:185`) | R1 |
 | `src/gallery/index.html` | 수정 | 설정 패널 맨 끝에 만든 이 줄과 GitHub 링크(`:58`), 미리보기 단추 이름·설명 | R4, R5 |
