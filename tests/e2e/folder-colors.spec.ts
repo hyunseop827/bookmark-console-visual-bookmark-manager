@@ -1,5 +1,6 @@
-// Folder colors (057): chosen from the dock, kept in storage.sync by the folder's place, shown on its
-// tile and its window, carried over when the folder is renamed or moved.
+// Folder colors (057): chosen in the thumbnail editor (064: its 글자·색, in place of 057's color
+// dialog), kept in storage.sync by the folder's place, shown on its tile and its window, carried over
+// when the folder is renamed or moved.
 import type { Page, Worker } from '@playwright/test';
 import { expect, placeFolderWindow, test } from './fixtures';
 
@@ -23,13 +24,22 @@ async function openGallery(page: Page, extensionId: string) {
 
 const folderTile = (page: Page, id: string) => page.locator(`#cards .folder-card[data-folder-id="${id}"]`);
 const storedColors = (worker: Worker) => worker.evaluate(async () => (await chrome.storage.sync.get('fc')).fc as Record<string, string> | undefined);
+const editor = (page: Page) => page.locator('#dock-editor .card-thumb-editor');
+const swatch = (page: Page, color: string) => editor(page).locator(`.card-thumb-swatch[data-color="${color}"]`);
+
+/** Opens folder `id`'s thumbnail editor in the dock, on its 글자·색. */
+async function openColors(page: Page, id: string) {
+  await folderTile(page, id).locator('.folder-open').focus();
+  await page.locator('#dock .dock-action', { hasText: '썸네일 바꾸기' }).click();
+  await expect(editor(page)).toBeVisible();
+  await editor(page).locator('.card-thumb-part', { hasText: '글자·색' }).click();
+}
 
 async function chooseColor(page: Page, id: string, color: string) {
-  await folderTile(page, id).locator('.folder-open').focus();
-  await page.locator('#dock .dock-action', { hasText: '색 바꾸기' }).click();
-  await expect(page.locator('#color-dialog')).toBeVisible();
-  await page.locator(`#color-swatches .color-swatch[data-color="${color}"]`).click();
-  await expect(page.locator('#color-dialog')).toBeHidden();
+  await openColors(page, id);
+  await swatch(page, color).click();
+  await editor(page).locator('.card-thumb-look-apply').click();
+  await expect(page.locator('#dock-editor')).toBeHidden();
 }
 
 test('a folder takes a color from the dock: its tile and window show it, synced and kept', async ({ context, extensionId, serviceWorker }) => {
@@ -37,15 +47,17 @@ test('a folder takes a color from the dock: its tile and window show it, synced 
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await folderTile(page, music).locator('.folder-open').focus();
-  await expect(page.locator('#dock .dock-action > span')).toHaveText(['열기', '이름 바꾸기', '색 바꾸기', '폴더로 옮기기', '지우기']);
-  await page.locator('#dock .dock-action', { hasText: '색 바꾸기' }).click();
+  await expect(page.locator('#dock .dock-action > span')).toHaveText(['열기', '이름 바꾸기', '썸네일 바꾸기', '폴더로 옮기기', '지우기']);
+  await openColors(page, music);
   // 기본 and eight colors, 기본 chosen; named for a screen reader.
-  await expect(page.locator('#color-title')).toHaveText('‘음악’ 폴더 색');
-  await expect(page.locator('#color-swatches .color-swatch')).toHaveCount(9);
-  await expect(page.locator('#color-swatches .color-swatch[aria-checked="true"]')).toHaveAttribute('aria-label', '기본 (이름에 따라)');
-  await expect(page.locator('#color-swatches .color-swatch[data-color="teal"]')).toHaveAttribute('aria-label', '청록');
-  await page.locator('#color-swatches .color-swatch[data-color="teal"]').click();
-  await expect(page.locator('#color-dialog')).toBeHidden();
+  await expect(editor(page).locator('.card-thumb-swatches')).toHaveAttribute('aria-label', '폴더 색');
+  await expect(editor(page).locator('.card-thumb-swatch')).toHaveCount(9);
+  await expect(editor(page).locator('.card-thumb-swatch[aria-checked="true"]')).toHaveAttribute('aria-label', '기본 (이름에 따라)');
+  await expect(swatch(page, 'teal')).toHaveAttribute('aria-label', '청록');
+  await swatch(page, 'teal').click();
+  await editor(page).locator('.card-thumb-look-apply').click();
+  await expect(page.locator('#dock-editor')).toBeHidden();
+  // Its body, tab and front flap are drawn in its hue.
   const thumb = folderTile(page, music).locator('.folder-thumb');
   await expect(thumb).toHaveAttribute('data-color', 'teal');
   expect(await thumb.evaluate((element) => getComputedStyle(element).getPropertyValue('--hue').trim())).toBe('180');
@@ -57,6 +69,16 @@ test('a folder takes a color from the dock: its tile and window show it, synced 
   await placeFolderWindow(page, { x: 40, y: 460, width: 520, height: 360 });
   await folderTile(page, music).locator('.folder-open').dblclick();
   await expect(page.locator('#folder-window')).toHaveAttribute('data-color', 'teal');
+  const icon = await page.locator('#folder-window .folder-window-header').evaluate((header) => getComputedStyle(header, '::before').backgroundColor);
+  const teal = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'hsl(180 72% 62%)';
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  expect(icon).toBe(teal);
   await page.locator('#folder-window .folder-close:not(.folder-maximize)').click();
   // Kept after a reload.
   await page.reload();
@@ -95,7 +117,7 @@ test('the color follows the folder when it is renamed or moved', async ({ contex
   await expect(again.locator(`#folder-window .folder-card[data-folder-id="${music}"] .folder-thumb`)).toHaveAttribute('data-color', 'red');
 });
 
-test('the swatches: arrow keys take a color at once, Enter or Escape closes, and Escape leaves the window open', async ({
+test('the swatches: arrow keys move and choose, shown in the dock until 적용; Escape closes without a change and leaves the window open', async ({
   context,
   extensionId,
   serviceWorker,
@@ -105,26 +127,29 @@ test('the swatches: arrow keys take a color at once, Enter or Escape closes, and
   await openGallery(page, extensionId);
   await placeFolderWindow(page, { x: 40, y: 460, width: 520, height: 360 });
   await folderTile(page, study).locator('.folder-open').dblclick();
-  await folderTile(page, music).locator('.folder-open').focus();
-  await page.locator('#dock .dock-action', { hasText: '색 바꾸기' }).click();
-  await expect(page.locator('#color-swatches .color-swatch[data-color=""]')).toBeFocused();
+  await openColors(page, music);
+  await swatch(page, '').focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('#color-swatches .color-swatch[data-color="red"]')).toBeFocused();
-  await expect(folderTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'red');
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('#color-swatches .color-swatch[data-color="pink"]')).toHaveAttribute('aria-checked', 'true');
-  await expect(folderTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#color-dialog')).toBeHidden();
-  await expect(page.locator('#folder-window')).toBeVisible();
-  await expect(folderTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
-  // Enter on a swatch takes it and closes.
-  await page.locator('#dock .dock-action', { hasText: '색 바꾸기' }).click();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#color-dialog')).toBeHidden();
+  await expect(swatch(page, 'red')).toBeFocused();
+  await expect(swatch(page, 'red')).toHaveAttribute('aria-checked', 'true');
+  // The dock's picture shows it; the tile not until it is applied.
+  await expect(page.locator('#dock-preview .folder-thumb')).toHaveAttribute('data-color', 'red');
   await expect(folderTile(page, music).locator('.folder-thumb')).not.toHaveAttribute('data-color', /./);
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(swatch(page, 'pink')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#dock-preview .folder-thumb')).toHaveAttribute('data-color', 'pink');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#dock-editor')).toBeHidden();
+  await expect(page.locator('#folder-window')).toBeVisible();
+  await expect(folderTile(page, music).locator('.folder-thumb')).not.toHaveAttribute('data-color', /./);
+  await expect(page.locator('#dock-preview .folder-thumb')).not.toHaveAttribute('data-color', /./);
+  // 적용 keeps it.
+  await openColors(page, music);
+  await swatch(page, '').focus();
+  await page.keyboard.press('ArrowLeft');
+  await editor(page).locator('.card-thumb-look-apply').click();
+  await expect(folderTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
 });
 
 test('a color chosen on another PC shows at once', async ({ context, extensionId, serviceWorker }) => {
@@ -138,7 +163,7 @@ test('a color chosen on another PC shows at once', async ({ context, extensionId
   await expect(folderTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'purple');
 });
 
-test('arrow keys try colors without writing; the color is written once, when the dialog closes', async ({ context, extensionId, serviceWorker }) => {
+test('arrow keys try colors without writing; the color is written once, when it is applied', async ({ context, extensionId, serviceWorker }) => {
   const { music } = await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
@@ -149,16 +174,20 @@ test('arrow keys try colors without writing; the color is written once, when the
     });
   });
   const writes = () => page.evaluate(() => (window as unknown as { colorWrites: number }).colorWrites);
-  await folderTile(page, music).locator('.folder-open').focus();
-  await page.locator('#dock .dock-action', { hasText: '색 바꾸기' }).click();
+  await openColors(page, music);
+  await swatch(page, '').focus();
   for (let i = 0; i < 30; i += 1) await page.keyboard.press('ArrowRight');
-  // 30 steps round 9 swatches: the 3rd after 기본 (yellow), shown at once, not written yet.
-  await expect(page.locator('#color-swatches .color-swatch[aria-checked="true"]')).toHaveAttribute('data-color', 'yellow');
-  await expect(folderTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'yellow');
+  // 30 steps round 9 swatches: the 3rd after 기본 (yellow), shown at once in the dock, not written yet.
+  await expect(editor(page).locator('.card-thumb-swatch[aria-checked="true"]')).toHaveAttribute('data-color', 'yellow');
+  await expect(page.locator('#dock-preview .folder-thumb')).toHaveAttribute('data-color', 'yellow');
   expect(await writes()).toBe(0);
-  await page.keyboard.press('Escape');
+  await editor(page).locator('.card-thumb-look-apply').click();
   await expect.poll(writes).toBe(1);
   await expect.poll(async () => Object.values((await storedColors(serviceWorker)) ?? {})).toEqual(['yellow']);
+  await page.waitForTimeout(300);
+  expect(await writes()).toBe(1);
+  // The same color again: nothing written.
+  await chooseColor(page, music, 'yellow');
   await page.waitForTimeout(300);
   expect(await writes()).toBe(1);
 });
@@ -222,4 +251,3 @@ test('folders that swapped names while the gallery was closed keep their own col
   await expect(again.locator(`#cards .folder-card[data-folder-id="${music}"] .folder-thumb`)).toHaveAttribute('data-color', 'red');
   await expect(again.locator(`#cards .folder-card[data-folder-id="${study}"] .folder-thumb`)).toHaveAttribute('data-color', 'blue');
 });
-

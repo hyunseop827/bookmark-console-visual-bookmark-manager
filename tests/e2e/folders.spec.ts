@@ -56,8 +56,10 @@ test('the outer view shows the bookmark bar opened, then other non-empty top-lev
   await expect(page.locator('#count')).toHaveText('북마크 4개');
   await expect(folderTile(page, '음악').locator('.card-meta')).toHaveText('북마크 1 · 폴더 1');
   await expect(folderTile(page, otherTitle).locator('.card-meta')).toHaveText('북마크 1');
-  // Top-level folders cannot be renamed or deleted; other folders can.
-  await expect(folderTile(page, otherTitle).locator('.card-action')).toHaveCount(0);
+  // Top-level folders cannot be renamed or deleted; other folders can. Every folder's thumbnail can
+  // change (064: it is the gallery's own).
+  await expect(folderTile(page, otherTitle).locator('.card-action')).toHaveCount(1);
+  await expect(folderTile(page, otherTitle).locator('.card-thumb-edit')).toHaveAttribute('aria-label', `썸네일 바꾸기: ${otherTitle}`);
   await expect(folderTile(page, '음악').locator('.card-edit')).toHaveAttribute('aria-label', '폴더 이름 바꾸기: 음악');
   await expect(folderTile(page, '음악').locator('.card-delete')).toHaveAttribute('aria-label', '폴더 지우기: 음악');
   await expect(folderTile(page, '음악').locator('.folder-open')).toHaveAttribute('aria-label', '폴더 열기: 음악');
@@ -457,11 +459,13 @@ test('a folder tile looks like a folder, its first items sticking out of it; its
   await expect(musicTile.locator('.folder-paper').nth(0)).not.toHaveClass(/folder-paper--folder/);
   await expect(musicTile.locator('.folder-paper-initial')).toHaveText(['힙']);
   await expect(musicTile.locator('.folder-paper').nth(1)).toHaveClass(/folder-paper--folder/);
-  // At most three papers; the emoji stays in the name, and there is no icon button.
+  // At most three papers; the emoji stays in the name, and there is no icon button (064: 썸네일 바꾸기,
+  // then rename and delete).
   const emojiTile = page.locator(`.folder-card[data-folder-id="${emoji}"]`);
   await expect(emojiTile.locator('.folder-paper-initial')).toHaveText(['S', 'S', 'S']);
   await expect(emojiTile.locator('.folder-name')).toHaveText('🎵 노래');
-  await expect(emojiTile.locator('.card-action')).toHaveCount(2);
+  await expect(emojiTile.locator('.card-action')).toHaveCount(3);
+  await expect(emojiTile.locator('.card-action').first()).toHaveClass(/card-thumb-edit/);
   await expect(emojiTile.locator('.folder-open')).toHaveAttribute('aria-label', '폴더 열기: 🎵 노래');
 
   // Renaming starts from the whole name, emoji included.

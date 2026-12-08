@@ -57,6 +57,21 @@ describe('folder colors (057)', () => {
     const twins = new Map([...now, ['10', 'k9']]);
     expect(colorMoves({ 9: 'k9old' }, twins, has)).toEqual([]);
   });
+
+  it('carries a folder with a color or a look (064): the gallery asks for either', () => {
+    const now = new Map([
+      ['4', 'k4new'],
+      ['5', 'k5new'],
+      ['6', 'k6new'],
+    ]);
+    const colors = new Set(['k4old']);
+    const looks = new Set(['k5old']);
+    const hasLook = (key: string) => colors.has(key) || looks.has(key);
+    expect(colorMoves({ 4: 'k4old', 5: 'k5old', 6: 'k6old' }, now, hasLook)).toEqual([
+      { from: 'k4old', to: 'k4new' },
+      { from: 'k5old', to: 'k5new' },
+    ]);
+  });
 });
 
 /** chrome.storage.sync in memory. */
@@ -119,6 +134,24 @@ describe('FolderColorStore (057)', () => {
       await (await FolderColorStore.open(chain)).move(moves);
       expect(chain.items.fc).toEqual({ cccccccc: 'blue', bbbbbbbb: 'red' });
     }
+  });
+
+  it('moves only colors there are (064: a folder carried for its look alone), writing nothing when none moves', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'red', cccccccc: 'blue' } });
+    const store = await FolderColorStore.open(area);
+    let changes = 0;
+    store.onChange(() => (changes += 1));
+    const before = area.items.fc;
+    // A folder with a look but no color moved onto a key with a color left: that color stays.
+    await store.move([{ from: 'bbbbbbbb', to: 'cccccccc' }]);
+    expect(area.items.fc).toBe(before);
+    expect(changes).toBe(0);
+    await store.move([
+      { from: 'bbbbbbbb', to: 'dddddddd' },
+      { from: 'aaaaaaaa', to: 'eeeeeeee' },
+    ]);
+    expect(area.items.fc).toEqual({ cccccccc: 'blue', eeeeeeee: 'red' });
+    expect(changes).toBe(1);
   });
 
   it('follows another PC, and ignores the echo of its own write', async () => {

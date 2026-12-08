@@ -1,8 +1,10 @@
 // The palette: one header button that opens a panel for choosing the theme (theme.ts) and the
 // backdrop (backdrop.ts) while seeing them. Each theme is shown as a small preview of the gallery
 // in its colors (the style sheet's theme tokens, scoped to the preview by data-preview) with a row
-// of its main colors; each backdrop as a swatch painted as it would show in the theme shown now.
+// of its main colors; each backdrop as a swatch painted as it would show in the theme shown now; and
+// (064) each folder shape (folder-shape.ts) as a small folder drawn in that shape.
 import { backdropMenu, paintOf, readBackdrop, saveBackdrop, type Theme } from './backdrop';
+import { FOLDER_SHAPES, readFolderShape, saveFolderShape, type FolderShape } from './folder-shape';
 import { THEME_CHOICES, readTheme, saveTheme, type ThemeChoice } from './theme';
 import { LANGUAGE_CHOICES, readLanguageChoice, saveLanguageChoice, t, type LanguageChoice } from './i18n';
 
@@ -114,6 +116,7 @@ export function startPalette(): void {
   const panel = document.getElementById('palette')!;
   const themes = document.getElementById('palette-themes')!;
   const backdrops = document.getElementById('palette-backdrops')!;
+  const shapes = document.getElementById('palette-shapes')!;
 
   for (const { value, label } of THEME_CHOICES) {
     const option = radio('palette-theme', label);
@@ -147,12 +150,27 @@ export function startPalette(): void {
     }
   }
 
+  // Each shape beside a small folder drawn in it (gallery.css, by its data-shape): its tab, its front.
+  for (const { value, label } of FOLDER_SHAPES) {
+    const option = radio('palette-shape', label);
+    option.dataset.shape = value;
+    const icon = document.createElement('span');
+    icon.className = 'palette-shape-icon';
+    icon.dataset.shape = value;
+    icon.setAttribute('aria-hidden', 'true');
+    icon.append(document.createElement('span'));
+    option.prepend(icon);
+    shapes.append(option);
+  }
+
   /** Shows the current choices, and paints the backdrop swatches as they would show now. */
   const show = () => {
     const theme = readTheme();
     const backdrop = readBackdrop();
+    const shape = readFolderShape();
     check(themes, (option) => option.dataset.choice === theme);
     check(backdrops, (option) => option.dataset.backdrop === backdrop);
+    check(shapes, (option) => option.dataset.shape === shape);
     for (const option of backdrops.querySelectorAll<HTMLElement>('.palette-backdrop')) {
       const paint = paintOf(option.dataset.backdrop ?? '', shownTheme());
       const swatch = option.querySelector<HTMLElement>('.palette-swatch')!;
@@ -203,6 +221,11 @@ export function startPalette(): void {
     const option = (event.target as Element | null)?.closest<HTMLElement>('.palette-backdrop');
     if (option?.dataset.backdrop) saveBackdrop(option.dataset.backdrop);
   });
+  shapes.addEventListener('click', (event) => {
+    const option = (event.target as Element | null)?.closest<HTMLElement>('.palette-shape');
+    if (option?.dataset.shape) saveFolderShape(option.dataset.shape as FolderShape);
+  });
+  moveInGroup(shapes, (option) => saveFolderShape(option.dataset.shape as FolderShape));
   moveInGroup(themes, (option) => saveTheme(option.dataset.choice as ThemeChoice));
   // The language (053): kept on this PC, then the page opens again in it (every word is drawn anew).
   const language = document.getElementById('palette-language') as HTMLSelectElement;
@@ -261,10 +284,10 @@ export function startPalette(): void {
   };
   panel.addEventListener('focusout', leaveOnFocusOut);
   button.addEventListener('focusout', leaveOnFocusOut);
-  // The page's theme or backdrop changed (a choice here, another tab): show it.
+  // The page's theme, backdrop or folder shape changed (a choice here, another tab): show it.
   new MutationObserver(show).observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['data-theme', 'data-theme-choice', 'data-backdrop'],
+    attributeFilter: ['data-theme', 'data-theme-choice', 'data-backdrop', 'data-folder-shape'],
   });
   window.addEventListener('storage', show);
   window.addEventListener('resize', () => {

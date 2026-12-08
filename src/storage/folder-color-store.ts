@@ -1,8 +1,11 @@
 // Folder colors (057), kept in chrome.storage.sync so every PC shows them: one item "fc" holding
 // { folder key (folder-colors.ts): color }, apart from the tag document (codec.ts) and thumbnail
 // addresses ("th.<key>"), which older versions keep reading and saving as before. Each change is one
-// write, after checking that it fits: a color chosen in the gallery's dialog is written once, when the
-// dialog closes; colors carried over to renamed or moved folders, all in one.
+// write, after checking that it fits: a color applied in the thumbnail editor (064; until then, the
+// color dialog's, once it closed) is written once; colors carried over to renamed or moved folders,
+// all in one. Its shape stays as 057 made it (064 keeps a folder's text and image in "fl.<key>"
+// items, folder-look-store.ts): an older version would drop values of another shape from "fc" and
+// rewrite it without them.
 import { MAX_ITEMS, QUOTA_BYTES, QUOTA_BYTES_PER_ITEM, itemBytes } from './codec';
 import { TAG_ITEMS_RESERVED } from './thumbnail-store';
 import { isFolderColor, type FolderColor } from '../gallery/folder-colors';
@@ -69,16 +72,17 @@ export class FolderColorStore {
   /**
    * Carries colors from one key to another (folders renamed or moved), all at once and in one write:
    * each color is read before any is moved, so folders that swapped names (a → b and b → a) or moved
-   * along a chain keep their own colors.
+   * along a chain keep their own colors. A move from a key with no color does nothing (064: the folder
+   * moved has a look of its own but no color), and nothing is written when no color moves.
    */
   async move(moves: readonly { from: string; to: string }[]): Promise<void> {
-    if (moves.length === 0) return;
     const carried = moves.flatMap(({ from, to }) => {
       const color = this.colors.get(from);
-      return color === undefined ? [] : [{ to, color }];
+      return color === undefined ? [] : [{ from, to, color }];
     });
+    if (carried.length === 0) return;
     const next = new Map(this.colors);
-    for (const { from } of moves) next.delete(from);
+    for (const { from } of carried) next.delete(from);
     for (const { to, color } of carried) next.set(to, color);
     await this.write(next);
   }

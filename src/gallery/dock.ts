@@ -12,7 +12,8 @@
 // A bookmark's tags and thumbnail are edited in the dock (063), in the place of its buttons, while the
 // dock shows (a wide window): the gallery starts the edit (startEdit) for a press on the dock's button
 // or the tile's own, and the dock keeps the editor while it draws the tile again; when it moves on to
-// something else, the edit ends.
+// something else, the edit ends. So is a folder's look (064), from its tile or from the dock showing
+// the folder of a folder window (that window then stays chosen while the edit goes on).
 import { t } from './i18n';
 import { THUMBNAIL_SHOWN } from './render';
 
@@ -24,8 +25,8 @@ export interface DockInfo {
   tags: readonly string[];
 }
 
-/** What can be done from the dock to the folder a window shows (060). */
-export type WindowAction = 'rename' | 'color' | 'move' | 'delete' | 'close';
+/** What can be done from the dock to the folder a window shows (060; 064 its look in place of its color). */
+export type WindowAction = 'rename' | 'thumb' | 'move' | 'delete' | 'close';
 
 export interface DockHooks {
   /** What `tile` is (undefined when it is not known any more). */
@@ -34,22 +35,20 @@ export interface DockHooks {
   move: (tile: HTMLElement) => void;
   /** Opens `tile`'s folder in a new folder window (056). */
   openApart: (tile: HTMLElement) => void;
-  /** Asks for `tile`'s folder color (057). */
-  color: (tile: HTMLElement) => void;
   /**
-   * What the folder of the window `dialog` is (060), with its picture and whether it may be renamed,
-   * moved and deleted; undefined when the window shows no folder (closed, or its folder gone).
+   * What the folder of the window `dialog` is (060), with its id, its picture and whether it may be
+   * renamed, moved and deleted; undefined when the window shows no folder (closed, or its folder gone).
    */
-  describeWindow: (dialog: HTMLElement) => (DockInfo & { picture: HTMLElement; changeable: boolean }) | undefined;
+  describeWindow: (dialog: HTMLElement) => (DockInfo & { id: string; picture: HTMLElement; changeable: boolean }) | undefined;
   /** Does `action` to the folder of the window `dialog` (060); `byKeyboard` when its button was pressed by a key. */
   windowAction: (dialog: HTMLElement, action: WindowAction, byKeyboard: boolean) => void;
 }
 
 /**
  * A dock action: its name (the button's `data-action`), label, the key shown beside it, and the
- * tile's own control it presses (or, for `move`, `apart` and `color`, the control whose presence says
- * it can be done; the dock does it itself). `apart` (056) is offered for a folder tile in a folder
- * window only (from the gallery, 열기 opens a window of its own already).
+ * tile's own control it presses (or, for `move` and `apart`, the control whose presence says it can
+ * be done; the dock does it itself). `apart` (056) is offered for a folder tile in a folder window only
+ * (from the gallery, 열기 opens a window of its own already).
  */
 interface DockAction {
   name: string;
@@ -58,7 +57,6 @@ interface DockAction {
   control: string;
   move?: true;
   apart?: true;
-  color?: true;
 }
 
 /** What a bookmark tile and a folder tile can do, in the dock's order (only those the tile has). */
@@ -74,8 +72,8 @@ const FOLDER_ACTIONS: readonly DockAction[] = [
   { name: 'open', get label() { return t('dock.open'); }, key: '⏎', control: '.folder-open' },
   { name: 'apart', get label() { return t('dock.openApart'); }, key: '', control: '.folder-open', apart: true },
   { name: 'rename', get label() { return t('dock.rename'); }, key: 'F2', control: '.card-edit' },
-  // Any folder (other bookmarks too): the color is the gallery's own, not Chrome's (057).
-  { name: 'color', get label() { return t('dock.color'); }, key: '', control: '.folder-open', color: true },
+  // Any folder (other bookmarks too): its look is the gallery's own, not Chrome's (057's color; 064).
+  { name: 'thumb', get label() { return t('dock.thumb'); }, key: '', control: '.card-thumb-edit' },
   { name: 'move', get label() { return t('dock.move'); }, key: '', control: '.card-delete', move: true },
   { name: 'delete', get label() { return t('dock.delete'); }, key: 'Del', control: '.card-delete' },
 ];
@@ -87,7 +85,7 @@ const FOLDER_ACTIONS: readonly DockAction[] = [
  */
 const WINDOW_ACTIONS: readonly { name: WindowAction; label: string; key: string; changeable?: true }[] = [
   { name: 'rename', get label() { return t('dock.rename'); }, key: '', changeable: true },
-  { name: 'color', get label() { return t('dock.color'); }, key: '' },
+  { name: 'thumb', get label() { return t('dock.thumb'); }, key: '' },
   { name: 'move', get label() { return t('dock.move'); }, key: '', changeable: true },
   { name: 'delete', get label() { return t('dock.delete'); }, key: '', changeable: true },
   { name: 'close', get label() { return t('dock.closeWindow'); }, key: 'Esc' },
@@ -117,10 +115,12 @@ export interface Dock {
    * Edits `tile` in the dock (063): chooses it and gives the place of the dock's buttons to an editor,
    * which goes in the element returned (null when the dock cannot show the tile). Until endEdit, the
    * dock draws the tile again keeping the editor, and calls `leave` when it moves on to something
-   * else (another tile or window, or nothing), the edit then ending.
+   * else (another tile or window, or nothing), the edit then ending. `tile` may be a folder window
+   * (064: its folder's look), which stays chosen: the edit ends when the window closes, shows another
+   * folder or another tile or window is chosen.
    */
   startEdit: (tile: HTMLElement, leave: () => void) => HTMLElement | null;
-  /** Ends the edit in the dock: its buttons are back, its picture as the tile's. */
+  /** Ends the edit in the dock: its buttons are back, its picture as the tile's (or the window's folder's). */
   endEdit: () => void;
   /** While editing, draws with `draw` on each copy of the tile's picture it shows; undefined: none (063). */
   setPreview: (draw: ((picture: HTMLElement) => void) | undefined) => void;
@@ -141,8 +141,11 @@ export function startDock(hooks: DockHooks): Dock {
   const aside = document.getElementById('dock')!;
   /** Where an editor goes while a tile is edited in the dock (063), in the place of its buttons. */
   const editorPlace = document.getElementById('dock-editor')!;
-  /** The edit on in the dock (063): the tile's key and list, and what to call when the dock moves on. */
-  let edit: { key: string; list: string | undefined; leave: () => void } | undefined;
+  /**
+   * The edit on in the dock (063): the tile's key and list, and what to call when the dock moves on.
+   * For a folder window's folder (064), the window's id and the folder's (`window`).
+   */
+  let edit: { key: string; list: string | undefined; leave: () => void; window?: { id: string; folder: string } } | undefined;
   /** What an editor draws on the copy of the tile's picture while editing (a look being chosen, 063). */
   let previewDraw: ((picture: HTMLElement) => void) | undefined;
   /** The action of the dock button pressing the tile's control (063), while it does. */
@@ -232,6 +235,12 @@ export function startDock(hooks: DockHooks): Dock {
     return element;
   };
 
+  /** The picture of the folder the chosen window shows (060), drawn anew; undefined without one. */
+  const windowPicture = () => {
+    const dialog = windowOf();
+    return dialog ? hooks.describeWindow(dialog)?.picture : undefined;
+  };
+
   /** Ends the edit (063): the buttons are back in place of the editor, and the picture as the tile's. */
   const endEdit = () => {
     const was = edit !== undefined;
@@ -240,8 +249,10 @@ export function startDock(hooks: DockHooks): Dock {
     actions.hidden = false;
     editorPlace.hidden = true;
     editorPlace.replaceChildren();
-    const tile = was && chosen !== undefined && !item.hidden ? tileOf(chosen) : null;
+    if (!was || item.hidden) return;
+    const tile = chosen !== undefined ? tileOf(chosen) : null;
     if (tile) showPicture(pictureOf(tile));
+    else if (chosenWindow !== undefined) showPicture(windowPicture());
   };
 
   const refresh = () => {
@@ -264,8 +275,9 @@ export function startDock(hooks: DockHooks): Dock {
     const tile = chosen === undefined ? null : tileOf(chosen);
     for (const shown of document.querySelectorAll('.tile--selected')) if (shown !== tile) shown.classList.remove('tile--selected');
     if (chosenWindow !== undefined) {
-      leave();
       const about = dialog ? hooks.describeWindow(dialog) : undefined;
+      // The window's folder edited (064) goes on while the window shows it; anything else ends an edit.
+      if (!about || edit?.window?.id !== chosenWindow || edit.window.folder !== about.id) leave();
       if (!about) {
         showLibrary();
         return;
@@ -296,7 +308,6 @@ export function startDock(hooks: DockHooks): Dock {
         element.dataset.control = action.control;
         if (action.move) element.dataset.move = 'true';
         if (action.apart) element.dataset.apart = 'true';
-        if (action.color) element.dataset.color = 'true';
         return element;
       });
     show(info, picture, buttons);
@@ -407,7 +418,6 @@ export function startDock(hooks: DockHooks): Dock {
     if (!control || !tile) return;
     if (pressed.dataset.move === 'true') hooks.move(tile);
     else if (pressed.dataset.apart === 'true') hooks.openApart(tile);
-    else if (pressed.dataset.color === 'true') hooks.color(tile);
     else {
       // The gallery's editors open in the dock either way (063): this says from which of its buttons.
       pressingAction = pressed.dataset.action;
@@ -463,7 +473,10 @@ export function startDock(hooks: DockHooks): Dock {
   });
 
   const startEdit = (tile: HTMLElement, leave: () => void): HTMLElement | null => {
-    const key = tileKey(tile);
+    // A folder window (064): its folder, as the dock shows it.
+    const dialog = tile instanceof HTMLDialogElement ? tile : null;
+    const folder = dialog?.open ? hooks.describeWindow(dialog)?.id : undefined;
+    const key = dialog ? (folder === undefined ? undefined : `w${dialog.id}`) : tileKey(tile);
     if (key === undefined) return null;
     // One edit at a time: one still on (it should not be) ends first.
     if (edit) {
@@ -471,10 +484,10 @@ export function startDock(hooks: DockHooks): Dock {
       endEdit();
       before();
     }
-    chosen = key;
-    chosenList = listOf(tile);
-    chosenWindow = undefined;
-    edit = { key, list: chosenList, leave };
+    chosen = dialog ? undefined : key;
+    chosenList = dialog ? undefined : listOf(tile);
+    chosenWindow = dialog?.id;
+    edit = { key, list: chosenList, leave, ...(dialog && folder !== undefined && { window: { id: dialog.id, folder } }) };
     actions.hidden = true;
     editorPlace.hidden = false;
     editorPlace.replaceChildren();
@@ -486,6 +499,7 @@ export function startDock(hooks: DockHooks): Dock {
     previewDraw = draw;
     const tile = edit && chosen !== undefined ? tileOf(chosen) : null;
     if (tile) showPicture(pictureOf(tile));
+    else if (edit?.window) showPicture(windowPicture());
   };
 
   showLibrary();

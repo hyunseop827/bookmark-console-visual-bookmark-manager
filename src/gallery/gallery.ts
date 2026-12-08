@@ -6,7 +6,8 @@
 import { MetadataStore, type StoreError } from '../storage/metadata-store';
 import { ThumbnailStore } from '../storage/thumbnail-store';
 import { FolderColorStore } from '../storage/folder-color-store';
-import { FOLDER_COLORS, colorMoves, folderKey, hueOf, isFolderColor, type FolderColor } from './folder-colors';
+import { FolderLookStore } from '../storage/folder-look-store';
+import { colorMoves, folderKey, hueOf, type FolderColor } from './folder-colors';
 import { urlKey } from '../storage/url-key';
 import {
   countContents,
@@ -35,6 +36,7 @@ import {
   createFolderCard,
   createFolderPicture,
   folderSummary,
+  previewFolderLook,
   previewLook,
   renderCards,
   renderTiles,
@@ -83,8 +85,13 @@ const SORTED_REORDER_MESSAGE = t('sort.reorderSorted');
 /** Tags used as often are listed by name, Latin first, whatever the page's or browser's language (053). */
 const TAG_TIE_LOCALE = 'en';
 
-/** `folder`: renaming a folder, `thumb`: a bookmark's thumbnail. */
-type EditKind = 'rename' | 'tags' | 'folder' | 'thumb';
+/** `folder`: renaming a folder, `thumb`: a bookmark's thumbnail, `folderThumb`: a folder's look (064). */
+type EditKind = 'rename' | 'tags' | 'folder' | 'thumb' | 'folderThumb';
+
+/** Whether an edit of `kind` is of a folder (its tile is a folder tile). */
+function isFolderKind(kind: EditKind): boolean {
+  return kind === 'folder' || kind === 'folderThumb';
+}
 type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
 
 const cards = document.getElementById('cards')!;
@@ -235,9 +242,14 @@ const thumbnailStore = await ThumbnailStore.open();
 const photos = await PhotoStore.open();
 /** Folder colors (057), synced; and the key of each folder's color by its id, from the last load. */
 const folderColors = await FolderColorStore.open();
+/** Folder looks (064): the text or image address typed for a folder, synced, under the same keys. */
+const folderLooks = await FolderLookStore.open();
 const folderKeys = new Map<string, string>();
-/** Where this PC keeps which of its folders (by id) had a color under which key, to carry colors over
-    when folders are renamed or moved (folder-colors.ts colorMoves). */
+/**
+ * Where this PC keeps which of its folders (by id) had a color (057) or (064) a look under which key,
+ * to carry them over when folders are renamed or moved (folder-colors.ts colorMoves). Its name is
+ * 057's, so what this PC kept then still counts.
+ */
 const COLORED_FOLDERS_KEY = 'folderColorIds';
 let coloredFolders: Record<string, string> = {};
 try {
@@ -256,6 +268,20 @@ setCustomThumbnail((url) => {
   if (key === undefined) return [];
   return [photos.get(key), thumbnailStore.get(key)].filter((src) => src !== undefined);
 });
+/**
+ * The key of a folder's photo among this PC's photos (064): its id here, which stays as it is when the
+ * folder is renamed or moved (so the photo needs no carrying over), set apart from bookmarks' URL keys.
+ */
+function folderPhotoKey(id: string): string {
+  return `f:${id}`;
+}
+/**
+ * Whether folder key `key` has a color or (064) a look kept, carried over when its folder moves: any
+ * "fl.<key>" item, one this version cannot read too (it moves as it is, folder-look-store.ts).
+ */
+function hasFolderLook(key: string): boolean {
+  return folderColors.get(key) !== undefined || folderLooks.has(key);
+}
 // A look typed for a page (063), synced in the address's place: under this PC's photo, over the rest.
 setCustomLook((url) => {
   const key = keysByUrl.get(url);
@@ -280,7 +306,6 @@ const dock = startDock({
     return { kind, title: displayTitle(item), sub: displayHost(item.url) || item.url, path: item.folderPath.join(' › '), tags: tagsOf(item) };
   },
   move: (tile) => void moveToFolder(tile.dataset.folderId ?? tile.dataset.id),
-  color: (tile) => askFolderColor(tile.dataset.folderId),
   // A folder of a folder window in a new window of its own (056).
   openApart: (tile) => {
     const id = tile.dataset.folderId;
@@ -294,6 +319,7 @@ const dock = startDock({
     if (!node || tile?.kind !== 'folder') return undefined;
     const { folder } = tile;
     return {
+      id: node.id,
       kind: t('kind.openFolder'),
       title: folderName(folder.title),
       sub: folderSummary(folder.counts),
@@ -312,7 +338,8 @@ const dock = startDock({
       win.closingByKeyboard = byKeyboard;
       windows.close(win);
     } else if (action === 'rename') void renameFolder(id);
-    else if (action === 'color') askFolderColor(id);
+    // Its look, edited in the dock (064), focus coming back to the dock's button.
+    else if (action === 'thumb') void openEditor({ id, kind: 'folderThumb', window: win.dialog, fromDock: 'thumb' });
     else if (action === 'move') void moveToFolder(id);
     else void deleteNode(id, true);
   },
@@ -409,14 +436,20 @@ async function load(): Promise<void> {
     const key = folderKey(nodesById, node.id);
     if (key !== undefined) folderKeys.set(node.id, key);
   }
-  const moves = colorMoves(coloredFolders, folderKeys, (key) => folderColors.get(key) !== undefined);
+  // Colors and looks (064) together: a folder with either is carried over, each store moving what it
+  // has. Not remembered when one fails, so the next load tries again (a move from a key with nothing
+  // left under it does nothing).
+  const moves = colorMoves(coloredFolders, folderKeys, hasFolderLook);
   if (moves.length > 0) {
-    void folderColors.move(moves).then(rememberColoredFolders, (error: unknown) =>
-      showStatus(t('color.failed', { error: error instanceof Error ? error.message : String(error) }), 'error'),
-    );
+    void Promise.allSettled([folderColors.move(moves), folderLooks.move(moves)]).then((results) => {
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed === undefined) rememberColoredFolders();
+      else showStatus(t('color.moveFailed', { error: failed.reason instanceof Error ? failed.reason.message : String(failed.reason) }), 'error');
+    });
   } else {
     rememberColoredFolders();
   }
+  forgetFolderPhotos();
   buildOuterTiles();
   render();
   // The dock's height follows where it starts, which the first drawing set (045).
@@ -472,23 +505,40 @@ function buildOuterTiles(): void {
   otherTiles = tilesOf(others);
 }
 
-/**
- * The color being tried in the color dialog (057): shown at once, kept (one write to storage.sync)
- * when the dialog closes, so the arrow keys do not write at every press.
- */
-let colorTrial: { key: string; color: FolderColor | undefined } | undefined;
-
-/** The color chosen for folder `id` (057), if any: the one being tried, else the kept one. */
+/** The color chosen for folder `id` (057), if any. */
 function colorOf(id: string): FolderColor | undefined {
   const key = folderKeys.get(id);
-  if (key === undefined) return undefined;
-  return colorTrial?.key === key ? colorTrial.color : folderColors.get(key);
+  return key === undefined ? undefined : folderColors.get(key);
 }
 
-/** Keeps on this PC which folders (by id) have a color under which key, for colorMoves. */
+/**
+ * The text and images chosen for folder `id` (064): its text (synced), and its images, most preferred
+ * first: this PC's photo, then the synced address.
+ */
+function folderLookOf(id: string): { text?: string; images: string[] } {
+  const key = folderKeys.get(id);
+  const look = key === undefined ? undefined : folderLooks.get(key);
+  const images = [photos.get(folderPhotoKey(id)), look?.url].filter((src) => src !== undefined);
+  return { ...(look?.text !== undefined && { text: look.text }), images };
+}
+
+/**
+ * Removes the photos of folders gone from this PC (064): a folder's photo is kept by its id here, which
+ * a folder put back by 되돌리기 does not get again.
+ */
+function forgetFolderPhotos(): void {
+  for (const key of photos.keys()) {
+    if (!key.startsWith('f:') || nodesById.has(key.slice(2))) continue;
+    photos.delete(key).catch(() => {
+      // Left for the next load to try again; a photo of a folder gone shows nowhere.
+    });
+  }
+}
+
+/** Keeps on this PC which folders (by id) have a color or (064) a look under which key, for colorMoves. */
 function rememberColoredFolders(): void {
   const next: Record<string, string> = {};
-  for (const [id, key] of folderKeys) if (folderColors.get(key) !== undefined) next[id] = key;
+  for (const [id, key] of folderKeys) if (hasFolderLook(key)) next[id] = key;
   if (JSON.stringify(next) === JSON.stringify(coloredFolders)) return;
   coloredFolders = next;
   chrome.storage.local.set({ [COLORED_FOLDERS_KEY]: next }).catch(() => {
@@ -509,6 +559,7 @@ function tilesOf(nodes: readonly BookmarkNode[]): Tile[] {
       counts: countContents(node),
       changeable: isChangeable(node, rootId),
       color: colorOf(node.id),
+      ...folderLookOf(node.id),
       previews: (node.children ?? []).slice(0, FOLDER_PREVIEWS).flatMap((child): FolderPreview[] => {
         if (child.url === undefined) return [{ kind: 'folder', title: child.title, color: colorOf(child.id) }];
         const item = itemsById.get(child.id);
@@ -817,7 +868,7 @@ function clearSearch(): void {
 
 /** The tile of bookmark or folder `id` in `list`, if it shows there. */
 function tileIn(list: Element, id: string, kind: EditKind): HTMLElement | null {
-  return list.querySelector<HTMLElement>(kind === 'folder' ? `.folder-card[data-folder-id="${CSS.escape(id)}"]` : `.card[data-id="${CSS.escape(id)}"]`);
+  return list.querySelector<HTMLElement>(isFolderKind(kind) ? `.folder-card[data-folder-id="${CSS.escape(id)}"]` : `.card[data-id="${CSS.escape(id)}"]`);
 }
 
 /**
@@ -988,7 +1039,7 @@ function openFolder(id: string, { into, fresh = false }: { into?: FolderWin; fre
 function closePanelOnEscape(event: KeyboardEvent): void {
   const win = windows.active();
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !win) return;
-  if (editing || confirmDialog.open || nameDialog.open || colorDialog.open) return;
+  if (editing || confirmDialog.open || nameDialog.open) return;
   if ((event.target as Element | null)?.closest('input, textarea, select')) return;
   win.closingByKeyboard = win.dialog.contains(document.activeElement);
   windows.close(win);
@@ -1526,7 +1577,9 @@ function actionFromEvent(event: Event): EditAction | undefined {
   if (!button || button.classList.contains('card-delete')) return undefined;
   const folderTile = button.closest<HTMLElement>('.folder-card');
   const folderId = folderTile?.dataset.folderId;
-  if (folderTile && folderId !== undefined) return { id: folderId, kind: 'folder', tile: folderTile };
+  if (folderTile && folderId !== undefined) {
+    return { id: folderId, kind: button.classList.contains('card-thumb-edit') ? 'folderThumb' : 'folder', tile: folderTile };
+  }
   const card = button.closest<HTMLElement>('.card');
   const id = card?.dataset.id;
   if (!card || !id) return undefined;
@@ -1536,12 +1589,13 @@ function actionFromEvent(event: Event): EditAction | undefined {
 
 /** An edit asked for from a tile's button: the tile pressed (the same bookmark or folder can show
     in the gallery and in the folder panel at once, 043), or else the first one shown; and the dock's
-    button (its action) when that pressed the tile's (063). */
-type EditAction = { id: string; kind: EditKind; tile?: HTMLElement; fromDock?: string };
+    button (its action) when that pressed the tile's (063). A folder's look (064) may be asked for from
+    the dock showing a folder window's folder (`window`): edited in the dock without a tile. */
+type EditAction = { id: string; kind: EditKind; tile?: HTMLElement; fromDock?: string; window?: HTMLDialogElement };
 
 /** The first card or folder tile of `id` on the page. */
 function tileOf(id: string, kind: EditKind): HTMLElement | null {
-  const selector = kind === 'folder' ? `.folder-card[data-folder-id="${CSS.escape(id)}"]` : `.card[data-id="${CSS.escape(id)}"]`;
+  const selector = isFolderKind(kind) ? `.folder-card[data-folder-id="${CSS.escape(id)}"]` : `.card[data-id="${CSS.escape(id)}"]`;
   return document.querySelector<HTMLElement>(selector);
 }
 
@@ -1612,11 +1666,14 @@ async function openEditor(action: EditAction): Promise<void> {
   if (requested !== action) return;
   requested = undefined;
   const { id, kind } = action;
-  const card = action.tile?.isConnected ? action.tile : tileOf(id, kind);
+  // A folder window's folder (064) is edited in the dock, with no tile: the window must still show it.
+  const inWindow = action.window !== undefined;
+  if (inWindow && (!action.window!.open || windows.of(action.window!)?.folderId !== id || !dock.shown())) return;
+  const card = inWindow ? null : action.tile?.isConnected ? action.tile : tileOf(id, kind);
   const item = itemsById.get(id);
   const folder = nodesById.get(id);
   const forFolder = kind === 'folder';
-  if (!card || (forFolder ? !folder : !item) || editing) return;
+  if ((!card && !inWindow) || (isFolderKind(kind) ? !folder : !item) || (kind === 'folderThumb' && !folderKeys.has(id)) || editing) return;
   editing = true;
   editingId = id;
   const openers: Record<EditKind, string> = {
@@ -1624,16 +1681,18 @@ async function openEditor(action: EditAction): Promise<void> {
     folder: '.card-edit',
     tags: '.card-tags-edit',
     thumb: '.card-thumb-edit',
+    folderThumb: '.card-thumb-edit',
   };
-  const opener = card.querySelector<HTMLElement>(openers[kind]);
+  const opener = card?.querySelector<HTMLElement>(openers[kind]) ?? null;
   let savedTitle: string | undefined;
   // Where the tile is, for focus once the edit ends and the tile may be gone (046).
-  const list = card.parentElement;
-  const place = list ? focusableTiles(list).indexOf(card) : -1;
-  // Tags and thumbnails are edited in the dock while it shows (063), from its button or the tile's
-  // (pressed by a script: the tile's bar is hidden beside the dock); focus goes back to that button.
-  // Without a dock, tags on the card as before and the thumbnail in a panel floating by it.
-  const docked = (kind === 'tags' || kind === 'thumb') && dock.shown();
+  const list = card?.parentElement ?? null;
+  const place = list && card ? focusableTiles(list).indexOf(card) : -1;
+  // Tags and thumbnails (and 064 folders' looks) are edited in the dock while it shows (063), from its
+  // button or the tile's (pressed by a script: the tile's bar is hidden beside the dock); focus goes
+  // back to that button. Without a dock, tags on the card as before and the thumbnail in a panel
+  // floating by it.
+  const docked = (kind === 'tags' || kind === 'thumb' || kind === 'folderThumb') && dock.shown();
   const fromDock = action.fromDock;
   /** Whether the editor closed by a key or a button, giving focus back (else focus went where it was put). */
   let focusBack = false;
@@ -1643,8 +1702,14 @@ async function openEditor(action: EditAction): Promise<void> {
   };
   /** Closes the editor apart from the card (063) when the dock moves on to something else. */
   let stopApart: (() => void) | undefined;
-  const dockHost = docked ? dock.startEdit(card, () => stopApart?.()) : null;
-  const editingApartHere = dockHost !== null || kind === 'thumb';
+  const dockHost = docked ? dock.startEdit(action.window ?? card!, () => stopApart?.()) : null;
+  // A window's folder only in the dock: nothing to edit when the dock could not take it.
+  if (inWindow && dockHost === null) {
+    editing = false;
+    editingId = undefined;
+    return;
+  }
+  const editingApartHere = dockHost !== null || kind === 'thumb' || kind === 'folderThumb';
   editingApart = editingApartHere;
 
   editDone = new Promise((resolve) => {
@@ -1662,6 +1727,7 @@ async function openEditor(action: EditAction): Promise<void> {
           folder: 'edit.renameFailed',
           tags: 'edit.tagsFailed',
           thumb: 'edit.thumbFailed',
+          folderThumb: 'edit.thumbFailed',
         };
         showStatus(t(failed[kind], { error: error instanceof Error ? error.message : String(error) }), 'error');
       }
@@ -1669,17 +1735,19 @@ async function openEditor(action: EditAction): Promise<void> {
         // Show the new name right away; the onChanged reload may wait for another edit.
         // The next edit, which may open before that reload, starts from the saved name too.
         if (folder) folder.title = savedTitle;
-        setFolderCardTitle(card, savedTitle);
-        // The tile no longer shows what its signature says, so the next redraw rebuilds it from
-        // Chrome's name, even if that name went back to the old one in the meantime.
-        delete card.dataset.signature;
+        if (card) {
+          setFolderCardTitle(card, savedTitle);
+          // The tile no longer shows what its signature says, so the next redraw rebuilds it from
+          // Chrome's name, even if that name went back to the old one in the meantime.
+          delete card.dataset.signature;
+        }
         showStatus('');
       } else if (committed && item && savedTitle !== undefined) {
         // Show the new name right away; the onChanged reload may wait for another edit.
         const renamed = { ...item, title: savedTitle };
         itemsById.set(id, renamed);
         items = items.map((other) => (other.id === id ? renamed : other));
-        if (card.isConnected) {
+        if (card?.isConnected) {
           const rebuilt = createCard(renamed, tagsOf(renamed));
           // Still under its page's header in 중복 (062).
           if (card.dataset.group !== undefined) rebuilt.dataset.group = card.dataset.group;
@@ -1696,6 +1764,12 @@ async function openEditor(action: EditAction): Promise<void> {
         if (key !== undefined) thumbnailsPending.add(key);
         showStatus('');
       }
+      // A folder's look applied (064): its tiles, the papers showing it, its windows and the dock
+      // drawn again now (a photo has no change event of its own; the stores' changes waited for the end).
+      if (committed && kind === 'folderThumb') {
+        showStatus('');
+        showColors();
+      }
       if (thumbnailsPending.size > 0) {
         refreshThumbnails(thumbnailsPending);
         thumbnailsPending.clear();
@@ -1706,7 +1780,9 @@ async function openEditor(action: EditAction): Promise<void> {
       }
       if (dockBack !== undefined && (document.activeElement === document.body || document.activeElement === null)) {
         const shown = dock.chosenTile();
-        if (shown && shown.dataset.id === id) dock.actionButton(dockBack)?.focus();
+        const shownWindow = dock.chosenWindow();
+        const shownId = shown ? (shown.dataset.id ?? shown.dataset.folderId) : shownWindow ? windows.of(shownWindow)?.folderId : undefined;
+        if (shownId === id) dock.actionButton(dockBack)?.focus();
       }
       // Focus dropped with the editor (a saved name redraws the tile): back to the tile (046).
       // Gone from the list (태그 없음 once tagged): the tile now in its place, else the one before.
@@ -1715,15 +1791,20 @@ async function openEditor(action: EditAction): Promise<void> {
       // it (the tile's, hidden beside the dock), the tile; gone with the dock (the window made
       // narrow), the tile too.
       const dropped = !editingApartHere || focusBack || (dockHost !== null && !dock.shown());
-      if (dropped && (document.activeElement === document.body || document.activeElement === null)) {
+      if (card && dropped && (document.activeElement === document.body || document.activeElement === null)) {
         // The tile edited, else (redrawn or gone) the one for it in its list.
         const again = card.isConnected && !card.hidden ? card : focusTarget(list, place, id, kind);
         if (again && !again.hidden) focusTile(again);
+      } else if (inWindow && dropped && (document.activeElement === document.body || document.activeElement === null)) {
+        // A window's folder (064) has no tile: into the window still showing it, as when it is opened
+        // from the keyboard (its first tile, else its close button).
+        const win = windows.of(action.window!);
+        if (win?.folderId === id && !focusTile(focusableTiles(win.cards)[0])) win.close.focus();
       }
       resolve();
     };
 
-    if (kind === 'folder') {
+    if (kind === 'folder' && card) {
       startInlineEdit(card, {
         value: folder!.title,
         label: t('edit.folderName'),
@@ -1735,7 +1816,7 @@ async function openEditor(action: EditAction): Promise<void> {
         },
         end,
       });
-    } else if (kind === 'rename' && item) {
+    } else if (kind === 'rename' && item && card) {
       startInlineEdit(card, {
         value: item.title,
         label: t('edit.bookmarkName'),
@@ -1747,7 +1828,11 @@ async function openEditor(action: EditAction): Promise<void> {
         },
         end,
       });
-    } else if (kind === 'thumb' && item) {
+    } else if (kind === 'folderThumb' && folder) {
+      const editor = startFolderEditor(folder, card, dockHost, back, end);
+      thumbEditor = editor;
+      stopApart = editor.stop;
+    } else if (kind === 'thumb' && item && card) {
       const key = keysByUrl.get(item.url)!;
       const floating = dockHost ? undefined : floatingPanel(card);
       const editor = startThumbnailEditor(dockHost ?? floating!.panel, card, {
@@ -1787,7 +1872,7 @@ async function openEditor(action: EditAction): Promise<void> {
       });
       thumbEditor = editor;
       stopApart = editor.stop;
-    } else if (item) {
+    } else if (item && card) {
       const key = keysByUrl.get(item.url)!;
       stopApart = startTagEdit(dockHost ?? card, card, {
         tags: store.getTags(key),
@@ -1804,6 +1889,93 @@ async function openEditor(action: EditAction): Promise<void> {
       if (!dockHost) stopApart = undefined;
     }
   });
+}
+
+/**
+ * Edits the look of folder `node` (064) with the thumbnail editor's folder mode: in the dock
+ * (`dockHost`), else in a panel floating by its tile `card`. Its text and image address are synced
+ * (folder-look-store.ts) and so is its color ("fc", 057); its photo stays on this PC, under its id.
+ * Applying 글자·색 sets the color, and with text the text in place of the address and the photo
+ * (without text, only the text goes); an image address takes the place of the text and the photo; a
+ * photo removes nothing (it shows over the rest); 자동으로 removes them all.
+ */
+function startFolderEditor(
+  node: BookmarkNode,
+  card: HTMLElement | null,
+  dockHost: HTMLElement | null,
+  back: FocusReturn,
+  end: (result: { committed: boolean; error?: unknown }) => void,
+): ThumbnailEditor {
+  const key = folderKeys.get(node.id)!;
+  const photoKey = folderPhotoKey(node.id);
+  const look = folderLooks.get(key);
+  const color = folderColors.get(key);
+  const floating = dockHost ? undefined : floatingPanel(card!);
+  /** The folder's picture as it is: its tile's, else (a window's folder, 060) drawn as its tile is. */
+  const picture = (): HTMLElement => {
+    const shown = card?.querySelector<HTMLElement>('.folder-thumb');
+    if (shown) return shown.cloneNode(true) as HTMLElement;
+    const [tile] = tilesOf([node]);
+    return tile?.kind === 'folder' ? createFolderPicture(tile.folder) : document.createElement('div');
+  };
+  return startThumbnailEditor(dockHost ?? floating!.panel, card, {
+    folder: true,
+    currentUrl: look?.url,
+    currentLook: look?.text !== undefined || color !== undefined ? { ...(look?.text !== undefined && { text: look.text }), ...(color !== undefined && { color }) } : undefined,
+    hasPhoto: photos.get(photoKey) !== undefined,
+    returnFocusTo: back,
+    setUrl: async (url) => {
+      await folderLooks.set(key, { url });
+      // This PC's photo would hide the address just chosen (as for a bookmark, 020).
+      await photos.delete(photoKey);
+    },
+    setPhoto: async (file) => photos.put(photoKey, await preparePhoto(file)),
+    // The text first: its item may not fit (a new one counts against the sync quota), and then nothing
+    // has changed, as the status line says. When the color cannot be written after it, the text goes
+    // back as it was, so the folder never shows half of what was applied.
+    setLook: async ({ text, color: chosen }) => {
+      const before = folderLooks.get(key);
+      if (text !== undefined) await folderLooks.set(key, { text });
+      else if (before?.text !== undefined) await folderLooks.set(key, undefined);
+      try {
+        await folderColors.set(key, chosen);
+      } catch (error) {
+        await folderLooks.set(key, before).catch(() => {
+          // Left as written: the next look applied replaces it.
+        });
+        throw error;
+      }
+      if (text !== undefined) await photos.delete(photoKey);
+    },
+    reset: async () => {
+      await photos.delete(photoKey);
+      await folderLooks.set(key, undefined);
+      await folderColors.set(key, undefined);
+    },
+    picture,
+    drawLook: (copy, chosen) => previewFolderLook(copy, node.title, chosen),
+    ...(dockHost && { showPreview: (draw: ((picture: HTMLElement) => void) | undefined) => dock.setPreview(draw) }),
+    closed: () => {
+      thumbEditor = undefined;
+      if (dockHost) dock.endEdit();
+      floating?.remove();
+    },
+    end,
+  });
+}
+
+/**
+ * Folder tiles and windows drawn again with the colors (057) and looks (064) as they are now (or wait
+ * for an edit or a drag to end): the tiles, the papers of folders inside others, the windows' icons
+ * and the dock.
+ */
+function showColors(): void {
+  if (editing || dragging) {
+    reloadPending = true;
+    return;
+  }
+  buildOuterTiles();
+  render();
 }
 
 /**
@@ -1969,123 +2141,6 @@ function askMoveTarget(title: string, choices: readonly FolderChoice[]): Promise
   });
 }
 
-/** The folder key the color dialog is choosing for, while it is open (057). */
-let colorKey: string | undefined;
-const colorDialog = document.getElementById('color-dialog') as HTMLDialogElement;
-const colorSwatches = document.getElementById('color-swatches')!;
-/** The dock button the color dialog was asked from (its `data-action`), while it is open (060). */
-let colorReturn: string | undefined;
-
-/**
- * Asks for the color of folder `id` (057): 기본 (its name's) or one of FOLDER_COLORS, as swatches. A
- * swatch pressed takes its color and closes; the arrow keys move and show one at once (Enter or
- * Escape closes). The color is written once, when the dialog closes (keepColorTrial).
- */
-function askFolderColor(id: string | undefined): void {
-  const node = id === undefined ? undefined : nodesById.get(id);
-  const key = id === undefined ? undefined : folderKeys.get(id);
-  if (!node || key === undefined) return;
-  colorKey = key;
-  // Asked from the dock: the folder is drawn again while a color is tried, the dock's buttons with it,
-  // so focus goes back to its button anew when the dialog closes (060).
-  const opener = document.activeElement;
-  colorReturn = opener instanceof HTMLElement && dockAside.contains(opener) ? opener.dataset.action : undefined;
-  document.getElementById('color-title')!.textContent = t('color.title', { name: folderName(node.title) });
-  const current = folderColors.get(key);
-  colorSwatches.replaceChildren(
-    ...[undefined, ...FOLDER_COLORS.map((color) => color.value)].map((value) => {
-      const swatch = document.createElement('button');
-      swatch.type = 'button';
-      swatch.className = 'color-swatch';
-      swatch.setAttribute('role', 'radio');
-      swatch.dataset.color = value ?? '';
-      const label = value === undefined ? t('color.none') : FOLDER_COLORS.find((color) => color.value === value)!.label;
-      swatch.setAttribute('aria-label', label);
-      swatch.title = label;
-      if (value !== undefined) swatch.style.setProperty('--swatch-hue', String(hueOf(value)));
-      swatch.setAttribute('aria-checked', String(value === current));
-      swatch.tabIndex = value === current ? 0 : -1;
-      return swatch;
-    }),
-  );
-  colorDialog.returnValue = '';
-  colorDialog.showModal();
-  colorSwatches.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
-}
-
-/** Tries the color of `swatch` on the folder being colored (shown at once), and marks it. */
-function takeColor(swatch: HTMLElement): void {
-  if (colorKey === undefined) return;
-  const value = swatch.dataset.color;
-  const color = isFolderColor(value) ? value : undefined;
-  for (const other of colorSwatches.querySelectorAll<HTMLElement>('.color-swatch')) {
-    other.setAttribute('aria-checked', String(other === swatch));
-    other.tabIndex = other === swatch ? 0 : -1;
-  }
-  colorTrial = { key: colorKey, color };
-  showColors();
-}
-
-/** Folder tiles and windows drawn again with the colors as they are now (or wait for an edit or a drag to end). */
-function showColors(): void {
-  if (editing || dragging) {
-    reloadPending = true;
-    return;
-  }
-  buildOuterTiles();
-  render();
-}
-
-/**
- * Keeps the color tried in the dialog (one write), once it closes; not kept (a full sync storage),
- * the folder shows its color as it was, and the toast says why.
- */
-function keepColorTrial(): void {
-  const trial = colorTrial;
-  if (!trial) return;
-  if (folderColors.get(trial.key) === trial.color) {
-    colorTrial = undefined;
-    return;
-  }
-  folderColors.set(trial.key, trial.color).then(
-    () => {
-      if (colorTrial === trial) colorTrial = undefined;
-      rememberColoredFolders();
-    },
-    (error: unknown) => {
-      if (colorTrial === trial) colorTrial = undefined;
-      showStatus(t('color.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
-      showColors();
-    },
-  );
-}
-
-colorSwatches.addEventListener('click', (event) => {
-  const swatch = (event.target as Element | null)?.closest<HTMLElement>('.color-swatch');
-  if (!swatch) return;
-  takeColor(swatch);
-  colorDialog.close();
-});
-colorSwatches.addEventListener('keydown', (event) => {
-  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-  if (step === undefined) return;
-  event.preventDefault();
-  const swatches = [...colorSwatches.querySelectorAll<HTMLElement>('.color-swatch')];
-  const at = swatches.indexOf(document.activeElement as HTMLElement);
-  const next = swatches[(at + step + swatches.length) % swatches.length]!;
-  next.focus();
-  takeColor(next);
-});
-colorDialog.addEventListener('close', () => {
-  colorKey = undefined;
-  keepColorTrial();
-  const back = colorReturn;
-  colorReturn = undefined;
-  // Its button gone, Chrome leaves focus on the swatch in the closed dialog (or nowhere).
-  const active = document.activeElement;
-  const lost = active === document.body || active === null || colorDialog.contains(active);
-  if (back !== undefined && lost) dockAside.querySelector<HTMLElement>(`.dock-action[data-action="${back}"]`)?.focus();
-});
 
 /**
  * Moves bookmark or folder `id` to a folder chosen in the move dialog (047), to its end; the toast
@@ -2696,8 +2751,13 @@ tagBar.addEventListener('click', filterByChip);
 tagBar.addEventListener('keydown', moveAlongRail);
 
 store.onChange(onTagsChanged);
-// A color chosen here or on another PC: folder tiles and windows drawn again with it (057).
+// A color chosen here or on another PC: folder tiles and windows drawn again with it (057); so with a
+// folder's text or image address (064).
 folderColors.onChange(() => {
+  rememberColoredFolders();
+  showColors();
+});
+folderLooks.onChange(() => {
   rememberColoredFolders();
   showColors();
 });

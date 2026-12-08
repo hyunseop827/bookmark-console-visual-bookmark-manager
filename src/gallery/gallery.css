@@ -289,12 +289,18 @@ body {
   margin-top: 14px;
 }
 
+/* The folder shapes (064), under the backdrops. */
+#palette-shapes-label {
+  margin-top: 14px;
+}
+
 .palette-language {
   width: 100%;
 }
 
 .palette-theme,
-.palette-backdrop {
+.palette-backdrop,
+.palette-shape {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -310,18 +316,21 @@ body {
 }
 
 .palette-theme:hover,
-.palette-backdrop:hover {
+.palette-backdrop:hover,
+.palette-shape:hover {
   border-color: var(--line-strong);
 }
 
 .palette-theme[aria-checked='true'],
-.palette-backdrop[aria-checked='true'] {
+.palette-backdrop[aria-checked='true'],
+.palette-shape[aria-checked='true'] {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .palette-theme:focus-visible,
-.palette-backdrop:focus-visible {
+.palette-backdrop:focus-visible,
+.palette-shape:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
@@ -430,6 +439,113 @@ body {
 
 .palette-swatch[data-layer='picture'] {
   background: var(--backdrop-veil), var(--swatch-image) center / cover no-repeat, var(--swatch-color, var(--bg));
+}
+
+/* The folder shapes (064): two to a row, each a small folder drawn in it (as gallery.css draws
+   folders: its back, its tab, its front) beside its name, in the colors of the theme shown now. */
+.palette-shapes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.palette-shape {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.palette-shape .palette-name {
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* As vivid as a colored folder (057), so the small folder reads on the panel in either theme. */
+.palette-shape-icon {
+  --hue: 214;
+  --art-s: 64%;
+  position: relative;
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  margin-top: 6px;
+  border-radius: 2px 6px 6px 6px;
+  background: hsl(var(--hue) var(--art-s) var(--art-l2));
+}
+
+:root[data-theme='dark'] .palette-shape-icon {
+  --art-s: 56%;
+  --art-l1: 47%;
+  --art-l2: 31%;
+}
+
+.palette-shape-icon::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  width: 42%;
+  height: 6px;
+  border-radius: 5px 6px 0 0;
+  background: inherit;
+}
+
+.palette-shape-icon > span {
+  position: absolute;
+  inset: 46% 0 0;
+  border-radius: 5px 5px 6px 6px;
+  background:
+    radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 6%)));
+}
+
+.palette-shape-icon[data-shape='flat'] {
+  margin-top: 3px;
+  border-radius: 1px 5px 5px 5px;
+}
+
+.palette-shape-icon[data-shape='flat']::before {
+  height: 3px;
+  width: 36%;
+  border-radius: 3px 4px 0 0;
+}
+
+.palette-shape-icon[data-shape='flat'] > span {
+  inset: 48% 0 0;
+  border-radius: 2px 2px 5px 5px;
+  background: hsl(var(--hue) var(--art-s) var(--art-l1));
+}
+
+.palette-shape-icon[data-shape='pocket'] {
+  margin-top: 0;
+  border-radius: 6px;
+}
+
+.palette-shape-icon[data-shape='pocket']::before,
+.palette-shape-icon[data-shape='box']::before {
+  display: none;
+}
+
+.palette-shape-icon[data-shape='pocket'] > span {
+  inset: 30% 0 0;
+  border-radius: 0 0 6px 6px;
+  clip-path: polygon(0 0, 50% 40%, 100% 0, 100% 100%, 0 100%);
+}
+
+.palette-shape-icon[data-shape='box'] {
+  height: 24px;
+  margin-top: 0;
+  border-radius: 7px;
+}
+
+.palette-shape-icon[data-shape='box'] > span {
+  inset: 62% 0 0;
+  border-radius: 3px 3px 7px 7px;
 }
 
 /* Icons are masks filled with the text color, picked by each button's class. */
@@ -1291,12 +1407,16 @@ body {
   flex-shrink: 0;
 }
 
+/* A size container (064): a folder's picture keeps room above it for its tab in a part of the
+   preview's height (cqh), which goes down in a low dock as the preview does. Its size comes from its
+   width and its ratio, not from what is in it, so it is as it was. */
 .dock-preview {
   flex: 0 1 auto;
   min-height: 24px;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 14px;
+  container-type: size;
 }
 
 .dock-preview .dock-picture {
@@ -2044,6 +2164,249 @@ kbd {
     radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
     linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 6%)));
   box-shadow: var(--flap-shadow);
+}
+
+/* A folder's own look (064): text typed for it, large in the middle of its body, or an image filling
+   its body, either in place of its papers and front flap. The text is as large as fits the body's
+   width, on one line, as a card's typed text (063: the picture is its container, render.ts measures
+   the text in ems). An image leaves a thin edge of the folder's color around it, and its tab. Without
+   papers, the tab (or in the shapes without one, a low front, below) is what tells it from a
+   bookmark's picture of the same text or image. */
+/* With text or an image, the folder is seen closed: its body in its front's colors, its tab behind. */
+.folder-thumb--glyph,
+.folder-thumb--image {
+  background:
+    radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 6%)));
+}
+
+/* The dark theme's back color is close to the tile's own: there the tab takes the front's color, as
+   the body does, so it shows. */
+:root[data-theme='dark'] :is(.folder-thumb--glyph, .folder-thumb--image)::before {
+  background: hsl(var(--hue) var(--art-s) var(--art-l1));
+}
+
+.folder-thumb--glyph {
+  container-type: inline-size;
+}
+
+.folder-glyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--art-ink);
+  font-size: min(24cqi, calc(80cqi / var(--text-em, 1)));
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: pre;
+}
+
+.folder-cover {
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  border-radius: inherit;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.folder-thumb--image > .folder-cover {
+  opacity: 1;
+}
+
+.folder-thumb--glyph > :is(.folder-papers, .folder-flap),
+.folder-thumb--image > :is(.folder-papers, .folder-flap, .folder-glyph) {
+  display: none;
+}
+
+/* The dock's picture is lower than 16:9 in a low dock (045): its text follows the preview's height
+   too (cqh, the preview being the size container), as a card's text does there (063). */
+.dock-preview .dock-picture > .folder-glyph {
+  font-size: min(24cqi, calc(80cqi / var(--text-em, 1)), 48cqh);
+}
+
+/* The dock's preview cuts off what stands above the picture, as the tab does on a tile. With text or
+   an image there are no papers to show it is a folder, so the picture leaves room above it for its
+   tab: as tall as on a tile, less in a low dock (a part of the preview's height). Without them the
+   picture is as it was (기본 stays as before 064). */
+.dock-preview .dock-picture:is(.folder-thumb--glyph, .folder-thumb--image) {
+  --dock-tab: min(12px, 7cqh);
+  height: calc(100% - var(--dock-tab));
+  margin-top: var(--dock-tab);
+  border-radius: 4px 14px 14px 14px;
+}
+
+.dock-preview .dock-picture:is(.folder-thumb--glyph, .folder-thumb--image)::before {
+  height: var(--dock-tab);
+}
+
+/* Folder shapes (064, folder-shape.ts): chosen in the settings for every folder, as
+   <html data-folder-shape>. 기본 (classic) is the folder above, as it was. Each other shape is drawn
+   on the same parts (the body, its tab ::before, the front flap, the papers), for the tile, a folder's
+   paper inside another, the dock (where a tab above the picture is cut off) and the list view (below);
+   the window's icon is drawn per shape further down. */
+
+/* 평면: a low tab, one flat color each for the back and the front, a straight front edge, papers
+   upright. In the dock, room above the picture for its tab, whatever it shows (less in a low dock). */
+:root[data-folder-shape='flat'] .folder-thumb {
+  margin-top: 7px;
+  border-radius: 3px 8px 8px 8px;
+  background: hsl(var(--hue) var(--art-s) var(--art-l2));
+}
+
+:root[data-folder-shape='flat'] .folder-thumb::before {
+  width: 36%;
+  height: 7px;
+  border-radius: 6px 8px 0 0;
+}
+
+:root[data-folder-shape='flat'] :is(.folder-thumb--glyph, .folder-thumb--image) {
+  background: hsl(var(--hue) var(--art-s) var(--art-l1));
+}
+
+:root[data-folder-shape='flat'] .folder-flap {
+  inset: 50% 0 0;
+  border-radius: 3px 3px 8px 8px;
+  background: hsl(var(--hue) var(--art-s) var(--art-l1));
+  box-shadow: inset 0 1px 0 var(--sheen);
+}
+
+:root[data-folder-shape='flat'] .folder-paper:is(:first-child, :last-child):not(:only-child) {
+  transform: none;
+}
+
+:root[data-folder-shape='flat'] .folder-paper--folder {
+  margin-top: 5%;
+  border-radius: 1px 4px 4px 4px;
+}
+
+:root[data-folder-shape='flat'] .folder-paper--folder::before {
+  width: 40%;
+  height: 4px;
+  border-radius: 3px 4px 0 0;
+}
+
+:root[data-folder-shape='flat'] .dock-preview .dock-picture.folder-thumb {
+  --dock-tab: min(9px, 6cqh);
+  height: calc(100% - var(--dock-tab));
+  margin-top: var(--dock-tab);
+  border-radius: 4px 14px 14px 14px;
+}
+
+:root[data-folder-shape='flat'] .dock-preview .dock-picture.folder-thumb::before {
+  height: var(--dock-tab);
+}
+
+/* 주머니: no tab; a front with a V cut into its top edge, like an envelope's, the papers rising out of
+   the pocket above its back (in the room a tab has in the other shapes). */
+:root[data-folder-shape='pocket'] .folder-thumb {
+  border-radius: 10px;
+}
+
+:root[data-folder-shape='pocket'] .folder-thumb::before {
+  display: none;
+}
+
+:root[data-folder-shape='pocket'] .folder-papers {
+  inset: -10% 12% 18%;
+}
+
+:root[data-folder-shape='pocket'] .folder-flap {
+  inset: 30% 0 0;
+  border-radius: 0 0 10px 10px;
+  clip-path: polygon(0 0, 50% 38%, 100% 0, 100% 100%, 0 100%);
+}
+
+:root[data-folder-shape='pocket'] .folder-paper--folder {
+  margin-top: 0;
+  border-radius: 5px;
+}
+
+:root[data-folder-shape='pocket'] .folder-paper--folder::before {
+  inset: 34% 0 0;
+  width: auto;
+  height: auto;
+  border-radius: 0 0 5px 5px;
+  background: hsl(var(--hue) var(--art-s) calc(var(--art-l1) + 9%));
+  clip-path: polygon(0 0, 50% 40%, 100% 0, 100% 100%, 0 100%);
+}
+
+/* The dock cuts off what rises above the picture: the papers stay inside. */
+:root[data-folder-shape='pocket'] .dock-preview .dock-picture > .folder-papers {
+  inset: 8% 12% 18%;
+}
+
+/* 주머니 and 상자 have no tab to show a folder with text or an image (064): their front stays, low,
+   so it reads as a pocket or a box. Under the text, clear of it (the text keeps the middle, as large as
+   on the other shapes); over the image, which fills the body behind it. Its lower corners follow the
+   picture's, which are less round in the list view. In the dock it is inside the picture, which keeps
+   no room above it for these shapes. */
+:root:is([data-folder-shape='pocket'], [data-folder-shape='box']) :is(.folder-thumb--glyph, .folder-thumb--image) > .folder-flap {
+  display: block;
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+
+:root:is([data-folder-shape='pocket'], [data-folder-shape='box']) .folder-thumb--image > .folder-flap {
+  z-index: 1;
+}
+
+:root:is([data-folder-shape='pocket'], [data-folder-shape='box']) .dock-preview .dock-picture.folder-thumb {
+  --dock-tab: 0px;
+}
+
+:root[data-folder-shape='pocket'] :is(.folder-thumb--glyph, .folder-thumb--image) > .folder-flap {
+  inset: 72% 0 0;
+  clip-path: polygon(0 0, 50% 50%, 100% 0, 100% 100%, 0 100%);
+}
+
+/* 상자: no tab, a rounded box as tall as a card's picture, with a low front edge and the papers
+   standing upright in it. */
+:root[data-folder-shape='box'] .folder-thumb {
+  margin-top: 0;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+}
+
+:root[data-folder-shape='box'] .folder-thumb::before {
+  display: none;
+}
+
+:root[data-folder-shape='box'] .folder-papers {
+  inset: 12% 10% 14%;
+}
+
+:root[data-folder-shape='box'] .folder-paper:is(:first-child, :last-child):not(:only-child) {
+  transform: none;
+}
+
+:root[data-folder-shape='box'] .folder-flap {
+  inset: 64% 0 0;
+  border-radius: 6px 6px 16px 16px;
+}
+
+/* With text or an image (064), lower than without (above). */
+:root[data-folder-shape='box'] :is(.folder-thumb--glyph, .folder-thumb--image) > .folder-flap {
+  inset: 80% 0 0;
+  border-top-left-radius: 4px;
+  border-top-right-radius: 4px;
+}
+
+:root[data-folder-shape='box'] .folder-paper--folder {
+  margin-top: 0;
+  border-radius: 6px;
+}
+
+:root[data-folder-shape='box'] .folder-paper--folder::before {
+  inset: 62% 0 0;
+  width: auto;
+  height: auto;
+  border-radius: 3px 3px 6px 6px;
+  background: hsl(var(--hue) var(--art-s) calc(var(--art-l1) + 9%));
 }
 
 .card-body {
@@ -2828,9 +3191,8 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
   box-shadow: var(--shadow-panel);
 }
 
-/* Folder colors (057): a colored folder is more vivid than one colored by its name; the color
-   dialog lists 기본 and the colors as swatches. A bookmark's picture in a color chosen for it (063,
-   on its card, a folder's paper and the dock) is as vivid. */
+/* Folder colors (057): a colored folder is more vivid than one colored by its name. A bookmark's
+   picture in a color chosen for it (063, on its card, a folder's paper and the dock) is as vivid. */
 .card-thumb[data-color],
 .folder-paper[data-color] {
   --art-s: 64%;
@@ -2844,8 +3206,10 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
 }
 
 /* Typed text on a color (063) is often small (8 to 12 characters), and the light ink of the dark theme
-   needs a deeper color under it to read: 4.5:1 or more in the middle of every color. */
-:root[data-theme='dark'] .thumb--text[data-color] {
+   needs a deeper color under it to read: 4.5:1 or more in the middle of every color. So does a
+   folder's text (064), on its body in its front's colors. */
+:root[data-theme='dark'] .thumb--text[data-color],
+:root[data-theme='dark'] .folder-thumb--glyph[data-color] {
   --art-l1: 34%;
   --art-l2: 22%;
 }
@@ -2859,37 +3223,18 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
   background: hsl(var(--folder-hue) 28% 52%);
 }
 
-.color-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 16px 0 6px;
+/* The window's icon in the folder shape chosen (064): a low tab and a straight front (평면), a pocket
+   with a V-cut front (주머니), a rounded box with a low front (상자). */
+:root[data-folder-shape='flat'] .folder-window-header::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 6.5h6.5l1.5 1.5H21v11H3z'/%3E%3Cpath d='M3 12h18'/%3E%3C/svg%3E");
 }
 
-.color-swatch {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  background: hsl(var(--swatch-hue) 62% 56%);
-  cursor: pointer;
+:root[data-folder-shape='pocket'] .folder-window-header::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14.5' rx='2.5'/%3E%3Cpath d='M3 9.5l9 4.5 9-4.5'/%3E%3C/svg%3E");
 }
 
-/* 기본: the folder's own color, by its name. */
-.color-swatch[data-color=''] {
-  background: linear-gradient(135deg, hsl(200 40% 60%), hsl(290 40% 60%), hsl(20 50% 62%));
-  opacity: 0.85;
-}
-
-.color-swatch[aria-checked='true'] {
-  border-color: var(--text);
-  box-shadow: 0 0 0 3px var(--ring-glow);
-}
-
-.color-swatch:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+:root[data-folder-shape='box'] .folder-window-header::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='4.5'/%3E%3Cpath d='M3 14.5h18'/%3E%3C/svg%3E");
 }
 
 /* The shortcuts window (shortcuts-window.ts). */
@@ -3206,6 +3551,21 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
   font-size: 0.55rem;
 }
 
+/* The folder shapes (064) in the list view's small pictures: 평면's tab lower still, 상자 without the
+   room for a tab, as tall as a card's picture there. */
+:root[data-folder-shape='flat'] [data-view='list'] .cards .folder-thumb {
+  margin-top: 5px;
+}
+
+:root[data-folder-shape='flat'] [data-view='list'] .cards .folder-thumb::before {
+  height: 5px;
+  border-radius: 4px 6px 0 0;
+}
+
+:root[data-folder-shape='box'] [data-view='list'] .cards .folder-thumb {
+  margin-top: 0;
+}
+
 [data-view='list'] .card-body {
   flex: 1;
   min-width: 0;
@@ -3318,7 +3678,8 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
   .folder-card,
   .card-thumb,
   .card-actions,
-  .card-image {
+  .card-image,
+  .folder-cover {
     transition: none;
   }
 

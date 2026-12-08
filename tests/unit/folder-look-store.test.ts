@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import { MAX_ITEMS, QUOTA_BYTES } from '../../src/storage/codec';
+import { FolderLookStore, storedFolderLook, type FolderLookArea } from '../../src/storage/folder-look-store';
+import { TAG_ITEMS_RESERVED, ThumbnailQuotaError } from '../../src/storage/thumbnail-store';
+
+/** chrome.storage.sync in memory, recording each write ("-" for a removal). */
+function fakeArea(initial: Record<string, unknown> = {}, used = 0) {
+  const data: Record<string, unknown> = { ...initial };
+  let listener: ((changes: Record<string, chrome.storage.StorageChange>) => void) | undefined;
+  const writes: string[][] = [];
+  const bytes = (keys?: string | string[] | null) =>
+    (keys == null ? Object.keys(data) : [keys].flat())
+      .filter((key) => key in data)
+      .reduce((sum, key) => sum + key.length + JSON.stringify(data[key]).length, keys == null ? used : 0);
+  const area: FolderLookArea = {
+    get: async () => ({ ...data }),
+    set: async (items) => {
+      writes.push(Object.keys(items));
+      const changes = Object.fromEntries(Object.entries(items).map(([key, value]) => [key, { oldValue: data[key], newValue: value }]));
+      Object.assign(data, items);
+      listener?.(changes);
+    },
+    remove: async (keys) => {
+      const names = [keys].flat();
+      writes.push(names.map((key) => `-${key}`));
+      const changes = Object.fromEntries(names.map((key) => [key, { oldValue: data[key] }]));
+      for (const key of names) delete data[key];
+      listener?.(changes);
+    },
+    getBytesInUse: async (keys) => bytes(keys),
+    onChanged: { addListener: (callback) => void (listener = callback) },
+  };
+  return { area, data, writes, change: (changes: Record<string, chrome.storage.StorageChange>) => listener?.(changes) };
+}
+
+const A = 'aaaaaaaa';
+const B = 'bbbbbbbb';
+const C = 'cccccccc';
+
+describe('storedFolderLook (064)', () => {
+  it('reads text, normalized as thumbnails’ text, or an image address that passes its check', () => {
+    expect(storedFolderLook({ t: '  공부\n노트 ' })).toEqual({ text: '공부 노트' });
+    expect(storedFolderLook({ t: '가나다라마바사아자차카타파하' })).toEqual({ text: '가나다라마바사아자차카타' });
+    expect(storedFolderLook({ u: 'https://img.example/a.png' })).toEqual({ url: 'https://img.example/a.png' });
+    // Both (by hand, or a later version): its image, as the editor shows it first.
+    expect(storedFolderLook({ t: '공부', u: 'https://img.example/a.png' })).toEqual({ url: 'https://img.example/a.png' });
+    // A damaged address with text: the text.
+    expect(storedFolderLook({ t: '공부', u: 'javascript:alert(1)' })).toEqual({ text: '공부' });
+  });
+
+  it('takes other values as no look', () => {
+    for (const value of [null, 'https://img.example/a.png', ['공부'], 3, {}, { t: '   ' }, { t: 3 }, { u: 'ftp://img.example/a.png' }, { c: 'red' }]) {
+      expect(storedFolderLook(value)).toBeUndefined();
+    }
+  });
+});
+
+describe('FolderLookStore (064)', () => {
+  it('keeps one item "fl.<folder key>" per folder: text or an image address, each in place of the other', async () => {
+    const { area, data, writes } = fakeArea({ m: 'tags', fc: { [A]: 'red' } });
+    const store = await FolderLookStore.open(area);
+    const changed: string[][] = [];
+    store.onChange((keys) => changed.push(keys));
+    await store.set(A, { text: '  공부 ' });
+    expect(data[`fl.${A}`]).toEqual({ t: '공부' });
+    expect(store.get(A)).toEqual({ text: '공부' });
+    await store.set(A, { url: 'HTTPS://IMG.example/a.png' });
+    expect(data[`fl.${A}`]).toEqual({ u: 'https://img.example/a.png' });
+    await store.set(A, undefined);
+    expect(`fl.${A}` in data).toBe(false);
+    expect(store.get(A)).toBeUndefined();
+    // The tags and the colors are left as they are.
+    expect(data.m).toBe('tags');
+    expect(data.fc).toEqual({ [A]: 'red' });
+    expect(writes).toEqual([[`fl.${A}`], [`fl.${A}`], [`-fl.${A}`]]);
+    expect(changed).toEqual([[A], [A], [A]]);
+  });
+
+  it('writes only on a change: the same look again, or nothing to remove, is no write', async () => {
+    const { area, writes } = fakeArea({ [`fl.${A}`]: { t: '공부' } });
+    const store = await FolderLookStore.open(area);
+    await store.set(A, { text: ' 공부' });
+    await store.set(B, undefined);
+    // Text of blanks only is no look: as undefined.
+    await store.set(B, { text: '   ' });
+    expect(writes).toEqual([]);
+    await store.set(A, { text: '   ' });
+    expect(writes).toEqual([[`-fl.${A}`]]);
+  });
+
+  it('refuses an address that does not pass its check', async () => {
+    const { area, writes } = fakeArea();
+    const store = await FolderLookStore.open(area);
+    await expect(store.set(A, { url: 'javascript:alert(1)' })).rejects.toThrow();
+    expect(writes).toEqual([]);
+  });
+
+  it('ignores values it cannot read and other items: never removed or rewritten, unless a look is set in their place', async () => {
+    const odd = { x: 1, t: 5 };
+    const { area, data, writes } = fakeArea({ [`fl.${A}`]: odd, 'fl.NOTAKEY': { t: 'x' }, [`th.${A}`]: 'https://img.example/b.png' });
+    const store = await FolderLookStore.open(area);
+    expect(store.get(A)).toBeUndefined();
+    expect(store.get('NOTAKEY')).toBeUndefined();
+    // Kept all the same, so its folder carries it when renamed or moved (gallery.ts hasFolderLook).
+    expect(store.has(A)).toBe(true);
+    expect(store.has('NOTAKEY')).toBe(false);
+    await store.set(A, undefined);
+    expect(data[`fl.${A}`]).toEqual(odd);
+    expect(writes).toEqual([]);
+    await store.set(A, { text: '새' });
+    expect(data[`fl.${A}`]).toEqual({ t: '새' });
+    expect(data['fl.NOTAKEY']).toEqual({ t: 'x' });
+    expect(data[`th.${A}`]).toBe('https://img.example/b.png');
+  });
+
+  it('refuses a look that does not fit, keeping what it had', async () => {
+    // The whole quota.
+    const full = fakeArea({}, QUOTA_BYTES - 10);
+    const store = await FolderLookStore.open(full.area);
+    await expect(store.set(A, { text: '공부' })).rejects.toBeInstanceOf(ThumbnailQuotaError);
+    expect(store.get(A)).toBeUndefined();
+    expect(full.writes).toEqual([]);
+    // One item's 8 KB: an address of 1,000 characters fits; the items left for tags are not taken.
+    const items = Object.fromEntries(Array.from({ length: MAX_ITEMS - TAG_ITEMS_RESERVED }, (_, index) => [`x${index}`, 1]));
+    const crowded = fakeArea(items);
+    const many = await FolderLookStore.open(crowded.area);
+    await expect(many.set(A, { text: '공부' })).rejects.toBeInstanceOf(ThumbnailQuotaError);
+    // In place of its own item, it fits.
+    const own = fakeArea({ ...items, [`fl.${A}`]: { t: '공부' } });
+    delete (own.data as Record<string, unknown>).x0;
+    const replaced = await FolderLookStore.open(own.area);
+    await replaced.set(A, { url: `https://img.example/${'a'.repeat(900)}` });
+    expect(own.data[`fl.${A}`]).toEqual({ u: `https://img.example/${'a'.repeat(900)}` });
+  });
+
+  it('follows another PC, ignoring the echo of its own writes and changes it cannot show', async () => {
+    const { area, change } = fakeArea();
+    const store = await FolderLookStore.open(area);
+    const changed: string[][] = [];
+    store.onChange((keys) => changed.push(keys));
+    await store.set(A, { text: '공부' });
+    expect(changed).toEqual([[A]]);
+    change({ [`fl.${A}`]: { newValue: { t: '공부' } } });
+    expect(changed).toEqual([[A]]);
+    change({ [`fl.${B}`]: { newValue: { u: 'https://img.example/b.png' } }, other: { newValue: 1 }, [`fl.${C}`]: { newValue: { z: 1 } } });
+    expect(store.get(B)).toEqual({ url: 'https://img.example/b.png' });
+    expect(changed).toEqual([[A], [B]]);
+    change({ [`fl.${A}`]: { oldValue: { t: '공부' } } });
+    expect(store.get(A)).toBeUndefined();
+    expect(changed).toEqual([[A], [B], [A]]);
+  });
+
+  it('moves all at once, as stored: swapped names and chains keep their own, a key with nothing moves nothing', async () => {
+    const odd = { t: '공부', future: true };
+    const { area, data, writes } = fakeArea({ [`fl.${A}`]: odd, [`fl.${B}`]: { u: 'https://img.example/b.png' } });
+    const store = await FolderLookStore.open(area);
+    await store.move([
+      { from: A, to: B },
+      { from: B, to: A },
+    ]);
+    expect(data[`fl.${B}`]).toEqual(odd);
+    expect(data[`fl.${A}`]).toEqual({ u: 'https://img.example/b.png' });
+    expect(store.get(A)).toEqual({ url: 'https://img.example/b.png' });
+    // One write for those carried; nothing to remove (each old key took another's).
+    expect(writes).toEqual([[`fl.${B}`, `fl.${A}`]]);
+    // A chain: b → c, then a → b.
+    await store.move([
+      { from: A, to: B },
+      { from: B, to: C },
+    ]);
+    expect(data[`fl.${C}`]).toEqual(odd);
+    expect(data[`fl.${B}`]).toEqual({ u: 'https://img.example/b.png' });
+    expect(`fl.${A}` in data).toBe(false);
+    expect(writes.at(-1)).toEqual([`-fl.${A}`]);
+    // From a key with nothing (a folder with a color only): what is under the new key stays.
+    const before = writes.length;
+    await store.move([{ from: 'dddddddd', to: C }]);
+    expect(data[`fl.${C}`]).toEqual(odd);
+    expect(writes.length).toBe(before);
+  });
+});

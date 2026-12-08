@@ -1,6 +1,7 @@
 // Photos used as thumbnails: uploaded, or captured from the page (037). They stay on this PC (storage.sync is far too small for images):
-// IndexedDB "bookmark-gallery", store "photos", one Blob per URL key (url-key.ts), kept from being
-// cleared by the unlimitedStorage permission. Photos are shrunk before they are stored.
+// IndexedDB "bookmark-gallery", store "photos", one Blob per URL key (url-key.ts), or per folder (064:
+// "f:<its id on this PC>"), kept from being cleared by the unlimitedStorage permission. Photos are
+// shrunk before they are stored.
 import { t } from './i18n';
 
 /** Largest photo file taken, in bytes. */
@@ -120,6 +121,11 @@ export class PhotoStore {
   /** The object URL of the photo of `key`, if this PC has one. */
   get(key: string): string | undefined {
     return this.urls.get(key);
+  }
+
+  /** The keys of every photo this PC has. */
+  keys(): string[] {
+    return [...this.urls.keys()];
   }
 
   /** Reads the photo of `key` again (stored elsewhere, by the service worker): shown, or gone. */

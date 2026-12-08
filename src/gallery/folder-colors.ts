@@ -2,7 +2,8 @@
 // the one its name gives. Folders have no address to key them by, and their ids differ from PC to
 // PC, so a color is kept by the folder's place: its top-level folder (the bookmark bar, other
 // bookmarks...) and the names below it, hashed (folderKey). When a folder is renamed or moved, its
-// color follows it (colorMoves: by the ids this PC saw it under before).
+// color follows it (colorMoves: by the ids this PC saw it under before), and so do its text and image
+// (064, kept under the same key in folder-look-store.ts).
 import { t } from './i18n';
 
 type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
@@ -72,7 +73,9 @@ export function folderKey(nodesById: ReadonlyMap<string, BookmarkNode>, id: stri
  * The colors to carry over since this PC last saw its colored folders (`seen`: folder id → the key
  * its color was under): for each of them still here under another key, from the old key to the new
  * one. A color kept under the new key already stays only when another folder here has that key (a
- * folder of the same name in the same place); one left by a folder deleted since gives way.
+ * folder of the same name in the same place); one left by a folder deleted since gives way. Since 064
+ * `hasColor` says whether a key has a color or a look (text, image): folders with either are carried,
+ * for both.
  */
 export function colorMoves(
   seen: Readonly<Record<string, string>>,
