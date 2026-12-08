@@ -254,12 +254,11 @@ const COLORED_FOLDERS_KEY = 'folderColorIds';
 let coloredFolders: Record<string, string> = {};
 /**
  * Carrying colors and looks over (064): `carrying` is the last load's, which the next waits for, so each
- * reckons with what the last moved. `holdColoredFolders` is set while stores move and after one failed:
- * what this PC keeps (rememberColoredFolders) stays as it was, so the next load tries again, even when the
- * store that did move (or another PC) reports a change meanwhile.
+ * reckons with what the last moved. `carryingFolders`: the folders (id → the key carried from) being
+ * carried now, kept at that key (rememberColoredFolders) until it is done, whatever changes come meanwhile.
  */
 let carrying: Promise<void> = Promise.resolve();
-let holdColoredFolders = false;
+const carryingFolders = new Map<string, string>();
 try {
   const kept = (await chrome.storage.local.get(COLORED_FOLDERS_KEY))[COLORED_FOLDERS_KEY] as unknown;
   if (typeof kept === 'object' && kept !== null && !Array.isArray(kept)) {
@@ -534,31 +533,65 @@ function forgetFolderPhotos(): void {
 
 /**
  * Colors and looks (064) together: a folder with either is carried over, each store moving what it has
- * (a move from a key with nothing left under it does nothing). Remembered only when both did.
+ * (a move from a key with nothing left under it does nothing). A folder carried is remembered under the
+ * key it went to (the keys may have changed again since, for the next load to carry it on); one whose
+ * carrying failed stays under the key it came from, for the next load to try again.
  */
 async function carryFolderLooks(): Promise<void> {
-  holdColoredFolders = false;
   const moves = colorMoves(coloredFolders, folderKeys, hasFolderLook);
   if (moves.length === 0) {
     rememberColoredFolders();
     return;
   }
-  holdColoredFolders = true;
+  // The folder each move is for, by the keys as they are now.
+  const going = new Map<string, string>();
+  for (const [id, from] of Object.entries(coloredFolders)) {
+    const to = folderKeys.get(id);
+    if (to !== undefined && moves.some((move) => move.from === from && move.to === to)) {
+      going.set(id, to);
+      carryingFolders.set(id, from);
+    }
+  }
   const results = await Promise.allSettled([folderColors.move(moves), folderLooks.move(moves)]);
   const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+  const carried = new Map<string, string>();
+  for (const [id, to] of going) {
+    // Not when its look was applied here meanwhile (settleFolderLook): that one stands.
+    if (!carryingFolders.delete(id)) continue;
+    if (failed === undefined) carried.set(id, to);
+  }
   if (failed !== undefined) {
     showStatus(t('color.moveFailed', { error: failed.reason instanceof Error ? failed.reason.message : String(failed.reason) }), 'error');
-    return;
   }
-  holdColoredFolders = false;
-  rememberColoredFolders();
+  rememberColoredFolders(carried);
 }
 
-/** Keeps on this PC which folders (by id) have a color or (064) a look under which key, for colorMoves. */
-function rememberColoredFolders(): void {
-  if (holdColoredFolders) return;
+/**
+ * A folder's look applied here (064): it stands, and what was left to carry over to it (a carrying
+ * that failed) is not carried any more: the folder is remembered under its key now.
+ */
+function settleFolderLook(id: string): void {
+  carryingFolders.delete(id);
+  const key = folderKeys.get(id);
+  rememberColoredFolders(key === undefined ? undefined : new Map([[id, key]]));
+}
+
+/**
+ * Keeps on this PC which folders (by id) have a color or (064) a look under which key, for colorMoves.
+ * `at`: folders known to be under a key now (carried there, or settled), in place of what was kept.
+ * A folder being carried stays under the key it comes from; so does one whose carrying is still due
+ * (it has a key of its own now, and something is left under the key it had: a carrying that failed, or
+ * one that the next load makes), so that the next load carries it.
+ */
+function rememberColoredFolders(at: ReadonlyMap<string, string> = new Map()): void {
   const next: Record<string, string> = {};
-  for (const [id, key] of folderKeys) if (hasFolderLook(key)) next[id] = key;
+  for (const [id, key] of folderKeys) {
+    const from = carryingFolders.get(id);
+    const was = at.get(id) ?? coloredFolders[id];
+    if (from !== undefined) next[id] = from;
+    else if (was !== undefined && was !== key && hasFolderLook(was)) next[id] = was;
+    else if (hasFolderLook(key)) next[id] = key;
+  }
   if (JSON.stringify(next) === JSON.stringify(coloredFolders)) return;
   coloredFolders = next;
   chrome.storage.local.set({ [COLORED_FOLDERS_KEY]: next }).catch(() => {
@@ -1946,6 +1979,7 @@ function startFolderEditor(
     returnFocusTo: back,
     setUrl: async (url) => {
       await folderLooks.set(key, { url });
+      settleFolderLook(node.id);
       // This PC's photo would hide the address just chosen (as for a bookmark, 020).
       await photos.delete(photoKey);
     },
@@ -1965,12 +1999,14 @@ function startFolderEditor(
         });
         throw error;
       }
+      settleFolderLook(node.id);
       if (text !== undefined) await photos.delete(photoKey);
     },
     reset: async () => {
       await photos.delete(photoKey);
       await folderLooks.set(key, undefined);
       await folderColors.set(key, undefined);
+      settleFolderLook(node.id);
     },
     picture,
     drawLook: (copy, chosen) => previewFolderLook(copy, node.title, chosen),
