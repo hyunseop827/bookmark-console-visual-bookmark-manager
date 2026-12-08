@@ -1,5 +1,5 @@
 # 060 폴더 창을 고르면 독에 그 폴더
-상태: A 작업
+상태: 병합 가능
 
 ## 서브 에이전트 1차
 
@@ -52,14 +52,38 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-004(권고)
 
+## 서브 에이전트 3차
+
+대상 커밋: f988162 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1 참: 전체 시험 통과(window-dock.spec의 오른쪽·가운데 단추 포함). E2-e 창 경로 누르기 → 그 창, E5 × 오른쪽 단추 → 독 `A` 그대로·창 2개.
+- R2 참: 누른 바로 뒤 바깥에서 창 안 타일이 아닌 곳으로 들어온 포커스도 그 창을 고름. E1(10번), E2(같은 작업 안 누르기와 포커스), E4(누른 뒤 바로 Tab), E6(터치) 모두 맞고 4번 반복해도 같음.
+- R3~R7 참: 이번 diff(`dock.ts` focusin 가림, spec 6줄)와 관계없음, 전체 시험 통과.
+- R8 참: `npm run check` exit 0, tsc 통과, vitest 30 files·340 passed, playwright 213 passed(5.8m).
+
+볼 것의 ISSUE:
+- ISSUE-004 고쳐짐(예): `dock.ts:265` 0ms 타이머의 `pressing`을 없애고 pointerdown이 누른 요소를 `pressedAt`(`dock.ts:277`)에 기억, focusin(`dock.ts:303-304`)은 간 곳이 누른 요소나 그것을 품은 요소일 때만 누르기가 준 포커스로 보고 매번 지움. 이전 코드라면 반드시 실패할 경우(합성 pointerdown → 링크 포커스 → 같은 작업 안 창 크게 단추 포커스, E2-a·b)도 `음악`·`공부`. × 누르기가 준 포커스는 여전히 가려짐(E2-c·d, E5, E6), 독 제목 기록 `["공부"]`·`["음악"]`뿐. DESIGN 설계(`DESIGN.md:24`)·R2 검증, IMPLEMENTATION 변경 표 `dock.ts`·`window-dock.spec.ts` 줄, FIXES ISSUE-004가 실제 diff와 맞음.
+- 참고(문제 아님): 왼쪽 단추로 제목 줄을 누르면 포커스가 옮겨지지 않아 `pressedAt`이 다음 focusin까지 남음(E3). 영향은 포커스가 그 창 dialog 자체로 갈 때뿐이고 그때 독은 이미 그 창이라 보이는 차이 없음.
+
+실행한 확인:
+- 다시 읽기: `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && ls branches/060-feature-window-dock/ && git log --oneline -12 && git status --short` → 기록 문서 5개, HEAD 66d8910, 깨끗함. `cat` DESIGN·IMPLEMENTATION·ISSUES·FIXES. `sed -n 150,360p src/gallery/dock.ts`, `sed -n 1,60p`·`180,240p`·`240,330p tests/e2e/window-dock.spec.ts`, `cat playwright.config.*`, `sed -n 1,100p tests/e2e/fixtures.ts`, `grep -n "mousedown\|'pointerdown'\|preventDefault" src/gallery/*.ts`, `grep -n "tabIndex\|tabindex" src/gallery/folder-window*.ts src/gallery/index.html`, `sed -n 165,215p src/gallery/folder-window.ts; sed -n 205,240p src/gallery/folder-windows.ts`, `grep -n "const raise\|function raise" -A 20 src/gallery/folder-windows.ts`, `grep -n "card-link\|card-title" src/gallery/render.ts`, `sed -n 138,175p src/gallery/render.ts; sed -n 92,112p src/gallery/index.html`, `grep -n "060" docs/DECISIONS.md; grep -n "누르는 동안\|누르기가 준\|pressing\|pressedAt" docs/DECISIONS.md docs/HANDOFF.md .workflow/PROJECT_CONTEXT.md` → DECISIONS 060 절 문장은 지금도 맞음
+- diff: `git diff a955afb...f988162 --stat && git diff a955afb...f988162` → 7개 파일(기록 문서 5개, `src/gallery/dock.ts` +9/-6, `tests/e2e/window-dock.spec.ts` +6). `git rev-parse --short HEAD && git diff --stat f988162 HEAD` → HEAD 66d8910, 대상과 다른 파일은 FIXES.md·ISSUES.md뿐
+- 빌드·시험: `npm run check > <scratchpad>/check.log 2>&1`(백그라운드) → exit 0, tsc 통과, vitest 340 passed, playwright 213 passed(window-dock 6개 포함). `npx playwright test tests/e2e/window-dock.spec.ts --repeat-each 4` → 24 passed
+- 경계 값: OS 임시 폴더 `rv060r3/`에 프로젝트 fixtures를 쓰는 `r3.spec.ts`·`pw.config.mjs`·`package.json`. `/Users/hyunseop/Developer/Projects/chrome-bookmarker/node_modules/.bin/playwright test --config pw.config.mjs` → 1회차 ESM 오류(package.json 없음), 더한 뒤 5 passed·1 failed(리뷰 시험 E5의 오른쪽 클릭 뒤 Escape가 활성 창을 닫음, 056), Escape를 빼고 `-g E5` → 1 passed, `--repeat-each 4` → 24 passed. 창 `음악`·`공부`, 갤러리 북마크 `A`: E1 A를 클릭하고 곧바로 두 창 크게 단추 focus() 번갈아 10번 → 그 창 → 10/10; E2-a 같은 작업 안 합성 pointerdown(A 링크) → A 링크 focus → `음악` 크게 단추 → `A`, `음악` → 같음; E2-b pointerdown(A `.card-title`) → 링크 focus → `공부` 크게 단추 → `공부`; E2-c pointerdown(`음악` ×) → × focus → `A` 유지, 이어서 `공부` 크게 단추 → `공부`; E2-d 오른쪽 단추 pointerdown(`공부` ×) → × focus → `A`; E2-e pointerdown(`음악` 경로) → `음악`, 바로 `공부` 크게 단추 → `공부`; E3 `음악` 제목 줄 왼쪽 단추 → `음악`(포커스는 `A.card-link`에 남음, 제목 줄 pointerdown이 preventDefault), 바로 `공부` 크게 단추 → `공부`, 다시 `음악` 제목 줄 → A focus → `음악` 크게 단추 → `음악`; E4 A 클릭 뒤 곧바로 Tab 4번 → `음악` 4/4; E5 `공부` × 오른쪽 → 독 `A`, 창 2개, A focus 뒤 `음악` × 왼쪽 → 기록 `["공부"]`, `공부`; E6(CDP 터치) A 탭 → `A`, 바로 `음악` 크게 단추 → `음악`, A 탭 뒤 `공부` × 탭 → 기록 `["음악"]`, `음악`. 마지막 `git status --short && git rev-parse --short HEAD` → 깨끗함, 66d8910
+- 실행·검증 명령: `grep -n "실행·검증 명령" -A 15 .workflow/PROJECT_CONTEXT.md | head -30; grep -n '"scripts"' -A 15 package.json` → 전체 확인 명령이 `npm run check`(볼 것에 없어 대조하지 않음)
+
+발행한 ISSUE: 없음
+A 확인: `git diff --name-only f988162 HEAD -- . ':!branches/'` → 출력 없음(대상 커밋 뒤 기록 폴더 밖 변경 없음)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: f988162
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
