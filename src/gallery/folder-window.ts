@@ -20,41 +20,47 @@ export const GUIDE_ROOM = 64;
 export const BOTTOM_EDGE = 16;
 
 /**
- * `rect` kept on a screen of `width` × `height`: no smaller than the least size (when the screen has
- * room for it), no larger than the screen less its edges, and all of it on the screen.
+ * `rect` kept on a screen of `width` × `height` below `top` (the bottom of the top bar, 061; 0
+ * without one): no smaller than the least size (when the screen has room for it), no larger than the
+ * screen below `top` less its edges, and all of it on the screen below `top`.
  */
-export function clampRect(rect: Rect, screen: { width: number; height: number }): Rect {
+export function clampRect(rect: Rect, screen: { width: number; height: number; top?: number }): Rect {
+  const top = screen.top ?? 0;
   const roomX = Math.max(0, screen.width - 2 * EDGE);
-  const roomY = Math.max(0, screen.height - 2 * EDGE);
+  const roomY = Math.max(0, screen.height - top - 2 * EDGE);
   const width = Math.round(Math.min(Math.max(rect.width, MIN_WIDTH), roomX));
   const height = Math.round(Math.min(Math.max(rect.height, MIN_HEIGHT), roomY));
   const x = Math.round(Math.min(Math.max(rect.x, EDGE), screen.width - EDGE - width));
-  const y = Math.round(Math.min(Math.max(rect.y, EDGE), screen.height - EDGE - height));
+  const y = Math.round(Math.min(Math.max(rect.y, top + EDGE), screen.height - EDGE - height));
   return { x, y, width, height };
 }
 
 /**
  * Where the window first opens in `area` (the room left of the dock, or the whole screen without
- * one) on a screen `screenHeight` high: 800 × 600 at most, in the middle of the area, a little above
- * the middle of the screen.
+ * one, below its `top`: the top bar's bottom, 061) on a screen `screenHeight` high: 800 × 600 at
+ * most, in the middle of the area, a little above the middle of the room below `top`.
  */
-export function defaultRect(area: { x: number; width: number }, screenHeight: number): Rect {
+export function defaultRect(area: { x: number; width: number; top?: number }, screenHeight: number): Rect {
+  const top = area.top ?? 0;
+  const room = screenHeight - top;
   const width = Math.min(800, area.width - 48);
-  const height = Math.min(600, screenHeight - 120);
+  const height = Math.min(600, room - 120);
   return {
     x: area.x + (area.width - width) / 2,
-    y: Math.max(16, (screenHeight - height) / 2 - 20),
+    y: top + Math.max(16, (room - height) / 2 - 20),
     width,
     height,
   };
 }
 
 /**
- * The window made large: all of `area` 16px in from its edges, `bottom` above the bottom of the
- * screen (above the key guide, where it is along the bottom of the page).
+ * The window made large: all of `area` 16px in from its edges (below its `top`, the top bar's
+ * bottom, 061), `bottom` above the bottom of the screen (above the key guide, where it is along the
+ * bottom of the page).
  */
-export function maximizedRect(area: { x: number; width: number }, screenHeight: number, bottom = GUIDE_ROOM): Rect {
-  return { x: area.x + 16, y: 16, width: area.width - 32, height: screenHeight - 16 - bottom };
+export function maximizedRect(area: { x: number; width: number; top?: number }, screenHeight: number, bottom = GUIDE_ROOM): Rect {
+  const top = area.top ?? 0;
+  return { x: area.x + 16, y: top + 16, width: area.width - 32, height: screenHeight - top - 16 - bottom };
 }
 
 /** How far each new window opens down and right of the one in front (056). */
@@ -62,12 +68,14 @@ export const CASCADE_STEP = 32;
 
 /**
  * Where a new window opens when `from` is the window in front (056): a step down and right of it, the
- * same size; back near the top left when that step would leave the room (`screen`).
+ * same size; back near the top left of the room (`screen`, below its `top`: the top bar's bottom,
+ * 061) when that step would leave it.
  */
-export function cascadeRect(from: Rect, screen: { width: number; height: number }, step = CASCADE_STEP): Rect {
+export function cascadeRect(from: Rect, screen: { width: number; height: number; top?: number }, step = CASCADE_STEP): Rect {
+  const top = screen.top ?? 0;
   const next = { ...from, x: from.x + step, y: from.y + step };
   const fits = next.x + next.width <= screen.width - EDGE && next.y + next.height <= screen.height - EDGE;
-  return clampRect(fits ? next : { ...from, x: EDGE + step, y: EDGE + step }, screen);
+  return clampRect(fits ? next : { ...from, x: EDGE + step, y: top + EDGE + step }, screen);
 }
 
 /** What this PC kept: the window's own place and size (none until it was moved or resized), and whether it is large. */
@@ -100,6 +108,11 @@ export type FolderWindowFrame = {
   placeAt(rect: Rect): void;
   /** Where the window is now. */
   rect(): Rect;
+  /**
+   * Places the window again, while it is open, in the room as it is now: a smaller screen, or a
+   * taller top bar (061, a warning shown in it) that would come over its top.
+   */
+  fit(): void;
   /** Stops following the screen and the corner (a window that is removed, 056). */
   dispose(): void;
   /** Makes the window large, or back to its size. */
@@ -109,13 +122,14 @@ export type FolderWindowFrame = {
 
 /**
  * Lets `dialog` be moved by `bar` (but not from its buttons), resized from its corner, and made
- * large by `maximize` or a double press on `bar`. `area` is the room the window opens and grows in.
+ * large by `maximize` or a double press on `bar`. `area` is the room the window opens and grows in,
+ * from its `top` (the top bar's bottom, 061) down.
  */
 export function frameFolderWindow(
   dialog: HTMLDialogElement,
   bar: HTMLElement,
   maximize: HTMLButtonElement,
-  area: () => { x: number; width: number; bottom?: number },
+  area: () => { x: number; width: number; bottom?: number; top?: number },
 ): FolderWindowFrame {
   let normal: Rect | undefined;
   /** Where this showing of the window was placed (placeAt), until it is moved or resized. */
@@ -134,10 +148,11 @@ export function frameFolderWindow(
     width: dialog.offsetWidth,
     height: dialog.offsetHeight,
   });
-  // The room the window may take (052): the screen left of the dock, which it never covers.
+  // The room the window may take (052): the screen left of the dock, which it never covers, and below
+  // the top bar (061), which it never goes under (opened, moved, resized or made large).
   const bounds = () => {
     const room = area();
-    return { width: Math.min(screen().width, Math.round(room.x + room.width)), height: screen().height };
+    return { width: Math.min(screen().width, Math.round(room.x + room.width)), height: screen().height, top: room.top ?? 0 };
   };
   const apply = (rect: Rect) => {
     const kept = clampRect(rect, bounds());
@@ -235,12 +250,12 @@ export function frameFolderWindow(
     });
   });
   observer.observe(dialog);
-  // A smaller screen shows the window smaller, on it (its own size kept for a larger screen again);
-  // a large one follows the room.
-  const onResize = () => {
+  // A smaller screen (or a taller top bar, 061) shows the window smaller, on it (its own size kept
+  // for a larger screen again); a large one follows the room.
+  const fit = () => {
     if (dialog.open) show();
   };
-  window.addEventListener('resize', onResize);
+  window.addEventListener('resize', fit);
 
   return {
     placeAt(rect) {
@@ -249,9 +264,10 @@ export function frameFolderWindow(
       show();
     },
     rect: current,
+    fit,
     dispose() {
       observer.disconnect();
-      window.removeEventListener('resize', onResize);
+      window.removeEventListener('resize', fit);
     },
     place() {
       placed = undefined;

@@ -1,5 +1,6 @@
 import type { Page, Worker } from '@playwright/test';
-import { expect, installModule, test } from './fixtures';
+import { expect, grantPreviews, installModule, test } from './fixtures';
+import { solidPng } from './png';
 
 async function seed(worker: Worker, items: { title: string; url: string }[]) {
   return worker.evaluate(async (list) => {
@@ -570,6 +571,9 @@ test('Escape and pressing outside close the editor, keeping the text still typed
 });
 
 test('changing tags does not redraw the cards or reload their thumbnails', async ({ context, extensionId, serviceWorker }) => {
+  // The two videos show their thumbnails: previews on (061), the images served here.
+  await grantPreviews(context);
+  await context.route('https://i.ytimg.com/**', (route) => route.fulfill({ contentType: 'image/png', body: solidPng(480, 360) }));
   await seed(serviceWorker, [
     { title: 'A', url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' },
     { title: 'B', url: 'https://www.youtube.com/watch?v=bbbbbbbbbbb' },

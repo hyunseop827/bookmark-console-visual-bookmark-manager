@@ -2,7 +2,10 @@
 // headless Chromium with a fresh profile, adds example bookmarks, folders and tags, and saves the
 // gallery at 1280x800 in the dark theme (release/screenshot-1.png) and the light one
 // (release/screenshot-2.png), chosen as the palette keeps it (the theme no longer follows the
-// system, 042). Pages are not fetched, so cards show their fallback art.
+// system, 042). Previews are on (061: YouTube thumbnails and web previews), as for a user who turned
+// them on; the access to websites they need is stood in for, as in the browser tests (Chrome's prompt
+// cannot be pressed from here). No site is reached all the same (every web request is cut off), so
+// the example bookmarks show their fallback art.
 import { chromium } from '@playwright/test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -57,6 +60,10 @@ for (const [theme, file] of THEMES) {
     const page = await context.newPage();
     // The theme, as the palette keeps it on this PC, before the page draws.
     await page.addInitScript((theme) => localStorage.setItem('gallery.theme', theme), theme);
+    // Previews on: access to websites granted (061).
+    await page.addInitScript(() => {
+      if (globalThis.chrome?.permissions) Object.assign(chrome.permissions, { contains: async () => true });
+    });
     await page.goto(`chrome-extension://${new URL(worker.url()).host}/gallery/index.html`);
     await page.locator('body[data-ready="true"]').waitFor();
     // Tags are typed in each card's tag field, opened from the dock once the card is chosen

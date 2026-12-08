@@ -1,6 +1,8 @@
 // Recognizes YouTube links so their cards can show the video thumbnail. The thumbnail is a plain
-// image from i.ytimg.com, so no permission is needed. Playlist links have no thumbnail of their own
-// in the URL; YouTube's oEmbed endpoint gives one (see playlist-thumbnails.ts).
+// image from i.ytimg.com and needs no permission of its own, but the gallery shows it (so asks for it)
+// only while previews are on (061): one switch, the access to websites the user grants, for every
+// picture fetched from the web. Playlist links have no thumbnail of their own in the URL; YouTube's
+// oEmbed endpoint gives one (see playlist-thumbnails.ts).
 
 export interface YouTubeRef {
   videoId?: string;

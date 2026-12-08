@@ -3,17 +3,18 @@ import { displayHost, displayMeta, displayTitle, isOpenable, type BookmarkItem }
 import { artHueOf, initialOf } from './fallback-art';
 import { folderName } from './folder-name';
 import { hueOf, type FolderColor } from './folder-colors';
-import { PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl } from './youtube';
+import { PLACEHOLDER_MAX_WIDTH } from './youtube';
 import { num, t } from './i18n';
 
 /**
- * Finds a thumbnail for links whose URL holds none (YouTube playlists), from what the gallery has
- * cached; set by the gallery, none by default.
+ * Finds the YouTube thumbnail of a link: its video's, from the link, or its playlist's, from what the
+ * gallery has cached. Set by the gallery, which gives one only while previews are on (061: one switch
+ * for every picture fetched from the web); none by default.
  */
-let extraThumbnail: (url: string) => string | undefined = () => undefined;
+let youtubeThumbnail: (url: string) => string | undefined = () => undefined;
 
-export function setExtraThumbnail(find: (url: string) => string | undefined): void {
-  extraThumbnail = find;
+export function setYouTubeThumbnail(find: (url: string) => string | undefined): void {
+  youtubeThumbnail = find;
 }
 
 /**
@@ -39,16 +40,22 @@ interface ThumbnailSource {
   youtube: boolean;
 }
 
-/** The thumbnails to try for `url`, in order: chosen ones, the YouTube video, the playlist, the web preview. */
+/** The thumbnails to try for `url`, in order: chosen ones, the YouTube video or playlist, the web preview. */
 function thumbnailSources(url: string): ThumbnailSource[] {
-  const youtube = [youtubeThumbnailUrl(url), extraThumbnail(url)].filter((src) => src !== undefined);
+  const youtube = youtubeThumbnail(url);
   const preview = webPreview(url);
   return [
     ...customThumbnails(url).map((src) => ({ src, youtube: false })),
-    ...youtube.map((src) => ({ src, youtube: true })),
+    ...(youtube === undefined ? [] : [{ src: youtube, youtube: true }]),
     ...(preview === undefined ? [] : [{ src: preview, youtube: false }]),
   ];
 }
+
+/**
+ * Sent (bubbling) from a thumbnail when its image comes in and shows (061): the dock, which shows a
+ * copy of the chosen tile's picture, copies it again then (a copy has no listeners of its own).
+ */
+export const THUMBNAIL_SHOWN = 'thumbnail-shown';
 
 /**
  * Adds the first of `sources` as the thumbnail image over the fallback art; when it fails (or is
@@ -70,8 +77,12 @@ function addThumbnail(thumb: HTMLElement, sources: readonly ThumbnailSource[], d
     addThumbnail(thumb, rest, doc);
   };
   img.addEventListener('load', () => {
-    if (source.youtube && img.naturalWidth <= PLACEHOLDER_MAX_WIDTH) next();
-    else thumb.classList.add('card-thumb--image');
+    if (source.youtube && img.naturalWidth <= PLACEHOLDER_MAX_WIDTH) {
+      next();
+      return;
+    }
+    thumb.classList.add('card-thumb--image');
+    thumb.dispatchEvent(new Event(THUMBNAIL_SHOWN, { bubbles: true }));
   });
   img.addEventListener('error', next);
   img.src = source.src;
@@ -195,6 +206,15 @@ export function setCardThumbnail(card: HTMLElement, src: string, youtube = true)
   addThumbnail(thumb, [{ src, youtube }], card.ownerDocument);
 }
 
+/**
+ * Adds `src` as the thumbnail of a folder's paper shown already (061: an image fetched after its tile
+ * was drawn), unless it has one; as setCardThumbnail.
+ */
+export function setPaperThumbnail(paper: HTMLElement, src: string, youtube = true): void {
+  if (paper.querySelector('.card-image')) return;
+  addThumbnail(paper, [{ src, youtube }], paper.ownerDocument);
+}
+
 /** How many of a folder's first items show on its tile, as papers sticking out of it. */
 export const FOLDER_PREVIEWS = 3;
 
@@ -239,6 +259,8 @@ function createPaper(preview: FolderPreview, doc: Document): HTMLElement {
   }
   const { item } = preview;
   paper.className = 'folder-paper';
+  // Its bookmark's address: an image fetched for it later is added to the paper too (061).
+  paper.dataset.url = item.url;
   paper.style.setProperty('--hue', String(artHueOf(displayHost(item.url) || item.url)));
   const initial = doc.createElement('span');
   initial.className = 'folder-paper-initial';

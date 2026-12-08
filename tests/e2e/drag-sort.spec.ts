@@ -250,6 +250,8 @@ test('the folder opens in a window of its own over the gallery, moved by its tit
   await page.setViewportSize({ width: 1280, height: 800 });
   await openGallery(page, extensionId);
   const listBefore = (await page.locator('#cards').boundingBox())!;
+  // The windows stay below the top bar (061).
+  const barBottom = await page.locator('.gallery-header').evaluate((header) => Math.ceil(header.getBoundingClientRect().bottom));
   await tile(page, music).locator('.folder-open').dblclick();
 
   const panel = page.locator('#folder-window');
@@ -261,16 +263,17 @@ test('the folder opens in a window of its own over the gallery, moved by its tit
     const rect = (await panel.boundingBox())!;
     return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) };
   };
-  // First opened: 800 × 600 at most, in the middle of the room left of the dock, which stays where it is.
+  // First opened: 800 × 600 at most, in the middle of the room left of the dock, which stays where it
+  // is, a little above the middle of the room below the top bar (061).
   const dock = page.locator('#dock');
   await expect(dock).toBeVisible();
   const dockBox = (await dock.boundingBox())!;
   expect(Math.round(dockBox.x + dockBox.width)).toBe(1280 - 48);
   const first = await box();
   expect(first.width).toBe(Math.min(800, Math.round(dockBox.x) - 48));
-  expect(first.height).toBe(600);
+  expect(first.height).toBe(Math.min(600, 800 - barBottom - 120));
   expect(Math.abs(first.x + first.width / 2 - dockBox.x / 2)).toBeLessThanOrEqual(1);
-  expect(first.y).toBe(80);
+  expect(first.y).toBe(Math.round(barBottom + Math.max(16, (800 - barBottom - first.height) / 2 - 20)));
   // The gallery under it is not laid out again.
   expect((await page.locator('#cards').boundingBox())!.width).toBe(listBefore.width);
 
@@ -318,13 +321,13 @@ test('the folder opens in a window of its own over the gallery, moved by its tit
   await page.mouse.up();
   await expect.poll(box).toEqual({ ...now, width: 360, height: 280 });
 
-  // Made large by its button: the room left of the dock, down to 16px above the bottom (the key guide
-  // is in the dock, 055); and back.
+  // Made large by its button: the room left of the dock, from 16px below the top bar (061) down to
+  // 16px above the bottom (the key guide is in the dock, 055); and back.
   const small = await box();
   const maximize = page.locator('#folder-maximize');
   await maximize.click();
   await expect(maximize).toHaveAttribute('aria-pressed', 'true');
-  expect(await box()).toEqual({ x: 16, y: 16, width: Math.round(dockBox.x) - 32, height: 800 - 16 - 16 });
+  expect(await box()).toEqual({ x: 16, y: barBottom + 16, width: Math.round(dockBox.x) - 32, height: 800 - barBottom - 16 - 16 });
   await expect(panel).toHaveCSS('resize', 'none');
   await maximize.click();
   await expect(maximize).toHaveAttribute('aria-pressed', 'false');
@@ -336,14 +339,14 @@ test('the folder opens in a window of its own over the gallery, moved by its tit
   expect(await box()).toEqual(small);
   // Large, then moved by its title bar: back to its size under the pointer.
   await maximize.click();
-  await page.mouse.move(400, 36);
+  await page.mouse.move(400, barBottom + 16 + 20);
   await page.mouse.down();
-  await page.mouse.move(400, 236, { steps: 5 });
+  await page.mouse.move(400, barBottom + 16 + 220, { steps: 5 });
   await page.mouse.up();
   await expect(maximize).toHaveAttribute('aria-pressed', 'false');
   const moved = await box();
   expect([moved.width, moved.height]).toEqual([small.width, small.height]);
-  expect(moved.y).toBe(216);
+  expect(moved.y).toBe(barBottom + 16 + 200);
   expect(moved.x <= 400 && 400 <= moved.x + moved.width).toBe(true);
 
   // A press on the gallery does not close it, and its tiles still work: another folder tile opens

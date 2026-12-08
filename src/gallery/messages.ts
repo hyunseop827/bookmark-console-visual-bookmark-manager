@@ -23,16 +23,20 @@ export const MESSAGES = m({
   'language.ko': { ko: '한국어', en: '한국어' },
   'language.en': { ko: 'English', en: 'English' },
   'settings.shortcuts': { ko: '단축키 보기·바꾸기', en: 'View and change shortcuts' },
+  // Who made it, at the bottom of the settings (061).
+  'settings.credit': { ko: 'Claude와 바이브 코딩으로 만들었습니다', en: 'Vibe-coded with Claude' },
+  'settings.creditLink': { ko: '만든 이 · GitHub hyunseop827', en: 'Made by hyunseop827 on GitHub' },
   'rail.label': { ko: '태그 목록', en: 'Tags' },
   'rail.wheel': { ko: '태그 {n}개', en: '{n} tags', enOne: '1 tag' },
   'rail.previous': { ko: '이전 태그', en: 'Previous tags' },
   'rail.next': { ko: '다음 태그', en: 'Next tags' },
   'tools.newFolder': { ko: '새 폴더', en: 'New folder' },
-  'tools.previewsOn': { ko: '웹 미리보기 켜기', en: 'Turn on web previews' },
-  'tools.previewsOff': { ko: '웹 미리보기 끄기', en: 'Turn off web previews' },
+  // One switch for YouTube thumbnails and web previews (061).
+  'tools.previewsOn': { ko: '미리보기 켜기', en: 'Turn on previews' },
+  'tools.previewsOff': { ko: '미리보기 끄기', en: 'Turn off previews' },
   'tools.previewsTitle': {
-    ko: '북마크한 사이트에서 대표 이미지를 직접 가져옵니다. 모든 사이트 접근 권한을 요청합니다.',
-    en: 'Fetches each bookmarked site’s preview image. Asks for access to all sites.',
+    ko: '유튜브 썸네일과 웹 페이지 미리보기(북마크한 사이트의 대표 이미지)를 보여 줍니다. 모든 사이트 접근 권한을 요청합니다.',
+    en: 'Shows YouTube thumbnails and web page previews (each bookmarked site’s own image). Asks for access to all sites.',
   },
   'tools.sort': { ko: '정렬', en: 'Sort' },
   'tools.view': { ko: '보기', en: 'View' },
@@ -232,10 +236,10 @@ export const MESSAGES = m({
     ko: '다른 기기에서 저장한 태그를 읽는 중이거나 읽을 수 없어, 지금은 태그를 저장하지 않습니다.',
     en: 'Tags saved on another device are still loading or cannot be read, so tags are not saved for now.',
   },
-  // Web previews
-  'previews.failed': { ko: '웹 미리보기를 바꾸지 못했습니다: {error}', en: 'Could not change web previews: {error}' },
-  'previews.notReleased': { ko: '웹 미리보기 권한을 돌려주지 못했습니다.', en: 'Could not give back the web preview permission.' },
-  'previews.notGranted': { ko: '웹 미리보기 권한을 받지 못했습니다.', en: 'The web preview permission was not granted.' },
+  // Previews (021; YouTube thumbnails too since 061)
+  'previews.failed': { ko: '미리보기를 바꾸지 못했습니다: {error}', en: 'Could not change previews: {error}' },
+  'previews.notReleased': { ko: '미리보기 권한을 돌려주지 못했습니다.', en: 'Could not give back the preview permission.' },
+  'previews.notGranted': { ko: '미리보기 권한을 받지 못했습니다.', en: 'The preview permission was not granted.' },
   // Shortcuts
   'shortcut.search': { ko: '검색창으로', en: 'Go to search' },
   'shortcut.searchLegend': { ko: '검색', en: 'Search' },

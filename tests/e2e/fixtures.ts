@@ -55,6 +55,58 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
 
 export const expect = test.expect;
 
+/**
+ * Cuts off every http(s) request that no route of the test answers, so tests never reach real sites.
+ * Call it before the test's own routes: Playwright tries the route added last first, so those come
+ * before this one.
+ */
+export async function blockInternet(context: BrowserContext): Promise<void> {
+  await context.route(/^https?:\/\//, (route) => route.abort());
+}
+
+/**
+ * Stands in for chrome.permissions in the extension's pages: Chrome's permission prompt cannot be
+ * pressed from Playwright. The grant is kept in localStorage across reloads (`granted`: given from
+ * the first page on, until the page gives it back); `window.permissionState.answer` is what the
+ * prompt answers, and `requested` what it was asked.
+ */
+export async function fakePermissions(target: Page | BrowserContext, { granted = false } = {}): Promise<void> {
+  await target.addInitScript((granted) => {
+    // Other pages (about:blank) have no chrome.permissions.
+    const permissions = (globalThis as { chrome?: { permissions?: object } }).chrome?.permissions;
+    if (!permissions) return;
+    const state = { requested: [] as unknown[], answer: true };
+    (window as unknown as { permissionState: typeof state }).permissionState = state;
+    if (granted && localStorage.getItem('test.grantGiven') === null) {
+      localStorage.setItem('test.grantGiven', '1');
+      localStorage.setItem('test.granted', '1');
+    }
+    const isGranted = () => localStorage.getItem('test.granted') === '1';
+    Object.assign(permissions, {
+      contains: async () => isGranted(),
+      request: async (request: unknown) => {
+        state.requested.push(request);
+        if (state.answer) localStorage.setItem('test.granted', '1');
+        return state.answer;
+      },
+      remove: async () => {
+        localStorage.removeItem('test.granted');
+        return true;
+      },
+    });
+  }, granted);
+}
+
+/**
+ * Opens the gallery with previews on (061: YouTube thumbnails and web previews), as for a user who
+ * turned them on: the permission is stood in for (fakePermissions), and every site the test does not
+ * serve itself is cut off (blockInternet), so call it before the test's own routes.
+ */
+export async function grantPreviews(context: BrowserContext): Promise<void> {
+  await blockInternet(context);
+  await fakePermissions(context, { granted: true });
+}
+
 /** Opens the palette panel (theme and backdrop) if it is closed. */
 export async function openPalette(page: Page): Promise<void> {
   if (await page.locator('#palette').isHidden()) await page.locator('#palette-button').click();

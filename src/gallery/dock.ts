@@ -10,6 +10,7 @@
 // when it opens a folder, shows another folder in a window or brings a window to the front in place
 // of one closed (showWindow).
 import { t } from './i18n';
+import { THUMBNAIL_SHOWN } from './render';
 
 export interface DockInfo {
   kind: string;
@@ -148,15 +149,23 @@ export function startDock(hooks: DockHooks): Dock {
     library.hidden = false;
   };
 
-  /** Shows `info` and `picture` (a tile's picture, copied, or a window's folder's) with `buttons`. */
-  const show = (info: DockInfo, picture: HTMLElement | undefined, buttons: HTMLButtonElement[]) => {
-    library.hidden = true;
-    item.hidden = false;
+  /** Shows `picture` (a tile's picture, copied, or a window's folder's) as the dock's. */
+  const showPicture = (picture: HTMLElement | undefined) => {
     if (picture) {
       picture.removeAttribute('id');
       picture.classList.add('dock-picture');
     }
     preview.replaceChildren(...(picture ? [picture] : []));
+  };
+
+  /** The tile's own picture, copied: its thumbnail or fallback art, or the folder with its papers. */
+  const pictureOf = (tile: HTMLElement) => tile.querySelector('.card-thumb')?.cloneNode(true) as HTMLElement | undefined;
+
+  /** Shows `info` and `picture` with `buttons`. */
+  const show = (info: DockInfo, picture: HTMLElement | undefined, buttons: HTMLButtonElement[]) => {
+    library.hidden = true;
+    item.hidden = false;
+    showPicture(picture);
     kind.textContent = info.kind;
     title.textContent = info.title;
     sub.textContent = info.sub;
@@ -216,8 +225,7 @@ export function startDock(hooks: DockHooks): Dock {
     tile.classList.add('tile--selected');
     // Found in another list (its own was redrawn without it): chosen there from now on.
     chosenList = listOf(tile);
-    // The tile's own picture, copied: its thumbnail or fallback art, or the folder with its papers.
-    const picture = tile.querySelector('.card-thumb')?.cloneNode(true) as HTMLElement | undefined;
+    const picture = pictureOf(tile);
     const list = tile.classList.contains('folder-card') ? FOLDER_ACTIONS : BOOKMARK_ACTIONS;
     const buttons = list
       .filter((action) => tile.querySelector(action.control) !== null && (!action.apart || tile.closest('.folder-window') !== null))
@@ -313,6 +321,14 @@ export function startDock(hooks: DockHooks): Dock {
       if (dialog && !(from instanceof Node && dialog.contains(from))) showWindow(dialog);
     });
   }
+
+  // An image of the chosen tile that was still coming in when its picture was copied (a tile just
+  // built: previews turned on or off, 061) shows in the dock too once it comes in, copied again. A
+  // window's folder picture is drawn for the dock itself and shows its images as they come.
+  document.addEventListener(THUMBNAIL_SHOWN, (event) => {
+    const tile = chosen === undefined || item.hidden ? null : tileOf(chosen);
+    if (tile && !tile.hidden && event.target instanceof Node && tile.contains(event.target)) showPicture(pictureOf(tile));
+  });
 
   // A dock button presses the chosen tile's own control, or does its action to the chosen window's folder.
   actions.addEventListener('click', (event) => {
