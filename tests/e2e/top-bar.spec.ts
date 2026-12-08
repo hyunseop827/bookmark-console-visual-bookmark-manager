@@ -197,6 +197,28 @@ test('folder windows stay below the bar, first opened, moved up and made large, 
   expect((await rectOf(page, '#folder-window')).bottom).toBeLessThanOrEqual(800);
   await warning.evaluate((element: HTMLElement) => (element.hidden = true));
   await expect.poll(top).toBe(large.y);
+
+  // A short screen, the bar one row or two: the window, large or not, stays all on the screen below
+  // the bar (its least height gives way), so its corner and its bottom can still be reached.
+  for (const size of [
+    { width: 1280, height: 340 },
+    { width: 700, height: 400 },
+    { width: 700, height: 200 },
+  ]) {
+    await page.setViewportSize(size);
+    for (const made of ['true', 'false']) {
+      const maximize = page.locator('#folder-maximize');
+      if ((await maximize.getAttribute('aria-pressed')) !== made) await maximize.click();
+      await expect(maximize).toHaveAttribute('aria-pressed', made);
+      await expect
+        .poll(async () => {
+          const bar = (await rectOf(page, '.gallery-header')).bottom;
+          const box = await rectOf(page, '#folder-window');
+          return { below: box.y >= bar, on: box.bottom <= size.height };
+        })
+        .toEqual({ below: true, on: true });
+    }
+  }
 });
 
 test('the settings end with how it was made and the maker’s GitHub link, reached by Tab before the panel closes, in English too', async ({

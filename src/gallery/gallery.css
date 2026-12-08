@@ -2190,9 +2190,11 @@ kbd {
   inset: auto;
   z-index: 10;
   min-width: min(360px, calc(100vw - 16px));
-  min-height: min(280px, calc(100vh - 16px));
+  /* Its least and largest height in the room below the top bar (061, --bar-height), as folder-window.ts
+     places it: on a short screen it gives way rather than go off the bottom. */
+  min-height: min(280px, calc(100vh - var(--bar-height, 0px) - 16px));
   max-width: calc(100vw - 16px);
-  max-height: calc(100vh - 16px);
+  max-height: calc(100vh - var(--bar-height, 0px) - 16px);
   margin: 0;
   padding: 0;
   overflow: hidden;
