@@ -532,17 +532,19 @@ test('a carrying over one store fails is tried again at the next load, though th
   await expect.poll(() => kept(music, 'folderColorIds')).toBe(first);
   type SyncSet = (items: Record<string, unknown>) => Promise<void>;
   /**
-   * Writes to storage.sync on this page of the items starting with `prefix`: failing, a second late, or
-   * as they are (also once the page is opened again).
+   * Writes to storage.sync on this page of the items starting with `prefix`: failing, a second late,
+   * failing a second late, or as they are (also once the page is opened again).
    */
-  const writes = (how: 'fail' | 'slow' | 'normal', prefix = 'fl.') =>
+  const writes = (how: 'fail' | 'slow' | 'slowFail' | 'normal', prefix = 'fl.') =>
     page.evaluate(
       ([how, prefix]) => {
         const sync = chrome.storage.sync as unknown as { set: SyncSet; plainSet?: SyncSet };
         const set = (sync.plainSet ??= sync.set.bind(sync));
         sync.set = (items) => {
           if (how === 'normal' || !Object.keys(items).some((item) => item.startsWith(prefix!))) return set(items);
-          return how === 'fail' ? Promise.reject(new Error('막힘')) : new Promise((done) => setTimeout(done, 1000)).then(() => set(items));
+          if (how === 'fail') return Promise.reject(new Error('막힘'));
+          const late = new Promise((done) => setTimeout(done, 1000));
+          return how === 'slow' ? late.then(() => set(items)) : late.then(() => Promise.reject(new Error('막힘')));
         };
       },
       [how, prefix] as const,
@@ -668,6 +670,24 @@ test('a carrying over one store fails is tried again at the next load, though th
   await page.reload();
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
   await expect(galleryTile(page, music).locator('.folder-glyph')).toHaveText('다');
+  expect((await looks(serviceWorker)).filter((look) => (look as { t?: string }).t === '다')).toHaveLength(1);
+
+  // Renamed again while the last carrying is being written, and both fail late: the look is carried
+  // once the page is opened again (the color, written at once, already is), none left on the way.
+  await writes('slowFail');
+  await rename('Music');
+  await page.waitForTimeout(300);
+  await rename('Musik2');
+  await expect(galleryTile(page, music).locator('.card-title')).toHaveText('Musik2');
+  await expect(failed).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(galleryTile(page, music).locator('.folder-glyph')).toHaveText('다');
+  await expect(galleryTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
+  await expect.poll(() => kept()).toBe(await kept(music, 'folderColorIds'));
+  const last = await synced(serviceWorker);
+  expect(last[`fl.${await kept()}`]).toEqual({ t: '다' });
   expect((await looks(serviceWorker)).filter((look) => (look as { t?: string }).t === '다')).toHaveLength(1);
 });
 

@@ -135,7 +135,9 @@ export class FolderLookStore {
    * chain keep their own. A move from a key with no item does nothing (what is under the new key
    * stays), as for colors (057). Each item is carried as it is stored (fields this version does not
    * know too); those carried are written in one write, and the old ones removed in another. A move
-   * takes no more room than there was, so nothing is checked.
+   * takes no more room than there was, so nothing is checked. A look set meanwhile (while the write is
+   * on its way) under an old key or a new one stands: the old key is not removed then, and a failed
+   * move does not take it back.
    */
   async move(moves: readonly { from: string; to: string }[]): Promise<void> {
     const carried = moves.flatMap(({ from, to }) => (this.stored.has(from) ? [{ to, value: this.stored.get(from) }] : []));
@@ -145,13 +147,16 @@ export class FolderLookStore {
     const before = new Map(this.stored);
     for (const from of gone) this.remember(from, undefined);
     for (const { to, value } of carried) this.remember(to, value);
+    // Still as the move left it: nothing set there since.
+    const untouched = (key: string) => this.stored.get(key) === carried.find(({ to }) => to === key)?.value;
     try {
       await this.area.set(Object.fromEntries(carried.map(({ to, value }) => [KEY_PREFIX + to, value])));
-      if (gone.length > 0) await this.area.remove(gone.map((from) => KEY_PREFIX + from));
+      const leaving = gone.filter((from) => !this.stored.has(from));
+      if (leaving.length > 0) await this.area.remove(leaving.map((from) => KEY_PREFIX + from));
     } catch (error) {
-      // As it was here; what did reach storage comes back through onChanged.
-      for (const key of [...this.stored.keys()]) this.remember(key, undefined);
-      for (const [key, value] of before) this.remember(key, value);
+      // As it was here, but for looks set meanwhile; what did reach storage comes back through onChanged.
+      for (const from of gone) if (!this.stored.has(from)) this.remember(from, before.get(from));
+      for (const to of targets) if (untouched(to)) this.remember(to, before.get(to));
       throw error;
     }
     this.emit([...gone, ...targets]);
