@@ -228,6 +228,70 @@ test('other bookmarks offer only color and close; focus into a window shows it, 
   await expect(page.locator('#dock-title')).toHaveText('M1');
 });
 
+test('any button chooses a window; 색 바꾸기 from the keyboard keeps focus on it; a name only trimmed is not changed', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music, study } = await seed(serviceWorker);
+  await serviceWorker.evaluate((id) => chrome.bookmarks.update(id, { title: ' 공부 ' }), study);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 40, y: 460, width: 520, height: 360 });
+  await folderTile(page.locator('#cards'), music).locator('.folder-open').dblclick();
+  await folderTile(page.locator('#cards'), study).locator('.folder-open').dblclick();
+  // A gallery tile chosen; the right button on the window behind, the middle one on the other.
+  const a = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) });
+  await a.locator('.card-link').click();
+  await expect(page.locator('#dock-title')).toHaveText('A');
+  await windowOf(page, '음악').locator('.folder-window-header').click({ button: 'right', position: { x: 120, y: 15 } });
+  await expect(page.locator('#dock-title')).toHaveText('음악');
+  const second = (await windowOf(page, '공부').boundingBox())!;
+  await page.mouse.click(second.x + 100, second.y + second.height - 20, { button: 'middle' });
+  await expect(page.locator('#dock-title')).toHaveText('공부');
+
+  // 색 바꾸기 from the keyboard, for the window: back on the button once the dialog closes (by a
+  // swatch, or by Escape after trying one), and still there once the color is kept.
+  await action(page, 'color').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#color-dialog')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#color-dialog')).toBeHidden();
+  await expect(action(page, 'color')).toBeFocused();
+  await expect(windowOf(page, '공부')).toHaveAttribute('data-color', /.+/);
+  await page.waitForTimeout(500);
+  await expect(action(page, 'color')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#color-dialog')).toBeHidden();
+  await expect(action(page, 'color')).toBeFocused();
+  // And for a folder tile chosen in the gallery.
+  await folderTile(page.locator('#cards'), music).locator('.folder-open').focus();
+  await expect(page.locator('#dock-kind')).toHaveText('폴더');
+  await action(page, 'color').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#color-dialog')).toBeHidden();
+  await expect(action(page, 'color')).toBeFocused();
+  await expect(folderTile(page.locator('#cards'), music)).toHaveAttribute('data-color', /.+/);
+  await page.waitForTimeout(500);
+  await expect(action(page, 'color')).toBeFocused();
+
+  // Its name has spaces around it (set before the page opened); left as it is, it is not written
+  // (only trimmed, as a tile's own field).
+  await windowOf(page, '공부').locator('.folder-window-header').click({ position: { x: 300, y: 15 } });
+  await expect(page.locator('#dock-title')).toHaveText('공부');
+  await action(page, 'rename').click();
+  await expect(page.locator('#folder-name-input')).toHaveValue(' 공부 ');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#folder-name-dialog')).toBeHidden();
+  await page.waitForTimeout(500);
+  expect(await serviceWorker.evaluate(async (id) => (await chrome.bookmarks.get(id))[0]!.title, study)).toBe(' 공부 ');
+});
+
 test('an open folder in the dock speaks English too', async ({ context, extensionId, serviceWorker }) => {
   const { study } = await seed(serviceWorker);
   const page = await context.newPage();

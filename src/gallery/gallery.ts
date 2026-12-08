@@ -746,6 +746,8 @@ function rememberFocus(): () => void {
     };
   }
   const tile = inDock ? dock.chosenTile() : active?.closest<HTMLElement>('.folder-card, .card');
+  // The dock button, to focus again when the dock still shows the same tile (060).
+  const dockAction = inDock && active instanceof HTMLElement ? active.dataset.action : undefined;
   // Every class, since the action buttons share `card-action` and differ in the next one.
   const selector = inDock ? '' : [...(active?.classList ?? [])].map((name) => `.${CSS.escape(name)}`).join('');
   if (!tile || (!inDock && !selector)) return () => {};
@@ -763,7 +765,9 @@ function rememberFocus(): () => void {
     if (!target || target.hidden) return;
     const same = (target.dataset.folderId ?? target.dataset.id) === id;
     if (same && !inDock) target.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
-    else if (!same) focusTile(target);
+    else if (same && dockAction !== undefined && dock.chosenTile() === target) {
+      dockAside.querySelector<HTMLElement>(`.dock-action[data-action="${dockAction}"]`)?.focus();
+    } else if (!same) focusTile(target);
   };
 }
 
@@ -1633,6 +1637,8 @@ function askMoveTarget(title: string, choices: readonly FolderChoice[]): Promise
 let colorKey: string | undefined;
 const colorDialog = document.getElementById('color-dialog') as HTMLDialogElement;
 const colorSwatches = document.getElementById('color-swatches')!;
+/** The dock button the color dialog was asked from (its `data-action`), while it is open (060). */
+let colorReturn: string | undefined;
 
 /**
  * Asks for the color of folder `id` (057): 기본 (its name's) or one of FOLDER_COLORS, as swatches. A
@@ -1644,6 +1650,10 @@ function askFolderColor(id: string | undefined): void {
   const key = id === undefined ? undefined : folderKeys.get(id);
   if (!node || key === undefined) return;
   colorKey = key;
+  // Asked from the dock: the folder is drawn again while a color is tried, the dock's buttons with it,
+  // so focus goes back to its button anew when the dialog closes (060).
+  const opener = document.activeElement;
+  colorReturn = opener instanceof HTMLElement && dockAside.contains(opener) ? opener.dataset.action : undefined;
   document.getElementById('color-title')!.textContent = t('color.title', { name: folderName(node.title) });
   const current = folderColors.get(key);
   colorSwatches.replaceChildren(
@@ -1733,6 +1743,12 @@ colorSwatches.addEventListener('keydown', (event) => {
 colorDialog.addEventListener('close', () => {
   colorKey = undefined;
   keepColorTrial();
+  const back = colorReturn;
+  colorReturn = undefined;
+  // Its button gone, Chrome leaves focus on the swatch in the closed dialog (or nowhere).
+  const active = document.activeElement;
+  const lost = active === document.body || active === null || colorDialog.contains(active);
+  if (back !== undefined && lost) dockAside.querySelector<HTMLElement>(`.dock-action[data-action="${back}"]`)?.focus();
 });
 
 /**
@@ -2006,7 +2022,8 @@ async function renameFolder(id: string): Promise<void> {
   const folder = nodesById.get(id);
   if (!folder || !isChangeable(folder, rootId) || editing) return;
   const title = await askFolderName({ value: folder.title });
-  if (title === undefined || title === folder.title) return;
+  // Unchanged once trimmed, as the name typed is (and as a tile's own name field compares).
+  if (title === undefined || title === folder.title.trim()) return;
   try {
     await chrome.bookmarks.update(id, { title });
   } catch (error) {

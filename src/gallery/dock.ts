@@ -4,10 +4,11 @@
 // faint icon (051). A press on the page's background lets the chosen tile go (050).
 // A press on a tile only chooses it (042); a press on the chosen tile opens it, as Enter, a middle
 // press or a press with Ctrl, Cmd, Shift or Alt do at once.
-// A folder window is chosen too (060), as the folder it shows: by a press on it that is not on one
-// of its tiles (its title bar, path, buttons or the room around its tiles), by focus coming into it
-// from outside onto such a place, and by the gallery when it opens a folder, shows another folder in
-// a window or brings a window to the front in place of one closed (showWindow).
+// A folder window is chosen too (060), as the folder it shows: by a press on it (any button) that is
+// not on one of its tiles (its title bar, path, buttons or the room around its tiles), by focus coming
+// into it from outside onto such a place (not by a press, which decides itself), and by the gallery
+// when it opens a folder, shows another folder in a window or brings a window to the front in place
+// of one closed (showWindow).
 import { t } from './i18n';
 
 export interface DockInfo {
@@ -257,6 +258,9 @@ export function startDock(hooks: DockHooks): Dock {
   };
   /** Whether the tile pressed was chosen before the press (the press focuses it, which chooses it). */
   let pressedChosen = false;
+  /** True during a press of the pointer: focus it gives a window (Chrome focuses the window or the
+      control pressed, by any button) is left to the press itself (060). */
+  let pressing = false;
   /** Whether the first press of the presses going on (a double press) already opened its tile. */
   let opened = false;
   // The gallery's tiles and every folder window's (056: windows come and go, so the page listens).
@@ -268,9 +272,12 @@ export function startDock(hooks: DockHooks): Dock {
     document.addEventListener('pointerdown', (event) => {
       const tile = inList(event);
       pressedChosen = tile !== null && isChosen(tile);
-      // A press on a window, not on its tiles, chooses it at once, as it comes to the front (060); not
-      // its close button, which closes it (the window then in front is chosen in its place).
-      const dialog = event.button === 0 ? windowAt(event) : null;
+      pressing = true;
+      setTimeout(() => (pressing = false));
+      // A press on a window, not on its tiles, chooses it at once, as it comes to the front (060, by
+      // any button, as the window comes to the front by any); not its close button, which closes it
+      // (the window then in front is chosen in its place).
+      const dialog = windowAt(event);
       if (dialog && !(event.target as Element).closest('.folder-close:not(.folder-maximize)')) showWindow(dialog);
     }, true);
     // Before the gallery's own handlers (this listens while the press comes down to the tile): a
@@ -298,7 +305,7 @@ export function startDock(hooks: DockHooks): Dock {
         return;
       }
       // Focus coming into a window from outside it (Tab, or a dialog closing), not onto a tile (060).
-      const dialog = windowAt(event);
+      const dialog = pressing ? null : windowAt(event);
       const from = event.relatedTarget;
       if (dialog && !(from instanceof Node && dialog.contains(from))) showWindow(dialog);
     });
