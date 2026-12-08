@@ -24,7 +24,7 @@ import { enableDrag, gapPlacement, placementAt, type Placement } from './drag';
 import { folderName } from './folder-name';
 import { startInlineEdit } from './inline-edit';
 import { categoryTarget, tileTarget } from './keyboard-nav';
-import { CATEGORIES, WHEEL_SIZE, duplicatesOf, isCategory, startShowing, turnWheel, wheelWindow, type Category } from './rail';
+import { CATEGORIES, WHEEL_SIZE, duplicateGroups, isCategory, keepOne, pageLabel, startShowing, turnWheel, wheelWindow, type Category } from './rail';
 import { startDock } from './dock';
 import { startPalette } from './palette';
 import { openGalleryKey, startShortcuts } from './shortcuts-window';
@@ -46,6 +46,7 @@ import {
   setYouTubeThumbnail,
   FOLDER_PREVIEWS,
   type FolderPreview,
+  type ListEntry,
   type Tile,
 } from './render';
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
@@ -126,8 +127,12 @@ const storageWarning = document.getElementById('storage-warning')!;
 const sortSelect = document.getElementById('sort') as HTMLSelectElement;
 const viewSelect = document.getElementById('view') as HTMLSelectElement;
 const header = document.querySelector<HTMLElement>('.gallery-header')!;
+const sectionHeading = document.querySelector<HTMLElement>('.section-heading')!;
 const sectionName = document.getElementById('section-name')!;
 const sectionCount = document.getElementById('section-count')!;
+/** 중복's rule of what counts as the same page, and its 모두 정리 (062). */
+const duplicateRule = document.getElementById('duplicate-rule')!;
+const cleanAllButton = document.getElementById('duplicates-clean') as HTMLButtonElement;
 const syncDot = document.getElementById('sync-dot')!;
 const syncState = document.getElementById('sync-state')!;
 
@@ -142,6 +147,13 @@ let editing = false;
 /** While a tile is dragged, reloads wait too, so the dragged tile is not replaced mid-drag. */
 let dragging = false;
 let reloadPending = false;
+/** While several bookmarks are deleted or put back together (062), reloads wait too: one for all (changeTogether). */
+let changingTogether = false;
+/**
+ * The tidy-up of 중복 under way (062: from its question to the drawing after, or a 되돌리기), if any:
+ * 하나만 남기기 and 모두 정리 pressed meanwhile do nothing (tidyOnce).
+ */
+let tidying: Promise<void> | undefined;
 let tagsPending = false;
 /** Settles when the current edit has ended (including its save). */
 let editDone: Promise<void> = Promise.resolve();
@@ -348,6 +360,11 @@ function startClock(): void {
   setInterval(show, 15_000);
 }
 
+/** Works out (once) the key of each address of `list` not known yet (keysByUrl). */
+async function keyUrls(list: readonly BookmarkItem[]): Promise<void> {
+  await Promise.all(list.filter((item) => !keysByUrl.has(item.url)).map(async (item) => keysByUrl.set(item.url, await urlKey(item.url))));
+}
+
 function tagsOf(item: BookmarkItem): string[] {
   const key = keysByUrl.get(item.url);
   return key ? store.getTags(key) : [];
@@ -357,11 +374,7 @@ async function load(): Promise<void> {
   const seq = ++loadSeq;
   const tree = await chrome.bookmarks.getTree();
   const loaded = flattenBookmarks(tree);
-  await Promise.all(
-    loaded
-      .filter((item) => !keysByUrl.has(item.url))
-      .map(async (item) => keysByUrl.set(item.url, await urlKey(item.url))),
-  );
+  await keyUrls(loaded);
   if (seq !== loadSeq) return;
   items = loaded;
   itemsById.clear();
@@ -493,6 +506,50 @@ function emptyText(): string {
 
 function bookmarkTiles(list: readonly BookmarkItem[]): Tile[] {
   return list.map((item): Tile => ({ kind: 'bookmark', item }));
+}
+
+/**
+ * A page more than one bookmark is of (중복, 062): its key (url-key.ts), its address as its header
+ * shows it, its bookmarks in Chrome's order (the bookmark bar first), and which of them 하나만 남기기
+ * keeps and which it deletes (rail.ts keepOne: by Chrome's order, whatever the sort).
+ */
+interface DuplicatePage {
+  key: string;
+  label: string;
+  entries: BookmarkItem[];
+  keep: BookmarkItem | undefined;
+  remove: BookmarkItem[];
+}
+
+/** The pages of 중복 (062) among `list` (from the last load unless given), in Chrome's order. */
+function duplicatePages(list: readonly BookmarkItem[] = items): DuplicatePage[] {
+  return duplicateGroups(list, (item) => keysByUrl.get(item.url)).map(({ key, entries }) => ({
+    key,
+    label: pageLabel(entries[0]!.url),
+    entries,
+    ...keepOne(entries),
+  }));
+}
+
+/**
+ * 중복's list (062): each page's header, then its bookmarks, in the chosen sort (a page where its first
+ * bookmark comes, its bookmarks in that order). `pages`: duplicatePages().
+ */
+function duplicateTiles(pages: readonly DuplicatePage[]): ListEntry[] {
+  const byKey = new Map(pages.map((page) => [page.key, page]));
+  return duplicateGroups(sorted(items, itemKey), (item) => keysByUrl.get(item.url)).flatMap(({ key, entries }): ListEntry[] => [
+    {
+      kind: 'group',
+      header: {
+        key,
+        label: byKey.get(key)?.label ?? pageLabel(entries[0]!.url),
+        urls: entries.map((item) => item.url),
+        ids: entries.map((item) => item.id),
+        removable: byKey.get(key)?.remove.length ?? 0,
+      },
+    },
+    ...entries.map((item): ListEntry => ({ kind: 'bookmark', item, group: key })),
+  ]);
 }
 
 /**
@@ -695,33 +752,40 @@ function render(): void {
   const restoreFocus = rememberFocus();
   searching = parseSearch(search.value).length > 0;
   cards.classList.toggle('cards--instant', searching);
+  const pages = scope === 'duplicates' ? duplicatePages() : [];
   // The outer list takes drops into the bookmark bar only while it shows the bookmark bar (drag.ts).
   if (barId === undefined || !atHome()) delete cards.dataset.folderId;
   else cards.dataset.folderId = barId;
   // A scope's tiles, searched within while there are words (059; applyFilter hides the others).
   if (scope === 'folders') renderTiles(cards, sorted(tilesOf(allFolders()), tileKey), tagsOf, emptyText());
   else if (scope === 'untagged') renderTiles(cards, bookmarkTiles(sorted(items.filter((item) => tagsOf(item).length === 0), itemKey)), tagsOf, emptyText());
-  // Each page's bookmarks together, so the copies sit side by side.
-  else if (scope === 'duplicates') renderTiles(cards, bookmarkTiles(duplicatesOf(sorted(items, itemKey), (item) => keysByUrl.get(item.url))), tagsOf, emptyText());
+  // Each page's bookmarks together under its header (062), so the copies sit side by side.
+  else if (scope === 'duplicates') renderTiles(cards, duplicateTiles(pages), tagsOf, emptyText());
   // A search in 전체 looks through every bookmark (not folders).
   else if (searching) renderCards(cards, sorted(items, itemKey), tagsOf);
   else renderTiles(cards, [...sorted(barTiles, tileKey), ...otherTiles], tagsOf, t('empty.none'));
   // The chosen sort, which equal matches keep (applyFilter orders by how well they match, 047).
   if (searching) cards.querySelectorAll<HTMLElement>('.card, .folder-card').forEach((tile, at) => (tile.dataset.searchOrder = String(at)));
-  showScope();
+  showScope(pages);
   for (const win of windows.all()) renderFolderWindow(win);
   renderTagBar();
   applyFilter();
   restoreFocus();
 }
 
-/** The search pill shows the scope and, while the tiles are results (059), an accent edge and ×. */
-function showScope(): void {
+/**
+ * The search pill shows the scope and, while the tiles are results (059), an accent edge and ×. In
+ * 중복 (062) the rule of what counts as the same page shows under the heading, and 모두 정리 while a
+ * page has copies to delete (`pages`: duplicatePages() there, whatever the search shows).
+ */
+function showScope(pages: readonly DuplicatePage[]): void {
   searchBox.dataset.scope = scope;
   scopeSelect.value = scope;
   const results = !atHome();
   searchBox.toggleAttribute('data-results', results);
   searchClear.hidden = !results;
+  duplicateRule.hidden = scope !== 'duplicates';
+  cleanAllButton.hidden = !pages.some((page) => page.remove.length > 0);
 }
 
 /** Back to the bookmark bar (059): no words, scope 전체. */
@@ -770,6 +834,14 @@ function rememberFocus(): () => void {
       if (!now) return;
       const same = now === shownWindow && action !== undefined ? dockAside.querySelector<HTMLElement>(`.dock-action[data-action="${action}"]`) : null;
       (same ?? dockAside.querySelector<HTMLElement>('.dock-action'))?.focus();
+    };
+  }
+  // A page's 하나만 남기기 in 중복 (062): the same page's again, if it is still there.
+  const pageKey = active?.closest<HTMLElement>('.dup-group')?.dataset.groupKey;
+  if (pageKey !== undefined) {
+    return () => {
+      if (document.activeElement !== document.body && document.activeElement !== null) return;
+      cards.querySelector<HTMLElement>(`.dup-group[data-group-key="${CSS.escape(pageKey)}"]:not([hidden]) .dup-keep-one:not([hidden])`)?.focus({ preventScroll: true });
     };
   }
   const tile = inDock ? dock.chosenTile() : active?.closest<HTMLElement>('.folder-card, .card');
@@ -1086,14 +1158,18 @@ function applyFilter(): void {
     }
   });
   // The best matches first (047), the chosen sort among equals; hidden tiles after, as they were. 중복
-  // keeps its order, each page's copies side by side (059).
-  if (searching) {
-    const ranked = scope !== 'duplicates';
+  // keeps its order, each page's copies side by side under its header (059, 062): only hidden there.
+  if (searching && scope !== 'duplicates') {
     const ordered = [
-      ...scored.sort((a, b) => (ranked ? b.score - a.score : 0) || a.at - b.at).map((entry) => entry.card),
+      ...scored.sort((a, b) => b.score - a.score || a.at - b.at).map((entry) => entry.card),
       ...all.filter((card) => card.hidden).sort((a, b) => Number(a.dataset.searchOrder) - Number(b.dataset.searchOrder)),
     ];
     if (ordered.some((card, index) => all[index] !== card)) cards.append(...ordered);
+  }
+  // A page's header goes with its last card shown (062).
+  if (scope === 'duplicates') {
+    const pagesShown = new Set([...cards.querySelectorAll<HTMLElement>('.card:not([hidden])')].map((card) => card.dataset.group));
+    for (const header of cards.querySelectorAll<HTMLElement>('.dup-group')) header.hidden = !pagesShown.has(header.dataset.groupKey);
   }
   const total = num(items.length);
   // Always the whole library (050): a search does not change the header's width; the number found
@@ -1153,19 +1229,59 @@ function showSection(terms: ReturnType<typeof parseSearch>, shown: number): void
   sectionName.textContent = terms.length === 0 ? current.title : scope === 'all' ? words : `${current.label} · ${words}`;
   const tiles = terms.length > 0 ? shown : cards.querySelectorAll('.card, .folder-card').length;
   sectionCount.textContent = num(tiles);
+  keepHeadingRoom(current.title);
+}
+
+/**
+ * 모두 정리 (062) is one more tool beside the heading: while it shows, the heading keeps room for the
+ * section's title and count (`title`, as with no search words, so typing moves nothing), and the
+ * tools go to a line of their own rather than cut it. Elsewhere the heading gives up width first (052).
+ */
+function keepHeadingRoom(title: string): void {
+  if (cleanAllButton.hidden) {
+    sectionHeading.style.removeProperty('min-width');
+    return;
+  }
+  const [name, count] = [sectionName.textContent, sectionCount.textContent];
+  sectionName.textContent = title;
+  sectionCount.textContent = num(cards.querySelectorAll('.card, .folder-card').length);
+  // The words' own width, however wide the heading is now (cut or not).
+  const room = sectionCount.getBoundingClientRect().right - sectionName.getBoundingClientRect().left;
+  sectionName.textContent = name;
+  sectionCount.textContent = count;
+  sectionHeading.style.minWidth = `min(100%, ${Math.ceil(room)}px)`;
 }
 
 function scheduleReload(): void {
   if (importing) return;
-  if (editing || dragging) {
+  if (editing || dragging || changingTogether) {
     reloadPending = true;
     return;
   }
   clearTimeout(reloadTimer);
   reloadTimer = setTimeout(() => {
-    if (editing || dragging) reloadPending = true;
+    if (editing || dragging || changingTogether) reloadPending = true;
     else void load();
   }, RELOAD_DELAY_MS);
+}
+
+/**
+ * Makes several bookmark changes at once (062: deleting copies, putting them back) with one drawing
+ * for all: the reloads they cause wait while `change` runs, then the gallery loads once, now (after
+ * an edit in progress ends; one started or a drag meanwhile reloads when it ends, as always).
+ */
+async function changeTogether(change: () => Promise<void>): Promise<void> {
+  changingTogether = true;
+  try {
+    await change();
+  } finally {
+    changingTogether = false;
+  }
+  await editDone;
+  if (editing || dragging) return;
+  reloadPending = false;
+  clearTimeout(reloadTimer);
+  await load();
 }
 
 /** Tags changed (here or on another PC): show them now, or after the current edit. */
@@ -1341,6 +1457,8 @@ function refreshThumbnails(keys: Iterable<string>): void {
   const replace = (tile: HTMLElement, rebuilt: HTMLElement) => {
     rebuilt.hidden = tile.hidden;
     if (tile.dataset.searchOrder !== undefined) rebuilt.dataset.searchOrder = tile.dataset.searchOrder;
+    // The page it is listed under in 중복 (062).
+    if (tile.dataset.group !== undefined) rebuilt.dataset.group = tile.dataset.group;
     tile.replaceWith(rebuilt);
   };
   for (const card of document.querySelectorAll<HTMLElement>('.card')) {
@@ -1458,7 +1576,12 @@ async function openEditor(action: EditAction): Promise<void> {
         const renamed = { ...item, title: savedTitle };
         itemsById.set(id, renamed);
         items = items.map((other) => (other.id === id ? renamed : other));
-        if (card.isConnected) card.replaceWith(createCard(renamed, tagsOf(renamed)));
+        if (card.isConnected) {
+          const rebuilt = createCard(renamed, tagsOf(renamed));
+          // Still under its page's header in 중복 (062).
+          if (card.dataset.group !== undefined) rebuilt.dataset.group = card.dataset.group;
+          card.replaceWith(rebuilt);
+        }
         showStatus('');
       }
       if (tagsPending) {
@@ -1894,6 +2017,178 @@ async function deleteNode(id: string, isFolder: boolean): Promise<void> {
 }
 
 /**
+ * Runs `tidy` (a tidy-up of 중복, 062) unless one is under way: then a press of 하나만 남기기 or 모두
+ * 정리 does nothing, so no second question is asked on what the first is changing, and the first
+ * one's message (with its 되돌리기) is not replaced while it runs.
+ */
+async function tidyOnce(tidy: () => Promise<void>): Promise<void> {
+  if (tidying) return;
+  let settle = () => {};
+  tidying = new Promise((resolve) => (settle = resolve));
+  try {
+    await tidy();
+  } finally {
+    tidying = undefined;
+    settle();
+  }
+}
+
+/** The question 하나만 남기기 asks on `page` (and 모두 정리 when only that page has copies to delete). */
+function keepOneQuestion(page: DuplicatePage): string {
+  return t('dup.keepOneConfirm', { name: page.label, count: num(page.entries.length), n: num(page.remove.length) });
+}
+
+/**
+ * 하나만 남기기 on the header of page `key` in 중복 (062): after asking, keeps one of its bookmarks (by
+ * Chrome's order, rail.ts keepOne) and deletes the others, all of the page's whatever the search
+ * shows. An edit in progress ends (and is saved) first. Focus then goes on (focusAfterKeepOne).
+ */
+async function keepOnePage(key: string): Promise<void> {
+  await tidyOnce(async () => {
+    await editDone;
+    const page = duplicatePages().find((entry) => entry.key === key);
+    if (!page || page.remove.length === 0) return;
+    if (!(await confirmDelete(keepOneQuestion(page)))) return;
+    // The pages in the order shown, to go on from this one.
+    const order = [...cards.querySelectorAll<HTMLElement>('.dup-group')].map((row) => row.dataset.groupKey ?? '');
+    const kept = await deleteDuplicates([page]);
+    // An edit begun meanwhile keeps its field (and the list waits for it to end to be drawn again).
+    if (!editing) focusAfterKeepOne(key, kept, order);
+  });
+}
+
+/**
+ * 모두 정리 (062): 하나만 남기기 on every page of 중복 at once, after asking once, whatever the search
+ * shows. Focus then goes to the search field.
+ */
+async function cleanAllDuplicates(): Promise<void> {
+  await tidyOnce(async () => {
+    await editDone;
+    const pages = duplicatePages().filter((page) => page.remove.length > 0);
+    const [only] = pages;
+    if (!only) return;
+    // A page alone is asked about by its address, as its 하나만 남기기 does.
+    const count = pages.reduce((sum, page) => sum + page.remove.length, 0);
+    const question = pages.length === 1 ? keepOneQuestion(only) : t('dup.cleanAllConfirm', { pages: num(pages.length), n: num(count) });
+    if (!(await confirmDelete(question))) return;
+    await deleteDuplicates(pages);
+    if (!editing) search.focus();
+  });
+}
+
+/**
+ * Does 하나만 남기기 on `pages` (062), as asked: on Chrome's bookmarks as they are now, read again
+ * here, since the question was asked on the last drawing and a bookmark may have been deleted, moved
+ * or added elsewhere meanwhile. Each page keeps the one keepOne picks now (never deleted, so a page
+ * always keeps one), and only bookmarks the question counted are deleted (one added meanwhile stays).
+ * One deleted elsewhere in the meantime is passed by. The deletes are done together, with one
+ * drawing and one message whose 되돌리기 puts them all back (restoreAll); where each one was is taken
+ * before any is deleted, so they go back to those places. One that cannot be deleted stops the rest:
+ * the message says so (with 되돌리기 for those deleted before it). Returns the ids of the bookmarks
+ * the pages keep.
+ */
+async function deleteDuplicates(pages: readonly DuplicatePage[]): Promise<Set<string>> {
+  const keys = new Set(pages.map((page) => page.key));
+  const asked = new Set(pages.flatMap((page) => page.remove.map((item) => item.id)));
+  const kept = new Set<string>();
+  const removed: BookmarkNode[] = [];
+  let failed: { error: unknown } | undefined;
+  await changeTogether(async () => {
+    try {
+      const tree = await chrome.bookmarks.getTree();
+      const now = flattenBookmarks(tree);
+      await keyUrls(now);
+      const nodes = new Map<string, BookmarkNode>();
+      const index = (node: BookmarkNode) => {
+        nodes.set(node.id, node);
+        for (const child of node.children ?? []) index(child);
+      };
+      for (const node of tree) index(node);
+      const pagesNow = duplicatePages(now).filter((page) => keys.has(page.key));
+      for (const page of pagesNow) if (page.keep) kept.add(page.keep.id);
+      // Not the bookmark being edited, as deleteNode.
+      const remove = pagesNow.flatMap((page) => page.remove).filter((item) => asked.has(item.id) && item.id !== editingId);
+      for (const item of remove) {
+        try {
+          await chrome.bookmarks.remove(item.id);
+          removed.push(nodes.get(item.id)!);
+        } catch (error) {
+          // Already gone (deleted elsewhere just now): nothing left to do for it.
+          const gone = await chrome.bookmarks.get(item.id).then(
+            () => false,
+            () => true,
+          );
+          if (!gone) throw error;
+        }
+      }
+    } catch (error) {
+      failed = { error };
+    }
+  });
+  const undo = removed.length > 0 ? { label: t('common.undo'), run: () => void restoreAll(removed) } : undefined;
+  if (failed === undefined) showStatus(t('dup.done', { n: num(removed.length) }), 'info', undo);
+  else showStatus(t('delete.failed', { error: failed.error instanceof Error ? failed.error.message : String(failed.error) }), 'error', undo);
+  return kept;
+}
+
+/**
+ * Where focus goes after 하나만 남기기 on page `key` (062): to the bookmark it kept (`kept`) while 중복
+ * still shows it (a managed copy is left, or a delete failed). Usually the page is gone from 중복 then,
+ * having one bookmark: focus goes to the 하나만 남기기 now nearest its place, so the keyboard goes on
+ * from page to page: the same page's if it still has one, else the next page's shown (`order`: the
+ * pages as shown before), else the one before. Nothing left to tidy: the search field.
+ */
+function focusAfterKeepOne(key: string, kept: ReadonlySet<string>, order: readonly string[]): void {
+  for (const id of kept) {
+    const tile = cards.querySelector<HTMLElement>(`.card[data-id="${CSS.escape(id)}"]`);
+    if (tile && !tile.hidden && focusTile(tile)) return;
+  }
+  const at = order.indexOf(key);
+  const nearest = at < 0 ? [] : [key, ...order.slice(at + 1), ...order.slice(0, at).reverse()];
+  for (const other of nearest) {
+    const row = cards.querySelector<HTMLElement>(`.dup-group[data-group-key="${CSS.escape(other)}"]:not([hidden])`);
+    const button = row?.querySelector<HTMLElement>('.dup-keep-one:not([hidden])');
+    if (row && button) {
+      button.focus({ preventScroll: true });
+      reveal(row);
+      return;
+    }
+  }
+  search.focus();
+}
+
+/**
+ * Puts back bookmarks deleted together here (062; restoreDeleted for one): each made again in its
+ * folder (else the bookmark bar) at its place, the lowest places first so that each lands where it
+ * was, with one drawing and one message for all.
+ */
+async function restoreAll(nodes: readonly BookmarkNode[]): Promise<void> {
+  // Pressed while another tidy-up runs (its 되돌리기 stays until that one's message comes): after it.
+  while (tidying) await tidying;
+  await tidyOnce(async () => {
+    let failed: { error: unknown } | undefined;
+    await changeTogether(async () => {
+      try {
+        for (const node of [...nodes].sort((a, b) => (a.index ?? 0) - (b.index ?? 0))) {
+          const parentId = node.parentId !== undefined && nodesById.has(node.parentId) ? node.parentId : barId;
+          if (parentId === undefined) throw new Error(t('restore.nowhere'));
+          const details = { parentId, title: node.title, url: node.url };
+          try {
+            await chrome.bookmarks.create(parentId === node.parentId && node.index !== undefined ? { ...details, index: node.index } : details);
+          } catch {
+            await chrome.bookmarks.create(details);
+          }
+        }
+      } catch (error) {
+        failed = { error };
+      }
+    });
+    if (failed === undefined) showStatus(t('restore.done'));
+    else showStatus(t('restore.failed', { error: failed.error instanceof Error ? failed.error.message : String(failed.error) }), 'error');
+  });
+}
+
+/**
  * Opens the folder whose tile (or path step) was pressed in a folder window (056): from the gallery,
  * in a window of its own (the one showing it, else a new one); from a window, in that window, or in
  * a new one with Ctrl, Cmd or Shift held or by the middle button. Opened with the keyboard (Enter or
@@ -1929,12 +2224,17 @@ function focusTile(tile: HTMLElement | undefined): boolean {
   const target = tile?.querySelector<HTMLElement>(TILE_FOCUS);
   if (!tile || !target) return false;
   target.focus({ preventScroll: true });
-  tile.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  if (cards.contains(tile)) {
-    const covered = header.getBoundingClientRect().bottom + 8 - tile.getBoundingClientRect().top;
+  reveal(tile);
+  return true;
+}
+
+/** Scrolls `element` (a tile, or a page's header in 중복, 062) into view, below the header that stays on top. */
+function reveal(element: HTMLElement): void {
+  element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (cards.contains(element)) {
+    const covered = header.getBoundingClientRect().bottom + 8 - element.getBoundingClientRect().top;
     if (covered > 0) window.scrollBy(0, -covered);
   }
-  return true;
 }
 
 /** Focuses the pressed tag, else the first tag shown, else (no tags, 059) the search field. */
@@ -2127,6 +2427,12 @@ function wireList(list: HTMLElement): void {
 }
 
 wireList(cards);
+// 하나만 남기기 on a page's header, and 모두 정리, in 중복 (062; folder windows have no headers).
+cards.addEventListener('click', (event) => {
+  const key = (event.target as Element | null)?.closest('.dup-keep-one')?.closest<HTMLElement>('.dup-group')?.dataset.groupKey;
+  if (key !== undefined) void keepOnePage(key);
+});
+cleanAllButton.addEventListener('click', () => void cleanAllDuplicates());
 const dragOptions = {
   draggableId,
   placement: dropPlacement,

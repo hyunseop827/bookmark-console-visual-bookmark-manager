@@ -777,6 +777,11 @@ body {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
 }
 
+/* 모두 정리 (062): copies, one fewer. */
+.tool-clean {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='12' rx='2'/%3E%3Cpath d='M4 16V6a2 2 0 0 1 2-2h10'/%3E%3Cpath d='M11 14h6'/%3E%3C/svg%3E");
+}
+
 .tool-previews[aria-pressed='true'] {
   border-color: transparent;
   background: var(--accent);
@@ -1172,6 +1177,21 @@ body {
 .section-head:has(> .drag-hint:not([hidden])) .section-tools {
   visibility: hidden;
 }
+
+/* 중복's rule of what counts as the same page (062), small under the heading, in 중복 only: on a box
+   like the tiles', so the small words read on any backdrop (the light theme's grey ribbon too). */
+.duplicate-rule {
+  width: fit-content;
+  margin: -4px 0 14px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--tile-bg);
+  color: var(--text-dim);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
 
 /* The dock: what the chosen tile is and what can be done with it, or the library. */
 /* One size whatever it shows (a bookmark, a folder, the library), so it does not jump about. */
@@ -1578,6 +1598,103 @@ kbd {
     opacity: 0;
     transform: translateY(16px) scale(0.96);
   }
+}
+
+/* A page's header in 중복 (062): across the whole row (in every view) before its bookmarks, on a box
+   like a tile's so it reads on any backdrop. The address is cut when long; 하나만 남기기 at the end. It
+   comes in with a short fade, in turn with the tiles, once (render.ts markEntrance). */
+.dup-group {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--tile-bg);
+  animation: group-in 240ms ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+
+.dup-group:not(:first-child) {
+  margin-top: 8px;
+}
+
+/* In the list, whose rows are 2px apart, a header stands apart from them as the start of a page. */
+[data-view='list'] .dup-group:not(:first-child) {
+  margin-top: 18px;
+}
+
+[data-view='list'] .dup-group {
+  margin-bottom: 6px;
+}
+
+.dup-group[hidden] {
+  display: none;
+}
+
+.dup-group.tile--shown,
+.cards--instant > .dup-group {
+  animation: none;
+}
+
+@keyframes group-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Two lines at most (cut after the second): on a narrow screen the part that tells pages apart (a
+   path, a video's id) still shows. */
+.dup-group-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.dup-group-count {
+  flex: none;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+.dup-keep-one {
+  flex: none;
+  height: 30px;
+  margin-left: auto;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.dup-keep-one:hover {
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
+}
+
+.dup-keep-one:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.dup-keep-one[hidden] {
+  display: none;
 }
 
 .card:not(.card--disabled):not(.tile--selected):hover,
@@ -2856,6 +2973,7 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
   :root[data-backdrop-layer] .backdrop::before,
   .card,
   .folder-card,
+  .dup-group,
   .folder-window[open],
   .card-tags-form-field--warning {
     animation: none;
