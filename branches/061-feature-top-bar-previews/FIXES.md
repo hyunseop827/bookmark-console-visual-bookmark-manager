@@ -11,3 +11,11 @@
 ## ISSUE-003
 - 수정: DESIGN "설계와 이유"의 미리보기 항목에 `refreshThumbnails` 하나로 다시 그리므로 직접 고른 썸네일이 바뀔 때(고르기, 다른 PC, 페이지 화면)도 폴더 종이와 독이 바로 바뀐다는 것을 더함. 늦게 받은 그림이 종이·독에 붙는 것, 알림 글 이름 바꿈도 같이 더함. DECISIONS 061에도 한 줄.
 - 커밋: 5413f79
+
+## ISSUE-004
+- 수정: 창 틀의 ResizeObserver는 그려진 크기가 준 크기와 달라도 창의 `style` 폭·높이가 준 값 그대로면(CSS 최소·최대, 바 아래가 거의 없을 때의 테두리) 모서리로 바꾼 것으로 보지 않음(모서리로 바꾸면 크롬이 `style`을 바꿈). `clampRect`는 위끝을 바 아래로 먼저 지켜 화면이 바보다 낮아도 위끝 ≥ 바 아래끝(`src/gallery/folder-window.ts`). 시험: `tests/e2e/top-bar.spec.ts` 창 시험이 700x142·700x140을 거쳐 1280x800으로 돌아와 자기 크기·자리 그대로인지 봄(옛 코드로는 실패함을 확인), `tests/unit/folder-window.test.ts`에 바보다 낮은 화면. 같은 시험의 320px 설정 패널 측정은 패널이 다시 놓이길 기다리게 함(10번 반복 중 1번 실패하던 것). DESIGN 설계, IMPLEMENTATION 변경 표, DECISIONS 061을 맞춤. DESIGN R1·DECISIONS의 머리글 나열은 1차 뒤에 뺐던 "동기화·개수"를 되돌림(바 안에 있음).
+- 커밋: bb84b50
+
+## ISSUE-005
+- 수정: IMPLEMENTATION 변경 표의 줄 번호를 지금 파일에 맞춤(`top-bar.spec.ts` `:239`, `folder-window.ts` `:35`·`:250`·`:260`).
+- 커밋: bb84b50
