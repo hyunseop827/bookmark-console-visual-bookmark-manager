@@ -88,7 +88,8 @@ export function textCharacters(text: string): string[] {
  * space; other control characters dropped), trimmed, and its first MAX_THUMBNAIL_TEXT characters.
  */
 export function normalizeThumbnailText(raw: string): string {
-  const line = raw.replace(/\s+/g, ' ').replace(/\p{Cc}/gu, '').trim();
+  // Control characters that are not blanks go first, so blanks on both sides of one still make one space.
+  const line = raw.replace(/[^\P{Cc}\s]/gu, '').replace(/\s+/g, ' ').trim();
   return textCharacters(line).slice(0, MAX_THUMBNAIL_TEXT).join('').trimEnd();
 }
 

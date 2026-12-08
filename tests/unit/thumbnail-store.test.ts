@@ -178,6 +178,8 @@ describe('thumbnail text and looks (063)', () => {
     expect(normalizeThumbnailText('  공부  ')).toBe('공부');
     expect(normalizeThumbnailText('할\n일\t\t목록')).toBe('할 일 목록');
     expect(normalizeThumbnailText('a\u0000b\u0007c')).toBe('abc');
+    expect(normalizeThumbnailText('a \u0001 b')).toBe('a b');
+    expect(normalizeThumbnailText('a\u0085 \u0007\n b')).toBe('a b');
     expect(normalizeThumbnailText('가나다라마바사아자차카타파하')).toBe('가나다라마바사아자차카타');
     // An emoji with its skin tone, or a flag, is one character.
     expect(textCharacters('👍🏽🇰🇷a')).toEqual(['👍🏽', '🇰🇷', 'a']);
