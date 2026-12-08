@@ -31,7 +31,8 @@ export function clampRect(rect: Rect, screen: { width: number; height: number; t
   const width = Math.round(Math.min(Math.max(rect.width, MIN_WIDTH), roomX));
   const height = Math.round(Math.min(Math.max(rect.height, MIN_HEIGHT), roomY));
   const x = Math.round(Math.min(Math.max(rect.x, EDGE), screen.width - EDGE - width));
-  const y = Math.round(Math.min(Math.max(rect.y, top + EDGE), screen.height - EDGE - height));
+  // Below the top bar first: on a screen shorter than the bar, under it rather than over it.
+  const y = Math.round(Math.max(Math.min(rect.y, screen.height - EDGE - height), top + EDGE));
   return { x, y, width, height };
 }
 
@@ -243,6 +244,10 @@ export function frameFolderWindow(
       if (!dialog.open || maximized) return;
       const rect = current();
       if (applied && rect.width === applied.width && rect.height === applied.height) return;
+      // The size given here, only laid out otherwise (the style sheet's least and largest size, its
+      // border on a screen with next to no room below the top bar, 061): not one the corner made,
+      // which sets the window's own width and height.
+      if (applied && dialog.style.width === `${applied.width}px` && dialog.style.height === `${applied.height}px`) return;
       apply(rect);
       normal = applied;
       placed = undefined;

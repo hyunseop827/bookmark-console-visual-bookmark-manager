@@ -26,6 +26,36 @@ R별 판정:
 
 발행한 ISSUE: ISSUE-001(차단), ISSUE-002(차단), ISSUE-003(차단)
 
+## 서브 에이전트 2차
+
+대상 커밋: 5413f79 (리뷰: 서브 에이전트)
+
+R별 판정:
+- R1 참: top-bar.spec 1번 통과, 이번 코드 변경은 `.folder-window` CSS뿐.
+- R2 거짓(바가 화면보다 높을 때만): 바가 화면보다 낮은 모든 크기에서 처음 열기·계단식·끌기·크게·경고로 바가 커질 때 위끝 ≥ 바 아래끝, 설정 패널이 창 위. 400x120(바 125 > 화면 120)은 위끝 112 < 바 125(ISSUE-004).
+- R3 참: language.spec 통과.
+- R4 참: top-bar.spec 3번과 palette.spec 통과.
+- R5 참: web-previews.spec·youtube.spec 통과.
+- R6 참: web-previews.spec 통과, 다른 PC에서 바꾼 썸네일도 종이·독이 바로 바뀜(G).
+- R7 참: web-previews.spec 통과.
+- R8 참: i18n.test 통과.
+- R9 참: DECISIONS 061의 창 높이 문장이 CSS와 맞음. `npm run screenshots`는 볼 것과 무관해 다시 하지 않음.
+- R10 참: `npm run check` EXIT 0.
+
+볼 것의 ISSUE:
+- ISSUE-001 고쳐짐(예): 1280x340 83/332, 700x380 133/372, 700x400 133/392, 700x200 133/192, 700x140 132/134(보통·크게 같음). 296px 경계 1280x371·372, 700x421·422에서 높이 280. 처음 열기·계단식·끌기·모서리·경고 모두 맞음, 1280x340을 거쳐 돌아와도 자기 크기 600. 다만 바 아래가 17px 이하면 ISSUE-004.
+- ISSUE-002 고쳐짐(예): DESIGN.md:54가 `folder-windows.ts:90-92`(`windowLevel`)와 `tests/unit/folder-windows.test.ts`(통과)와 맞음.
+- ISSUE-003 고쳐짐(예): DESIGN.md:65가 코드와 맞음(정의 `gallery.ts:1338`, 부르는 곳 1302·1366·1474·2246·2275). 다른 PC 경로 실행 종이·독 이미지 0 → 1 → 0.
+
+실행한 확인:
+- 다시 읽기: `ls branches/061-feature-top-bar-previews/ && git log --oneline -6 && git status --short` → 문서 5개, HEAD 6555054, 깨끗함. Read로 DESIGN·IMPLEMENTATION·ISSUES·FIXES. `sed -n 1,140p`·`140,260p src/gallery/folder-window.ts`, `sed -n 85,110p`·`800,835p`·`1330,1370p`·`2258,2270p src/gallery/gallery.ts`, `sed -n 2180,2215p`·`90,100p`·`110,120p src/gallery/gallery.css`, `sed -n 75,110p src/gallery/folder-windows.ts && cat tests/unit/folder-windows.test.ts`, `grep -n "refreshThumbnails\|onThumbnailsChanged" src/gallery/*.ts`, thumbnail-store.ts·url-key.ts·dock.ts·web-previews.spec.ts:240-300, 줄 번호 grep(`.folder-window {` 2188, top-bar.spec `^test(` 30/131/224)
+- diff: `git diff 68d4d8a...5413f79 --stat && git diff 68d4d8a...5413f79` → 6파일 +65/−8. `git diff --name-status 5413f79 6555054 && git diff --name-status main...5413f79` → 6555054는 FIXES·ISSUES만, 변경 표 파일 모두 있음
+- 빌드·시험: `npm run check > <scratchpad>/check.log 2>&1; echo "EXIT $?"` → EXIT 0, tsc 통과, 단위 31파일 345개, 브라우저 218개(5.8분)
+- 경계 값: `node edge.cjs win`(1회차 창을 `dialog.close()`로 닫아 C가 []·D TypeError, 스크립트 잘못이라 닫기 단추로 고쳐 2회차) → B·B2 자기 크기: 1280x340·700x200·700x143을 거쳐 1280x800으로 돌아오면 높이 600·위끝 118·저장 null(통과), 700x142를 거치면 높이 280·위끝 133·저장 `{"x":24,"y":133,"width":652,"height":1,"maximized":false}`(실패, ISSUE-004). A 보통·크게: 표의 12가지 크기 모두 위끝 ≥ 바 아래끝·아래끝 ≤ 화면 높이·296px 이상이면 높이 ≥ 280(통과). C 처음 열기+계단식 1280x340·700x300·700x200 통과. D 1280x340 제목 줄·모서리 끌기 83/332 통과. E 경고로 바가 커질 때 1280x340 126/332·700x300 176/292, 사라지면 돌아옴(통과). F(기대 없음) 700x140 132/134·높이 2·저장 height 0, 400x120 112/114·높이 2·저장 height 0. `node edge.cjs paper` → G 다른 PC 썸네일 종이·독 0 → 1 → 0(통과)
+- 실행·검증 명령: `grep -n "실행·검증 명령" -A 20 .workflow/PROJECT_CONTEXT.md | head -40; grep -n '"scripts"' -A 20 package.json` → §17의 check·build·test·test:e2e가 package.json과 맞음
+
+발행한 ISSUE: ISSUE-004(차단), ISSUE-005(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음

@@ -198,6 +198,11 @@ test('folder windows stay below the bar, first opened, moved up and made large, 
   await warning.evaluate((element: HTMLElement) => (element.hidden = true));
   await expect.poll(top).toBe(large.y);
 
+  // Back to its own size, which is where it first opened (it was never resized).
+  await page.locator('#folder-maximize').click();
+  await expect(page.locator('#folder-maximize')).toHaveAttribute('aria-pressed', 'false');
+  const own = await rectOf(page, '#folder-window');
+
   // A short screen, the bar one row or two: the window, large or not, stays all on the screen below
   // the bar (its least height gives way), so its corner and its bottom can still be reached.
   for (const size of [
@@ -219,6 +224,16 @@ test('folder windows stay below the bar, first opened, moved up and made large, 
         .toEqual({ below: true, on: true });
     }
   }
+  // Next to no room below the bar: the window is only its border there, still below the bar, and its
+  // own size is not lost (a size laid out smaller than the one given is not one the corner made).
+  for (const height of [142, 140]) {
+    await page.setViewportSize({ width: 700, height });
+    await expect.poll(async () => (await rectOf(page, '#folder-window')).y).toBeGreaterThanOrEqual((await rectOf(page, '.gallery-header')).bottom);
+    // Let a size the window took be seen (ResizeObserver, then a frame) before the screen grows again.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(() => rectOf(page, '#folder-window')).toEqual(own);
 });
 
 test('the settings end with how it was made and the maker’s GitHub link, reached by Tab before the panel closes, in English too', async ({
@@ -269,6 +284,8 @@ test('the settings end with how it was made and the maker’s GitHub link, reach
   // In a narrow window it fits the panel: nothing sideways.
   await page.setViewportSize({ width: 320, height: 700 });
   if (await page.locator('#palette').isHidden()) await page.locator('#palette-button').click();
+  // Placed again in the narrow window once it has its resize event.
+  await expect.poll(async () => (await rectOf(page, '#palette')).right).toBeLessThanOrEqual(320);
   await page.locator('#palette').evaluate((panel) => (panel.scrollTop = panel.scrollHeight));
   const panelBox = await rectOf(page, '#palette');
   const linkBox = await rectOf(page, '#palette-credit-link');

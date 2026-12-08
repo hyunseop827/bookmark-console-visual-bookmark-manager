@@ -34,6 +34,8 @@ describe('clampRect', () => {
     expect(clampRect({ x: 100, y: 5000, width: 600, height: 400 }, below)).toEqual({ x: 100, y: 800 - EDGE - 400, width: 600, height: 400 });
     // No taller than the room below the bar.
     expect(clampRect({ x: 0, y: 0, width: 9999, height: 9999 }, below)).toEqual({ x: EDGE, y: 80 + EDGE, width: 1280 - 2 * EDGE, height: 800 - 80 - 2 * EDGE });
+    // A screen shorter than the bar: no room, and still below the bar.
+    expect(clampRect({ x: 100, y: 0, width: 600, height: 400 }, { width: 700, height: 120, top: 125 })).toEqual({ x: 700 - EDGE - 600, y: 125 + EDGE, width: 600, height: 0 });
   });
 });
 
