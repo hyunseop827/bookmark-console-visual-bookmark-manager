@@ -2027,20 +2027,11 @@ function startFolderEditor(
     setPhoto: async (file) => photos.put(photoKey, await preparePhoto(file)),
     // The text first: its item may not fit (a new one counts against the sync quota), and then nothing
     // has changed, as the status line says. When the color cannot be written after it, the text goes
-    // back as it was, so the folder never shows half of what was applied.
+    // back as it was stored then (setText, in the looks' turn: after a move being written, as it ended),
+    // so the folder never shows half of what was applied.
     setLook: async ({ text, color: chosen }) => {
-      const before = folderLooks.get(key);
-      if (text !== undefined) await folderLooks.set(key, { text });
-      else if (before?.text !== undefined) await folderLooks.set(key, undefined);
-      try {
-        await folderColors.set(key, chosen);
-      } catch (error) {
-        await folderLooks.set(key, before).catch(() => {
-          // Left as written: the next look applied replaces it.
-        });
-        throw error;
-      }
-      if (text !== undefined || before?.text !== undefined) settleFolder(lookCarrier, node.id);
+      const textChanged = await folderLooks.setText(key, text, () => folderColors.set(key, chosen));
+      if (textChanged) settleFolder(lookCarrier, node.id);
       settleFolder(colorCarrier, node.id);
       if (text !== undefined) await photos.delete(photoKey);
     },

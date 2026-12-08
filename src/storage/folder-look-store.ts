@@ -112,6 +112,49 @@ export class FolderLookStore {
     return this.inTurn(() => this.write(key, kept));
   }
 
+  /**
+   * 글자·색 applied to `key`, in one turn: its text set (undefined: text taken away, an image or a value
+   * this version cannot read left as it is), then `after` (the color's write). When `after` fails, what
+   * was stored under `key` when this turn began is put back (so the folder never shows half of what was
+   * applied, and nothing written by an earlier turn, such as a move, is undone), and its error thrown.
+   * Whether the text was set or taken away.
+   */
+  setText(key: string, text: string | undefined, after: () => Promise<void>): Promise<boolean> {
+    const typed = text === undefined ? '' : normalizeThumbnailText(text);
+    return this.inTurn(async () => {
+      const previous = this.stored.get(key);
+      const changes = typed !== '' || this.looks.get(key)?.text !== undefined;
+      if (typed !== '') await this.write(key, { text: typed });
+      else if (changes) await this.write(key, undefined);
+      try {
+        await after();
+      } catch (error) {
+        if (changes) {
+          await this.putBack(key, previous).catch(() => {
+            // Left as written: the next look applied replaces it.
+          });
+        }
+        throw error;
+      }
+      return changes;
+    });
+  }
+
+  /** Writes `value` back as the item of `key` as it was stored (undefined: none). */
+  private async putBack(key: string, value: unknown): Promise<void> {
+    const item = KEY_PREFIX + key;
+    const now = this.stored.get(key);
+    this.remember(key, value);
+    try {
+      if (value === undefined) await this.area.remove(item);
+      else await this.area.set({ [item]: value });
+    } catch (error) {
+      this.remember(key, now);
+      throw error;
+    }
+    this.emit([key]);
+  }
+
   private async write(key: string, kept: FolderLook | undefined): Promise<void> {
     if (sameLook(this.looks.get(key), kept)) return;
     const item = KEY_PREFIX + key;

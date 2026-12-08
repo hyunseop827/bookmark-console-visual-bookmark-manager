@@ -311,6 +311,61 @@ describe('FolderLookStore (064)', () => {
     }
   });
 
+  it('applies 글자·색 in one turn: the text, then the color; when the color fails, puts back what was stored then', async () => {
+    const odd = { s: 'later' };
+    const { area, data } = fakeArea({ [`fl.${A}`]: { t: '노래' }, [`fl.${C}`]: odd });
+    const store = await FolderLookStore.open(area);
+    // The color written: the text stays.
+    expect(await store.setText(B, ' 가 ', async () => undefined)).toBe(true);
+    expect(data[`fl.${B}`]).toEqual({ t: '가' });
+    // No text over no text: nothing written, nothing to put back.
+    expect(await store.setText(B, undefined, async () => undefined)).toBe(true);
+    expect(`fl.${B}` in data).toBe(false);
+    expect(await store.setText(B, undefined, async () => undefined)).toBe(false);
+    // The color fails: the text goes back, a value this version cannot read too.
+    const fail = async () => {
+      throw new Error('막힘');
+    };
+    await expect(store.setText(A, '나', fail)).rejects.toThrow('막힘');
+    expect(data[`fl.${A}`]).toEqual({ t: '노래' });
+    expect(store.get(A)).toEqual({ text: '노래' });
+    await expect(store.setText(C, '다', fail)).rejects.toThrow('막힘');
+    expect(data[`fl.${C}`]).toEqual(odd);
+    // No text over a value this version cannot read: left as it is.
+    expect(await store.setText(C, undefined, async () => undefined)).toBe(false);
+    expect(data[`fl.${C}`]).toEqual(odd);
+  });
+
+  it('applies 글자·색 after a move being written that fails, and puts back what that left when the color fails', async () => {
+    const { area, data } = fakeArea({ [`fl.${A}`]: { t: '노래' } });
+    const store = await FolderLookStore.open(area);
+    const set = area.set;
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => (release = done));
+    let first = true;
+    area.set = async (items) => {
+      if (first) {
+        first = false;
+        await held;
+        throw new Error('막힘');
+      }
+      return set(items);
+    };
+    const moving = store.move([{ from: A, to: B }]);
+    await Promise.resolve();
+    // Another folder, now under A (it shows nothing there), given text and a color that cannot be written.
+    const applying = store.setText(A, '가', async () => {
+      throw new Error('색 막힘');
+    });
+    release();
+    await expect(moving).rejects.toThrow('막힘');
+    await expect(applying).rejects.toThrow('색 막힘');
+    // A as the failed move left it, for the next load to carry again.
+    expect(data[`fl.${A}`]).toEqual({ t: '노래' });
+    expect(store.get(A)).toEqual({ text: '노래' });
+    expect(`fl.${B}` in data).toBe(false);
+  });
+
   it('takes a failed move back as stored, with what part of it was written', async () => {
     const { area, data } = fakeArea({ [`fl.${A}`]: { t: '노래' } });
     const store = await FolderLookStore.open(area);

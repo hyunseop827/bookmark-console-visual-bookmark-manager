@@ -689,6 +689,18 @@ test('a carrying over one store fails is tried again at the next load, though th
   const last = await synced(serviceWorker);
   expect(last[`fl.${await kept()}`]).toEqual({ t: '다' });
   expect((await looks(serviceWorker)).filter((look) => (look as { t?: string }).t === '다')).toHaveLength(1);
+
+  // 글자·색 whose color cannot be written: the text applied with it goes back as it was stored.
+  await writes('fail', 'fc');
+  await openEditor(page, music);
+  await part(page, '글자·색').click();
+  await editor(page).locator('.card-thumb-text').fill('마');
+  await editor(page).locator('.card-thumb-swatch').nth(1).click();
+  await editor(page).locator('.card-thumb-look-apply').click();
+  await expect(page.locator('#status')).toHaveText('썸네일을 바꾸지 못했습니다: 막힘');
+  await expect(galleryTile(page, music).locator('.folder-glyph')).toHaveText('다');
+  await expect(galleryTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
+  expect((await synced(serviceWorker))[`fl.${await kept()}`]).toEqual({ t: '다' });
 });
 
 test('the folder shape is chosen in the settings: every folder takes it at once, and it is there before the page is drawn', async ({
