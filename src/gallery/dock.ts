@@ -9,6 +9,10 @@
 // into it from outside onto such a place (not by a press, which decides itself), and by the gallery
 // when it opens a folder, shows another folder in a window or brings a window to the front in place
 // of one closed (showWindow).
+// A bookmark's tags and thumbnail are edited in the dock (063), in the place of its buttons, while the
+// dock shows (a wide window): the gallery starts the edit (startEdit) for a press on the dock's button
+// or the tile's own, and the dock keeps the editor while it draws the tile again; when it moves on to
+// something else, the edit ends.
 import { t } from './i18n';
 import { THUMBNAIL_SHOWN } from './render';
 
@@ -105,6 +109,23 @@ export interface Dock {
   chosenWindow: () => HTMLDialogElement | null;
   /** Chooses the folder window `dialog`: the dock shows the folder it shows now (060). */
   showWindow: (dialog: HTMLDialogElement) => void;
+  /** Whether the dock shows: a window wider than 1000px (gallery.css). */
+  shown: () => boolean;
+  /** While a dock button presses the tile's own control, that button's action (`data-action`, 063). */
+  pressing: () => string | undefined;
+  /**
+   * Edits `tile` in the dock (063): chooses it and gives the place of the dock's buttons to an editor,
+   * which goes in the element returned (null when the dock cannot show the tile). Until endEdit, the
+   * dock draws the tile again keeping the editor, and calls `leave` when it moves on to something
+   * else (another tile or window, or nothing), the edit then ending.
+   */
+  startEdit: (tile: HTMLElement, leave: () => void) => HTMLElement | null;
+  /** Ends the edit in the dock: its buttons are back, its picture as the tile's. */
+  endEdit: () => void;
+  /** While editing, draws with `draw` on each copy of the tile's picture it shows; undefined: none (063). */
+  setPreview: (draw: ((picture: HTMLElement) => void) | undefined) => void;
+  /** The dock's button for `action` (its `data-action`), if it shows one (063). */
+  actionButton: (action: string) => HTMLElement | null;
 }
 
 export function startDock(hooks: DockHooks): Dock {
@@ -117,6 +138,15 @@ export function startDock(hooks: DockHooks): Dock {
   const path = document.getElementById('dock-path')!;
   const tags = document.getElementById('dock-tags')!;
   const actions = document.getElementById('dock-actions')!;
+  const aside = document.getElementById('dock')!;
+  /** Where an editor goes while a tile is edited in the dock (063), in the place of its buttons. */
+  const editorPlace = document.getElementById('dock-editor')!;
+  /** The edit on in the dock (063): the tile's key and list, and what to call when the dock moves on. */
+  let edit: { key: string; list: string | undefined; leave: () => void } | undefined;
+  /** What an editor draws on the copy of the tile's picture while editing (a look being chosen, 063). */
+  let previewDraw: ((picture: HTMLElement) => void) | undefined;
+  /** The action of the dock button pressing the tile's control (063), while it does. */
+  let pressingAction: string | undefined;
   /** The chosen tile's key, while one is chosen. */
   let chosen: string | undefined;
   /** The list it was chosen in (`cards`, or a folder window's `folder-cards…`): the same bookmark or
@@ -154,6 +184,7 @@ export function startDock(hooks: DockHooks): Dock {
     if (picture) {
       picture.removeAttribute('id');
       picture.classList.add('dock-picture');
+      if (edit && previewDraw) previewDraw(picture);
     }
     preview.replaceChildren(...(picture ? [picture] : []));
   };
@@ -201,11 +232,39 @@ export function startDock(hooks: DockHooks): Dock {
     return element;
   };
 
+  /** Ends the edit (063): the buttons are back in place of the editor, and the picture as the tile's. */
+  const endEdit = () => {
+    const was = edit !== undefined;
+    edit = undefined;
+    previewDraw = undefined;
+    actions.hidden = false;
+    editorPlace.hidden = true;
+    editorPlace.replaceChildren();
+    const tile = was && chosen !== undefined && !item.hidden ? tileOf(chosen) : null;
+    if (tile) showPicture(pictureOf(tile));
+  };
+
   const refresh = () => {
+    /** The edit's own end (`leave`), when the dock moves on to something else: called once all is shown. */
+    let left: (() => void) | undefined;
+    const leave = () => {
+      if (!edit) return;
+      left = edit.leave;
+      endEdit();
+    };
+    try {
+      draw(leave);
+    } finally {
+      left?.();
+    }
+  };
+
+  const draw = (leave: () => void) => {
     const dialog = windowOf();
     const tile = chosen === undefined ? null : tileOf(chosen);
     for (const shown of document.querySelectorAll('.tile--selected')) if (shown !== tile) shown.classList.remove('tile--selected');
     if (chosenWindow !== undefined) {
+      leave();
       const about = dialog ? hooks.describeWindow(dialog) : undefined;
       if (!about) {
         showLibrary();
@@ -219,12 +278,15 @@ export function startDock(hooks: DockHooks): Dock {
     }
     const info = tile && !tile.hidden ? hooks.describe(tile) : undefined;
     if (!tile || !info) {
+      leave();
       showLibrary();
       return;
     }
     tile.classList.add('tile--selected');
     // Found in another list (its own was redrawn without it): chosen there from now on.
     chosenList = listOf(tile);
+    // Another tile than the one edited (063; the same one drawn again keeps the edit).
+    if (edit && (tileKey(tile) !== edit.key || chosenList !== edit.list)) leave();
     const picture = pictureOf(tile);
     const list = tile.classList.contains('folder-card') ? FOLDER_ACTIONS : BOOKMARK_ACTIONS;
     const buttons = list
@@ -346,7 +408,30 @@ export function startDock(hooks: DockHooks): Dock {
     if (pressed.dataset.move === 'true') hooks.move(tile);
     else if (pressed.dataset.apart === 'true') hooks.openApart(tile);
     else if (pressed.dataset.color === 'true') hooks.color(tile);
-    else tile.querySelector<HTMLElement>(control)?.click();
+    else {
+      // The gallery's editors open in the dock either way (063): this says from which of its buttons.
+      pressingAction = pressed.dataset.action;
+      try {
+        tile.querySelector<HTMLElement>(control)?.click();
+      } finally {
+        pressingAction = undefined;
+      }
+    }
+  });
+
+  // The window made narrow while editing (063): the dock is gone, and the edit with it (as when it moves
+  // on), rather than going on in a dock no one sees.
+  window.addEventListener('resize', () => {
+    if (!edit || getComputedStyle(aside).display !== 'none') return;
+    const leave = edit.leave;
+    endEdit();
+    leave();
+  });
+
+  // While editing (063), a press in the dock away from its controls (the picture, the name) keeps focus
+  // where it is: the editor closes when focus leaves the dock, not on such a press.
+  aside.addEventListener('mousedown', (event) => {
+    if (edit && !(event.target as Element | null)?.closest('button, input, select, textarea, a')) event.preventDefault();
   });
 
   // Escape in the dock goes back to what it shows (046; Shift+F10 on a tile comes here, gallery.ts):
@@ -377,11 +462,43 @@ export function startDock(hooks: DockHooks): Dock {
     refresh();
   });
 
+  const startEdit = (tile: HTMLElement, leave: () => void): HTMLElement | null => {
+    const key = tileKey(tile);
+    if (key === undefined) return null;
+    // One edit at a time: one still on (it should not be) ends first.
+    if (edit) {
+      const before = edit.leave;
+      endEdit();
+      before();
+    }
+    chosen = key;
+    chosenList = listOf(tile);
+    chosenWindow = undefined;
+    edit = { key, list: chosenList, leave };
+    actions.hidden = true;
+    editorPlace.hidden = false;
+    editorPlace.replaceChildren();
+    refresh();
+    return edit ? editorPlace : null;
+  };
+
+  const setPreview = (draw: ((picture: HTMLElement) => void) | undefined) => {
+    previewDraw = draw;
+    const tile = edit && chosen !== undefined ? tileOf(chosen) : null;
+    if (tile) showPicture(pictureOf(tile));
+  };
+
   showLibrary();
   return {
     refresh,
     chosenTile: () => (chosen === undefined ? null : tileOf(chosen)),
     chosenWindow: windowOf,
     showWindow,
+    shown: () => getComputedStyle(aside).display !== 'none',
+    pressing: () => pressingAction,
+    startEdit,
+    endEdit,
+    setPreview,
+    actionButton: (action) => actions.querySelector<HTMLElement>(`.dock-action[data-action="${CSS.escape(action)}"]`),
   };
 }

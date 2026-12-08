@@ -5,6 +5,7 @@ import { folderName } from './folder-name';
 import { hueOf, type FolderColor } from './folder-colors';
 import { PLACEHOLDER_MAX_WIDTH } from './youtube';
 import { num, t } from './i18n';
+import type { ThumbnailLook } from '../storage/thumbnail-store';
 
 /**
  * Finds the YouTube thumbnail of a link: its video's, from the link, or its playlist's, from what the
@@ -27,6 +28,17 @@ export function setCustomThumbnail(find: (url: string) => string[]): void {
   customThumbnails = find;
 }
 
+/**
+ * Finds the look typed for a link (063): the text and color its picture shows in place of the fallback
+ * art; set by the gallery, none by default. A link with one shows no picture fetched from the web
+ * (a YouTube thumbnail, a web preview), only this PC's photo over it.
+ */
+let customLook: (url: string) => ThumbnailLook | undefined = () => undefined;
+
+export function setCustomLook(find: (url: string) => ThumbnailLook | undefined): void {
+  customLook = find;
+}
+
 /** Finds the web preview (021) of a link, while web previews are on; set by the gallery, none by default. */
 let webPreview: (url: string) => string | undefined = () => undefined;
 
@@ -40,8 +52,12 @@ interface ThumbnailSource {
   youtube: boolean;
 }
 
-/** The thumbnails to try for `url`, in order: chosen ones, the YouTube video or playlist, the web preview. */
+/**
+ * The thumbnails to try for `url`, in order: chosen ones, the YouTube video or playlist, the web
+ * preview; with a look typed for it (063), chosen ones only.
+ */
 function thumbnailSources(url: string): ThumbnailSource[] {
+  if (customLook(url) !== undefined) return customThumbnails(url).map((src) => ({ src, youtube: false }));
   const youtube = youtubeThumbnail(url);
   const preview = webPreview(url);
   return [
@@ -87,6 +103,89 @@ function addThumbnail(thumb: HTMLElement, sources: readonly ThumbnailSource[], d
   img.addEventListener('error', next);
   img.src = source.src;
   thumb.append(img);
+}
+
+/** The art of a bookmark's picture without a look: the hue of its site and the first letter of its name. */
+function baseArt(item: BookmarkItem): { hue: number; initial: string } {
+  return { hue: artHueOf(displayHost(item.url) || item.url), initial: initialOf(displayTitle(item)) };
+}
+
+/** Widths of texts in ems in the art's type (emWidth), measured once each. */
+const textWidths = new Map<string, number>();
+let measurer: CanvasRenderingContext2D | null | undefined;
+/**
+ * Font sizes (px) a text is measured at. Type is wider for its size when small (the system type's
+ * small optical size, emoji drawn from bitmaps), so the widest of them is taken: from a folder's paper
+ * to the dock.
+ */
+const MEASURED_SIZES = [2, 3, 4, 6, 8, 12, 16, 24, 100];
+
+/**
+ * The width of `text` in ems, in the bold type of the typed text art (063), from which its size is
+ * set (gallery.css: as large as fits the picture's width, in every view, on a paper and in the dock).
+ * Measured on a canvas in the page's type, once per text; without one, each character is taken as 1.3em.
+ */
+function emWidth(text: string): number {
+  const known = textWidths.get(text);
+  if (known !== undefined) return known;
+  if (measurer === undefined) measurer = document.createElement('canvas').getContext('2d');
+  let width = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].length * 1.3;
+  if (measurer) {
+    const family = getComputedStyle(document.body).fontFamily || 'sans-serif';
+    width = Math.max(
+      ...MEASURED_SIZES.map((size) => {
+        measurer!.font = `700 ${size}px ${family}`;
+        return measurer!.measureText(text).width / size;
+      }),
+    );
+  }
+  // A little room for letters drawn past their advance and for rounding.
+  const em = Math.max(1, Math.round((width + 0.15) * 100) / 100);
+  textWidths.set(text, em);
+  return em;
+}
+
+/**
+ * Draws the art of `thumb` (a card's picture or a folder's paper, `paper`), under any image on it: the
+ * first letter (`base.initial`, on a plate on a card) on the site's hue (`base.hue`), or with a look
+ * typed for it (063) its text, large, in place of the letter, and its color's hue in place of the
+ * site's. Art drawn before is replaced; images are left.
+ */
+function drawArt(thumb: HTMLElement, base: { hue: number; initial: string }, look: ThumbnailLook | undefined, paper: boolean): void {
+  const doc = thumb.ownerDocument;
+  thumb.style.setProperty('--hue', String(look?.color ? hueOf(look.color) : base.hue));
+  // As vivid as a colored folder (057, gallery.css).
+  if (look?.color) thumb.dataset.color = look.color;
+  else delete thumb.dataset.color;
+  // Fetched pictures are not added over a look (setCardThumbnail, setPaperThumbnail).
+  if (look) thumb.dataset.look = 'true';
+  else delete thumb.dataset.look;
+  // The text's size follows the picture's width (container units, gallery.css).
+  thumb.classList.toggle('thumb--text', look?.text !== undefined);
+  thumb.querySelector(':scope > .card-initial, :scope > .folder-paper-initial, :scope > .card-text-art')?.remove();
+  const art = doc.createElement('span');
+  art.setAttribute('aria-hidden', 'true');
+  if (look?.text !== undefined) {
+    art.className = 'card-text-art';
+    art.textContent = look.text;
+    art.style.setProperty('--text-em', String(emWidth(look.text)));
+  } else {
+    art.className = paper ? 'folder-paper-initial' : 'card-initial';
+    art.textContent = base.initial;
+  }
+  thumb.prepend(art);
+}
+
+/**
+ * Shows `look` on `thumb`, a copy of `item`'s card picture (063: the dock's, while the look is being
+ * chosen), as its card would show it once applied: in its text and color, without images (applying
+ * removes the image address and this PC's photo). With no text and no color, the fallback art.
+ */
+export function previewLook(thumb: HTMLElement, item: BookmarkItem, look: ThumbnailLook): void {
+  for (const image of thumb.querySelectorAll('.card-image')) image.remove();
+  thumb.classList.remove('card-thumb--image');
+  const shown = look.text !== undefined || look.color !== undefined ? look : undefined;
+  drawArt(thumb, baseArt(item), shown, false);
 }
 
 /** An icon button of a tile; its icon is drawn by the style sheet from its class. */
@@ -164,12 +263,7 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
 
   const thumb = doc.createElement('div');
   thumb.className = 'card-thumb';
-  thumb.style.setProperty('--hue', String(artHueOf(host || item.url)));
-  const initial = doc.createElement('span');
-  initial.className = 'card-initial';
-  initial.setAttribute('aria-hidden', 'true');
-  initial.textContent = initialOf(title);
-  thumb.append(initial);
+  drawArt(thumb, { hue: artHueOf(host || item.url), initial: initialOf(title) }, customLook(item.url), false);
   addThumbnail(thumb, thumbnailSources(item.url), doc);
 
   const body = doc.createElement('div');
@@ -202,7 +296,8 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
  */
 export function setCardThumbnail(card: HTMLElement, src: string, youtube = true): void {
   const thumb = card.querySelector<HTMLElement>('.card-thumb');
-  if (!thumb || thumb.querySelector('.card-image')) return;
+  // Nor over a look typed for it (063): a picture fetched while it was chosen.
+  if (!thumb || thumb.querySelector('.card-image') || thumb.dataset.look !== undefined) return;
   addThumbnail(thumb, [{ src, youtube }], card.ownerDocument);
 }
 
@@ -211,7 +306,7 @@ export function setCardThumbnail(card: HTMLElement, src: string, youtube = true)
  * was drawn), unless it has one; as setCardThumbnail.
  */
 export function setPaperThumbnail(paper: HTMLElement, src: string, youtube = true): void {
-  if (paper.querySelector('.card-image')) return;
+  if (paper.querySelector('.card-image') || paper.dataset.look !== undefined) return;
   addThumbnail(paper, [{ src, youtube }], paper.ownerDocument);
 }
 
@@ -246,7 +341,7 @@ export function folderSummary(counts: { bookmarks: number; folders: number }): s
 
 /**
  * One of a folder's first items as a small paper sticking out of the folder: a bookmark shows its
- * thumbnail over its fallback art (like its card), a folder a small folder.
+ * thumbnail over its fallback art or its look (like its card), a folder a small folder.
  */
 function createPaper(preview: FolderPreview, doc: Document): HTMLElement {
   const paper = doc.createElement('span');
@@ -261,11 +356,7 @@ function createPaper(preview: FolderPreview, doc: Document): HTMLElement {
   paper.className = 'folder-paper';
   // Its bookmark's address: an image fetched for it later is added to the paper too (061).
   paper.dataset.url = item.url;
-  paper.style.setProperty('--hue', String(artHueOf(displayHost(item.url) || item.url)));
-  const initial = doc.createElement('span');
-  initial.className = 'folder-paper-initial';
-  initial.textContent = initialOf(displayTitle(item));
-  paper.append(initial);
+  drawArt(paper, baseArt(item), customLook(item.url), true);
   addThumbnail(paper, thumbnailSources(item.url), doc);
   return paper;
 }
@@ -361,21 +452,30 @@ export interface DuplicateHeader {
 /** What a list of tiles holds: tiles, and (중복, 062) a header before each page's bookmarks. */
 export type ListEntry = Tile | { kind: 'group'; header: DuplicateHeader };
 
+/** The look typed for `url` (063) as part of a signature: its text and color, or nothing. */
+function lookOf(url: string): [string, string] | null {
+  const look = customLook(url);
+  return look ? [look.text ?? '', look.color ?? ''] : null;
+}
+
 /**
  * What a tile shows, as one string: a tile whose signature is unchanged is kept as it is (tags are
- * updated separately, by setCardTags).
+ * updated separately, by setCardTags). A look typed for a bookmark (063) is part of it, on its card
+ * and on a folder's paper.
  */
 function signatureOf(tile: ListEntry): string {
   if (tile.kind === 'bookmark') {
     const { title, url, folderPath, editable } = tile.item;
-    return JSON.stringify(['bookmark', title, url, folderPath, editable]);
+    return JSON.stringify(['bookmark', title, url, folderPath, editable, lookOf(url)]);
   }
   if (tile.kind === 'group') {
     const { label, urls, ids, removable } = tile.header;
     return JSON.stringify(['group', label, urls, ids, removable]);
   }
   const { title, counts, changeable, previews, color } = tile.folder;
-  const shown = previews.map((preview) => (preview.kind === 'folder' ? ['f', preview.title, preview.color ?? ''] : ['b', preview.item.title, preview.item.url]));
+  const shown = previews.map((preview) =>
+    preview.kind === 'folder' ? ['f', preview.title, preview.color ?? ''] : ['b', preview.item.title, preview.item.url, lookOf(preview.item.url)],
+  );
   return JSON.stringify(['folder', title, counts.bookmarks, counts.folders, changeable, shown, color ?? '']);
 }
 

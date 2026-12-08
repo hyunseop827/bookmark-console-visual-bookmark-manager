@@ -47,11 +47,16 @@ function card(page: Page, title: string): Locator {
   return page.locator('.card').filter({ has: page.locator('.card-title', { hasText: new RegExp(`^${title}$`) }) });
 }
 
-async function openEditor(page: Page, title: string): Promise<Locator> {
+/**
+ * Opens the thumbnail editor of `title` from its tile's button: without a dock (this width), it floats
+ * by the tile (063). With `part` (자동, 이미지, 글자·색), shows that part.
+ */
+async function openEditor(page: Page, title: string, part?: string): Promise<Locator> {
   await card(page, title).hover();
   await card(page, title).locator('.card-thumb-edit').click();
-  const editor = card(page, title).locator('.card-thumb-editor');
+  const editor = page.locator('.editor-float .card-thumb-editor');
   await expect(editor).toBeVisible();
+  if (part !== undefined) await editor.locator('.card-thumb-part', { hasText: part }).click();
   return editor;
 }
 
@@ -75,14 +80,18 @@ test('an image address is checked, synced under the page key, and shown on every
   const page = await context.newPage();
   await openGallery(page, extensionId);
 
-  // The editor: field, apply, upload, back to automatic (nothing to undo yet), the note.
+  // The editor (063): its parts, starting on 자동 with nothing chosen; back to automatic (nothing to
+  // undo yet); then the image part: field, apply, upload, the notes.
   let editor = await openEditor(page, 'A');
-  await expect(editor.locator('.card-thumb-url')).toBeFocused();
-  await expect(editor.locator('button')).toHaveText(['적용', '사진 올리기', '자동으로']);
+  await expect(editor.locator('.card-thumb-part')).toHaveText(['자동', '이미지', '글자·색']);
+  await expect(editor.locator('.card-thumb-part', { hasText: '자동' })).toBeFocused();
   await expect(editor.locator('.card-thumb-reset')).toBeDisabled();
-  await expect(editor.locator('.card-thumb-note')).toHaveText('사진은 이 PC에만 저장됩니다.');
-  // The card is locked like for the other editors.
-  await expect(card(page, 'A')).toHaveClass(/card--editing/);
+  await editor.locator('.card-thumb-part', { hasText: '이미지' }).click();
+  await expect(editor.locator('.card-thumb-panel:visible button')).toHaveText(['적용', '사진 올리기']);
+  await expect(editor.locator('.card-thumb-panel:visible .card-thumb-note').first()).toHaveText('사진은 이 PC에만 저장됩니다.');
+  // The card is locked like for the other editors, its text showing.
+  await expect(card(page, 'A')).toHaveClass(/card--editing-apart/);
+  await expect(card(page, 'A').locator('.card-title')).toBeVisible();
   await expect(card(page, 'A').locator('.card-tags-edit')).toBeDisabled();
 
   // Escape closes without a change.
@@ -93,7 +102,7 @@ test('an image address is checked, synced under the page key, and shown on every
   expect(await syncedThumbnails(serviceWorker)).toEqual({});
 
   // Checks stay in the editor.
-  editor = await openEditor(page, 'A');
+  editor = await openEditor(page, 'A', '이미지');
   const field = editor.locator('.card-thumb-url');
   const warning = editor.locator('.card-thumb-warning');
   await field.fill('   ');
@@ -126,12 +135,12 @@ test('an image address is checked, synced under the page key, and shown on every
   await expect(card(page, 'B').locator('img')).toHaveCount(0);
 
   // A small chosen image stays; a broken one falls back to the YouTube thumbnail.
-  editor = await openEditor(page, 'B');
+  editor = await openEditor(page, 'B', '이미지');
   await editor.locator('.card-thumb-url').fill(SMALL);
   await editor.locator('.card-thumb-url').press('Enter');
   await expect(card(page, 'B').locator('.card-thumb')).toHaveClass(/card-thumb--image/);
   await expect(card(page, 'B').locator('img.card-image')).toHaveAttribute('src', SMALL);
-  editor = await openEditor(page, 'Y');
+  editor = await openEditor(page, 'Y', '이미지');
   await editor.locator('.card-thumb-url').fill(BROKEN);
   await editor.locator('.card-thumb-url').press('Enter');
   await expect(card(page, 'Y').locator('img.card-image')).toHaveAttribute('src', VIDEO_IMAGE);
@@ -142,14 +151,17 @@ test('an image address is checked, synced under the page key, and shown on every
   await expect(card(page, 'A').locator('img.card-image')).toHaveAttribute('src', SMALL);
   await expect(card(page, 'A2').locator('img.card-image')).toHaveAttribute('src', SMALL);
 
-  // Back to automatic: the address is removed, the card shows its fallback art (Y its video).
+  // Back to automatic: the address is removed, the card shows its fallback art (Y its video). With an
+  // address the editor starts on its part (063).
   editor = await openEditor(page, 'A');
   await expect(editor.locator('.card-thumb-url')).toHaveValue(SMALL);
+  await expect(editor.locator('.card-thumb-url')).toBeFocused();
+  await editor.locator('.card-thumb-part', { hasText: '자동' }).click();
   await editor.locator('.card-thumb-reset').click();
   await expect(editor).toHaveCount(0);
   await expect(card(page, 'A').locator('img')).toHaveCount(0);
   await expect(card(page, 'A2').locator('img')).toHaveCount(0);
-  editor = await openEditor(page, 'Y');
+  editor = await openEditor(page, 'Y', '자동');
   await editor.locator('.card-thumb-reset').click();
   await expect(card(page, 'Y').locator('img.card-image')).toHaveAttribute('src', VIDEO_IMAGE);
   const left = await syncedThumbnails(serviceWorker);
@@ -157,7 +169,7 @@ test('an image address is checked, synced under the page key, and shown on every
   await expect(page.locator('#status')).toHaveText('');
 
   // A press outside closes without a change.
-  editor = await openEditor(page, 'A');
+  editor = await openEditor(page, 'A', '이미지');
   await editor.locator('.card-thumb-url').fill(GOOD);
   await page.mouse.click(4, 4);
   await expect(editor).toHaveCount(0);
@@ -250,7 +262,7 @@ test('an uploaded photo is shrunk, kept on this PC, preferred to the address, an
   await editor.locator('.card-thumb-file').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: solidPng(300, 200) });
   await expect(card(page, 'B').locator('img.card-image')).toHaveAttribute('src', /^blob:/);
   expect(await shownSize(page, 'B')).toEqual([300, 200]);
-  editor = await openEditor(page, 'B');
+  editor = await openEditor(page, 'B', '자동');
   await editor.locator('.card-thumb-reset').click();
   await expect(card(page, 'B').locator('img')).toHaveCount(0);
   expect(await photoKeys(page)).toEqual([]);

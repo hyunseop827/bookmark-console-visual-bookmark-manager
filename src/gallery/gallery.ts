@@ -22,7 +22,7 @@ import {
 import type { PhotosChanged } from '../background/capture';
 import { enableDrag, gapPlacement, placementAt, type Placement } from './drag';
 import { folderName } from './folder-name';
-import { startInlineEdit } from './inline-edit';
+import { startInlineEdit, type FocusReturn } from './inline-edit';
 import { categoryTarget, tileTarget } from './keyboard-nav';
 import { CATEGORIES, WHEEL_SIZE, duplicateGroups, isCategory, keepOne, pageLabel, startShowing, turnWheel, wheelWindow, type Category } from './rail';
 import { startDock } from './dock';
@@ -35,10 +35,12 @@ import {
   createFolderCard,
   createFolderPicture,
   folderSummary,
+  previewLook,
   renderCards,
   renderTiles,
   setCardTags,
   setCardThumbnail,
+  setCustomLook,
   setCustomThumbnail,
   setFolderCardTitle,
   setPaperThumbnail,
@@ -52,7 +54,7 @@ import {
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { startTagEdit } from './tag-editor';
 import { TERM_SEPARATORS, fold } from './tags';
-import { startThumbnailEditor } from './thumbnail-editor';
+import { startThumbnailEditor, type ThumbnailEditor } from './thumbnail-editor';
 import { BOTTOM_EDGE, GUIDE_ROOM } from './folder-window';
 import { startFolderWindows, type FolderWin } from './folder-windows';
 import { VIEWS, alongTile, isView, readView, saveView, type View } from './view';
@@ -159,6 +161,14 @@ let tagsPending = false;
 let editDone: Promise<void> = Promise.resolve();
 /** Bookmark id of the card being edited. */
 let editingId: string | undefined;
+/**
+ * While the editor is not on the card (063: in the dock, or the thumbnail editor floating by it): the
+ * tiles' pictures may be drawn again meanwhile (previews turned on from the editor, a thumbnail chosen
+ * on another PC), the card edited keeping its place and its lock (refreshThumbnails).
+ */
+let editingApart = false;
+/** The thumbnail editor open, if one is (063): told when previews go on or off. */
+let thumbEditor: ThumbnailEditor | undefined;
 /** The card action pressed last; only it opens once the previous edit ends. */
 let requested: EditAction | undefined;
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
@@ -245,6 +255,11 @@ setCustomThumbnail((url) => {
   const key = keysByUrl.get(url);
   if (key === undefined) return [];
   return [photos.get(key), thumbnailStore.get(key)].filter((src) => src !== undefined);
+});
+// A look typed for a page (063), synced in the address's place: under this PC's photo, over the rest.
+setCustomLook((url) => {
+  const key = keysByUrl.get(url);
+  return key === undefined ? undefined : thumbnailStore.getLook(key);
 });
 
 /** The dock beside the tiles (dock.ts): what the chosen tile is, and what can be done with it. */
@@ -415,10 +430,15 @@ async function load(): Promise<void> {
 /**
  * While previews are on (061), asks for the thumbnails of the playlists not cached yet, and shows each
  * one found on the tiles of that playlist (wherever they are shown) unless previews went off since.
+ * Not for a playlist whose bookmarks all have a look typed (063), which shows no picture fetched.
  */
 function requestPlaylistThumbnails(): void {
   if (!previewsOn) return;
-  const ids = new Set(items.map((item) => playlistOnlyId(item.url)).filter((id) => id !== undefined));
+  const hasLook = (item: BookmarkItem) => {
+    const key = keysByUrl.get(item.url);
+    return key !== undefined && thumbnailStore.getLook(key) !== undefined;
+  };
+  const ids = new Set(items.filter((item) => !hasLook(item)).map((item) => playlistOnlyId(item.url)).filter((id) => id !== undefined));
   for (const id of ids) {
     if (playlistThumbnails.get(id) !== undefined) continue;
     void playlistThumbnails.request(id).then((url) => {
@@ -1383,12 +1403,12 @@ function showPreviewState(): void {
 /**
  * True for bookmarks a web preview is fetched for: public web pages (isPublicWebUrl) that are not
  * YouTube links (they have their own thumbnails, shown while previews are on too) and have no
- * thumbnail chosen on this PC.
+ * thumbnail chosen on this PC (a photo, an address, or 063 a look typed).
  */
 function wantsPreview(item: BookmarkItem): boolean {
   const key = keysByUrl.get(item.url);
   if (!isPublicWebUrl(item.url) || parseYouTubeUrl(item.url) || key === undefined) return false;
-  return photos.get(key) === undefined && thumbnailStore.get(key) === undefined;
+  return photos.get(key) === undefined && thumbnailStore.get(key) === undefined && thumbnailStore.getLook(key) === undefined;
 }
 
 /** While previews are on and the browser is online, fetches the ones not cached and shows each one found. */
@@ -1415,6 +1435,8 @@ function setPreviewsOn(on: boolean): void {
   if (previewsOn === on) return;
   previewsOn = on;
   showPreviewState();
+  // The thumbnail editor's 자동 says so (063: it may have turned them on itself).
+  thumbEditor?.previewsChanged(on);
   onThumbnailsChanged([...new Set(items.map((item) => keysByUrl.get(item.url)).filter((key) => key !== undefined))]);
   requestPlaylistThumbnails();
   requestWebPreviews();
@@ -1449,12 +1471,19 @@ async function syncPreviewPermission(): Promise<void> {
  * Rebuilds the cards of the bookmarks whose URL key is in `keys`, and the folder tiles showing one of
  * them on their papers (061), so they show the thumbnail chosen now, with or without previews (tiles
  * keep their tags, whether the search hides them and their place in its order, and the focused
- * button); the dock then shows the chosen tile as it is now.
+ * button); the dock then shows the chosen tile as it is now. A card being edited from the dock or a
+ * floating editor (063) keeps its place and lock: only its picture is replaced.
  */
 function refreshThumbnails(keys: Iterable<string>): void {
   const changed = new Set(keys);
   const restoreFocus = rememberFocus();
   const replace = (tile: HTMLElement, rebuilt: HTMLElement) => {
+    if (tile.classList.contains('card--editing-apart')) {
+      const picture = rebuilt.querySelector('.card-thumb');
+      if (picture) tile.querySelector('.card-thumb')?.replaceWith(picture);
+      if (rebuilt.dataset.signature !== undefined) tile.dataset.signature = rebuilt.dataset.signature;
+      return;
+    }
     rebuilt.hidden = tile.hidden;
     if (tile.dataset.searchOrder !== undefined) rebuilt.dataset.searchOrder = tile.dataset.searchOrder;
     // The page it is listed under in 중복 (062).
@@ -1476,11 +1505,18 @@ function refreshThumbnails(keys: Iterable<string>): void {
   }
   dock.refresh();
   restoreFocus();
+  // A thumbnail chosen no more (063: a look, which asks for none) leaves the automatic one: asked for
+  // now when it was not yet.
+  requestPlaylistThumbnails();
+  requestWebPreviews();
 }
 
-/** Thumbnails chosen on another PC (or here): shown now, or after the current edit. */
+/**
+ * Thumbnails chosen on another PC (or here): shown now, or after the current edit when its editor is
+ * on the card (063: an editor apart from it lets them show now).
+ */
 function onThumbnailsChanged(keys: string[]): void {
-  if (editing) for (const key of keys) thumbnailsPending.add(key);
+  if (editing && !editingApart) for (const key of keys) thumbnailsPending.add(key);
   else refreshThumbnails(keys);
 }
 
@@ -1499,8 +1535,9 @@ function actionFromEvent(event: Event): EditAction | undefined {
 }
 
 /** An edit asked for from a tile's button: the tile pressed (the same bookmark or folder can show
-    in the gallery and in the folder panel at once, 043), or else the first one shown. */
-type EditAction = { id: string; kind: EditKind; tile?: HTMLElement };
+    in the gallery and in the folder panel at once, 043), or else the first one shown; and the dock's
+    button (its action) when that pressed the tile's (063). */
+type EditAction = { id: string; kind: EditKind; tile?: HTMLElement; fromDock?: string };
 
 /** The first card or folder tile of `id` on the page. */
 function tileOf(id: string, kind: EditKind): HTMLElement | null {
@@ -1516,7 +1553,52 @@ function tileOf(id: string, kind: EditKind): HTMLElement | null {
 function editFromButton(event: MouseEvent): void {
   const action = actionFromEvent(event);
   if (!action || action.id === editingId) return;
+  action.fromDock = dock.pressing();
   void openEditor(action);
+}
+
+/**
+ * A panel floating over the page by `tile` (063: the thumbnail editor where there is no dock): under
+ * the tile, else above it, else as near it as fits, and never past the window's edges (8px from them)
+ * nor over the top bar (061) while the window has room below it. Placed again as it changes size and
+ * while the page or a folder window scrolls or the window changes size: with the tile scrolled out of
+ * the window, it stays at the window's edge on the tile's side. Returns it, and the function that
+ * removes it.
+ */
+function floatingPanel(tile: HTMLElement): { panel: HTMLElement; remove: () => void } {
+  const panel = document.createElement('div');
+  panel.className = 'editor-float';
+  document.body.append(panel);
+  const margin = 8;
+  const place = () => {
+    const at = tile.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = panel;
+    const left = Math.max(margin, Math.min(at.left, window.innerWidth - margin - width));
+    // The tops that keep it whole on the screen: from under the top bar, or from the window's top
+    // edge when it is too tall for that (its height is at most the window's less the margins).
+    const lowest = Math.max(margin, window.innerHeight - margin - height);
+    const underBar = Math.max(margin, header.getBoundingClientRect().bottom + margin);
+    const highest = underBar <= lowest ? underBar : margin;
+    const fits = (top: number) => top >= highest && top <= lowest;
+    const below = at.bottom + margin;
+    const above = at.top - margin - height;
+    const top = fits(below) ? below : fits(above) ? above : Math.min(Math.max(below, highest), lowest);
+    panel.style.left = `${Math.round(left)}px`;
+    panel.style.top = `${Math.round(top)}px`;
+  };
+  const resized = new ResizeObserver(place);
+  resized.observe(panel);
+  window.addEventListener('resize', place);
+  document.addEventListener('scroll', place, { capture: true, passive: true });
+  return {
+    panel,
+    remove: () => {
+      resized.disconnect();
+      window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', place, { capture: true });
+      panel.remove();
+    },
+  };
 }
 
 /**
@@ -1548,11 +1630,32 @@ async function openEditor(action: EditAction): Promise<void> {
   // Where the tile is, for focus once the edit ends and the tile may be gone (046).
   const list = card.parentElement;
   const place = list ? focusableTiles(list).indexOf(card) : -1;
+  // Tags and thumbnails are edited in the dock while it shows (063), from its button or the tile's
+  // (pressed by a script: the tile's bar is hidden beside the dock); focus goes back to that button.
+  // Without a dock, tags on the card as before and the thumbnail in a panel floating by it.
+  const docked = (kind === 'tags' || kind === 'thumb') && dock.shown();
+  const fromDock = action.fromDock;
+  /** Whether the editor closed by a key or a button, giving focus back (else focus went where it was put). */
+  let focusBack = false;
+  const back: FocusReturn = () => {
+    focusBack = true;
+    return docked && fromDock !== undefined ? dock.actionButton(fromDock) : opener;
+  };
+  /** Closes the editor apart from the card (063) when the dock moves on to something else. */
+  let stopApart: (() => void) | undefined;
+  const dockHost = docked ? dock.startEdit(card, () => stopApart?.()) : null;
+  const editingApartHere = dockHost !== null || kind === 'thumb';
+  editingApart = editingApartHere;
 
   editDone = new Promise((resolve) => {
     const end = ({ committed, error }: { committed: boolean; error?: unknown }) => {
       editing = false;
       editingId = undefined;
+      editingApart = false;
+      stopApart = undefined;
+      // Focus put back on the dock's button (063), which drawing the tiles again below may take away.
+      const active = document.activeElement;
+      const dockBack = dockHost && active instanceof HTMLElement && dockAside.contains(active) ? active.dataset.action : undefined;
       if (error !== undefined) {
         const failed: Record<EditKind, MessageKey> = {
           rename: 'edit.renameFailed',
@@ -1601,9 +1704,18 @@ async function openEditor(action: EditAction): Promise<void> {
         reloadPending = false;
         scheduleReload();
       }
+      if (dockBack !== undefined && (document.activeElement === document.body || document.activeElement === null)) {
+        const shown = dock.chosenTile();
+        if (shown && shown.dataset.id === id) dock.actionButton(dockBack)?.focus();
+      }
       // Focus dropped with the editor (a saved name redraws the tile): back to the tile (046).
       // Gone from the list (태그 없음 once tagged): the tile now in its place, else the one before.
-      if (document.activeElement === document.body || document.activeElement === null) {
+      // An editor apart from the tile (063) left by a press elsewhere (the page's background, which lets
+      // the tile go) leaves focus where that press put it; given back to a button that cannot take
+      // it (the tile's, hidden beside the dock), the tile; gone with the dock (the window made
+      // narrow), the tile too.
+      const dropped = !editingApartHere || focusBack || (dockHost !== null && !dock.shown());
+      if (dropped && (document.activeElement === document.body || document.activeElement === null)) {
         // The tile edited, else (redrawn or gone) the one for it in its list.
         const again = card.isConnected && !card.hidden ? card : focusTarget(list, place, id, kind);
         if (again && !again.hidden) focusTile(again);
@@ -1637,33 +1749,73 @@ async function openEditor(action: EditAction): Promise<void> {
       });
     } else if (kind === 'thumb' && item) {
       const key = keysByUrl.get(item.url)!;
-      startThumbnailEditor(card, {
+      const floating = dockHost ? undefined : floatingPanel(card);
+      const editor = startThumbnailEditor(dockHost ?? floating!.panel, card, {
         currentUrl: thumbnailStore.get(key),
+        currentLook: thumbnailStore.getLook(key),
         hasPhoto: photos.get(key) !== undefined,
-        returnFocusTo: opener,
+        previewsOn,
+        // As the toolbar's button, in the press (061); it is offered only while they are off.
+        turnOnPreviews: () => {
+          if (!previewsOn) togglePreviews();
+        },
+        returnFocusTo: back,
         setUrl: async (url) => {
           await thumbnailStore.set(key, url);
           // This PC's photo would hide the address just chosen.
           await photos.delete(key);
         },
         setPhoto: async (file) => photos.put(key, await preparePhoto(file)),
+        // In the address's place, and this PC's photo removed as for an address (063).
+        setLook: async (look) => {
+          await thumbnailStore.setLook(key, look);
+          await photos.delete(key);
+        },
         reset: async () => {
           await photos.delete(key);
           await thumbnailStore.set(key, undefined);
         },
+        picture: () => card.querySelector('.card-thumb')!.cloneNode(true) as HTMLElement,
+        drawLook: (picture, look) => previewLook(picture, item, look),
+        ...(dockHost && { showPreview: (draw: ((picture: HTMLElement) => void) | undefined) => dock.setPreview(draw) }),
+        closed: () => {
+          thumbEditor = undefined;
+          if (dockHost) dock.endEdit();
+          floating?.remove();
+        },
         end,
       });
+      thumbEditor = editor;
+      stopApart = editor.stop;
     } else if (item) {
       const key = keysByUrl.get(item.url)!;
-      startTagEdit(card, {
+      stopApart = startTagEdit(dockHost ?? card, card, {
         tags: store.getTags(key),
         suggestions: suggestedTags(),
-        returnFocusTo: opener,
-        save: (tags) => store.setTags(key, tags),
+        returnFocusTo: back,
+        save: (tags) => {
+          store.setTags(key, tags);
+          // In the dock the tile's text shows: its tags and the dock's change at once (063).
+          if (dockHost) showTagsNow(key);
+        },
+        ...(dockHost && { closed: () => dock.endEdit() }),
         end,
       });
+      if (!dockHost) stopApart = undefined;
     }
   });
+}
+
+/**
+ * Shows the tags of URL key `key` as they are now on every card of it and in the dock (063: tags
+ * edited in the dock, the tag bar and the search following once the edit ends).
+ */
+function showTagsNow(key: string): void {
+  for (const card of document.querySelectorAll<HTMLElement>('.card')) {
+    const item = itemsById.get(card.dataset.id ?? '');
+    if (item && keysByUrl.get(item.url) === key) setCardTags(card, tagsOf(item));
+  }
+  dock.refresh();
 }
 
 function filterByChip(event: MouseEvent): void {

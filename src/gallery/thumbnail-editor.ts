@@ -1,37 +1,160 @@
-// The thumbnail editor, laid over a bookmark card: a field for an
-// image address (Enter or 적용 saves it), 사진 올리기 (a photo kept on this PC), and 자동으로 (back
-// to the automatic thumbnail). Escape and leaving the editor close it without a change; leaving the
-// page itself (the file chooser opens) does not. A check that fails (empty or bad address, a file
-// that is not a usable image) is shown in the editor, which stays open.
-import { lockCard } from './inline-edit';
+// The thumbnail editor (020; 063: in the dock in a wide window, else floating over the page by its
+// tile). It has three parts, shown one at a time by tabs at its top, starting on the way the picture
+// is chosen now:
+// - 자동: what shows without a choice (the YouTube thumbnail or web preview while previews are on,
+//   else the first-letter picture), 미리보기 켜기 while previews are off, and 자동으로, which removes
+//   the photo, the address, the text and the color.
+// - 이미지: a field for an image address (Enter or 적용 saves it) and 사진 올리기 (a photo kept on this
+//   PC), with how to use a page's view instead (037, from the page's right-click menu: the gallery
+//   cannot capture another tab).
+// - 글자·색: text of up to MAX_THUMBNAIL_TEXT characters and a background color (기본 or one of the
+//   folder colors, 057), shown on the picture while they are chosen (the dock's copy of it, and the
+//   editor's own where there is no dock or the dock is low) and saved by 적용.
+// A change saved closes the editor, focus going back to the button that opened it. Escape, 닫기 and
+// leaving the editor close it without a change (and drop what was being shown); the page losing focus
+// with focus in the editor (the file chooser opens) does not. A check that fails (empty or bad
+// address, a file that is not a usable image, no text and no color) is shown in the editor, which
+// stays open; the warning goes once another part is shown.
+import { lockCard, returnFocus, type FocusReturn } from './inline-edit';
 import { PhotoError } from './photo-store';
-import { normalizeThumbnailUrl } from '../storage/thumbnail-store';
-import { t } from './i18n';
+import { FOLDER_COLORS, hueOf, type FolderColor } from './folder-colors';
+import { MAX_THUMBNAIL_TEXT, normalizeLook, normalizeThumbnailUrl, textCharacters, type ThumbnailLook } from '../storage/thumbnail-store';
+import { MESSAGES } from './messages';
+import { languageFor, t } from './i18n';
 
 export interface ThumbnailEditorOptions {
   /** The address chosen now (synced), if any. */
   currentUrl: string | undefined;
+  /** The text and color chosen now (synced, 063), if any. */
+  currentLook: ThumbnailLook | undefined;
   /** True when this PC has a photo for the card. */
   hasPhoto: boolean;
-  /** Element that gets focus back when the editor closes after a press (the button that opened it). */
-  returnFocusTo?: HTMLElement | null;
+  /** Whether previews (YouTube thumbnails and web previews, 061) are on now. */
+  previewsOn: boolean;
+  /** Turns previews on as the toolbar's button does: called in the press, as Chrome asks for access then. */
+  turnOnPreviews(): void;
+  /** Element that gets focus back when the editor closes after a press or a key (the button that opened it). */
+  returnFocusTo?: FocusReturn;
   /** Saves a checked image address. */
   setUrl(url: string): Promise<void>;
   /** Shrinks and stores a photo; throws PhotoError for a file that cannot be used. */
   setPhoto(file: File): Promise<void>;
-  /** Removes the photo and the address. */
+  /** Saves a checked look (063), removing the address and this PC's photo. */
+  setLook(look: ThumbnailLook): Promise<void>;
+  /** Removes the photo, the address and the look. */
   reset(): Promise<void>;
+  /** A copy of the card's picture as it is. */
+  picture(): HTMLElement;
+  /** Draws `look` on `picture`, a copy of the card's picture, as the card would show it once applied. */
+  drawLook(picture: HTMLElement, look: ThumbnailLook): void;
+  /**
+   * Shows a look being chosen on the dock's copy of the card's picture (063): `draw` draws it on each
+   * copy the dock shows, undefined shows the picture as it is again. The editor also shows it on a
+   * copy of the picture (`picture`) of its own beside the text field, which shows without a dock and
+   * in a low dock only (gallery.css).
+   */
+  showPreview?(draw: ((picture: HTMLElement) => void) | undefined): void;
+  /** Called once the editor is gone, before focus goes back and `end` (063: the dock shows its buttons again). */
+  closed?(): void;
   /** Called once when the editor closes: after a change (saved or not) or without one. */
   end(result: { committed: boolean; error?: unknown }): void;
 }
 
-export function startThumbnailEditor(card: HTMLElement, options: ThumbnailEditorOptions): void {
+/** An open thumbnail editor (063). */
+export interface ThumbnailEditor {
+  /** Closes it without a change and without moving focus (the dock moved on to something else). */
+  stop(): void;
+  /** Previews were turned on or off: the 자동 part says so. */
+  previewsChanged(on: boolean): void;
+}
+
+/** The editor's parts, in the order of their tabs. */
+const PARTS = ['auto', 'image', 'look'] as const;
+type Part = (typeof PARTS)[number];
+
+/** The right-click menu's words (037) as the page's menu shows them: in Chrome's language (background). */
+function captureMenuName(): string {
+  const uiLanguage = (globalThis as { chrome?: { i18n?: { getUILanguage?: () => string } } }).chrome?.i18n?.getUILanguage?.();
+  return MESSAGES['capture.menu'][languageFor('auto', uiLanguage)];
+}
+
+/**
+ * Edits the thumbnail of `card` in `host`: the dock's place for an editor, or a panel floating over
+ * the page (063). The card stays as it is, marked as the one being edited.
+ */
+export function startThumbnailEditor(host: HTMLElement, card: HTMLElement, options: ThumbnailEditorOptions): ThumbnailEditor {
   const doc = card.ownerDocument;
+  const uid = Math.random().toString(36).slice(2);
   const editor = doc.createElement('div');
   editor.className = 'card-thumb-editor';
   editor.setAttribute('role', 'group');
   editor.setAttribute('aria-label', t('thumb.editor'));
 
+  const head = doc.createElement('div');
+  head.className = 'editor-head';
+  const title = doc.createElement('p');
+  title.className = 'editor-title';
+  title.textContent = t('thumb.editor');
+  const close = doc.createElement('button');
+  close.type = 'button';
+  close.className = 'card-thumb-close editor-close';
+  close.textContent = t('common.close');
+  head.append(title, close);
+
+  // The parts, as tabs: ←→ (Home, End) move between them and show the one reached.
+  const tabs = doc.createElement('div');
+  tabs.className = 'card-thumb-parts';
+  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', t('thumb.parts'));
+  const labels: Record<Part, string> = { auto: t('thumb.partAuto'), image: t('thumb.partImage'), look: t('thumb.partLook') };
+  const tabOf = {} as Record<Part, HTMLButtonElement>;
+  const panelOf = {} as Record<Part, HTMLElement>;
+  for (const part of PARTS) {
+    const tab = doc.createElement('button');
+    tab.type = 'button';
+    tab.className = 'card-thumb-part';
+    tab.id = `thumb-${uid}-tab-${part}`;
+    tab.dataset.part = part;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', `thumb-${uid}-${part}`);
+    tab.textContent = labels[part];
+    tabs.append(tab);
+    tabOf[part] = tab;
+    const panel = doc.createElement('div');
+    panel.className = 'card-thumb-panel';
+    panel.id = `thumb-${uid}-${part}`;
+    panel.dataset.part = part;
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', tab.id);
+    panelOf[part] = panel;
+  }
+
+  // 자동
+  const about = doc.createElement('p');
+  about.className = 'card-thumb-about';
+  const autoActions = doc.createElement('div');
+  autoActions.className = 'card-thumb-actions';
+  const previews = doc.createElement('button');
+  previews.type = 'button';
+  previews.className = 'card-thumb-previews';
+  previews.textContent = t('tools.previewsOn');
+  previews.title = t('tools.previewsTitle');
+  const reset = doc.createElement('button');
+  reset.type = 'button';
+  reset.className = 'card-thumb-reset';
+  reset.textContent = t('thumb.auto');
+  reset.title = t('thumb.autoTitle');
+  autoActions.append(previews, reset);
+  panelOf.auto.append(about, autoActions);
+  const showPreviewState = (on: boolean) => {
+    about.textContent = t(on ? 'thumb.autoOn' : 'thumb.autoOff');
+    // Its button goes once they are on: focus on it moves to the part's tab, staying in the editor.
+    if (on && doc.activeElement === previews) tabOf.auto.focus();
+    previews.hidden = on;
+  };
+  showPreviewState(options.previewsOn);
+
+  // 이미지
   const form = doc.createElement('form');
   form.className = 'card-thumb-form';
   // The address is checked here, with the messages of R2, not by the browser's URL validation.
@@ -49,9 +172,8 @@ export function startThumbnailEditor(card: HTMLElement, options: ThumbnailEditor
   apply.className = 'card-thumb-apply';
   apply.textContent = t('thumb.apply');
   form.append(input, apply);
-
-  const actions = doc.createElement('div');
-  actions.className = 'card-thumb-actions';
+  const imageActions = doc.createElement('div');
+  imageActions.className = 'card-thumb-actions';
   const upload = doc.createElement('button');
   upload.type = 'button';
   upload.className = 'card-thumb-upload';
@@ -62,35 +184,134 @@ export function startThumbnailEditor(card: HTMLElement, options: ThumbnailEditor
   file.className = 'card-thumb-file';
   file.hidden = true;
   file.tabIndex = -1;
-  const reset = doc.createElement('button');
-  reset.type = 'button';
-  reset.className = 'card-thumb-reset';
-  reset.textContent = t('thumb.auto');
-  reset.disabled = !options.hasPhoto && options.currentUrl === undefined;
-  actions.append(upload, file, reset);
-
+  imageActions.append(upload, file);
   const note = doc.createElement('p');
   note.className = 'card-thumb-note';
   note.textContent = t('thumb.note');
+  const capture = doc.createElement('p');
+  capture.className = 'card-thumb-note card-thumb-capture';
+  capture.textContent = t('thumb.capture', { menu: captureMenuName() });
+  panelOf.image.append(form, imageActions, note, capture);
+
+  // 글자·색
+  const lookForm = doc.createElement('form');
+  lookForm.className = 'card-thumb-look';
+  const textRow = doc.createElement('div');
+  textRow.className = 'card-thumb-text-row';
+  const text = doc.createElement('input');
+  text.type = 'text';
+  text.className = 'card-thumb-text';
+  text.setAttribute('aria-label', t('thumb.text'));
+  text.placeholder = t('thumb.textPlaceholder', { n: MAX_THUMBNAIL_TEXT });
+  text.autocomplete = 'off';
+  text.spellcheck = false;
+  text.value = options.currentLook?.text ?? '';
+  // A copy of the picture of its own, to show the look on (063): without the dock, and in a dock too
+  // low to show its own picture large (gallery.css shows it only then).
+  const ownPreview = doc.createElement('span');
+  ownPreview.className = 'card-thumb-look-preview';
+  ownPreview.setAttribute('aria-hidden', 'true');
+  ownPreview.append(options.picture());
+  textRow.append(ownPreview, text);
+  const swatches = doc.createElement('div');
+  swatches.className = 'card-thumb-swatches';
+  swatches.setAttribute('role', 'radiogroup');
+  swatches.setAttribute('aria-label', t('thumb.colors'));
+  let color: FolderColor | undefined = options.currentLook?.color;
+  for (const value of [undefined, ...FOLDER_COLORS.map((entry) => entry.value)]) {
+    const swatch = doc.createElement('button');
+    swatch.type = 'button';
+    swatch.className = 'card-thumb-swatch';
+    swatch.setAttribute('role', 'radio');
+    swatch.dataset.color = value ?? '';
+    const label = value === undefined ? t('thumb.colorDefault') : FOLDER_COLORS.find((entry) => entry.value === value)!.label;
+    swatch.setAttribute('aria-label', label);
+    swatch.title = label;
+    if (value !== undefined) swatch.style.setProperty('--swatch-hue', String(hueOf(value)));
+    swatches.append(swatch);
+  }
+  const markColor = () => {
+    for (const swatch of swatches.querySelectorAll<HTMLElement>('.card-thumb-swatch')) {
+      const on = swatch.dataset.color === (color ?? '');
+      swatch.setAttribute('aria-checked', String(on));
+      swatch.tabIndex = on ? 0 : -1;
+    }
+  };
+  markColor();
+  const lookFoot = doc.createElement('div');
+  lookFoot.className = 'card-thumb-look-foot';
+  const lookNote = doc.createElement('p');
+  lookNote.className = 'card-thumb-note';
+  lookNote.textContent = t('thumb.lookNote');
+  // Only when applying removes something.
+  lookNote.hidden = options.currentUrl === undefined && !options.hasPhoto;
+  const lookApply = doc.createElement('button');
+  lookApply.type = 'submit';
+  lookApply.className = 'card-thumb-look-apply';
+  lookApply.textContent = t('thumb.apply');
+  lookFoot.append(lookNote, lookApply);
+  lookForm.append(textRow, swatches, lookFoot);
+  panelOf.look.append(lookForm);
+
   const warning = doc.createElement('p');
   warning.className = 'card-thumb-warning';
   warning.setAttribute('role', 'status');
   warning.hidden = true;
 
-  editor.append(form, actions, note, warning);
-  const unlock = lockCard(card, editor);
-  card.append(editor);
-  input.focus();
-  input.select();
+  editor.append(head, tabs, ...PARTS.map((part) => panelOf[part]), warning);
+  const unlock = lockCard(card, editor, { apart: true });
+  host.append(editor);
 
   const warn = (message: string) => {
     warning.textContent = message;
     warning.hidden = false;
   };
+
+  /** The look the form says now, as it would be kept ({} for no text and no color). */
+  const formLook = (): ThumbnailLook => normalizeLook({ text: text.value, ...(color !== undefined && { color }) }) ?? {};
+  /** Whether the text or color was changed here: only then is the look shown on the picture. */
+  let touched = false;
+  let shown: Part = 'auto';
+  /** Shows the look the form says on the picture, or (`off`) the picture as it is. */
+  const preview = (off = false) => {
+    const look = !off && touched && shown === 'look' ? formLook() : undefined;
+    options.showPreview?.(look === undefined ? undefined : (picture) => options.drawLook(picture, look));
+    const picture = options.picture();
+    if (look !== undefined) options.drawLook(picture, look);
+    ownPreview.replaceChildren(picture);
+  };
+
+  const show = (part: Part, focus: boolean) => {
+    // A warning is about the part that gave it: another part shown, it goes.
+    if (part !== shown) warning.hidden = true;
+    shown = part;
+    for (const each of PARTS) {
+      const on = each === part;
+      tabOf[each].setAttribute('aria-selected', String(on));
+      tabOf[each].tabIndex = on ? 0 : -1;
+      panelOf[each].hidden = !on;
+    }
+    if (focus) tabOf[part].focus();
+    preview();
+  };
+  // The part of the way chosen now.
+  const first: Part = options.hasPhoto || options.currentUrl !== undefined ? 'image' : options.currentLook !== undefined ? 'look' : 'auto';
+  show(first, false);
+  if (first === 'image') {
+    input.focus();
+    input.select();
+  } else if (first === 'look') {
+    text.focus();
+    text.setSelectionRange(text.value.length, text.value.length);
+  } else {
+    tabOf.auto.focus();
+  }
+
   const controls = () => editor.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input');
   /** Disables the controls while `work` runs; returns its error, if any. */
   let busy = false;
-  let resetAllowed = !reset.disabled;
+  let resetAllowed = options.hasPhoto || options.currentUrl !== undefined || options.currentLook !== undefined;
+  reset.disabled = !resetAllowed;
   const run = async (work: () => Promise<void>): Promise<unknown> => {
     busy = true;
     for (const control of controls()) control.disabled = true;
@@ -107,12 +328,16 @@ export function startThumbnailEditor(card: HTMLElement, options: ThumbnailEditor
   };
 
   let finished = false;
-  const finish = (result: { committed: boolean; error?: unknown }, returnFocus: boolean) => {
+  const finish = (result: { committed: boolean; error?: unknown }, focusBack: boolean) => {
     if (finished) return;
     finished = true;
+    // What was being shown is dropped (a saved look shows once the tiles are drawn again).
+    touched = false;
+    preview(true);
     editor.remove();
     unlock();
-    if (returnFocus) options.returnFocusTo?.focus();
+    options.closed?.();
+    if (focusBack) returnFocus(options.returnFocusTo);
     options.end(result);
   };
   /** Runs a change; a PhotoError stays in the editor as a warning, anything else closes it. */
@@ -127,9 +352,26 @@ export function startThumbnailEditor(card: HTMLElement, options: ThumbnailEditor
     finish(error === undefined ? { committed: true } : { committed: false, error }, true);
   };
 
+  tabs.addEventListener('click', (event) => {
+    const part = (event.target as Element | null)?.closest<HTMLElement>('.card-thumb-part')?.dataset.part as Part | undefined;
+    if (part !== undefined && !busy) show(part, true);
+  });
+  tabs.addEventListener('keydown', (event) => {
+    const at = PARTS.indexOf(shown);
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: PARTS.length - 1 }[event.key];
+    if (to === undefined || busy) return;
+    event.preventDefault();
+    show(PARTS[(to + PARTS.length) % PARTS.length]!, true);
+  });
+
   let composing = false;
-  input.addEventListener('compositionstart', () => (composing = true));
-  input.addEventListener('compositionend', () => (composing = false));
+  for (const field of [input, text]) {
+    field.addEventListener('compositionstart', () => (composing = true));
+    field.addEventListener('compositionend', () => {
+      composing = false;
+      if (field === text) takeText();
+    });
+  }
   input.addEventListener('input', () => (warning.hidden = true));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -157,23 +399,95 @@ export function startThumbnailEditor(card: HTMLElement, options: ThumbnailEditor
     resetAllowed = false;
     void change(() => options.reset());
   });
+  // In the press itself: Chrome asks for access to websites then (061). The parts say when it is on.
+  previews.addEventListener('click', () => options.turnOnPreviews());
 
+  /**
+   * Takes what is typed as the text: cut to MAX_THUMBNAIL_TEXT characters (not while an input method
+   * is composing, which a cut would break), saying so, and shown on the picture.
+   */
+  const takeText = () => {
+    const characters = textCharacters(text.value);
+    if (!composing && characters.length > MAX_THUMBNAIL_TEXT) {
+      text.value = characters.slice(0, MAX_THUMBNAIL_TEXT).join('');
+      warn(t('thumb.textTooLong', { n: MAX_THUMBNAIL_TEXT }));
+    }
+    touched = true;
+    preview();
+  };
+  text.addEventListener('input', () => {
+    warning.hidden = true;
+    takeText();
+  });
+  const chooseColor = (swatch: HTMLElement) => {
+    const value = swatch.dataset.color;
+    color = FOLDER_COLORS.find((entry) => entry.value === value)?.value;
+    markColor();
+    warning.hidden = true;
+    touched = true;
+    preview();
+  };
+  swatches.addEventListener('click', (event) => {
+    const swatch = (event.target as Element | null)?.closest<HTMLElement>('.card-thumb-swatch');
+    if (swatch && !busy) chooseColor(swatch);
+  });
+  // As the folder color dialog (057): the arrow keys move and choose.
+  swatches.addEventListener('keydown', (event) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (step === undefined || busy) return;
+    event.preventDefault();
+    const all = [...swatches.querySelectorAll<HTMLElement>('.card-thumb-swatch')];
+    const at = all.indexOf(doc.activeElement as HTMLElement);
+    const next = all[(at + step + all.length) % all.length]!;
+    next.focus();
+    chooseColor(next);
+  });
+  lookForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (composing || busy) return;
+    const look = formLook();
+    if (look.text === undefined && look.color === undefined) {
+      warn(t('thumb.lookEmpty'));
+      return;
+    }
+    // The same look again: nothing to write, unless a photo hides it (applying removes the photo).
+    const now = options.currentLook;
+    if (now !== undefined && now.text === look.text && now.color === look.color && !options.hasPhoto) {
+      finish({ committed: false }, true);
+      return;
+    }
+    void change(() => options.setLook(look));
+  });
+
+  close.addEventListener('click', () => {
+    if (!busy) finish({ committed: false }, true);
+  });
   editor.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || busy) return;
-    if (event.target === input && (composing || event.isComposing)) return;
+    if ((event.target === input || event.target === text) && (composing || event.isComposing)) return;
     event.preventDefault();
     finish({ committed: false }, true);
   });
-  // Presses between the controls (gaps, the note) would move focus out and close the editor.
+  // Presses between the controls (gaps, the notes) would move focus out and close the editor.
   editor.addEventListener('mousedown', (event) => {
     if (!(event.target as Element | null)?.closest('button, input')) event.preventDefault();
   });
   editor.addEventListener('focusout', (event) => {
     if (busy || editor.contains(event.relatedTarget as Node | null)) return;
-    // Focus leaving the page (the file chooser, another window) is not leaving the editor.
+    // The page losing focus with focus still in the editor (the file chooser, Chrome's question about
+    // previews, another window) is not leaving it: the page keeps its focused element for when it
+    // comes back. Tab past its last control is: focus goes to the browser's own controls, and the page
+    // keeps none.
     setTimeout(() => {
-      if (busy || !doc.hasFocus() || editor.contains(doc.activeElement)) return;
+      if (busy || editor.contains(doc.activeElement)) return;
       finish({ committed: false }, false);
     });
   });
+
+  return {
+    stop: () => finish({ committed: false }, false),
+    previewsChanged: (on) => {
+      if (!finished) showPreviewState(on);
+    },
+  };
 }

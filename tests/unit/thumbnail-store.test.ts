@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { QUOTA_BYTES } from '../../src/storage/codec';
 import { MAX_ITEMS } from '../../src/storage/codec';
-import { MAX_THUMBNAIL_URL_LENGTH, TAG_ITEMS_RESERVED, ThumbnailQuotaError, ThumbnailStore, normalizeThumbnailUrl, type ThumbnailArea } from '../../src/storage/thumbnail-store';
+import {
+  MAX_THUMBNAIL_TEXT,
+  MAX_THUMBNAIL_URL_LENGTH,
+  TAG_ITEMS_RESERVED,
+  ThumbnailQuotaError,
+  ThumbnailStore,
+  normalizeLook,
+  normalizeThumbnailText,
+  normalizeThumbnailUrl,
+  textCharacters,
+  type ThumbnailArea,
+} from '../../src/storage/thumbnail-store';
 
 function fakeArea(initial: Record<string, unknown> = {}, used = 0) {
   const data: Record<string, unknown> = { ...initial };
@@ -158,5 +169,133 @@ describe('ThumbnailStore', () => {
     await store.set('NEWKEY01', 'https://c.example/');
     expect(store.get('NEWKEY01')).toBe('https://c.example/');
     expect(store.get('NEWKEY02')).toBeUndefined();
+  });
+});
+
+describe('thumbnail text and looks (063)', () => {
+  it('keeps text on one line, trimmed, up to 12 characters as they show', () => {
+    expect(MAX_THUMBNAIL_TEXT).toBe(12);
+    expect(normalizeThumbnailText('  공부  ')).toBe('공부');
+    expect(normalizeThumbnailText('할\n일\t\t목록')).toBe('할 일 목록');
+    expect(normalizeThumbnailText('a\u0000b\u0007c')).toBe('abc');
+    expect(normalizeThumbnailText('가나다라마바사아자차카타파하')).toBe('가나다라마바사아자차카타');
+    // An emoji with its skin tone, or a flag, is one character.
+    expect(textCharacters('👍🏽🇰🇷a')).toEqual(['👍🏽', '🇰🇷', 'a']);
+    expect(normalizeThumbnailText('👍🏽'.repeat(13))).toBe('👍🏽'.repeat(12));
+    // Cut after a space: no blank left at the end.
+    expect(normalizeThumbnailText('abcdefghijk lmn')).toBe('abcdefghijk');
+    expect(normalizeThumbnailText('   ')).toBe('');
+  });
+
+  it('checks a look: its text normalized, a known color, else nothing', () => {
+    expect(normalizeLook({ text: ' 메모 ', color: 'green' })).toEqual({ text: '메모', color: 'green' });
+    expect(normalizeLook({ text: '메모' })).toEqual({ text: '메모' });
+    expect(normalizeLook({ color: 'blue' })).toEqual({ color: 'blue' });
+    expect(normalizeLook({ text: '  ' })).toBeUndefined();
+    expect(normalizeLook({ text: 'x', color: 'magenta' as never })).toEqual({ text: 'x' });
+    expect(normalizeLook({})).toBeUndefined();
+  });
+});
+
+describe('ThumbnailStore looks (063)', () => {
+  it('reads { t, c } items as looks, beside addresses; other shapes are taken as nothing and left as they are', async () => {
+    const initial = {
+      'th.LOOK0001': { t: '공부', c: 'green' },
+      'th.LOOK0002': { c: 'blue' },
+      'th.LOOK0003': { t: '  할 일  ', c: 'magenta' },
+      'th.LOOK0004': { t: '가나다라마바사아자차카타파', future: true },
+      'th.URL00001': 'https://a.example/',
+      'th.ODD00001': { t: 5, c: 'magenta' },
+      'th.ODD00002': ['공부'],
+      'th.ODD00003': { s: 'circle' },
+      'th.ODD00004': null,
+      'th.ODD00005': { t: '   ' },
+    };
+    const { area, data, writes } = fakeArea(initial);
+    const store = await ThumbnailStore.open(area);
+    expect(store.getLook('LOOK0001')).toEqual({ text: '공부', color: 'green' });
+    expect(store.getLook('LOOK0002')).toEqual({ color: 'blue' });
+    expect(store.getLook('LOOK0003')).toEqual({ text: '할 일' });
+    expect(store.getLook('LOOK0004')).toEqual({ text: '가나다라마바사아자차카타' });
+    expect(store.get('LOOK0001')).toBeUndefined();
+    expect(store.get('URL00001')).toBe('https://a.example/');
+    expect(store.getLook('URL00001')).toBeUndefined();
+    for (const key of ['ODD00001', 'ODD00002', 'ODD00003', 'ODD00004', 'ODD00005']) {
+      expect(store.get(key)).toBeUndefined();
+      expect(store.getLook(key)).toBeUndefined();
+    }
+    expect(writes).toEqual([]);
+    expect(data).toEqual(initial);
+  });
+
+  it('writes a look as { t, c } with only what it has, in the address’s place, and an address in the look’s', async () => {
+    const { area, data, writes } = fakeArea({ 'th.AAAAAAAA': 'https://a.example/' });
+    const store = await ThumbnailStore.open(area);
+    const heard: string[][] = [];
+    store.onChange((keys) => heard.push(keys));
+    await store.setLook('AAAAAAAA', { text: ' 공부 ', color: 'green' });
+    expect(data).toEqual({ 'th.AAAAAAAA': { t: '공부', c: 'green' } });
+    expect(store.get('AAAAAAAA')).toBeUndefined();
+    expect(store.getLook('AAAAAAAA')).toEqual({ text: '공부', color: 'green' });
+    // The same look again: nothing written.
+    await store.setLook('AAAAAAAA', { text: '공부', color: 'green' });
+    await store.setLook('AAAAAAAA', { color: 'red' });
+    expect(data).toEqual({ 'th.AAAAAAAA': { c: 'red' } });
+    await store.set('AAAAAAAA', 'https://b.example/');
+    expect(data).toEqual({ 'th.AAAAAAAA': 'https://b.example/' });
+    expect(store.getLook('AAAAAAAA')).toBeUndefined();
+    expect(writes).toEqual(['th.AAAAAAAA', 'th.AAAAAAAA', 'th.AAAAAAAA']);
+    expect(heard).toEqual([['AAAAAAAA'], ['AAAAAAAA'], ['AAAAAAAA']]);
+  });
+
+  it('removes a look by undefined or a look with nothing left, leaving an address; set(undefined) removes either', async () => {
+    const { area, data } = fakeArea({ 'th.AAAAAAAA': { t: '글' }, 'th.BBBBBBBB': 'https://b.example/', 'th.CCCCCCCC': { c: 'pink' } });
+    const store = await ThumbnailStore.open(area);
+    await store.setLook('AAAAAAAA', { text: '   ' });
+    await store.setLook('BBBBBBBB', undefined);
+    await store.set('CCCCCCCC', undefined);
+    expect(data).toEqual({ 'th.BBBBBBBB': 'https://b.example/' });
+    expect(store.getLook('AAAAAAAA')).toBeUndefined();
+    expect(store.get('BBBBBBBB')).toBe('https://b.example/');
+  });
+
+  it('takes looks from another PC, telling listeners of real changes only', async () => {
+    const { area, change } = fakeArea({ 'th.AAAAAAAA': { t: '공부' } });
+    const store = await ThumbnailStore.open(area);
+    const heard: string[][] = [];
+    store.onChange((keys) => heard.push(keys));
+    change({
+      'th.AAAAAAAA': { oldValue: { t: '공부' }, newValue: { t: '공부' } },
+      'th.BBBBBBBB': { newValue: { t: '새', c: 'teal' } },
+      'th.CCCCCCCC': { newValue: { c: 'magenta' } },
+    });
+    expect(heard).toEqual([['BBBBBBBB']]);
+    expect(store.getLook('BBBBBBBB')).toEqual({ text: '새', color: 'teal' });
+    change({ 'th.AAAAAAAA': { oldValue: { t: '공부' }, newValue: 'https://a.example/' } });
+    expect(store.get('AAAAAAAA')).toBe('https://a.example/');
+    expect(store.getLook('AAAAAAAA')).toBeUndefined();
+    change({ 'th.BBBBBBBB': { oldValue: { t: '새', c: 'teal' }, newValue: { t: '새', c: 'blue' } } });
+    expect(heard).toEqual([['BBBBBBBB'], ['AAAAAAAA'], ['BBBBBBBB']]);
+  });
+
+  it('checks a look against the sync quota like an address, keeping the old choice', async () => {
+    const { area, data } = fakeArea({ 'th.AAAAAAAA': 'https://a.example/' }, QUOTA_BYTES - 30);
+    const store = await ThumbnailStore.open(area);
+    await expect(store.setLook('AAAAAAAA', { text: '가나다라마바사아자차카타', color: 'green' })).rejects.toBeInstanceOf(ThumbnailQuotaError);
+    expect(store.get('AAAAAAAA')).toBe('https://a.example/');
+    expect(data['th.AAAAAAAA']).toBe('https://a.example/');
+    const filler = Object.fromEntries(Array.from({ length: MAX_ITEMS - TAG_ITEMS_RESERVED }, (_, i) => [`th.${String(i).padStart(8, '0')}`, 'u']));
+    const full = await ThumbnailStore.open(fakeArea(filler).area);
+    await expect(full.setLook('NEWKEY01', { text: '새' })).rejects.toBeInstanceOf(ThumbnailQuotaError);
+  });
+
+  it('keeps the old look when the write fails', async () => {
+    const { area } = fakeArea({ 'th.AAAAAAAA': { t: '옛' } });
+    const store = await ThumbnailStore.open(area);
+    area.set = async () => {
+      throw new Error('MAX_WRITE_OPERATIONS_PER_MINUTE');
+    };
+    await expect(store.setLook('AAAAAAAA', { text: '새' })).rejects.toThrow('MAX_WRITE_OPERATIONS_PER_MINUTE');
+    expect(store.getLook('AAAAAAAA')).toEqual({ text: '옛' });
   });
 });
