@@ -189,6 +189,35 @@
 - ISSUE-018 (권고) 색 저장소는 옮기기 중의 쓰기가 글자 저장소와 다르게 끝남. 고쳐 수정됨.
 - ISSUE-019 (권고) FIXES ISSUE-016에 커밋 해시가 없음. 고쳐 수정됨.
 
+## A 7차
+
+대상 커밋: 1d1b3c5 (리뷰: 서브 에이전트)
+
+### R별 판정
+
+- R4·R5 거짓: 옮기기가 실패하는 동안 적용한 글자·색의 색 쓰기가 실패하면, 되돌리기가 다른 폴더의 글자를 지운다(ISSUE-020). 이미지 주소, `자동으로`, 옮기기 중의 적용은 기대대로다.
+- R9 거짓: DESIGN "저장"과 편집기 절의 되돌리기 문장과 ISSUE-020의 동작이 다르다. 나머지 기록은 맞다.
+- R10 참: `npm run check` EXIT 0.
+- R1~R3, R6~R8: 이번 차이가 건드리지 않았고, 전체 시험이 통과했다.
+
+### 실행한 확인
+
+`<S>`는 세션 scratchpad 폴더다.
+
+- 다시 읽기: DESIGN, IMPLEMENTATION, ISSUES·FIXES(ISSUE-014~019)를 읽었다. `ls branches/064-feature-folder-looks/ && git log --oneline -12 && git status --short` → HEAD 0751807, 작업 트리 깨끗. 두 store, `gallery.ts`, `folder-colors.ts`, `thumbnail-editor.ts`를 읽었다.
+- diff: `git diff --stat a3e1674...1d1b3c5 && git diff a3e1674...1d1b3c5` → 11개 파일, +245/−82. `git diff --stat 1d1b3c5 HEAD` → 기록 문서 3개.
+- 빌드·시험: `npm run check` → tsc 통과, vitest 32개 파일 377개, playwright 243개(8.2분), EXIT 0.
+- 경계 값:
+  - 단위(`<S>/bv7`, 13개): 글자 L1~L8(옮기기·지우기 실패 조합, 할당량 뒤 쓰기, 옮기기 직전 글자, 연속 쓰기, 잘못된 주소), 색 C1~C5. 모두 기대와 같다.
+  - e2e(`<S>/r7/e2e/issue017.spec.ts`): E1, E1s, E2s, E3은 기대와 같다. E2(옮기기 실패 중 글자·색, 색 쓰기 실패)는 두 번 모두 기대와 달랐다(ISSUE-020).
+- 실행·검증 명령: 볼 것에 없어 하지 않음.
+
+### 발행한 ISSUE
+
+- ISSUE-017~019: 고쳐져 확인됨.
+- ISSUE-020 (차단) 옮기기가 실패하는 동안 적용한 글자·색의 색 쓰기가 실패하면 다른 폴더의 글자를 지움. 고쳐 수정됨.
+- ISSUE-021 (권고) FIXES ISSUE-019에 커밋이 없음. 고쳐 수정됨.
+
 ## 최종 확인
 
 대상 커밋: 없음
