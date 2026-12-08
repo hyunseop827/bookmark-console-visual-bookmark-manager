@@ -91,7 +91,7 @@ test('in the list, up and down go to the row above or below', async ({ context, 
   expect((await focused(page))?.title).toBe('B');
 });
 
-test('up from the first row goes to the categories, which move with the arrows and lead back down', async ({
+test('up from the first row goes to the tags, which move with the arrows and lead back down', async ({
   context,
   extensionId,
   serviceWorker,
@@ -104,26 +104,25 @@ test('up from the first row goes to the categories, which move with the arrows a
   await expect(page.locator('#tag-bar')).toBeVisible();
   await link(page, 'B').focus();
 
+  // No categories before the tags since 059 (the scope menu is in the search pill): up goes to the
+  // first tag shown, and left there stays.
   await page.keyboard.press('ArrowUp');
-  await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
-  await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
-  // Right along the categories (전체 폴더 태그 없음 중복), then to the first tag.
-  for (const name of ['폴더', '태그 없음', '중복']) {
-    await page.keyboard.press('ArrowRight');
-    await expect(page.locator('#tag-bar .rail-category', { hasText: name })).toBeFocused();
-  }
-  await page.keyboard.press('ArrowRight');
   const chip = page.locator('#tag-bar .tag-chip').first();
+  await expect(chip).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(chip).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#tag-bar .tag-chip').nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
   await expect(chip).toBeFocused();
   const tag = await chip.getAttribute('data-tag');
 
-  // Enter presses the category, as a click does: only its bookmarks show.
+  // Enter presses the tag, as a click does: only its bookmarks show.
   await page.keyboard.press('Enter');
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#cards .card:not([hidden])')).toHaveCount(1);
 
-  // Down goes to the first tile shown; up from it comes back to the pressed category.
+  // Down goes to the first tile shown; up from it comes back to the pressed tag.
   await page.keyboard.press('ArrowDown');
   expect((await focused(page))?.title).toBe(tag === '힙합' ? 'C' : 'E');
   await page.keyboard.press('ArrowUp');
@@ -132,17 +131,18 @@ test('up from the first row goes to the categories, which move with the arrows a
   await page.keyboard.press('End');
   await expect(page.locator('#tag-bar .tag-chip').last()).toBeFocused();
   await page.keyboard.press('Home');
-  await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
+  await expect(chip).toBeFocused();
 });
 
-test('without tags, up from the first row goes to the pressed category', async ({ context, extensionId, serviceWorker }) => {
+test('without tags there is no rail, and up from the first row goes to the search field', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker, ['A', 'B']);
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await expect(page.locator('#tag-bar .tag-chip')).toHaveCount(0);
+  await expect(page.locator('#tag-bar')).toBeHidden();
   await link(page, 'B').focus();
   await page.keyboard.press('ArrowUp');
-  await expect(page.locator('#tag-bar .tag-all')).toBeFocused();
+  await expect(page.locator('#search')).toBeFocused();
 });
 
 test('down in the search field goes to the first result, skipping hidden cards', async ({ context, extensionId, serviceWorker }) => {

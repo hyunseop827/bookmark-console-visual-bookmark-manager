@@ -113,7 +113,7 @@ test('dragging onto the middle of a folder moves it inside; a folder path step t
   await expect(dialog).toBeVisible();
 });
 
-test('top-level folders, a card being edited and the search view cannot be dragged', async ({
+test('top-level folders and a card being edited cannot be dragged; results can', async ({
   context,
   extensionId,
   serviceWorker,
@@ -147,9 +147,10 @@ test('top-level folders, a card being edited and the search view cannot be dragg
   await page.waitForTimeout(500);
   expect(await childTitles(serviceWorker, '1')).toEqual(['A', 'B', 'C', '음악', '공부']);
 
-  // The search view lists every bookmark without folders; its cards are not dragged.
-  await page.locator('#search').fill('zzz');
-  expect(await dragRefused(a)).toBe(true);
+  // Results (here every bookmark that matches) are dragged too since 059, into a folder only
+  // (search-scope.spec).
+  await page.locator('#search').fill('a.example');
+  expect(await dragRefused(a)).toBe(false);
   await page.locator('#search').fill('');
   expect(await dragRefused(a)).toBe(false);
 });

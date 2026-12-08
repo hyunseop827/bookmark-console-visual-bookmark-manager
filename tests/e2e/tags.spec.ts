@@ -186,21 +186,27 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
   await expect(chip).toHaveAttribute('aria-pressed', 'false');
   expect(await visibleTitles()).toEqual(['A', 'B', 'C']);
 
-  // "전체" leads the bar: pressed while not searching, and pressing it clears the search.
-  const everything = page.locator('#tag-bar .tag-all');
-  await expect(page.locator('#tag-bar .rail-category').first()).toHaveText('전체');
-  await expect(everything).toHaveAttribute('aria-pressed', 'true');
+  // The rail is the tags only (059): 전체 and the other scopes are in the search pill. A chip pressed in
+  // another scope looks in 전체 (태그 없음 has nothing with tags); pressed again it clears the words only.
+  await expect(page.locator('#tag-bar .rail-category, #tag-bar .tag-all')).toHaveCount(0);
+  await page.locator('#scope').selectOption('untagged');
   await chip.click();
-  await expect(everything).toHaveAttribute('aria-pressed', 'false');
-  await everything.click();
+  await expect(page.locator('#scope')).toHaveValue('all');
+  await expect(search).toHaveValue('#공부');
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#section-name')).toHaveText('#공부');
+  expect(await visibleTitles()).toEqual(['A']);
+  await page.locator('#scope').selectOption('duplicates');
+  await chip.click();
   await expect(search).toHaveValue('');
-  await expect(everything).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#scope')).toHaveValue('duplicates');
   await expect(chip).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#search-clear').click();
+  await expect(page.locator('#scope')).toHaveValue('all');
   expect(await visibleTitles()).toEqual(['A', 'B', 'C']);
 
   // The filter stays applied when tags change while searching.
   await search.fill('#힙합');
-  await expect(everything).toHaveAttribute('aria-pressed', 'false');
   // C is second now: the results come first, by how well they match (047), B hidden after them.
   await expect(page.locator('.card .card-title').nth(1)).toHaveText('C');
   await setTags(page, 1, '재즈');
@@ -862,8 +868,10 @@ test('one search finds titles, addresses, folders and tags; "#" looks in tags on
   await search.fill('#서울');
   expect(await visibleTitles()).toEqual(['날씨']);
 
-  // Tab goes from the field to the next control (the settings), not to scope buttons.
+  // Tab goes from the field to × while results show (059), then to the next control (the settings).
   await search.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#search-clear')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#palette-button')).toBeFocused();
 
