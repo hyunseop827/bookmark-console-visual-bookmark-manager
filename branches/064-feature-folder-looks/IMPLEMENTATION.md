@@ -11,7 +11,7 @@
 | `src/gallery/render.ts` | 수정 | `addFolderCover`(`:376`, 사진 → 주소 → 글자·종이), `drawFolderLook`(`:405`), `createFolderPicture`(`:435`), `previewFolderLook`(`:456`). 폴더 타일 단추 `썸네일 바꾸기`(`:497`, 맨 앞). `signatureOf`(`:552`)에 글자·이미지 | R1, R3, R4 |
 | `src/gallery/thumbnail-editor.ts` | 수정 | 폴더 방식 `folder`(`:30`). 자동 글(`:163`), 폴더 색 묶음(`:237`), 이미지가 있을 때의 안내(`:265`). 폴더는 빈 글자·기본으로 적용 가능, 같은 값이면 쓰지 않음 | R2, R4 |
 | `src/gallery/dock.ts` | 수정 | 폴더 타일·창의 동작 `thumb`(`:76`, `:88`), 057의 `color` 훅 지움. `windowPicture`(`:239`), 같은 창이 같은 폴더를 보이는 동안만 편집 유지(`:280`), `startEdit`(`:475`)가 폴더 창도 받음 | R1, R4 |
-| `src/gallery/gallery.ts` | 수정 | `FolderLookStore` 열기, `folderPhotoKey`(`:275`, `f:<id>`), `hasFolderLook`(`:282`), 옮기기 `colorMoves(…, hasFolderLook)`(`:442`, 두 저장소 모두 되어야 기록), `folderLookOf`(`:518`), `forgetFolderPhotos`(`:529`). 편집 종류 `folderThumb`(`:89`), 창 동작(`:342`), `openEditor`의 창 편집과 좁아질 때 포커스, 적용 뒤 바로 다시 그림(`:1769`), `startFolderEditor`(`:1902`, 쓰는 차례 `fl` → `fc` → 사진과 되돌리기), `folderLooks.onChange`(`:2760`). 057의 색 창 코드 지움 | R1~R5 |
+| `src/gallery/gallery.ts` | 수정 | `FolderLookStore` 열기, `folderPhotoKey`(`:283`, `f:<id>`), `hasFolderLook`(`:290`), 옮기기는 불러오기마다 앞의 것 뒤에(`:448`) `carryFolderLooks`(`:539`, `colorMoves(…, hasFolderLook)`, 두 저장소 모두 되어야 기록, 옮기는 동안과 실패한 뒤에는 `holdColoredFolders`(`:262`)로 기록을 바꾸지 않음(ISSUE-001)), `folderLookOf`(`:515`), `forgetFolderPhotos`(`:526`). 편집 종류 `folderThumb`(`:89`), 창 동작(`:350`), `openEditor`의 창 편집과 좁아질 때 포커스, 적용 뒤 바로 다시 그림(`:1789`), `startFolderEditor`(`:1922`, 쓰는 차례 `fl` → `fc` → 사진과 되돌리기), `folderLooks.onChange`(`:2780`). 057의 색 창 코드 지움 | R1~R5 |
 | `src/gallery/folder-colors.ts` | 수정 | `colorMoves`(`:80`) 설명만 | R5 |
 | `src/gallery/photo-store.ts` | 수정 | `keys()`(`:127`) | R5 |
 | `src/gallery/palette.ts` | 수정 | `폴더 모양` 라디오 묶음(`:119`, `:153`), 모양 바뀜 지켜보기 | R6 |
@@ -20,11 +20,11 @@
 | `src/gallery/gallery.css` | 수정 | 설정 패널의 모양(`:292`, `:444`), 독 미리 보기 크기 컨테이너(`:1410`), 글자·이미지(`:2169`), 독의 탭 자리(`:2235`), 모양(`:2247`, 평면 `:2255`, 주머니 `:2306`, 앞판 `:2343`, 상자 `:2369`, `:2392`), 창 아이콘(`:3226`), 목록 보기(`:3554`). 색 창 CSS 지움 | R3, R6, R7 |
 | `tests/unit/folder-look-store.test.ts` | 생성 | 읽기, 다른 값, 항목 꼴, 바뀔 때만 쓰기, 주소 검사, 모르는 값, 상한, 다른 PC, 옮기기 | R5 |
 | `tests/unit/folder-colors.test.ts` | 수정 | 색이나 글자·이미지가 있는 폴더 옮기기, 옮길 색이 없으면 쓰지 않음 | R5 |
-| `tests/e2e/folder-looks.spec.ts` | 생성 | 독 편집(`:65`), 적용 규칙과 저장 공간이 찼을 때(`:189`), 폴더 창 편집과 좁힐 때 포커스(`:324`), 뜬 판(`:379`), 동기화·옮기기·읽지 못하는 값(`:416`), 모양(`:505`), 네 모양 × 보기·독·창 맞춤과 폴더로 보임(`:580`), 영어(`:698`) | R1~R8 |
+| `tests/e2e/folder-looks.spec.ts` | 생성 | 독 편집(`:65`), 적용 규칙과 저장 공간이 찼을 때(`:189`), 폴더 창 편집과 좁힐 때 포커스(`:324`), 뜬 판(`:379`), 동기화·옮기기·읽지 못하는 값(`:416`), 한 저장소의 옮기기가 실패한 뒤 다시 함(`:505`), 모양(`:563`), 네 모양 × 보기·독·창 맞춤과 폴더로 보임(`:638`), 영어(`:756`) | R1~R8 |
 | `tests/e2e/folder-colors.spec.ts` | 수정 | 057의 색 창 시험을 편집기로 다시 씀 | R1, R4, R5 |
 | `tests/e2e/folders.spec.ts`, `window-dock.spec.ts`, `folder-windows.spec.ts`, `palette.spec.ts` | 수정 | 폴더 타일 단추 수, 독 단추 이름과 편집기, 설정의 Tab 차례와 짧은 창 | R1, R6 |
 | `tests/e2e/home.spec.ts` | 수정 | 고른 타일의 그림자 확인을 기다리며 봄(`:368`). 시험만의 시간 문제 | R10 |
-| `docs/DECISIONS.md`, `docs/HANDOFF.md`, `docs/PRIVACY.md`, `docs/STORE.md` | 수정 | 064 절, 현재 상태·시험 수(단위 370, 브라우저 242)·다음 번호 065, 폴더 글자·주소 동기화와 사진·모양은 이 PC에만 | R9 |
+| `docs/DECISIONS.md`, `docs/HANDOFF.md`, `docs/PRIVACY.md`, `docs/STORE.md` | 수정 | 064 절, 현재 상태·시험 수(단위 370, 브라우저 243)·다음 번호 065, 폴더 글자·주소 동기화와 사진·모양은 이 PC에만 | R9 |
 | `.workflow/PROJECT_CONTEXT.md` | 수정 | 상태 줄 | R9 |
 
 ## 설계와 달라진 점

@@ -252,6 +252,14 @@ const folderKeys = new Map<string, string>();
  */
 const COLORED_FOLDERS_KEY = 'folderColorIds';
 let coloredFolders: Record<string, string> = {};
+/**
+ * Carrying colors and looks over (064): `carrying` is the last load's, which the next waits for, so each
+ * reckons with what the last moved. `holdColoredFolders` is set while stores move and after one failed:
+ * what this PC keeps (rememberColoredFolders) stays as it was, so the next load tries again, even when the
+ * store that did move (or another PC) reports a change meanwhile.
+ */
+let carrying: Promise<void> = Promise.resolve();
+let holdColoredFolders = false;
 try {
   const kept = (await chrome.storage.local.get(COLORED_FOLDERS_KEY))[COLORED_FOLDERS_KEY] as unknown;
   if (typeof kept === 'object' && kept !== null && !Array.isArray(kept)) {
@@ -436,19 +444,8 @@ async function load(): Promise<void> {
     const key = folderKey(nodesById, node.id);
     if (key !== undefined) folderKeys.set(node.id, key);
   }
-  // Colors and looks (064) together: a folder with either is carried over, each store moving what it
-  // has. Not remembered when one fails, so the next load tries again (a move from a key with nothing
-  // left under it does nothing).
-  const moves = colorMoves(coloredFolders, folderKeys, hasFolderLook);
-  if (moves.length > 0) {
-    void Promise.allSettled([folderColors.move(moves), folderLooks.move(moves)]).then((results) => {
-      const failed = results.find((result) => result.status === 'rejected');
-      if (failed === undefined) rememberColoredFolders();
-      else showStatus(t('color.moveFailed', { error: failed.reason instanceof Error ? failed.reason.message : String(failed.reason) }), 'error');
-    });
-  } else {
-    rememberColoredFolders();
-  }
+  // Colors and looks (064) carried over to the folders renamed or moved, one load's after another's.
+  carrying = carrying.then(carryFolderLooks).catch(() => undefined);
   forgetFolderPhotos();
   buildOuterTiles();
   render();
@@ -535,8 +532,31 @@ function forgetFolderPhotos(): void {
   }
 }
 
+/**
+ * Colors and looks (064) together: a folder with either is carried over, each store moving what it has
+ * (a move from a key with nothing left under it does nothing). Remembered only when both did.
+ */
+async function carryFolderLooks(): Promise<void> {
+  holdColoredFolders = false;
+  const moves = colorMoves(coloredFolders, folderKeys, hasFolderLook);
+  if (moves.length === 0) {
+    rememberColoredFolders();
+    return;
+  }
+  holdColoredFolders = true;
+  const results = await Promise.allSettled([folderColors.move(moves), folderLooks.move(moves)]);
+  const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+  if (failed !== undefined) {
+    showStatus(t('color.moveFailed', { error: failed.reason instanceof Error ? failed.reason.message : String(failed.reason) }), 'error');
+    return;
+  }
+  holdColoredFolders = false;
+  rememberColoredFolders();
+}
+
 /** Keeps on this PC which folders (by id) have a color or (064) a look under which key, for colorMoves. */
 function rememberColoredFolders(): void {
+  if (holdColoredFolders) return;
   const next: Record<string, string> = {};
   for (const [id, key] of folderKeys) if (hasFolderLook(key)) next[id] = key;
   if (JSON.stringify(next) === JSON.stringify(coloredFolders)) return;

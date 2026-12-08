@@ -502,6 +502,64 @@ test('looks follow the folder: from another PC at once, renamed or moved, unknow
   expect(carried).toEqual([[expect.stringMatching(/^fl\.[0-9a-f]{8}$/), { s: 'later' }]]);
 });
 
+test('a carrying over one store fails is tried again at the next load, though the other moved and changes came meanwhile', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  // 음악 with text ("fl") and a color ("fc").
+  await openEditor(page, music);
+  await part(page, '글자·색').click();
+  await editor(page).locator('.card-thumb-text').fill('노래');
+  await editor(page).locator('.card-thumb-look-apply').click();
+  await expect.poll(() => looks(serviceWorker)).toEqual([{ t: '노래' }]);
+  const first = Object.keys(await synced(serviceWorker))[0]!.slice(3);
+  await serviceWorker.evaluate((key) => chrome.storage.sync.set({ fc: { [key]: 'pink' } }), first);
+  await expect(galleryTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
+  /** What this PC keeps of the folders with a color or a look (057's "folderColorIds"): 음악's key. */
+  const kept = () =>
+    serviceWorker.evaluate(async (id) => ((await chrome.storage.local.get('folderColorIds')).folderColorIds as Record<string, string> | undefined)?.[id], music);
+  await expect.poll(kept).toBe(first);
+  /** Writes to storage.sync of the items starting with `prefix` fail on this page until it is opened again. */
+  const failWrites = (prefix: string) =>
+    page.evaluate((prefix) => {
+      const sync = chrome.storage.sync;
+      const set = sync.set.bind(sync) as (items: Record<string, unknown>) => Promise<void>;
+      (sync as unknown as { set: (items: Record<string, unknown>) => Promise<void> }).set = (items) =>
+        Object.keys(items).some((item) => item.startsWith(prefix)) ? Promise.reject(new Error('막힘')) : set(items);
+    }, prefix);
+  const rename = (title: string) => serviceWorker.evaluate(([id, title]) => chrome.bookmarks.update(id!, { title }), [music, title]);
+
+  for (const [prefix, title] of [
+    ['fl.', 'Music'],
+    ['fc', '음악 모음'],
+  ] as const) {
+    const before = (await kept())!;
+    await failWrites(prefix);
+    await rename(title);
+    await expect(page.locator('#status')).toHaveText('폴더의 색과 썸네일을 새 자리로 옮기지 못했습니다: 막힘');
+    // The other store moved; a change after it (another PC's look for a folder not here) changes nothing kept.
+    await serviceWorker.evaluate(() => chrome.storage.sync.set({ 'fl.00000000': { t: '남' } }));
+    await page.waitForTimeout(300);
+    expect(await kept()).toBe(before);
+    // Opened again (writes work): carried over now, both of them.
+    await page.reload();
+    await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+    await expect(galleryTile(page, music).locator('.card-title')).toHaveText(title);
+    await expect(galleryTile(page, music).locator('.folder-glyph')).toHaveText('노래');
+    await expect(galleryTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
+    await expect.poll(kept).not.toBe(before);
+    const now = (await kept())!;
+    const after = await synced(serviceWorker);
+    expect(after[`fl.${now}`]).toEqual({ t: '노래' });
+    expect(after[`fl.${before}`]).toBeUndefined();
+    expect(after.fc).toEqual({ [now]: 'pink' });
+  }
+});
+
 test('the folder shape is chosen in the settings: every folder takes it at once, and it is there before the page is drawn', async ({
   context,
   extensionId,
