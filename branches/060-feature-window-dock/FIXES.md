@@ -13,3 +13,7 @@
 ## ISSUE-003
 - 수정: `renameFolder`가 잘라 낸 새 이름을 `folder.title.trim()`과 비교한다(타일 안 이름 칸과 같음). `src/gallery/gallery.ts`. 시험: 같은 시험의 ` 공부 `. DESIGN 설계·R4를 맞춤.
 - 커밋: a955afb
+
+## ISSUE-004
+- 수정: 0ms 타이머로 푸는 `pressing` 대신 pointerdown이 누른 요소(`pressedAt`)를 기억하고, 다음 focusin이 그 요소나 그것을 품은 요소로 가면 누르기가 준 포커스로 본다(어느 쪽이든 그 focusin에서 지움). 시간이 아니라 가는 곳으로 가리므로, 누른 바로 뒤 다른 곳으로 옮긴 포커스는 창을 고른다. 터치처럼 포커스가 뒤늦게 와도 같다. `src/gallery/dock.ts`. 시험 `window-dock.spec.ts` "other bookmarks offer only color and close; …"에 갤러리 타일을 누른 바로 뒤 창의 크게 단추로 포커스 5번. DESIGN 설계·R2 검증, IMPLEMENTATION 변경 표를 맞춤.
+- 커밋: f988162
