@@ -97,6 +97,24 @@ a3e1674의 store에서는 `:237`, `:272`와 색의 두 시험이 실패한다. D
 
 DESIGN 편집기 절과 `docs/DECISIONS.md` 064에 적었다. 커밋 4c06685.
 
+다시 수정(리뷰 A 8차에서 다시 열림): 글자를 비운 경우가 남아 ISSUE-022로 고쳤다. 커밋 2ff6afd.
+
 ## ISSUE-021
 
 수정: ISSUE-019 끝에 커밋(0751807)을 적었다. 이 커밋은 기록 문서다.
+
+## ISSUE-022
+
+수정: 두 저장소의 `has`(`src/storage/folder-look-store.ts:94`, `src/storage/folder-color-store.ts:74`)는 쓰기를 하는 동안 그 쓰기 전의 상태로 답한다. 각 차례가 시작될 때 상태를 떠 두고(`inTurn`, 글자 `:226`, 색 `:119`), 끝나면 버린다. 이 PC 기록(`rememberFolders`)과 무엇을 옮길지(`carryFolders`)는 `has`로 판단한다(색은 `colorCarrier.has`를 `folderColors.has`로 바꿈). 그래서 지웠다가 되돌리는 중간 단계를 보고 다른 폴더를 기록에서 빼지 않는다. 단위 시험은 둘이다.
+- `tests/unit/folder-look-store.test.ts:369`: 빈 글자와 실패한 색에서, 알림과 색 쓰기 동안 `has`가 계속 참인지 본다.
+- `tests/unit/folder-colors.test.ts:233`: 색의 `has`를 본다.
+
+e2e `tests/e2e/folder-looks.spec.ts:505`의 끝에 리뷰의 E4를 더했다. 공부의 옮기기가 실패한 뒤, 공부의 옛 이름이 된 음악에 빈 글자와 색을 적용하고 색 쓰기가 실패하게 한다. 다시 열면 공부9가 자기 글자를 받는지 본다. 4c06685에서는 이 시험이 실패한다(공부9에 글자 없음). 커밋 2ff6afd.
+
+## ISSUE-023
+
+수정: DESIGN 편집기 "쓰는 차례"와 `docs/DECISIONS.md` 064에 적었다. 되돌리기마저 실패하면 새 글자가 남고(색은 그대로) 상태 줄에 실패를 알리며, 다음 적용으로 바꿀 수 있다. 코드 설명(`setText`, `src/storage/folder-look-store.ts:127`)에도 적었다. 커밋 2ff6afd.
+
+## ISSUE-024
+
+수정: `setText`는 쓴 것이 있을 때만(저장된 값이 차례 시작 때와 다를 때만) 되돌린다. 단위 시험 `tests/unit/folder-look-store.test.ts:369`는 같은 글자와 실패한 색에서 쓰기가 없는지 본다. 커밋 2ff6afd.

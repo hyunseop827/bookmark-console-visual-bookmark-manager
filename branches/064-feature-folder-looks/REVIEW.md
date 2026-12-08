@@ -218,6 +218,36 @@
 - ISSUE-020 (차단) 옮기기가 실패하는 동안 적용한 글자·색의 색 쓰기가 실패하면 다른 폴더의 글자를 지움. 고쳐 수정됨.
 - ISSUE-021 (권고) FIXES ISSUE-019에 커밋이 없음. 고쳐 수정됨.
 
+## A 8차
+
+대상 커밋: 4c06685 (리뷰: 서브 에이전트)
+
+### R별 판정
+
+- R4·R5 거짓: 글자를 비운 글자·색에서 색 쓰기가 실패하면, 옮기기를 기다리던 다른 폴더가 기록에서 빠진다(ISSUE-022). 글자를 넣는 경우(E1·E5)는 고쳐졌다.
+- R10 참: `npm run check` EXIT 0.
+- 나머지 R: 이번 차이 밖이고, 전체 시험이 통과했다.
+
+### 실행한 확인
+
+`<S>`는 세션 scratchpad 폴더다.
+
+- 다시 읽기: DESIGN, IMPLEMENTATION, ISSUES·FIXES(ISSUE-001~021)를 읽었다. `ls branches/064-feature-folder-looks && git log --oneline -12 && git status --short` → HEAD 7ae255d, 작업 트리 깨끗. `folder-look-store.ts`, `folder-color-store.ts`, `gallery.ts`의 연결을 읽었다.
+- diff: `git diff 1d1b3c5...4c06685 --stat && git diff 1d1b3c5...4c06685` → 11개 파일, +198/−24. `git diff 4c06685 7ae255d --stat` → 기록 문서 3개.
+- 빌드·시험: `npm run check` → tsc 통과, vitest 32개 파일 379개, playwright 243개(8.1분), EXIT 0.
+- 경계 값:
+  - 단위 B1~B7(`setText`와 옮기기의 조합): B5(같은 글자에 실패한 색이면 다시 씀, ISSUE-024)와 B7(되돌리기도 실패하면 새 글자가 남음, ISSUE-023)이 기대와 달랐다. 나머지는 기대와 같다.
+  - e2e E1~E5(1440px): E1·E3·E5는 기대와 같다. E2·E4(빈 글자와 실패한 색)는 기대와 달랐다(ISSUE-022).
+- 실행·검증 명령: 볼 것에 없어 하지 않음.
+
+### 발행한 ISSUE
+
+- ISSUE-020: 일부만 고쳐져 다시 열림. 남은 경우를 ISSUE-022로 고쳐 다시 수정됨.
+- ISSUE-021: 고쳐져 확인됨.
+- ISSUE-022 (차단) 글자를 비운 글자·색에서 색 쓰기가 실패하면 다른 폴더가 기록에서 빠짐. 고쳐 수정됨.
+- ISSUE-023 (차단) 되돌리기 쓰기마저 실패할 때의 동작이 설계와 이유에 없음. 고쳐 수정됨.
+- ISSUE-024 (권고) 같은 글자에서 바뀌지 않은 항목을 다시 씀. 고쳐 수정됨.
+
 ## 최종 확인
 
 대상 커밋: 없음
