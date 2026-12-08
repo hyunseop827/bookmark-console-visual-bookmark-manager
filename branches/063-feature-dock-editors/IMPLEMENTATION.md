@@ -4,7 +4,7 @@
 
 | 경로 | 생성·수정·삭제 | 내용 | R |
 | --- | --- | --- | --- |
-| `src/storage/thumbnail-store.ts` | 수정 | `th.<키>` 값이 문자열(이미지 주소) 또는 객체 `{t?, c?}`. `MAX_THUMBNAIL_TEXT`(`:77`), `normalizeThumbnailText`(`:90`, 글자 단위 12자, 빈칸·제어 문자 정리), `normalizeLook`(`:105`), `storedLook`(`:117`, 모르는 꼴은 없는 것으로), `getLook`(`:175`), `setLook`(`:194`). 두 꼴 모두 같은 상한 검사로 씀 | R4, R6 |
+| `src/storage/thumbnail-store.ts` | 수정 | `th.<키>` 값이 문자열(이미지 주소) 또는 객체 `{t?, c?}`. `MAX_THUMBNAIL_TEXT`(`:77`), `normalizeThumbnailText`(`:90`, 글자 단위 12자, 빈칸이 아닌 제어 문자를 지운 뒤 빈칸을 묶음), `normalizeLook`(`:106`), `storedLook`(`:118`, 모르는 꼴은 없는 것으로), `getLook`(`:176`), `setLook`(`:195`). 두 꼴 모두 같은 상한 검사로 씀 | R4, R6 |
 | `src/gallery/render.ts` | 수정 | `setCustomLook` 훅(`:38`). `thumbnailSources`(`:59`)는 글자·색이 있으면 사진만 씀. `emWidth`(`:128`)로 글 폭을 재고 `drawArt`(`:154`)가 `span.card-text-art`·`--hue`·`data-look`을 그림. `previewLook`(`:184`). `signatureOf`가 `lookOf`(`:456`)를 포함 | R3~R6 |
 | `src/gallery/inline-edit.ts` | 수정 | `returnFocus`(`:28`)가 요소나 찾는 함수를 받음. `lockCard`(`:47`)의 `apart`는 타일 내용을 숨기지 않음 | R1, R2 |
 | `src/gallery/tag-editor.ts` | 수정 | `startTagEdit(host, card, …)`(`:47`). 독에서는 제목·`완료`, 칸 아래 말풍선과 스크롤(`placeBubble`, `:123`), 포커스가 편집기 밖이면 끝냄(`:384`) | R1, R2, R8 |
@@ -18,6 +18,7 @@
 | `tests/e2e/dock-editors.spec.ts` | 생성 | 독 태그(`:62`), 낮은 독(`:206`), 독 썸네일(`:236`), 독이 바뀔 때(`:396`), 보기마다 들어가기(`:530`), 우선순위(`:610`), 좁은 창(`:749`), 뜬 판 스크롤과 Tab(`:827`), 영어(`:890`) | R1~R9 |
 | `tests/e2e/custom-thumbnails.spec.ts` | 수정 | 새 편집기(탭, 닫기)에 맞춤 | R3, R7 |
 | `docs/DECISIONS.md`, `docs/HANDOFF.md`, `docs/PRIVACY.md` | 수정 | 063 절, 현재 상태와 시험 수(단위 359, 브라우저 234), 글자·색 동기화 | R10 |
+| `docs/STORE.md` | 수정 | 스토어 설명의 썸네일 지정 방법과 `storage` 권한 설명에 글자·색(ISSUE-004) | R10 |
 | `.workflow/PROJECT_CONTEXT.md` | 수정 | 상태 줄 | R10 |
 
 ## 설계와 달라진 점
