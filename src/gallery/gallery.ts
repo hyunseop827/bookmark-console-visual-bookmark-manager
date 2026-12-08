@@ -51,7 +51,7 @@ import { startThumbnailEditor } from './thumbnail-editor';
 import { BOTTOM_EDGE, GUIDE_ROOM } from './folder-window';
 import { startFolderWindows, type FolderWin } from './folder-windows';
 import { VIEWS, alongTile, isView, readView, saveView, type View } from './view';
-import { isTagQuery, matchesSearch, parseSearch, searchScore } from './search';
+import { isTagQuery, matchesSearch, parseSearch, searchScore, type Searchable } from './search';
 import { RECENT_FOLDERS_KEY, filterChoices, folderChoices, readRecent, withRecent, type FolderChoice } from './move-picker';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
 import { parseYouTubeUrl, playlistOnlyId } from './youtube';
@@ -103,6 +103,11 @@ const nameCreate = document.getElementById('folder-name-create') as HTMLButtonEl
 const count = document.getElementById('count')!;
 const status = document.getElementById('status')!;
 const search = document.getElementById('search') as HTMLInputElement;
+/** The search pill (059): the scope menu, the field and ×. */
+const searchBox = document.getElementById('search-box')!;
+const scopeSelect = document.getElementById('scope') as HTMLSelectElement;
+const searchClear = document.getElementById('search-clear')!;
+const dragHint = document.getElementById('drag-hint')!;
 const tagBar = document.getElementById('tag-bar')!;
 const noResults = document.getElementById('no-results')!;
 const resultStatus = document.getElementById('result-status')!;
@@ -146,10 +151,14 @@ let barTiles: Tile[] = [];
 let otherTiles: Tile[] = [];
 let sortOrder: SortOrder = readSortOrder();
 let view: View = readView();
-/** True while the cards are the search view (every bookmark) rather than the outer view. */
+/** True while there are search words: the outer list shows the tiles of the scope that match them. */
 let searching = false;
-/** The category the rail shows while not searching (rail.ts). */
-let category: Category = 'all';
+/**
+ * What the outer list shows (rail.ts), chosen in the search pill (059; the rail's categories until
+ * then): 전체 is the bookmark bar, or every bookmark while searching; the others list tiles from all
+ * over, searched within. Not kept: the gallery opens on 전체.
+ */
+let scope: Category = 'all';
 /** The first tag the tag wheel shows. */
 let wheelStart = 0;
 /** Metadata key of each bookmark URL (see url-key.ts), computed once per URL. */
@@ -219,15 +228,7 @@ const dock = startDock({
       if (!folder) return undefined;
       const inside = countContents(folder);
       const parts = [inside.bookmarks > 0 ? t('folder.bookmarks', { n: num(inside.bookmarks) }) : '', inside.folders > 0 ? t('folder.folders', { n: num(inside.folders) }) : ''].filter(Boolean);
-      // The folders above it from the top, as a bookmark's path is (음악 › 재즈): below the bookmark
-      // bar, which is the outer view itself (054).
-      const trail: string[] = [];
-      for (let parent = folder.parentId; parent !== undefined && parent !== rootId && parent !== barId; parent = nodesById.get(parent)?.parentId) {
-        const node = nodesById.get(parent);
-        if (!node) break;
-        trail.unshift(folderName(node.title));
-      }
-      return { kind: t('kind.folder'), title: folderName(folder.title), sub: parts.length > 0 ? parts.join(' · ') : t('folder.empty'), path: trail.join(' › '), tags: [] };
+      return { kind: t('kind.folder'), title: folderName(folder.title), sub: parts.length > 0 ? parts.join(' · ') : t('folder.empty'), path: pathAbove(folder).join(' › '), tags: [] };
     }
     const item = itemsById.get(tile.dataset.id ?? '');
     if (!item) return undefined;
@@ -425,9 +426,9 @@ function tilesOf(nodes: readonly BookmarkNode[]): Tile[] {
   });
 }
 
-/** What the outer list says when the category has nothing to show. */
+/** What the outer list says when the scope has nothing to show. */
 function emptyText(): string {
-  return CATEGORIES.find((entry) => entry.value === category)!.empty;
+  return CATEGORIES.find((entry) => entry.value === scope)!.empty;
 }
 
 function bookmarkTiles(list: readonly BookmarkItem[]): Tile[] {
@@ -452,17 +453,53 @@ function allFolders(): BookmarkNode[] {
   return folders;
 }
 
-/** Shows category `value`: its tiles, with any search cleared. */
-function setCategory(value: Category): void {
-  if (value === category && !searching) return;
-  category = value;
-  search.value = '';
+/** Shows scope `value` (059: the search pill's menu), searched by the words there are. */
+function setScope(value: Category): void {
+  scopeSelect.value = value;
+  if (value === scope) return;
+  scope = value;
   render();
 }
 
+/**
+ * True while the outer list is the bookmark bar as Chrome keeps it (scope 전체, no search words): the
+ * only outer list whose order can change. Anything else is results (059).
+ */
+function atHome(): boolean {
+  return scope === 'all' && !searching;
+}
+
 /** What `item` is searched by: its title, address, site, folder path and tags. */
-function searchableOf(item: BookmarkItem) {
+function searchableOf(item: BookmarkItem): Searchable {
   return { title: displayTitle(item), url: item.url, host: displayHost(item.url), folders: item.folderPath, tags: tagsOf(item) };
+}
+
+/**
+ * The names of the folders above `folder` from the top, as a bookmark's path is (음악 › 재즈): below
+ * the bookmark bar, which is the outer view itself (054).
+ */
+function pathAbove(folder: BookmarkNode): string[] {
+  const trail: string[] = [];
+  for (let parent = folder.parentId; parent !== undefined && parent !== rootId && parent !== barId; parent = nodesById.get(parent)?.parentId) {
+    const node = nodesById.get(parent);
+    if (!node) break;
+    trail.unshift(folderName(node.title));
+  }
+  return trail;
+}
+
+/**
+ * What a tile of the outer list is searched by: a bookmark's searchableOf, or (in 폴더, 059) a folder's
+ * name and the folders above it; a folder has no address or tags, so "#" words never match it.
+ */
+function searchTargetOf(tile: HTMLElement): Searchable | undefined {
+  const folderId = tile.classList.contains('folder-card') ? tile.dataset.folderId : undefined;
+  if (folderId !== undefined) {
+    const folder = nodesById.get(folderId);
+    return folder ? { title: folderName(folder.title), url: '', host: '', folders: pathAbove(folder), tags: [] } : undefined;
+  }
+  const item = itemsById.get(tile.dataset.id ?? '');
+  return item ? searchableOf(item) : undefined;
 }
 
 /** The sort order this PC chose last (bookmark order when none, or when storage is unavailable). */
@@ -514,13 +551,14 @@ function isInside(id: string, ancestorId: string): boolean {
   return false;
 }
 
-/** Tiles can be dragged in the outer view and the folder window, not while searching or editing. */
+/**
+ * Tiles can be dragged in the outer list and the folder windows, not while editing. Results (a scope
+ * other than 전체, or a search) can be dragged too (059), into a folder only (dropPlacement).
+ */
 function draggableId(tile: HTMLElement): string | undefined {
   const id = tile.dataset.folderId ?? tile.dataset.id;
   const node = id === undefined ? undefined : nodesById.get(id);
-  if (searching || editing || !node || !isChangeable(node, rootId)) return undefined;
-  // The other categories list tiles from all over, not one folder in Chrome's order.
-  if (category !== 'all' && cards.contains(tile)) return undefined;
+  if (editing || !node || !isChangeable(node, rootId)) return undefined;
   return id;
 }
 
@@ -539,7 +577,10 @@ function dropPlacement(id: string, target: HTMLElement, event: DragEvent, onTile
   const isFolder = node.url === undefined;
   const isStep = target.classList.contains('folder-path-step');
   const isList = target === cards || target.classList.contains('folder-window-cards');
-  const canReorder = !isStep && !isList && node.parentId !== undefined && node.parentId === viewParentOf(target);
+  // Results list tiles from all over, in an order of their own (059): a drop goes into a folder tile
+  // there, never between tiles.
+  const inResults = !atHome() && cards.contains(target);
+  const canReorder = !inResults && !isStep && !isList && node.parentId !== undefined && node.parentId === viewParentOf(target);
   // Before or after: left or right in the grid, above or below in the list (view.ts).
   const { at, rect } = alongTile(view, { x: event.clientX, y: event.clientY }, target.getBoundingClientRect());
   let placement: Placement | undefined;
@@ -595,21 +636,39 @@ function render(): void {
   searching = parseSearch(search.value).length > 0;
   cards.classList.toggle('cards--instant', searching);
   // The outer list takes drops into the bookmark bar only while it shows the bookmark bar (drag.ts).
-  if (barId === undefined || searching || category !== 'all') delete cards.dataset.folderId;
+  if (barId === undefined || !atHome()) delete cards.dataset.folderId;
   else cards.dataset.folderId = barId;
-  if (searching) {
-    renderCards(cards, sorted(items, itemKey), tagsOf);
-    // The chosen sort, which equal matches keep (applyFilter orders by how well they match, 047).
-    cards.querySelectorAll<HTMLElement>('.card').forEach((card, at) => (card.dataset.searchOrder = String(at)));
-  } else if (category === 'folders') renderTiles(cards, sorted(tilesOf(allFolders()), tileKey), tagsOf, emptyText());
-  else if (category === 'untagged') renderTiles(cards, bookmarkTiles(sorted(items.filter((item) => tagsOf(item).length === 0), itemKey)), tagsOf, emptyText());
+  // A scope's tiles, searched within while there are words (059; applyFilter hides the others).
+  if (scope === 'folders') renderTiles(cards, sorted(tilesOf(allFolders()), tileKey), tagsOf, emptyText());
+  else if (scope === 'untagged') renderTiles(cards, bookmarkTiles(sorted(items.filter((item) => tagsOf(item).length === 0), itemKey)), tagsOf, emptyText());
   // Each page's bookmarks together, so the copies sit side by side.
-  else if (category === 'duplicates') renderTiles(cards, bookmarkTiles(duplicatesOf(sorted(items, itemKey), (item) => keysByUrl.get(item.url))), tagsOf, emptyText());
+  else if (scope === 'duplicates') renderTiles(cards, bookmarkTiles(duplicatesOf(sorted(items, itemKey), (item) => keysByUrl.get(item.url))), tagsOf, emptyText());
+  // A search in 전체 looks through every bookmark (not folders).
+  else if (searching) renderCards(cards, sorted(items, itemKey), tagsOf);
   else renderTiles(cards, [...sorted(barTiles, tileKey), ...otherTiles], tagsOf, t('empty.none'));
+  // The chosen sort, which equal matches keep (applyFilter orders by how well they match, 047).
+  if (searching) cards.querySelectorAll<HTMLElement>('.card, .folder-card').forEach((tile, at) => (tile.dataset.searchOrder = String(at)));
+  showScope();
   for (const win of windows.all()) renderFolderWindow(win);
   renderTagBar();
   applyFilter();
   restoreFocus();
+}
+
+/** The search pill shows the scope and, while the tiles are results (059), an accent edge and ×. */
+function showScope(): void {
+  searchBox.dataset.scope = scope;
+  scopeSelect.value = scope;
+  const results = !atHome();
+  searchBox.toggleAttribute('data-results', results);
+  searchClear.hidden = !results;
+}
+
+/** Back to the bookmark bar (059): no words, scope 전체. */
+function clearSearch(): void {
+  search.value = '';
+  scope = 'all';
+  render();
 }
 
 /** The tile of bookmark or folder `id` in `list`, if it shows there. */
@@ -783,7 +842,7 @@ function windowClosed(win: FolderWin, next: FolderWin | undefined): void {
  */
 function refreshTags(): void {
   // 태그 없음 lists bookmarks by their tags: draw it again (tiles kept as they are come back as they were).
-  if (category === 'untagged' && !searching) {
+  if (scope === 'untagged') {
     render();
     return;
   }
@@ -831,35 +890,18 @@ function isChipActive(tag: string, terms: ReturnType<typeof parseSearch>): boole
 }
 
 /**
- * The rail under the header (rail.ts): the categories (pressed while not searching), then the tags
- * as a wheel that shows WHEEL_SIZE of them, each with its number of uses; ‹ and › (or the mouse
- * wheel over it) turn it.
+ * The rail under the header (rail.ts): the tags as a wheel that shows WHEEL_SIZE of them, each with
+ * its number of uses; ‹ and › (or the mouse wheel over it) turn it. The categories went into the
+ * search pill in 059: with no tags there is no rail.
  */
 function renderTagBar(): void {
-  // The category or tag with focus (a press, or a move by the keyboard) keeps it in the new row.
+  // The tag with focus (a press, or a move by the keyboard) keeps it in the new row.
   const active = document.activeElement;
-  const focused =
-    active instanceof HTMLElement && tagBar.contains(active) ? { category: active.dataset.category, tag: active.dataset.tag, turn: active.dataset.turn } : undefined;
+  const focused = active instanceof HTMLElement && tagBar.contains(active) ? { tag: active.dataset.tag, turn: active.dataset.turn } : undefined;
   const terms = parseSearch(search.value);
   const all = tagCounts();
-  tagBar.hidden = false;
-  const categories = document.createElement('div');
-  categories.className = 'rail-categories';
-  categories.setAttribute('role', 'group');
-  categories.setAttribute('aria-label', t('rail.categories'));
-  categories.append(
-    ...CATEGORIES.map(({ value, label }) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      // 전체 keeps the class it had as the tag bar's first button.
-      button.className = value === 'all' ? 'rail-category tag-all' : 'rail-category';
-      button.dataset.category = value;
-      button.textContent = label;
-      button.setAttribute('aria-pressed', String(terms.length === 0 && category === value));
-      return button;
-    }),
-  );
-  const parts: HTMLElement[] = [categories];
+  tagBar.hidden = all.length === 0;
+  const parts: HTMLElement[] = [];
   if (all.length > 0) {
     wheelStart = turnWheel(all.length, wheelStart, 0);
     const shown = wheelWindow(all.length, wheelStart);
@@ -899,10 +941,7 @@ function renderTagBar(): void {
       return button;
     };
     wheel.append(turn(-1, t('rail.previous')), window, turn(1, t('rail.next')));
-    const separator = document.createElement('span');
-    separator.className = 'rail-separator';
-    separator.setAttribute('aria-hidden', 'true');
-    parts.push(separator, wheel);
+    parts.push(wheel);
   }
   tagBar.replaceChildren(...parts);
   if (focused === undefined) return;
@@ -910,11 +949,9 @@ function renderTagBar(): void {
   const again =
     focused.turn !== undefined
       ? tagBar.querySelector<HTMLElement>(`.tag-wheel-turn[data-turn="${focused.turn}"]:not([hidden])`)
-      : focused.tag !== undefined
-        ? [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tag === focused.tag && !chip.hidden)
-        : tagBar.querySelector<HTMLElement>(`.rail-category[data-category="${focused.category ?? 'all'}"]`);
-  // A tag no longer listed (or turned out of the wheel) hands focus to 전체.
-  (again ?? tagBar.querySelector<HTMLElement>('.tag-all'))?.focus({ preventScroll: true });
+      : [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tag === focused.tag && !chip.hidden);
+  // A tag no longer listed (or turned out of the wheel) hands focus to the first tag shown, else the search field.
+  (again ?? tagBar.querySelector<HTMLElement>('.tag-chip:not([hidden])') ?? search).focus({ preventScroll: true });
 }
 
 /** Turns the tag wheel by `steps` tags. */
@@ -928,8 +965,8 @@ function turnTagWheel(steps: number): void {
 }
 
 /**
- * Shows only the cards whose tags match the search query, and updates the count. Starting or
- * clearing a search switches between the outer view and the search view (every bookmark).
+ * Shows only the tiles that match the search words, and updates the count. Starting or clearing a
+ * search draws the outer list again (in 전체, the bookmark bar or every bookmark).
  */
 function applyFilter(): void {
   const terms = parseSearch(search.value);
@@ -939,20 +976,22 @@ function applyFilter(): void {
   }
   let shown = 0;
   const scored: { card: HTMLElement; score: number; at: number }[] = [];
-  const all = searching ? [...cards.querySelectorAll<HTMLElement>('.card')] : [];
+  const all = searching ? [...cards.querySelectorAll<HTMLElement>('.card, .folder-card')] : [];
   all.forEach((card, at) => {
-    const item = itemsById.get(card.dataset.id ?? '');
-    const visible = item !== undefined && matchesSearch(searchableOf(item), terms);
+    const target = searchTargetOf(card);
+    const visible = target !== undefined && matchesSearch(target, terms);
     card.hidden = !visible;
     if (visible) {
       shown += 1;
-      scored.push({ card, score: searchScore(searchableOf(item), terms), at: Number(card.dataset.searchOrder ?? at) });
+      scored.push({ card, score: searchScore(target, terms), at: Number(card.dataset.searchOrder ?? at) });
     }
   });
-  // The best matches first (047), the chosen sort among equals; hidden cards after, as they were.
+  // The best matches first (047), the chosen sort among equals; hidden tiles after, as they were. 중복
+  // keeps its order, each page's copies side by side (059).
   if (searching) {
+    const ranked = scope !== 'duplicates';
     const ordered = [
-      ...scored.sort((a, b) => b.score - a.score || a.at - b.at).map((entry) => entry.card),
+      ...scored.sort((a, b) => (ranked ? b.score - a.score : 0) || a.at - b.at).map((entry) => entry.card),
       ...all.filter((card) => card.hidden).sort((a, b) => Number(a.dataset.searchOrder) - Number(b.dataset.searchOrder)),
     ];
     if (ordered.some((card, index) => all[index] !== card)) cards.append(...ordered);
@@ -961,17 +1000,21 @@ function applyFilter(): void {
   // Always the whole library (050): a search does not change the header's width; the number found
   // is in the section heading and told to a screen reader.
   count.textContent = t('count.bookmarks', { n: total });
-  const found = t('count.found', { total, n: num(shown) });
-  const empty = terms.length > 0 && shown === 0 && items.length > 0;
+  // Within a scope (059), out of its tiles.
+  const found =
+    scope === 'all'
+      ? t('count.found', { total, n: num(shown) })
+      : t('count.foundIn', { scope: CATEGORIES.find((entry) => entry.value === scope)!.label, total: num(all.length), n: num(shown) });
+  // Nothing matched among the tiles searched; a scope with nothing in it says so itself (its empty
+  // text), not that nothing matched. Folders are searched in 폴더 with no bookmarks at all, too (059).
+  const empty = terms.length > 0 && shown === 0 && all.length > 0;
   noResults.hidden = !empty;
   const query = search.value.trim();
-  noResults.textContent = empty ? t('empty.noMatch', { query }) : '';
+  // In 폴더 it is folders that were looked for (059).
+  noResults.textContent = empty ? t(scope === 'folders' ? 'empty.noMatchFolders' : 'empty.noMatch', { query }) : '';
   announceResult(terms.length > 0 ? (empty ? noResults.textContent : found) : '');
   for (const chip of tagBar.querySelectorAll<HTMLElement>('.tag-chip')) {
     chip.setAttribute('aria-pressed', String(isChipActive(chip.dataset.tag ?? '', terms)));
-  }
-  for (const button of tagBar.querySelectorAll<HTMLElement>('.rail-category')) {
-    button.setAttribute('aria-pressed', String(terms.length === 0 && button.dataset.category === category));
   }
   showSection(terms, shown);
   dock.refresh();
@@ -999,14 +1042,16 @@ function announceResult(text: string): void {
 }
 
 /**
- * The heading over the tiles: what they are (the category, the tag or the search) and how many. It
- * says it alone (054): no line above it names the kind (라이브러리, 정리...).
+ * The heading over the tiles: what they are (the scope, the tag or the search words, and in a scope
+ * other than 전체 both, 059) and how many. It says it alone (054): no line above it names the kind.
  */
 function showSection(terms: ReturnType<typeof parseSearch>, shown: number): void {
   const pressedTag = [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.getAttribute('aria-pressed') === 'true')?.dataset.tag;
-  const current = CATEGORIES.find((entry) => entry.value === category)!;
+  const current = CATEGORIES.find((entry) => entry.value === scope)!;
   const query = search.value.trim();
-  sectionName.textContent = terms.length === 0 ? current.title : pressedTag !== undefined ? `#${pressedTag}` : `‘${query}’`;
+  // A tag chip's words alone as the tag (in 전체), else the words as typed in quotes.
+  const words = pressedTag !== undefined && scope === 'all' ? `#${pressedTag}` : `‘${query}’`;
+  sectionName.textContent = terms.length === 0 ? current.title : scope === 'all' ? words : `${current.label} · ${words}`;
   const tiles = terms.length > 0 ? shown : cards.querySelectorAll('.card, .folder-card').length;
   sectionCount.textContent = num(tiles);
 }
@@ -1390,11 +1435,6 @@ function filterByChip(event: MouseEvent): void {
     turnTagWheel(Number(turn));
     return;
   }
-  const chosen = target?.closest<HTMLElement>('.rail-category')?.dataset.category;
-  if (isCategory(chosen)) {
-    setCategory(chosen);
-    return;
-  }
   const chip = (event.target as Element | null)?.closest<HTMLElement>('.tag-chip');
   const tag = chip?.dataset.tag;
   if (tag === undefined) return;
@@ -1402,7 +1442,9 @@ function filterByChip(event: MouseEvent): void {
   const pressed = chip?.getAttribute('aria-pressed') === 'true';
   const words = tag.split(TERM_SEPARATORS).filter((word) => word !== '');
   search.value = pressed ? '' : words.map((word) => `#${word}`).join(' ');
-  applyFilter();
+  // A tag's bookmarks are in 전체 (059): 폴더 and 태그 없음 have none with tags.
+  if (!pressed && scope !== 'all') setScope('all');
+  else applyFilter();
 }
 
 /**
@@ -1763,14 +1805,10 @@ function focusTile(tile: HTMLElement | undefined): boolean {
   return true;
 }
 
-/** Focuses the category or tag the tiles show (전체 when none is pressed). False when the rail has none. */
-function focusCategory(): boolean {
-  const pressed =
-    tagBar.querySelector<HTMLElement>('.tag-chip[aria-pressed="true"]:not([hidden])') ??
-    tagBar.querySelector<HTMLElement>('.rail-category[aria-pressed="true"]') ??
-    tagBar.querySelector<HTMLElement>('.tag-all');
-  pressed?.focus();
-  return pressed !== null;
+/** Focuses the pressed tag, else the first tag shown, else (no tags, 059) the search field. */
+function focusRail(): void {
+  const chip = tagBar.querySelector<HTMLElement>('.tag-chip[aria-pressed="true"]:not([hidden])') ?? tagBar.querySelector<HTMLElement>('.tag-chip:not([hidden])');
+  (chip ?? search).focus();
 }
 
 /** True for a key press the arrow keys of the gallery leave alone (with a modifier, or while composing). */
@@ -1780,7 +1818,7 @@ function isPlainKey(event: KeyboardEvent): boolean {
 
 /**
  * On a focused tile, the arrow keys, Home and End move to another tile of the same list (keyboard-nav.ts).
- * ArrowUp on the first row of the outer view goes to the categories. Enter opens the tile as a click does.
+ * ArrowUp on the first row of the outer view goes to the tags (focusRail). Enter opens the tile as a click does.
  */
 function moveBetweenTiles(event: KeyboardEvent): void {
   if (!isPlainKey(event) || !MOVE_KEYS.has(event.key)) return;
@@ -1798,7 +1836,7 @@ function moveBetweenTiles(event: KeyboardEvent): void {
   );
   event.preventDefault();
   if (to === 'above') {
-    if (container === cards) focusCategory();
+    if (container === cards) focusRail();
   } else if (to !== undefined) {
     focusTile(tiles[to]);
   }
@@ -1830,16 +1868,14 @@ function tileKeys(event: KeyboardEvent): void {
   }
 }
 
-/** In the rail, ArrowLeft/ArrowRight, Home and End move along the categories and tags, ArrowDown goes to the first tile. */
-function moveBetweenCategories(event: KeyboardEvent): void {
+/** In the rail, ArrowLeft/ArrowRight, Home and End move along the tags (the wheel turns), ArrowDown goes to the first tile. */
+function moveAlongRail(event: KeyboardEvent): void {
   if (!isPlainKey(event) || !MOVE_KEYS.has(event.key)) return;
-  const target = event.target as Element | null;
-  if (!target?.matches('.rail-category, .tag-chip')) return;
-  // The categories, then every tag in its order (the wheel turns to show the one moved to).
+  const target = event.target as HTMLElement | null;
+  if (!target?.matches('.tag-chip')) return;
+  // Every tag in its order (the wheel turns to show the one moved to).
   const tags = tagCounts().map(({ tag }) => tag);
-  const buttons = [...tagBar.querySelectorAll<HTMLElement>('.rail-category')];
-  const current = target.matches('.tag-chip') ? buttons.length + tags.indexOf((target as HTMLElement).dataset.tag ?? '') : buttons.indexOf(target as HTMLElement);
-  const to = categoryTarget(buttons.length + tags.length, current, event.key);
+  const to = categoryTarget(tags.length, tags.indexOf(target.dataset.tag ?? ''), event.key);
   if (to === undefined) {
     if (event.key !== 'ArrowUp') event.preventDefault();
     return;
@@ -1847,26 +1883,38 @@ function moveBetweenCategories(event: KeyboardEvent): void {
   event.preventDefault();
   if (to === 'below') {
     focusTile(focusableTiles(cards)[0]);
-  } else if (to < buttons.length) {
-    buttons[to]?.focus();
-  } else {
-    const tag = tags[to - buttons.length]!;
-    const next = startShowing(tags.length, wheelStart, to - buttons.length);
-    if (next !== wheelStart) {
-      wheelStart = next;
-      renderTagBar();
-    }
-    [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tag === tag)?.focus();
+    return;
   }
+  const tag = tags[to]!;
+  const next = startShowing(tags.length, wheelStart, to);
+  if (next !== wheelStart) {
+    wheelStart = next;
+    renderTagBar();
+  }
+  [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tag === tag)?.focus();
+}
+
+/**
+ * Escape in the search field (059): clears the words, or with none (spaces alone are none) the scope
+ * too; with neither it does nothing (a folder window does not close from the field, closePanelOnEscape).
+ */
+function clearSearchOnEscape(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.isComposing) return;
+  event.preventDefault();
+  const hadWords = parseSearch(search.value).length > 0;
+  search.value = '';
+  if (hadWords || scope === 'all') applyFilter();
+  else setScope('all');
 }
 
 /** ArrowDown in the search field goes to the first tile shown (the first result while searching). */
 function searchToTiles(event: KeyboardEvent): void {
   if (!isPlainKey(event) || event.isComposing) return;
   if (event.key === 'ArrowDown' && focusTile(focusableTiles(cards)[0])) event.preventDefault();
-  // Enter opens the first (best) result, as Enter on it would (047).
+  // Enter opens the first (best) result, as Enter on it would (047): a bookmark, or (in 폴더, 059) a
+  // folder, in a window.
   if (event.key === 'Enter' && searching) {
-    const first = focusableTiles(cards)[0]?.querySelector<HTMLElement>('a.card-link');
+    const first = focusableTiles(cards)[0]?.querySelector<HTMLElement>(TILE_FOCUS);
     if (!first) return;
     event.preventDefault();
     first.click();
@@ -1932,11 +1980,13 @@ const dragOptions = {
   placement: dropPlacement,
   drop: (id: string, target: HTMLElement, placement: Placement) => void dropTile(id, target, placement),
   start: () => (dragging = true),
-  // In Chrome's order, tiles make room for the dragged one as it moves (drag.ts).
-  live: () => sortOrder === 'bookmark' && !searching,
+  // In Chrome's order, tiles make room for the dragged one as it moves (drag.ts); results never do
+  // (dropPlacement offers no place between them).
+  live: () => sortOrder === 'bookmark',
   redraw: () => render(),
   end: () => {
     dragging = false;
+    dragHint.hidden = true;
     if (reloadPending && !editing) {
       reloadPending = false;
       scheduleReload();
@@ -1944,6 +1994,16 @@ const dragOptions = {
   },
 };
 enableDrag(cards, '.card, .folder-card', dragOptions, true);
+/**
+ * While a tile of the outer list is dragged where its order cannot change (059): why, in the section
+ * heading's tools' place, until the drag ends. After drag.ts, which marks the drag started.
+ */
+cards.addEventListener('dragstart', () => {
+  if (!dragging) return;
+  const hint = !atHome() ? t('drag.resultsHint') : sortOrder !== 'bookmark' ? SORTED_REORDER_MESSAGE : '';
+  dragHint.textContent = hint;
+  dragHint.hidden = hint === '';
+});
 wireWindow(windows.primary);
 sortSelect.replaceChildren(
   ...SORT_ORDERS.map(({ value, label }) => {
@@ -2005,8 +2065,25 @@ document.getElementById('new-folder')!.addEventListener('click', () => void newF
 document.addEventListener('keydown', closePanelOnEscape);
 search.addEventListener('input', applyFilter);
 search.addEventListener('keydown', searchToTiles);
+search.addEventListener('keydown', clearSearchOnEscape);
+scopeSelect.replaceChildren(
+  ...CATEGORIES.map(({ value, label }) => {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    return option;
+  }),
+);
+scopeSelect.value = scope;
+scopeSelect.addEventListener('change', () => {
+  if (isCategory(scopeSelect.value)) setScope(scopeSelect.value);
+});
+searchClear.addEventListener('click', () => {
+  clearSearch();
+  search.focus();
+});
 tagBar.addEventListener('click', filterByChip);
-tagBar.addEventListener('keydown', moveBetweenCategories);
+tagBar.addEventListener('keydown', moveAlongRail);
 
 store.onChange(onTagsChanged);
 // A color chosen here or on another PC: folder tiles and windows drawn again with it (057).

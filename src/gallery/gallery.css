@@ -390,6 +390,7 @@ body {
 .card-action::before,
 .folder-close::before,
 .gallery-search-box::before,
+.search-clear::before,
 .select-box::after {
   content: '';
   flex: none;
@@ -500,49 +501,140 @@ body {
   gap: 4px 14px;
 }
 
+/* The search pill (059): the scope menu (전체, 폴더, 태그 없음, 중복; rail.ts) at its left, so what the
+   tiles show is always in view, then the field, and × while it shows results. */
 .gallery-search-box {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M20 20l-4.2-4.2'/%3E%3C/svg%3E");
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1 1 320px;
-  max-width: 480px;
+  flex: 1 1 360px;
+  /* Narrower than the field's own width when the window is (the field gives up width first). */
+  min-width: 0;
+  max-width: 520px;
+  height: 44px;
+  box-sizing: border-box;
   /* At the left now that the clock is small at the right (048). */
   margin: 6px auto 0 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
   color: var(--text-faint);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
 }
 
 .gallery-search-box::before {
   position: absolute;
   left: 16px;
-  /* Over the field, whose blur paints above what comes before it. */
+  /* Over the menu, whose box comes after it. */
   z-index: 1;
   pointer-events: none;
 }
 
+.gallery-search-box:focus-within {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+/* Showing results (a scope other than 전체, or a search): an accent edge, and the scope in the accent
+   color when it is not 전체. */
+.gallery-search-box[data-results] {
+  border-color: var(--accent);
+}
+
+.gallery-search-box:not([data-scope='all']) .search-scope {
+  color: var(--accent);
+}
+
+.search-scope-box {
+  flex: none;
+  align-self: stretch;
+  border-right: 1px solid var(--line);
+}
+
+.search-scope {
+  appearance: none;
+  height: 100%;
+  padding: 0 32px 0 42px;
+  border: none;
+  border-radius: 999px 0 0 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.search-scope option {
+  background: var(--surface-strong);
+  color: var(--text);
+}
+
+.search-scope:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -5px;
+}
+
 .gallery-search {
-  width: 100%;
-  height: 44px;
-  padding: 0 20px 0 44px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  backdrop-filter: blur(14px);
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0 12px 0 14px;
+  border: none;
+  background: none;
   color: var(--text);
   font: inherit;
   font-size: 0.92rem;
-  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+  outline: none;
 }
 
 .gallery-search::placeholder {
   color: var(--text-faint);
 }
 
-.gallery-search:focus-visible {
-  border-color: var(--accent);
+/* The field's own × clears only the words: the pill's × clears the scope too. */
+.gallery-search::-webkit-search-cancel-button {
+  display: none;
+  appearance: none;
+}
+
+.search-clear {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E");
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
   background: var(--surface-hover);
-  box-shadow: 0 0 0 4px var(--accent-soft);
-  outline: none;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.search-clear::before {
+  width: 14px;
+  height: 14px;
+}
+
+.search-clear:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.search-clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.search-clear[hidden] {
+  display: none;
 }
 
 .gallery-tools {
@@ -577,7 +669,7 @@ body {
   }
 
   .gallery-search-box {
-    min-width: 160px;
+    min-width: 200px;
   }
 
   /* The clock and 설정 keep their width: only the search field gives some up. */
@@ -636,7 +728,6 @@ body {
 
 .tool-button:focus-visible,
 .gallery-sort:focus-visible,
-.tag-all:focus-visible,
 .tag-chip:focus-visible,
 .folder-close:focus-visible,
 .confirm-actions button:focus-visible {
@@ -739,8 +830,8 @@ body {
   font-size: 0.85rem;
 }
 
-/* The rail (rail.ts): the categories, then the tag wheel; the pressed one is bright, underlined
-   with a glow, the others dim, like a console menu. */
+/* The rail (rail.ts): the tag wheel (the categories went into the search pill in 059); the pressed
+   tag is bright, underlined with a glow, the others dim, like a console menu. */
 .tag-bar {
   display: flex;
   flex-wrap: wrap;
@@ -750,7 +841,10 @@ body {
   margin-bottom: 18px;
 }
 
-.rail-categories,
+.tag-bar[hidden] {
+  display: none;
+}
+
 .tag-wheel-window {
   display: flex;
   align-items: flex-end;
@@ -790,14 +884,6 @@ body {
   }
 }
 
-.rail-separator {
-  width: 1px;
-  height: 18px;
-  margin: 0 2px 14px;
-  background: var(--line-strong);
-}
-
-.rail-category,
 .tag-chip {
   position: relative;
   display: inline-flex;
@@ -816,7 +902,6 @@ body {
   transition: color 160ms ease, opacity 160ms ease;
 }
 
-.rail-category::after,
 .tag-chip::after {
   content: '';
   position: absolute;
@@ -829,20 +914,17 @@ body {
   transition: background 160ms ease, box-shadow 160ms ease;
 }
 
-.rail-category:hover,
 .tag-chip:hover {
   color: var(--text);
   opacity: 1;
 }
 
-.rail-category[aria-pressed='true'],
 .tag-chip[aria-pressed='true'] {
   color: var(--text);
   font-weight: 500;
   opacity: 1;
 }
 
-.rail-category[aria-pressed='true']::after,
 .tag-chip[aria-pressed='true']::after {
   background: var(--ring);
   box-shadow: 0 0 12px var(--ring-glow);
@@ -920,7 +1002,6 @@ body {
   }
 }
 
-.rail-category:focus-visible,
 .tag-chip:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
@@ -948,6 +1029,7 @@ body {
 }
 
 .section-head {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -987,6 +1069,41 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+/* While a tile of a list whose order cannot change is dragged (059): why, in the tools' place (they
+   are hidden meanwhile), so nothing below moves. */
+.drag-hint {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  max-width: min(100%, 540px);
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface-strong);
+  color: var(--text);
+  box-shadow: var(--shadow-panel);
+  font-size: 0.84rem;
+  line-height: 1.4;
+  pointer-events: none;
+  animation: hint-in 160ms ease-out;
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.drag-hint[hidden] {
+  display: none;
+}
+
+.section-head:has(> .drag-hint:not([hidden])) .section-tools {
+  visibility: hidden;
 }
 
 /* The dock: what the chosen tile is and what can be done with it, or the library. */
@@ -1620,7 +1737,8 @@ kbd {
 }
 
 .search-empty[hidden],
-.card[hidden] {
+.card[hidden],
+.folder-card[hidden] {
   display: none;
 }
 
@@ -2471,7 +2589,9 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
   outline: none;
 }
 
-/* Views (view.ts, <body data-view>): tile sizes, and a list of rows. */
+/* Views (view.ts, <body data-view>): tile sizes, and a list of rows. The rules for a tile's picture
+   are for tiles in a list (.cards) only: the dock copies the chosen tile's picture and shows it the
+   same in every view (059). */
 [data-view='small'] .cards {
   --tile-size: 150px;
 }
@@ -2480,7 +2600,7 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
   font-size: 0.82rem;
 }
 
-[data-view='small'] .card-initial {
+[data-view='small'] .cards .card-initial {
   width: 44px;
   height: 44px;
   border-radius: 13px;
@@ -2495,7 +2615,7 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
   font-size: 1rem;
 }
 
-[data-view='large'] .card-initial {
+[data-view='large'] .cards .card-initial {
   width: 68px;
   height: 68px;
   border-radius: 20px;
@@ -2531,29 +2651,29 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
   min-width: 0;
 }
 
-[data-view='list'] .card-thumb {
+[data-view='list'] .cards .card-thumb {
   flex: none;
   width: 112px;
   border-radius: 8px;
 }
 
-[data-view='list'] .folder-thumb {
+[data-view='list'] .cards .folder-thumb {
   margin: 8px 0 0;
 }
 
-[data-view='list'] .folder-thumb::before {
+[data-view='list'] .cards .folder-thumb::before {
   height: 8px;
   border-radius: 6px 8px 0 0;
 }
 
-[data-view='list'] .card-initial {
+[data-view='list'] .cards .card-initial {
   width: 30px;
   height: 30px;
   border-radius: 9px;
   font-size: 0.95rem;
 }
 
-[data-view='list'] .folder-paper-initial {
+[data-view='list'] .cards .folder-paper-initial {
   font-size: 0.55rem;
 }
 
@@ -2621,7 +2741,7 @@ body:not([data-view='list']) #cards > :is(.card, .folder-card) {
 }
 
 @media (max-width: 720px) {
-  [data-view='list'] .card-thumb {
+  [data-view='list'] .cards .card-thumb {
     width: 80px;
   }
 

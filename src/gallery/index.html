@@ -13,7 +13,8 @@
     <header class="gallery-header">
       <h1 class="visually-hidden" data-i18n="app.title">북마크 갤러리</h1>
       <div class="gallery-bar">
-        <div class="gallery-search-box">
+        <div id="search-box" class="gallery-search-box" data-scope="all">
+          <span class="select-box search-scope-box"><select id="scope" class="search-scope" aria-label="검색 범위" data-i18n-attr="aria-label:search.scope"></select></span>
           <input
             id="search"
             class="gallery-search"
@@ -24,6 +25,7 @@
             autocomplete="off"
             spellcheck="false"
           />
+          <button id="search-clear" class="search-clear" type="button" aria-label="검색 지우기" title="검색 지우기" data-i18n-attr="aria-label:search.clear;title:search.clear" hidden></button>
         </div>
         <div class="gallery-tools">
           <div class="home-status">
@@ -83,6 +85,7 @@
             <span class="select-box"><select id="sort" class="gallery-sort" aria-label="정렬" data-i18n-attr="aria-label:tools.sort"></select></span>
             <span class="select-box"><select id="view" class="gallery-sort" aria-label="보기" data-i18n-attr="aria-label:tools.view"></select></span>
           </div>
+          <p id="drag-hint" class="drag-hint" aria-hidden="true" hidden></p>
         </div>
         <p id="no-results" class="search-empty" hidden></p>
         <main id="cards" class="cards"></main>
