@@ -59,7 +59,7 @@ import { TERM_SEPARATORS, fold } from './tags';
 import { startThumbnailEditor, type ThumbnailEditor } from './thumbnail-editor';
 import { BOTTOM_EDGE, GUIDE_ROOM } from './folder-window';
 import { startFolderWindows, type FolderWin } from './folder-windows';
-import { VIEWS, alongTile, isView, readView, saveView, type View } from './view';
+import { VIEWS, alongTile, isView, readFolderViews, readView, saveFolderViews, saveView, type View } from './view';
 import { isTagQuery, matchesSearch, parseSearch, searchScore, type Searchable } from './search';
 import { RECENT_FOLDERS_KEY, filterChoices, folderChoices, readRecent, withRecent, type FolderChoice } from './move-picker';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
@@ -191,6 +191,8 @@ let barTiles: Tile[] = [];
 let otherTiles: Tile[] = [];
 let sortOrder: SortOrder = readSortOrder();
 let view: View = readView();
+/** The folders' own views (065), by folder id: their folder windows show them, the others `view`. */
+const folderViews = readFolderViews();
 /** True while there are search words: the outer list shows the tiles of the scope that match them. */
 let searching = false;
 /**
@@ -863,8 +865,10 @@ function dropPlacement(id: string, target: HTMLElement, event: DragEvent, onTile
   // there, never between tiles.
   const inResults = !atHome() && cards.contains(target);
   const canReorder = !inResults && !isStep && !isList && node.parentId !== undefined && node.parentId === viewParentOf(target);
-  // Before or after: left or right in the grid, above or below in the list (view.ts).
-  const { at, rect } = alongTile(view, { x: event.clientX, y: event.clientY }, target.getBoundingClientRect());
+  // Before or after: left or right in the grid, above or below in the list (view.ts), by the view of
+  // the list it is in (a folder window's may differ, 065).
+  const listView = target.closest<HTMLElement>('.cards')?.dataset.view;
+  const { at, rect } = alongTile(isView(listView) ? listView : view, { x: event.clientX, y: event.clientY }, target.getBoundingClientRect());
   let placement: Placement | undefined;
   if (isStep || isList) placement = 'into';
   else if (!onTile) placement = canReorder ? gapPlacement(at, rect) : undefined;
@@ -1074,6 +1078,7 @@ function renderFolderWindow(win: FolderWin): void {
   }
   // The window's list takes drops into its folder (drag.ts).
   win.cards.dataset.folderId = folder.id;
+  showWindowView(win);
   // The window's folder icon in the folder's color (057).
   const color = colorOf(folder.id);
   if (color) {
@@ -1106,6 +1111,33 @@ function renderFolderWindow(win: FolderWin): void {
   renderTiles(win.cards, sorted(tilesOf(folder.children ?? []), tileKey), tagsOf, t('empty.folder'));
   // A tile chosen in the window may be gone (another folder shown): the dock follows (043).
   dock.refresh();
+}
+
+/** The view of the folder window showing folder `id` (065): the folder's own, else the home view. */
+function viewOfFolder(id: string | undefined): View {
+  return (id === undefined ? undefined : folderViews.get(id)) ?? view;
+}
+
+/** Lays `win`'s tiles out by its folder's view (065), its menu showing the folder's own (홈과 같게: none). */
+function showWindowView(win: FolderWin): void {
+  win.cards.dataset.view = viewOfFolder(win.folderId);
+  win.view.value = (win.folderId === undefined ? undefined : folderViews.get(win.folderId)) ?? '';
+}
+
+/**
+ * Gives the folder `win` shows the view chosen in its menu (065), or none of its own (홈과 같게), kept on
+ * this PC; folders gone since are let go of then.
+ */
+function chooseWindowView(win: FolderWin): void {
+  const id = win.folderId;
+  if (id === undefined) return;
+  const chosen = win.view.value;
+  if (isView(chosen)) folderViews.set(id, chosen);
+  else folderViews.delete(id);
+  for (const kept of [...folderViews.keys()]) if (!nodesById.has(kept)) folderViews.delete(kept);
+  saveFolderViews(folderViews);
+  // Every window showing the folder (one may have gone into it from another, 056).
+  for (const other of windows.all()) if (other.folderId === id) showWindowView(other);
 }
 
 /**
@@ -1147,6 +1179,16 @@ function wireWindow(win: FolderWin): void {
   enableDrag(win.cards, '.card, .folder-card', dragOptions, true);
   enableDrag(win.path, '.folder-path-step', dragOptions);
   win.newFolder.addEventListener('click', () => void newFolder(win.folderId));
+  // The folder's own view (065): 홈과 같게, then the views.
+  win.view.replaceChildren(
+    ...[{ value: '', label: t('view.home') }, ...VIEWS].map(({ value, label }) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      return option;
+    }),
+  );
+  win.view.addEventListener('change', () => chooseWindowView(win));
   win.close.addEventListener('click', (event) => {
     win.closingByKeyboard = event.detail === 0;
     windows.close(win);
@@ -2780,11 +2822,15 @@ viewSelect.replaceChildren(
 );
 viewSelect.value = view;
 document.body.dataset.view = view;
+cards.dataset.view = view;
 viewSelect.addEventListener('change', () => {
   if (!isView(viewSelect.value)) return;
   view = viewSelect.value;
   saveView(view);
   document.body.dataset.view = view;
+  cards.dataset.view = view;
+  // Folder windows without a view of their own follow it (065).
+  for (const win of windows.all()) showWindowView(win);
 });
 // The palette: choosing the theme and the backdrop while seeing them (palette.ts).
 startPalette();

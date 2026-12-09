@@ -1,5 +1,5 @@
 import type { Page, Worker } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, placeFolderWindow, test } from './fixtures';
 
 async function seed(worker: Worker) {
   return worker.evaluate(async () => {
@@ -131,4 +131,62 @@ test('a narrow window narrows every tile size alike, and in the list the buttons
     expect(Math.max(...sizes.rows)).toBeLessThanOrEqual(sizes.list);
     expect(sizes.page).toBeLessThanOrEqual(width);
   }
+});
+
+test('a folder window has a view of its own, kept on this PC; folders without one follow the home view (065)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music, study } = await serviceWorker.evaluate(async () => {
+    const music = await chrome.bookmarks.create({ parentId: '1', title: '음악' });
+    const study = await chrome.bookmarks.create({ parentId: '1', title: '공부' });
+    for (const parent of [music, study]) {
+      for (const title of ['A', 'B']) await chrome.bookmarks.create({ parentId: parent.id, title, url: `https://${title.toLowerCase()}${parent.id}.example/` });
+    }
+    return { music: music.id, study: study.id };
+  });
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await openGallery(page, extensionId);
+  // Low on the page, so the gallery's folder tiles stay uncovered.
+  await placeFolderWindow(page, { x: 40, y: 520, width: 520, height: 340 });
+  const open = (id: string) => page.locator(`#cards .folder-card[data-folder-id="${id}"] .folder-open`).first().dblclick();
+  const win = (name: string) =>
+    page.locator('dialog.folder-window[open]').filter({ has: page.locator('.folder-path-current', { hasText: new RegExp(`^${name}$`) }) });
+  const listOf = (name: string) => win(name).locator('.folder-window-cards');
+
+  await open(music);
+  const menu = win('음악').locator('.folder-view');
+  await expect(menu.locator('option')).toHaveText(['홈과 같게', '작은 타일', '보통 타일', '큰 타일', '목록']);
+  await expect(menu).toHaveValue('');
+  await expect(listOf('음악')).toHaveAttribute('data-view', 'medium');
+
+  // Its own view: the window's rows as wide as its list, the gallery's tiles still tiles.
+  await menu.selectOption('list');
+  await expect(listOf('음악')).toHaveAttribute('data-view', 'list');
+  const rows = await listOf('음악').evaluate((list) =>
+    [...list.querySelectorAll('.card')].map((card) => card.getBoundingClientRect().width > list.clientWidth * 0.8),
+  );
+  expect(rows).toEqual([true, true]);
+  await expect(page.locator('#cards')).toHaveAttribute('data-view', 'medium');
+  const tile = await page.locator('#cards .folder-card').first().evaluate((card) => card.getBoundingClientRect().width);
+  expect(tile).toBeLessThan(300);
+
+  // The home view changes the gallery and the windows of folders without a view of their own.
+  await open(study);
+  await page.locator('#view').selectOption('large');
+  await expect(page.locator('#cards')).toHaveAttribute('data-view', 'large');
+  await expect(listOf('공부')).toHaveAttribute('data-view', 'large');
+  await expect(listOf('음악')).toHaveAttribute('data-view', 'list');
+
+  // Kept on this PC; 홈과 같게 lets the folder follow the home view again.
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await open(music);
+  await expect(win('음악').locator('.folder-view')).toHaveValue('list');
+  await expect(listOf('음악')).toHaveAttribute('data-view', 'list');
+  await win('음악').locator('.folder-view').selectOption('');
+  await expect(listOf('음악')).toHaveAttribute('data-view', 'large');
+  expect(await page.evaluate(() => localStorage.getItem('gallery.folderViews'))).toBeNull();
 });

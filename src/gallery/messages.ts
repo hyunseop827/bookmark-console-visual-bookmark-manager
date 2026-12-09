@@ -89,6 +89,7 @@ export const MESSAGES = m({
   'view.large': { ko: '큰 타일', en: 'Large tiles' },
   'view.list': { ko: '목록', en: 'List' },
   'view.changed': { ko: '보기: {view}', en: 'View: {view}' },
+  'view.home': { ko: '홈과 같게', en: 'Same as home' },
   // Themes and backdrops
   'theme.light': { ko: '라이트', en: 'Light' },
   'theme.dark': { ko: '다크', en: 'Dark' },
@@ -149,6 +150,7 @@ export const MESSAGES = m({
   // The folder window
   'window.path': { ko: '폴더 경로', en: 'Folder path' },
   'window.maximize': { ko: '폴더 창 크게', en: 'Maximize folder window' },
+  'window.view': { ko: '이 폴더 보기', en: 'This folder’s view' },
   'window.restore': { ko: '폴더 창 원래 크기로', en: 'Restore folder window' },
   'window.maximizeShort': { ko: '크게', en: 'Maximize' },
   'window.restoreShort': { ko: '원래 크기로', en: 'Restore' },
