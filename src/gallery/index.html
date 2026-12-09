@@ -57,6 +57,9 @@
               <button id="shortcuts-button" class="palette-shortcuts" type="button" aria-haspopup="dialog">
                 <span data-i18n="settings.shortcuts">단축키 보기·바꾸기</span><kbd>?</kbd>
               </button>
+              <button id="reset-button" class="palette-shortcuts palette-reset" type="button" aria-haspopup="dialog">
+                <span data-i18n="settings.reset">초기화</span>
+              </button>
               <div class="palette-credit">
                 <p class="palette-credit-note" data-i18n="settings.credit">Claude와 바이브 코딩으로 만들었습니다</p>
                 <a id="palette-credit-link" class="palette-credit-link" href="https://github.com/hyunseop827" target="_blank" rel="noopener noreferrer" data-i18n="settings.creditLink">만든 이 · GitHub hyunseop827</a>
@@ -150,6 +153,33 @@
         <div class="confirm-actions">
           <button value="cancel" class="confirm-cancel" autofocus data-i18n="common.cancel">취소</button>
           <button value="delete" class="confirm-delete" data-i18n="common.delete">지우기</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="reset-dialog" class="confirm-dialog reset-dialog" aria-labelledby="reset-title">
+      <form method="dialog">
+        <h2 id="reset-title" class="reset-title" data-i18n="reset.title">초기화</h2>
+        <p class="reset-note" data-i18n="reset.note">고른 것을 처음 상태로 되돌립니다. 북마크(이름·주소·폴더·순서)는 그대로 둡니다.</p>
+        <fieldset class="reset-parts">
+          <legend class="visually-hidden" data-i18n="reset.parts">초기화할 것</legend>
+          <label class="reset-part">
+            <input type="checkbox" name="part" value="tags" />
+            <span><b data-i18n="reset.tags">태그</b><small data-i18n="reset.tagsNote">모든 태그. 이 계정의 모든 PC에서 지워집니다.</small></span>
+          </label>
+          <label class="reset-part">
+            <input type="checkbox" name="part" value="thumbnails" />
+            <span><b data-i18n="reset.thumbnails">썸네일</b><small data-i18n="reset.thumbnailsNote">북마크·폴더에 정한 이미지·글자·색과 이 PC의 사진. 이미지 주소·글자·색은 모든 PC에서 지워집니다.</small></span>
+          </label>
+          <label class="reset-part">
+            <input type="checkbox" name="part" value="settings" />
+            <span><b data-i18n="reset.settings">화면 설정</b><small data-i18n="reset.settingsNote">보기, 폴더마다 보기, 정렬, 테마, 배경, 폴더 모양, 폴더 창 위치와 크기, 단축키. 이 PC만.</small></span>
+          </label>
+        </fieldset>
+        <p class="reset-warning" data-i18n="reset.warning">되돌릴 수 없습니다. 초기화한 뒤 페이지를 다시 엽니다.</p>
+        <div class="confirm-actions reset-actions">
+          <button value="all" class="reset-all" data-i18n="reset.all">모두 초기화</button>
+          <button value="cancel" class="confirm-cancel" autofocus data-i18n="common.cancel">취소</button>
+          <button value="chosen" class="confirm-delete reset-chosen" data-i18n="reset.chosen" disabled>고른 것 초기화</button>
         </div>
       </form>
     </dialog>

@@ -59,6 +59,23 @@ describe('MetadataStore', () => {
     expect(store.getTags(A)).toEqual([]);
   });
 
+  it('clears every tag at once, edits not saved yet too, leaving no save waiting (066)', async () => {
+    const area = new FakeSyncArea();
+    const store = await MetadataStore.open(area);
+    store.setTags(A, ['힙합']);
+    await store.flush();
+    store.setTags(B, ['lofi']);
+    await store.clear();
+    expect(store.isSaved()).toBe(true);
+    expect(store.allTags()).toEqual([]);
+    const writes = area.setCalls.length;
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
+    expect(area.setCalls).toHaveLength(writes);
+    const reopened = await MetadataStore.open(area);
+    expect(reopened.getTags(A)).toEqual([]);
+    expect(reopened.getTags(B)).toEqual([]);
+  });
+
   it('batches edits into one write SAVE_DELAY_MS after the last edit', async () => {
     const area = new FakeSyncArea();
     const store = await MetadataStore.open(area);

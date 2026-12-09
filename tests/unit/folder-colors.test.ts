@@ -104,6 +104,17 @@ describe('FolderColorStore (057)', () => {
     for (const value of [null, 'x', [], 3]) expect(parseFolderColors(value).size).toBe(0);
   });
 
+  it('clears every color in one write, the item going, said once (066)', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'red', short: 'blue' }, m: 'tags' });
+    const store = await FolderColorStore.open(area);
+    let changes = 0;
+    store.onChange(() => (changes += 1));
+    await store.clear();
+    expect(area.items).toEqual({ m: 'tags' });
+    expect(store.get('aaaaaaaa')).toBeUndefined();
+    expect(changes).toBe(1);
+  });
+
   it('sets, moves and takes away colors in one item "fc", which goes when empty', async () => {
     const area = fakeArea({ m: 'tags' });
     const store = await FolderColorStore.open(area);

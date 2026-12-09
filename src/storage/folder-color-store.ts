@@ -121,6 +121,14 @@ export class FolderColorStore {
     });
   }
 
+  /**
+   * Takes every folder's color away (066: 초기화; values this version cannot read too, the item goes),
+   * in one write, after the writes before it.
+   */
+  clear(): Promise<void> {
+    return this.inTurn(() => this.write(new Map()));
+  }
+
   /** Runs `write` once the writes before it are done (whether they worked or not). */
   private inTurn<T>(write: () => Promise<T>): Promise<T> {
     const run = async () => {

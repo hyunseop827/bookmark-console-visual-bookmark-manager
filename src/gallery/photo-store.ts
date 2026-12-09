@@ -150,6 +150,13 @@ export class PhotoStore {
     this.release(key);
   }
 
+  /** Removes every photo this PC has (066: 초기화): bookmarks' and folders'. */
+  async clear(): Promise<void> {
+    if (!this.db) return;
+    await this.write((store) => store.clear());
+    for (const key of [...this.urls.keys()]) this.release(key);
+  }
+
   private async write(change: (store: IDBObjectStore) => IDBRequest): Promise<void> {
     if (!this.db) throw new Error(t('photo.noDatabase'));
     const transaction = this.db.transaction(STORE, 'readwrite');

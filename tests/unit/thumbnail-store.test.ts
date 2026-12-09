@@ -30,10 +30,11 @@ function fakeArea(initial: Record<string, unknown> = {}, used = 0) {
       Object.assign(data, items);
       listener?.(changes);
     },
-    remove: async (key) => {
-      writes.push(`-${key}`);
-      const changes = { [key]: { oldValue: data[key] } };
-      delete data[key];
+    remove: async (keys) => {
+      const names = [keys].flat();
+      writes.push(`-${names.join(',')}`);
+      const changes = Object.fromEntries(names.map((key) => [key, { oldValue: data[key] }]));
+      for (const key of names) delete data[key];
       listener?.(changes);
     },
     getBytesInUse: async (keys) => bytes(keys),
@@ -105,6 +106,21 @@ describe('ThumbnailStore', () => {
     expect(store.get('GOOD0001')).toBeUndefined();
     expect(store.get('NEW00001')).toBeUndefined();
     expect(heard).toEqual([['GOOD0001']]);
+  });
+
+  it('clears every address and look in one write, values it cannot read too, and tells listeners once (066)', async () => {
+    const { area, data, writes } = fakeArea({ 'th.AAAAAAAA': 'https://a.example/', 'th.BBBBBBBB': { t: '가' }, 'th.CCCCCCCC': 3, m: { v: 1 } });
+    const store = await ThumbnailStore.open(area);
+    const seen: string[][] = [];
+    store.onChange((keys) => seen.push(keys));
+    await store.clear();
+    expect(Object.keys(data)).toEqual(['m']);
+    expect(writes).toEqual(['-th.AAAAAAAA,th.BBBBBBBB,th.CCCCCCCC']);
+    expect(store.get('AAAAAAAA')).toBeUndefined();
+    expect(store.getLook('BBBBBBBB')).toBeUndefined();
+    expect(seen).toEqual([['AAAAAAAA', 'BBBBBBBB']]);
+    await store.clear();
+    expect(writes).toHaveLength(1);
   });
 
   it('writes a change at once as its own item, removes it with undefined, and tells listeners once', async () => {

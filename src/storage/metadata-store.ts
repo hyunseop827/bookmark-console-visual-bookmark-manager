@@ -151,6 +151,17 @@ export class MetadataStore {
     this.emitChange();
   }
 
+  /**
+   * Takes every tag away (066: 초기화) and saves at once, edits not saved yet included. Whether it is
+   * saved (isSaved) tells if the write went through.
+   */
+  async clear(): Promise<void> {
+    for (const key of this.data.tags.keys()) this.dirty.add(key);
+    this.data.tags.clear();
+    this.emitChange();
+    await this.flush();
+  }
+
   onChange(listener: () => void): () => void {
     this.changeListeners.add(listener);
     return () => this.changeListeners.delete(listener);

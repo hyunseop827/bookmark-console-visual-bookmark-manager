@@ -213,6 +213,8 @@ export function startPalette(): void {
   button.addEventListener('click', () => (panel.hidden ? open() : close(false)));
   // 단축키 in the settings opens its window (shortcuts-window.ts) and closes the panel (051).
   document.getElementById('shortcuts-button')?.addEventListener('click', () => close(false));
+  // 초기화 (066) opens its window and closes the panel too.
+  document.getElementById('reset-button')?.addEventListener('click', () => close(false));
   themes.addEventListener('click', (event) => {
     const option = (event.target as Element | null)?.closest<HTMLElement>('.palette-theme');
     if (option?.dataset.choice) saveTheme(option.dataset.choice as ThemeChoice);

@@ -3,6 +3,9 @@ import { t } from './i18n';
 
 export type SortOrder = 'bookmark' | 'name' | 'recent';
 
+/** Where this PC keeps the order chosen (localStorage of the gallery page). */
+export const SORT_KEY = 'gallery.sort';
+
 export const SORT_ORDERS: readonly { value: SortOrder; label: string }[] = [
   { value: 'bookmark', get label() { return t('sort.bookmark'); } },
   { value: 'name', get label() { return t('sort.name'); } },
