@@ -2713,14 +2713,16 @@ kbd {
 
 /* What saves: 적용, in the accent color. */
 .card-thumb-editor .card-thumb-apply,
-.card-thumb-editor .card-thumb-look-apply {
+.card-thumb-editor .card-thumb-look-apply,
+.card-thumb-editor .card-thumb-shape-apply {
   border-color: transparent;
   background: var(--accent);
   color: var(--accent-text);
 }
 
 .card-thumb-editor .card-thumb-apply:hover,
-.card-thumb-editor .card-thumb-look-apply:hover {
+.card-thumb-editor .card-thumb-look-apply:hover,
+.card-thumb-editor .card-thumb-shape-apply:hover {
   background: var(--accent);
   filter: brightness(1.08);
 }
