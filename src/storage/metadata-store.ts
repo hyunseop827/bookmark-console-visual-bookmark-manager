@@ -32,6 +32,7 @@ export const MAX_TAGS = 10;
 export interface SyncArea {
   get(keys?: string | string[] | null): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
+  remove(keys: string | string[]): Promise<void>;
   getBytesInUse(keys?: string | string[] | null): Promise<number>;
   onChanged: {
     addListener(callback: (changes: Record<string, chrome.storage.StorageChange>) => void): void;
@@ -153,9 +154,22 @@ export class MetadataStore {
 
   /**
    * Takes every tag away (066: 초기화) and saves at once, edits not saved yet included. Whether it is
-   * saved (isSaved) tells if the write went through.
+   * saved (isSaved) tells if the write went through. When what is kept cannot be read (newer format,
+   * damaged: nothing is saved over it), its items are removed instead and the store starts empty;
+   * throws the error of that write.
    */
   async clear(): Promise<void> {
+    if (!this.ready) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = undefined;
+      await this.saving;
+      const items = Object.keys(await this.area.get(null)).filter((key) => key === MANIFEST_KEY || CHUNK_KEY.test(key));
+      if (items.length > 0) await this.area.remove(items);
+      this.dirty.clear();
+      this.data = { tags: new Map() };
+      await this.reload();
+      return;
+    }
     for (const key of this.data.tags.keys()) this.dirty.add(key);
     this.data.tags.clear();
     this.emitChange();

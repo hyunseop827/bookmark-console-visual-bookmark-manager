@@ -76,6 +76,17 @@ describe('MetadataStore', () => {
     expect(reopened.getTags(B)).toEqual([]);
   });
 
+  it('clears tags it cannot read by removing their items, starting empty (066)', async () => {
+    const area = new FakeSyncArea();
+    await area.set({ m: { v: 99, r: 'x', n: 1 }, c0: 'not ours', th: 'other' });
+    const store = await MetadataStore.open(area);
+    expect(store.isReady()).toBe(false);
+    await store.clear();
+    expect(store.isReady()).toBe(true);
+    expect(area.removeCalls).toEqual([['m', 'c0']]);
+    expect(Object.keys(await area.get(null))).toEqual(['th']);
+  });
+
   it('batches edits into one write SAVE_DELAY_MS after the last edit', async () => {
     const area = new FakeSyncArea();
     const store = await MetadataStore.open(area);

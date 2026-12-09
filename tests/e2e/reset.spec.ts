@@ -34,7 +34,18 @@ async function reset(page: Page, parts: string[], button: 'chosen' | 'all') {
   await expect(dialog).toBeVisible();
   await expect(page.locator('#palette')).toBeHidden();
   await expect(dialog.locator('.reset-chosen')).toBeDisabled();
-  for (const part of parts) await dialog.locator(`input[value="${part}"]`).check();
+  // Enter ticks a box (it sends nothing); a click ticks the others.
+  for (const [index, part] of parts.entries()) {
+    const box = dialog.locator(`input[value="${part}"]`);
+    if (index === 0) {
+      await box.focus();
+      await page.keyboard.press('Enter');
+      await expect(box).toBeChecked();
+      await expect(dialog).toBeVisible();
+    } else {
+      await box.check();
+    }
+  }
   if (button === 'chosen') {
     await Promise.all([page.waitForEvent('load'), dialog.locator('.reset-chosen').click()]);
   } else {

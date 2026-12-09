@@ -469,8 +469,8 @@ async function load(): Promise<void> {
   // The dock's height follows where it starts, which the first drawing set (045).
   syncDockTop();
   document.body.dataset.ready = 'true';
-  sayResetDone();
-  offerShortcut();
+  // Right after a reset, that is said (the shortcut is offered the next time, 066).
+  if (!sayResetDone()) offerShortcut();
   requestPlaylistThumbnails();
   requestWebPreviews();
 }
@@ -2164,7 +2164,8 @@ async function reset(parts: ReadonlySet<ResetPart>, everything: boolean): Promis
   try {
     if (everything || parts.has('tags')) {
       await store.clear();
-      if (!store.isSaved()) throw new Error(t('reset.tagsFailed'));
+      // 모두 goes on: storage.sync is emptied next, and a later save of these edits writes no tag.
+      if (!store.isSaved() && !everything) throw new Error(t('reset.tagsFailed'));
     }
     if (everything || parts.has('thumbnails')) {
       await thumbnailStore.clear();
@@ -2193,18 +2194,26 @@ async function reset(parts: ReadonlySet<ResetPart>, everything: boolean): Promis
   location.reload();
 }
 
-/** Says a reset was done, once, when the page opened again after it (066). */
-function sayResetDone(): void {
+/** Says a reset was done, once, when the page opened again after it (066); whether it did. */
+function sayResetDone(): boolean {
   try {
-    if (sessionStorage.getItem(RESET_DONE_KEY) === null) return;
+    if (sessionStorage.getItem(RESET_DONE_KEY) === null) return false;
     sessionStorage.removeItem(RESET_DONE_KEY);
   } catch {
-    return;
+    return false;
   }
   showStatus(t('reset.done'));
+  return true;
 }
 
 resetDialog.addEventListener('change', () => (resetChosen.disabled = !resetBoxes.some((box) => box.checked)));
+// Enter on a box ticks it, as Space does, instead of sending the form (its first button is 모두 초기화).
+resetDialog.addEventListener('keydown', (event) => {
+  const box = event.target;
+  if (event.key !== 'Enter' || !(box instanceof HTMLInputElement) || box.type !== 'checkbox') return;
+  event.preventDefault();
+  box.click();
+});
 resetDialog.addEventListener('close', () => {
   const parts = new Set(resetBoxes.filter((box) => box.checked).map((box) => box.value).filter(isResetPart));
   if (resetDialog.returnValue === 'chosen' && parts.size > 0) void reset(parts, false);
