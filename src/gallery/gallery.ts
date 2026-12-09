@@ -30,6 +30,7 @@ import { CATEGORIES, WHEEL_SIZE, duplicateGroups, isCategory, keepOne, pageLabel
 import { startDock } from './dock';
 import { startPalette } from './palette';
 import { openGalleryKey, startShortcuts } from './shortcuts-window';
+import { startWelcome } from './welcome';
 import { PhotoStore, preparePhoto } from './photo-store';
 import { PlaylistThumbnails } from './playlist-thumbnails';
 import {
@@ -387,6 +388,15 @@ const SHORTCUT_HINT_KEY = 'gallery.shortcutHint';
  * Once on this PC, when no key opens the gallery from anywhere (049): a toast offering to set one,
  * whose button opens the shortcuts window with the steps.
  */
+/** Keeps on this PC that the gallery's shortcut was shown (068: by the welcome's settings), so it is not offered again. */
+function markShortcutOffered(): void {
+  try {
+    localStorage.setItem(SHORTCUT_HINT_KEY, 'shown');
+  } catch {
+    // Then it may be offered once more.
+  }
+}
+
 function offerShortcut(): void {
   try {
     if (localStorage.getItem(SHORTCUT_HINT_KEY) !== null) return;
@@ -479,8 +489,9 @@ async function load(): Promise<void> {
   // The dock's height follows where it starts, which the first drawing set (045).
   syncDockTop();
   document.body.dataset.ready = 'true';
-  // Right after a reset, that is said (the shortcut is offered the next time, 066).
-  if (!sayResetDone()) offerShortcut();
+  // The welcome after the first install (068), which shows the shortcut in its second step; else,
+  // right after a reset, that is said (the shortcut is offered the next time, 066).
+  if (!welcome.openIfAsked() && !sayResetDone()) offerShortcut();
   requestPlaylistThumbnails();
   requestWebPreviews();
 }
@@ -1646,8 +1657,9 @@ function setPreviewsOn(on: boolean): void {
   if (previewsOn === on) return;
   previewsOn = on;
   showPreviewState();
-  // The thumbnail editor's 자동 says so (063: it may have turned them on itself).
+  // The thumbnail editor's 자동 says so (063: it may have turned them on itself), and the welcome (068).
   thumbEditor?.previewsChanged(on);
+  welcome.previewsChanged(on);
   onThumbnailsChanged([...new Set(items.map((item) => keysByUrl.get(item.url)).filter((key) => key !== undefined))]);
   requestPlaylistThumbnails();
   requestWebPreviews();
@@ -2969,6 +2981,23 @@ const shortcutsWindow = startShortcuts({
     } else {
       document.getElementById('shortcuts-button')!.click();
     }
+  },
+});
+// The welcome after the first install (068): thanks, what to know, the first settings.
+const welcome = startWelcome({
+  galleryKey: openGalleryKey,
+  openShortcuts: () => shortcutsWindow.open(),
+  previewsOn: () => previewsOn,
+  // As the toolbar's button turns them on, the welcome saying a refusal itself (068).
+  turnOnPreviews: () =>
+    chrome.permissions.request({ origins: PREVIEW_ORIGINS }).then((granted) => {
+      if (granted) setPreviewsOn(true);
+      return granted;
+    }),
+  shortcutShown: markShortcutOffered,
+  closed: () => {
+    // Back on the gallery: its first tile, as when the page opened.
+    if (!document.activeElement || document.activeElement === document.body) focusTile(focusableTiles(cards)[0]);
   },
 });
 nameInput.addEventListener('input', () => (nameCreate.disabled = nameInput.value.trim() === ''));

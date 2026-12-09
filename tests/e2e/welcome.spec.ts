@@ -1,0 +1,107 @@
+// The welcome after the first install (068): thanks and what to know (open source, made with Claude,
+// no server), then the first settings (language, theme, shortcut, previews); shown once.
+import type { BrowserContext, Page, Worker } from '@playwright/test';
+import { expect, fakePermissions, installModule, test } from './fixtures';
+
+/** Opens the welcome as a first install does (the service worker's openWelcome): its new tab. */
+async function openWelcome(context: BrowserContext, worker: Worker): Promise<Page> {
+  await installModule(worker, 'src/background/welcome.ts', 'welcomeModule');
+  const opened = context.waitForEvent('page');
+  await worker.evaluate(() => (globalThis as unknown as { welcomeModule: typeof import('../../src/background/welcome') }).welcomeModule.openWelcome());
+  const page = await opened;
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  return page;
+}
+
+test.describe('first install', () => {
+  test.use({ keepWelcome: true });
+
+  test('the install itself opens the gallery on its welcome, in a tab of its own', async ({ context, extensionId }) => {
+    const opened = context.pages().filter((page) => page.url().startsWith(`chrome-extension://${extensionId}/gallery/index.html`));
+    expect(opened).toHaveLength(1);
+    await expect(opened[0]!.locator('#welcome')).toBeVisible();
+  });
+});
+
+test('the welcome: thanks and what to know, then the first settings, shown once', async ({ context, serviceWorker }) => {
+  await fakePermissions(context);
+  const page = await openWelcome(context, serviceWorker);
+  const welcome = page.locator('#welcome');
+  await expect(welcome).toBeVisible();
+  // The address no longer asks for it: opened again, the page shows the gallery.
+  expect(page.url()).not.toContain('#welcome');
+  await expect(welcome.locator('.welcome-kicker')).toHaveText('설치해 주셔서 감사합니다');
+  await expect(welcome.locator('#welcome-title')).toHaveText('Bookmark Tile Gallery에 오신 것을 환영합니다');
+  await expect(welcome.locator('.welcome-note-name')).toHaveText(['오픈소스', 'Claude와 함께 만들었습니다', '내 데이터는 내 크롬에']);
+  await expect(welcome.locator('.welcome-source')).toHaveAttribute('href', 'https://github.com/hyunseop827/chrome-bookmarker');
+  await expect(welcome.locator('.welcome-source')).toHaveAttribute('target', '_blank');
+  await expect(welcome.locator('.welcome-next')).toBeFocused();
+  // Page shortcuts wait while it is open.
+  await page.keyboard.press('/');
+  await expect(page.locator('#search')).not.toBeFocused();
+
+  await welcome.locator('.welcome-next').click();
+  await expect(welcome.locator('#welcome-settings-title')).toHaveText('처음 설정');
+  await expect(welcome.locator('.welcome-language')).toBeFocused();
+  await expect(welcome.locator('.welcome-row-name')).toHaveText(['언어', '테마', '단축키', '미리보기']);
+  // The theme at once (by the arrow keys too).
+  await expect(welcome.locator('.welcome-theme[aria-checked="true"]')).toHaveAttribute('data-choice', 'dark');
+  await welcome.locator('.welcome-theme[data-choice="light"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  // The shortcut as Chrome has it, and its window over the welcome.
+  await expect(welcome.locator('.welcome-key')).toHaveText(/갤러리를 엽니다|단축키가 아직 없습니다/);
+  await welcome.locator('.welcome-set-key').click();
+  await expect(page.locator('#shortcuts-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#shortcuts-dialog')).toBeHidden();
+  await expect(welcome).toBeVisible();
+  // Previews, asked for in the press: refused, the welcome says so (the status line is under it).
+  await page.evaluate(() => ((window as unknown as { permissionState: { answer: boolean } }).permissionState.answer = false));
+  await welcome.locator('.welcome-previews').click();
+  await expect(welcome.locator('.welcome-row-about[role="status"]')).toHaveText('미리보기 권한을 받지 못했습니다.');
+  await page.evaluate(() => ((window as unknown as { permissionState: { answer: boolean } }).permissionState.answer = true));
+  await welcome.locator('.welcome-previews').click();
+  await expect(welcome.locator('.welcome-previews')).toHaveText('켜져 있음');
+  await expect(welcome.locator('.welcome-previews')).toBeDisabled();
+  await expect(page.locator('.tool-previews')).toHaveAttribute('aria-pressed', 'true');
+  // 이전 and 다음, then 시작하기.
+  await welcome.locator('.welcome-back').click();
+  await expect(welcome.locator('#welcome-title')).toBeVisible();
+  await welcome.locator('.welcome-next').click();
+  await welcome.locator('.welcome-start').click();
+  await expect(welcome).toBeHidden();
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(welcome).toBeHidden();
+  // The shortcut is not offered again on the status line: the welcome showed it.
+  expect(await page.evaluate(() => localStorage.getItem('gallery.shortcutHint'))).toBe('shown');
+});
+
+test('the welcome in another language opens again on its settings; Escape or 건너뛰기 closes it', async ({ context, serviceWorker }) => {
+  const page = await openWelcome(context, serviceWorker);
+  const welcome = page.locator('#welcome');
+  await welcome.locator('.welcome-next').click();
+  await welcome.locator('.welcome-language').selectOption('en');
+  await expect(page.locator('#welcome-settings-title')).toHaveText('First settings');
+  await expect(page.locator('#welcome .welcome-row-name')).toHaveText(['Language', 'Theme', 'Shortcut', 'Previews']);
+  await expect(page.locator('#welcome .welcome-language')).toHaveValue('en');
+  await page.locator('#welcome .welcome-back').click();
+  await expect(page.locator('#welcome .welcome-note-name')).toHaveText(['Open source', 'Made with Claude', 'Your data stays in your Chrome']);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#welcome')).toBeHidden();
+
+  // Skipped before its settings: the shortcut is still offered later (049).
+  await page.evaluate(() => localStorage.removeItem('gallery.shortcutHint'));
+  const again = await openWelcome(context, serviceWorker);
+  await again.locator('#welcome .welcome-skip').click();
+  await expect(again.locator('#welcome')).toBeHidden();
+  expect(await again.evaluate(() => localStorage.getItem('gallery.shortcutHint'))).toBeNull();
+  // A narrow window: nothing scrolls sideways.
+  const narrow = await openWelcome(context, serviceWorker);
+  await narrow.setViewportSize({ width: 380, height: 700 });
+  await narrow.locator('#welcome .welcome-next').click();
+  expect(await narrow.evaluate(() => document.querySelector('#welcome')!.scrollWidth <= document.querySelector('#welcome')!.clientWidth)).toBe(true);
+});
