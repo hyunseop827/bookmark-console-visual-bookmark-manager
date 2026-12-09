@@ -58,7 +58,11 @@ test('the welcome: thanks and what to know, then the first settings, shown once'
   await page.keyboard.press('Escape');
   await expect(page.locator('#shortcuts-dialog')).toBeHidden();
   await expect(welcome).toBeVisible();
-  // Previews, asked for in the press.
+  // Previews, asked for in the press: refused, the welcome says so (the status line is under it).
+  await page.evaluate(() => ((window as unknown as { permissionState: { answer: boolean } }).permissionState.answer = false));
+  await welcome.locator('.welcome-previews').click();
+  await expect(welcome.locator('.welcome-row-about[role="status"]')).toHaveText('미리보기 권한을 받지 못했습니다.');
+  await page.evaluate(() => ((window as unknown as { permissionState: { answer: boolean } }).permissionState.answer = true));
   await welcome.locator('.welcome-previews').click();
   await expect(welcome.locator('.welcome-previews')).toHaveText('켜져 있음');
   await expect(welcome.locator('.welcome-previews')).toBeDisabled();
@@ -89,9 +93,12 @@ test('the welcome in another language opens again on its settings; Escape or 건
   await page.keyboard.press('Escape');
   await expect(page.locator('#welcome')).toBeHidden();
 
+  // Skipped before its settings: the shortcut is still offered later (049).
+  await page.evaluate(() => localStorage.removeItem('gallery.shortcutHint'));
   const again = await openWelcome(context, serviceWorker);
   await again.locator('#welcome .welcome-skip').click();
   await expect(again.locator('#welcome')).toBeHidden();
+  expect(await again.evaluate(() => localStorage.getItem('gallery.shortcutHint'))).toBeNull();
   // A narrow window: nothing scrolls sideways.
   const narrow = await openWelcome(context, serviceWorker);
   await narrow.setViewportSize({ width: 380, height: 700 });

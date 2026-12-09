@@ -3902,6 +3902,10 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   color: var(--text);
 }
 
+.welcome-row-about[data-warning='true'] {
+  color: var(--warning);
+}
+
 .welcome-themes {
   display: flex;
   flex-wrap: wrap;

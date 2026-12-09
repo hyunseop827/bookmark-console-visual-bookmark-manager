@@ -388,7 +388,7 @@ const SHORTCUT_HINT_KEY = 'gallery.shortcutHint';
  * Once on this PC, when no key opens the gallery from anywhere (049): a toast offering to set one,
  * whose button opens the shortcuts window with the steps.
  */
-/** Keeps on this PC that the gallery's shortcut was shown (068: by the welcome), so it is not offered again. */
+/** Keeps on this PC that the gallery's shortcut was shown (068: by the welcome's settings), so it is not offered again. */
 function markShortcutOffered(): void {
   try {
     localStorage.setItem(SHORTCUT_HINT_KEY, 'shown');
@@ -489,10 +489,9 @@ async function load(): Promise<void> {
   // The dock's height follows where it starts, which the first drawing set (045).
   syncDockTop();
   document.body.dataset.ready = 'true';
-  // The welcome after the first install (068), which shows the shortcut itself; else, right after a
-  // reset, that is said (the shortcut is offered the next time, 066).
-  if (welcome.openIfAsked()) markShortcutOffered();
-  else if (!sayResetDone()) offerShortcut();
+  // The welcome after the first install (068), which shows the shortcut in its second step; else,
+  // right after a reset, that is said (the shortcut is offered the next time, 066).
+  if (!welcome.openIfAsked() && !sayResetDone()) offerShortcut();
   requestPlaylistThumbnails();
   requestWebPreviews();
 }
@@ -2989,7 +2988,13 @@ const welcome = startWelcome({
   galleryKey: openGalleryKey,
   openShortcuts: () => shortcutsWindow.open(),
   previewsOn: () => previewsOn,
-  turnOnPreviews: togglePreviews,
+  // As the toolbar's button turns them on, the welcome saying a refusal itself (068).
+  turnOnPreviews: () =>
+    chrome.permissions.request({ origins: PREVIEW_ORIGINS }).then((granted) => {
+      if (granted) setPreviewsOn(true);
+      return granted;
+    }),
+  shortcutShown: markShortcutOffered,
   closed: () => {
     // Back on the gallery: its first tile, as when the page opened.
     if (!document.activeElement || document.activeElement === document.body) focusTile(focusableTiles(cards)[0]);

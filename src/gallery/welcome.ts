@@ -20,8 +20,13 @@ export interface WelcomeHooks {
   openShortcuts(): void;
   /** Whether previews (YouTube thumbnails and web previews, 061) are on. */
   previewsOn(): boolean;
-  /** Turns previews on as the toolbar's button does: called in the press, as Chrome asks for access then. */
-  turnOnPreviews(): void;
+  /**
+   * Asks for previews as the toolbar's button does: called in the press, as Chrome asks for access
+   * then. Whether they were given (an error of the call is thrown).
+   */
+  turnOnPreviews(): Promise<boolean>;
+  /** The shortcut row was shown (its second step): the shortcut need not be offered again. */
+  shortcutShown(): void;
   /** Called when the welcome has closed. */
   closed(): void;
 }
@@ -119,7 +124,11 @@ export function startWelcome(hooks: WelcomeHooks): Welcome {
   const setKey = button('welcome-set-key', t('welcome.setKey'));
   row(t('welcome.shortcut'), key, setKey);
   const previews = button('welcome-previews', t('tools.previewsOn'));
-  row(t('welcome.previews'), element('span', 'welcome-row-about', t('welcome.previewsAbout')), previews);
+  // What previews do, or (in place of it, said at once) why they did not come on: the page's status
+  // line is under this window.
+  const previewsAbout = element('span', 'welcome-row-about', t('welcome.previewsAbout'));
+  previewsAbout.setAttribute('role', 'status');
+  row(t('welcome.previews'), previewsAbout, previews);
   const secondActions = element('div', 'welcome-actions');
   const back = button('welcome-back', t('welcome.back'));
   const start = button('welcome-start welcome-primary', t('welcome.start'));
@@ -158,6 +167,7 @@ export function startWelcome(hooks: WelcomeHooks): Welcome {
       markTheme();
       showPreviews(hooks.previewsOn());
       void showKey();
+      hooks.shortcutShown();
     }
     if (focus) (step === 1 ? next : language).focus();
   };
@@ -199,7 +209,17 @@ export function startWelcome(hooks: WelcomeHooks): Welcome {
   });
   // In the press itself: Chrome asks for access to websites then (061).
   previews.addEventListener('click', () => {
-    if (!hooks.previewsOn()) hooks.turnOnPreviews();
+    if (hooks.previewsOn()) return;
+    const said = (message: string) => {
+      previewsAbout.textContent = message;
+      previewsAbout.dataset.warning = 'true';
+    };
+    hooks.turnOnPreviews().then(
+      (granted) => {
+        if (!granted) said(t('previews.notGranted'));
+      },
+      (error: unknown) => said(t('previews.failed', { error: error instanceof Error ? error.message : String(error) })),
+    );
   });
   dialog.addEventListener('close', () => hooks.closed());
 
@@ -214,7 +234,12 @@ export function startWelcome(hooks: WelcomeHooks): Welcome {
       return true;
     },
     previewsChanged: (on) => {
-      if (dialog.open) showPreviews(on);
+      if (!dialog.open) return;
+      showPreviews(on);
+      if (on) {
+        previewsAbout.textContent = t('welcome.previewsAbout');
+        delete previewsAbout.dataset.warning;
+      }
     },
   };
 }

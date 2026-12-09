@@ -45,7 +45,8 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
       locale: 'ko-KR',
       args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`, '--lang=ko'],
     });
-    const isWelcome = (page: Page) => page.url().includes('#welcome');
+    // By its page (the welcome takes #welcome from its address once shown).
+    const isWelcome = (page: Page) => page.url().includes('/gallery/index.html');
     for (let tries = 0; tries < 100 && !context.pages().some(isWelcome); tries++) await new Promise((done) => setTimeout(done, 50));
     if (!keepWelcome) await Promise.all(context.pages().filter(isWelcome).map((page) => page.close()));
     await use(context);
