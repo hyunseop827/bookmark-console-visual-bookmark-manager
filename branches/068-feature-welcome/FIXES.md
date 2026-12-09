@@ -2,7 +2,7 @@
 
 ## ISSUE-001
 
-- 수정: 단축키 안내를 본 것으로 두는 것은 환영 창의 둘째 단계(단축키 줄)를 보일 때만(`src/gallery/welcome.ts:170`, `shortcutShown`). 환영 창이 열린 그 번에는 안내를 띄우지 않음(`src/gallery/gallery.ts:494`). `tests/e2e/welcome.spec.ts`가 건너뛴 뒤 `gallery.shortcutHint`가 없는지 확인.
+- 수정: 단축키 안내를 본 것으로 두는 것은 환영 창의 둘째 단계(단축키 줄)를 보일 때만(`src/gallery/welcome.ts:170`, `shortcutShown`). 환영 창이 열린 그 번에는 안내를 띄우지 않음(`src/gallery/gallery.ts:494`). `tests/e2e/welcome.spec.ts`가 건너뛴 뒤 `gallery.shortcutHint`가 없는지 확인. 커밋 3e7dae3(ISSUE-002, 003도).
 
 ## ISSUE-002
 
