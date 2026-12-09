@@ -53,7 +53,8 @@ import {
   type ListEntry,
   type Tile,
 } from './render';
-import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
+import { SORT_KEY, SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
+import { RESET_DONE_KEY, isResetPart, resetSettings, type ResetPart } from './reset';
 import { startTagEdit } from './tag-editor';
 import { TERM_SEPARATORS, fold } from './tags';
 import { startThumbnailEditor, type ThumbnailEditor } from './thumbnail-editor';
@@ -79,7 +80,6 @@ const UNDO_MS = 8000;
 /** Storage usage is checked this long after tags change, once the debounced save has run. */
 const USAGE_CHECK_DELAY_MS = 2500;
 /** Where this PC keeps the chosen sort order (localStorage of the gallery page). */
-const SORT_KEY = 'gallery.sort';
 /** Shown when a tile is dropped before or after another of its folder while the view is sorted. */
 const SORTED_REORDER_MESSAGE = t('sort.reorderSorted');
 /** Tags used as often are listed by name, Latin first, whatever the page's or browser's language (053). */
@@ -469,7 +469,8 @@ async function load(): Promise<void> {
   // The dock's height follows where it starts, which the first drawing set (045).
   syncDockTop();
   document.body.dataset.ready = 'true';
-  offerShortcut();
+  // Right after a reset, that is said (the shortcut is offered the next time, 066).
+  if (!sayResetDone()) offerShortcut();
   requestPlaylistThumbnails();
   requestWebPreviews();
 }
@@ -2140,6 +2141,89 @@ function filterByChip(event: MouseEvent): void {
   if (!pressed && scope !== 'all') setScope('all');
   else applyFilter();
 }
+
+/** The reset window (066): what to put back, chosen by its boxes. */
+const resetDialog = document.getElementById('reset-dialog') as HTMLDialogElement;
+const resetBoxes = [...resetDialog.querySelectorAll<HTMLInputElement>('input[name="part"]')];
+const resetChosen = resetDialog.querySelector<HTMLButtonElement>('.reset-chosen')!;
+
+/** Opens the reset window from the settings (066), nothing chosen. */
+function openReset(): void {
+  for (const box of resetBoxes) box.checked = false;
+  resetChosen.disabled = true;
+  resetDialog.returnValue = '';
+  resetDialog.showModal();
+}
+
+/**
+ * Puts back what was chosen (066), or with `everything` all this extension keeps (asked once more
+ * first), then opens the page again. The tags and thumbnails go through their stores, so nothing
+ * waiting to be saved writes them back; when one fails, the page stays and says so.
+ */
+async function reset(parts: ReadonlySet<ResetPart>, everything: boolean): Promise<void> {
+  try {
+    if (everything || parts.has('tags')) {
+      await store.clear();
+      // 모두 goes on: storage.sync is emptied next, and a later save of these edits writes no tag.
+      if (!store.isSaved() && !everything) throw new Error(t('reset.tagsFailed'));
+    }
+    if (everything || parts.has('thumbnails')) {
+      await thumbnailStore.clear();
+      await folderLooks.clear();
+      await folderColors.clear();
+      await photos.clear();
+    }
+    if (everything) {
+      // What is left: the caches, the folders' records, the previews' permission, the language.
+      await chrome.storage.sync.clear();
+      await chrome.storage.local.clear();
+      await chrome.permissions.remove({ origins: PREVIEW_ORIGINS }).catch(() => false);
+      localStorage.clear();
+    } else if (parts.has('settings')) {
+      resetSettings();
+    }
+  } catch (error) {
+    showStatus(t('reset.failed', { message: (error as Error).message }), 'error');
+    return;
+  }
+  try {
+    sessionStorage.setItem(RESET_DONE_KEY, '1');
+  } catch {
+    // Without storage, the page opens again without saying so.
+  }
+  location.reload();
+}
+
+/** Says a reset was done, once, when the page opened again after it (066); whether it did. */
+function sayResetDone(): boolean {
+  try {
+    if (sessionStorage.getItem(RESET_DONE_KEY) === null) return false;
+    sessionStorage.removeItem(RESET_DONE_KEY);
+  } catch {
+    return false;
+  }
+  showStatus(t('reset.done'));
+  return true;
+}
+
+resetDialog.addEventListener('change', () => (resetChosen.disabled = !resetBoxes.some((box) => box.checked)));
+// Enter on a box ticks it, as Space does, instead of sending the form (its first button is 모두 초기화).
+resetDialog.addEventListener('keydown', (event) => {
+  const box = event.target;
+  if (event.key !== 'Enter' || !(box instanceof HTMLInputElement) || box.type !== 'checkbox') return;
+  event.preventDefault();
+  box.click();
+});
+resetDialog.addEventListener('close', () => {
+  const parts = new Set(resetBoxes.filter((box) => box.checked).map((box) => box.value).filter(isResetPart));
+  if (resetDialog.returnValue === 'chosen' && parts.size > 0) void reset(parts, false);
+  else if (resetDialog.returnValue === 'all') {
+    void confirmDelete(t('reset.allConfirm')).then((yes) => {
+      if (yes) return reset(parts, true);
+    });
+  }
+});
+document.getElementById('reset-button')!.addEventListener('click', openReset);
 
 /**
  * Asks before deleting: resolves true only when the delete button is pressed. Focus starts on

@@ -31,7 +31,7 @@ const KEY_PREFIX = 'th.';
 export interface ThumbnailArea {
   get(keys: null): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
-  remove(keys: string): Promise<void>;
+  remove(keys: string | string[]): Promise<void>;
   getBytesInUse(keys?: string | string[] | null): Promise<number>;
   onChanged: {
     addListener(callback: (changes: Record<string, chrome.storage.StorageChange>) => void): void;
@@ -196,6 +196,25 @@ export class ThumbnailStore {
     const kept = look === undefined ? undefined : normalizeLook(look);
     if (kept === undefined && typeof this.chosen.get(key) !== 'object') return;
     await this.write(key, kept);
+  }
+
+  /**
+   * Takes every bookmark's address and look away (066: 초기화), values this version cannot read too,
+   * in one write. Throws the error of the write (nothing is taken away then).
+   */
+  async clear(): Promise<void> {
+    const items = Object.keys(await this.area.get(null)).filter((item) => item.startsWith(KEY_PREFIX));
+    if (items.length === 0) return;
+    const before = new Map(this.chosen);
+    // Known before the write, so its onChanged echo is not a change.
+    this.chosen.clear();
+    try {
+      await this.area.remove(items);
+    } catch (error) {
+      for (const [key, choice] of before) this.chosen.set(key, choice);
+      throw error;
+    }
+    if (before.size > 0) this.emit([...before.keys()]);
   }
 
   private async write(key: string, choice: Choice | undefined): Promise<void> {

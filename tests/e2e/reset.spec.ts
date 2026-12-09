@@ -1,0 +1,104 @@
+// 초기화 (066): the tags, the thumbnails and this PC's display settings put back one by one from the
+// settings, then everything this extension keeps; the bookmarks stay.
+import type { Page, Worker } from '@playwright/test';
+import { expect, installModule, openPalette, test } from './fixtures';
+
+/** A bookmark A with a tag and a chosen thumbnail, a folder with a color and a text, and a cache. */
+async function seed(worker: Worker) {
+  await installModule(worker, 'src/storage/metadata-store.ts', 'storeModule');
+  await installModule(worker, 'src/storage/url-key.ts', 'urlKeyModule');
+  return worker.evaluate(async () => {
+    const g = globalThis as unknown as {
+      storeModule: typeof import('../../src/storage/metadata-store');
+      urlKeyModule: typeof import('../../src/storage/url-key');
+    };
+    await chrome.bookmarks.create({ parentId: '1', title: 'A', url: 'https://a.example/' });
+    await chrome.bookmarks.create({ parentId: '1', title: 'F' });
+    const key = await g.urlKeyModule.urlKey('https://a.example/');
+    const store = await g.storeModule.MetadataStore.open();
+    store.setTags(key, ['메모']);
+    await store.flush();
+    await chrome.storage.sync.set({ [`th.${key}`]: { t: '글', c: 'teal' }, fc: { aaaaaaaa: 'red' }, 'fl.aaaaaaaa': { t: '폴' } });
+    await chrome.storage.local.set({ cache: 1 });
+    return key;
+  });
+}
+
+const syncKeys = (worker: Worker) => worker.evaluate(async () => Object.keys(await chrome.storage.sync.get(null)).sort());
+
+/** Opens 초기화 in the settings and presses `button` with the parts `parts` chosen; the page opens again. */
+async function reset(page: Page, parts: string[], button: 'chosen' | 'all') {
+  await openPalette(page);
+  await page.locator('#reset-button').click();
+  const dialog = page.locator('#reset-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#palette')).toBeHidden();
+  await expect(dialog.locator('.reset-chosen')).toBeDisabled();
+  // Enter ticks a box (it sends nothing); a click ticks the others.
+  for (const [index, part] of parts.entries()) {
+    const box = dialog.locator(`input[value="${part}"]`);
+    if (index === 0) {
+      await box.focus();
+      await page.keyboard.press('Enter');
+      await expect(box).toBeChecked();
+      await expect(dialog).toBeVisible();
+    } else {
+      await box.check();
+    }
+  }
+  if (button === 'chosen') {
+    await Promise.all([page.waitForEvent('load'), dialog.locator('.reset-chosen').click()]);
+  } else {
+    await dialog.locator('.reset-all').click();
+    await expect(page.locator('#confirm-message')).toContainText('모든 것을 지울까요');
+    await Promise.all([page.waitForEvent('load'), page.locator('#confirm .confirm-delete').click()]);
+  }
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(page.locator('#status')).toHaveText('초기화했습니다.');
+}
+
+test('초기화 puts back the tags, the thumbnails and the display settings one by one, then everything; the bookmarks stay', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const key = await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
+  await page.evaluate(() => {
+    localStorage.setItem('gallery.view', 'list');
+    localStorage.setItem('gallery.language', 'ko');
+  });
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  const cardA = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) });
+  await expect(cardA.locator('.card-tag')).toHaveText(['#메모']);
+
+  // Cancel changes nothing.
+  await openPalette(page);
+  await page.locator('#reset-button').click();
+  await page.locator('#reset-dialog input[value="tags"]').check();
+  await page.locator('#reset-dialog .confirm-cancel').click();
+  await expect(cardA.locator('.card-tag')).toHaveText(['#메모']);
+
+  // The tags only: the thumbnails and the view stay.
+  await reset(page, ['tags'], 'chosen');
+  await expect(cardA.locator('.card-tag')).toHaveCount(0);
+  expect(await syncKeys(serviceWorker)).toEqual(expect.arrayContaining([`th.${key}`, 'fc', 'fl.aaaaaaaa']));
+  await expect(page.locator('body')).toHaveAttribute('data-view', 'list');
+
+  // The thumbnails and the display settings: the language stays.
+  await reset(page, ['thumbnails', 'settings'], 'chosen');
+  expect((await syncKeys(serviceWorker)).filter((item) => /^(th\.|fl\.|fc$)/.test(item))).toEqual([]);
+  await expect(page.locator('body')).toHaveAttribute('data-view', 'medium');
+  expect(await page.evaluate(() => localStorage.getItem('gallery.language'))).toBe('ko');
+
+  // Everything: storage.sync and storage.local emptied, the language gone; the bookmarks stay.
+  await serviceWorker.evaluate(() => chrome.storage.sync.set({ other: 1 }));
+  await reset(page, [], 'all');
+  expect(await syncKeys(serviceWorker)).toEqual([]);
+  expect(await serviceWorker.evaluate(async () => Object.keys(await chrome.storage.local.get(null)))).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('gallery.language'))).toBeNull();
+  await expect(page.locator('#cards .card-title')).toContainText(['A']);
+});

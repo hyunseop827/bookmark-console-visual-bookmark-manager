@@ -56,6 +56,19 @@ describe('storedFolderLook (064)', () => {
 });
 
 describe('FolderLookStore (064)', () => {
+  it('clears every folder\'s look in one write, values it cannot read too, said once (066)', async () => {
+    const { area, data, writes } = fakeArea({ [`fl.${A}`]: { t: '노래' }, [`fl.${B}`]: { x: 1 }, fc: { [A]: 'red' } });
+    const store = await FolderLookStore.open(area);
+    const seen: string[][] = [];
+    store.onChange((keys) => seen.push([...keys].sort()));
+    await store.clear();
+    expect(Object.keys(data)).toEqual(['fc']);
+    expect(writes).toEqual([[`-fl.${A}`, `-fl.${B}`]]);
+    expect(store.get(A)).toBeUndefined();
+    expect(store.has(B)).toBe(false);
+    expect(seen).toEqual([[A, B]]);
+  });
+
   it('keeps one item "fl.<folder key>" per folder: text or an image address, each in place of the other', async () => {
     const { area, data, writes } = fakeArea({ m: 'tags', fc: { [A]: 'red' } });
     const store = await FolderLookStore.open(area);

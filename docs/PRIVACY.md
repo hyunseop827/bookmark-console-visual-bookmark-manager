@@ -14,6 +14,8 @@ Bookmark Tile Gallery(이하 "확장")는 크롬 북마크를 썸네일 타일�
 | 사용자가 고른 썸네일 사진(북마크와 폴더), 사용자가 캡처한 페이지 화면 | 확장의 IndexedDB | 이 PC에만 있고 동기화하지 않습니다. 줄인 사본만 저장합니다. 폴더 사진은 이 PC의 폴더 번호로 저장하고, 폴더가 없어지면 지웁니다. 화면은 사용자가 그 페이지의 우클릭 메뉴로 요청할 때만, 북마크한 페이지일 때만 찍습니다. |
 | 화면 설정(정렬 방식, 보기, 폴더마다 보기, 테마, 배경, 폴더 모양, 언어, 단축키) | 확장 페이지의 localStorage | 이 PC에만 있습니다. |
 
+설정의 `초기화`로 태그, 썸네일, 화면 설정을 골라 지우거나 이 확장이 저장한 모든 것을 지울 수 있습니다. 태그와 썸네일은 동기화된 모든 PC에서 지워집니다.
+
 ## 네트워크 요청
 
 확장이 보내는 요청은 아래 경우뿐이며, 모두 사용자의 브라우저에서 해당 사이트로 바로 갑니다.
@@ -46,6 +48,8 @@ Bookmark Tile Gallery ("the extension") shows your Chrome bookmarks as thumbnail
 | Cached web preview and YouTube playlist thumbnail URLs, this computer's bookmark ids of the folders you gave a color or a thumbnail | `chrome.storage.local` | This computer only. |
 | Thumbnail photos you choose (for bookmarks and folders), page screens you capture | The extension's IndexedDB | This computer only, not synced; a reduced copy is stored. A folder's photo is kept by the folder's id on this computer and removed once the folder is gone. A page is captured only when you ask from its right-click menu, and only if it is bookmarked. |
 | Display settings (sort order, view, each folder's view, theme, backdrop, folder shape, language, shortcuts) | The extension page's localStorage | This computer only. |
+
+`Reset` in the settings deletes the tags, the thumbnails or the display settings you choose, or everything the extension keeps. Tags and thumbnails are deleted on every synced computer.
 
 ## Network requests
 

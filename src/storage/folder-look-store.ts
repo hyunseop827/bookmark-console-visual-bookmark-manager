@@ -212,6 +212,27 @@ export class FolderLookStore {
    * read again as stored (part of it may have been written) and said changed. Written after the writes
    * before it; a look set meanwhile is written after it.
    */
+  /**
+   * Takes every folder's text and image address away (066: 초기화), values this version cannot read
+   * too, in one write, after the writes before it. When it fails, nothing is taken away.
+   */
+  clear(): Promise<void> {
+    return this.inTurn(async () => {
+      const keys = [...this.stored.keys()];
+      if (keys.length === 0) return;
+      const before = new Map(this.stored);
+      for (const key of keys) this.hold(key);
+      for (const key of keys) this.remember(key, undefined);
+      try {
+        await this.area.remove(keys.map((key) => KEY_PREFIX + key));
+      } catch (error) {
+        for (const [key, value] of before) this.remember(key, value);
+        throw error;
+      }
+      this.say(keys);
+    });
+  }
+
   move(moves: readonly { from: string; to: string }[]): Promise<void> {
     return this.inTurn(() => this.carry(moves));
   }

@@ -3476,6 +3476,89 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   cursor: default;
 }
 
+/* The reset window (066): a title, a note, a box for each part (its name over what it holds and where
+   it is removed), the warning, then 모두 초기화 apart on the left and the chosen reset on the right. */
+.reset-dialog {
+  width: min(480px, 92vw);
+}
+
+.reset-title {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.reset-note,
+.reset-warning {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.reset-parts {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.reset-part {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.reset-part:hover {
+  background: var(--surface-hover);
+}
+
+.reset-part:has(input:checked) {
+  border-color: var(--warning);
+}
+
+.reset-part input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--warning);
+}
+
+.reset-part span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.reset-part b {
+  font-weight: 600;
+}
+
+.reset-part small {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.reset-actions {
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+.confirm-actions .reset-all {
+  margin-right: auto;
+  border-color: var(--warning);
+  background: transparent;
+  color: var(--warning);
+}
+
 #folder-name-dialog .confirm-message {
   display: block;
   margin-bottom: 10px;
