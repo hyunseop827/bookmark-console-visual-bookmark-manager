@@ -21,9 +21,9 @@ export const MESSAGES = m({
   // How every folder is drawn (064, folder-shape.ts).
   'settings.folderShape': { ko: '폴더 모양', en: 'Folder shape' },
   'shape.classic': { ko: '기본', en: 'Classic' },
-  'shape.flat': { ko: '평면', en: 'Flat' },
-  'shape.pocket': { ko: '주머니', en: 'Pocket' },
   'shape.box': { ko: '상자', en: 'Box' },
+  'shape.binder': { ko: '바인더', en: 'Binder' },
+  'shape.stack': { ko: '겹친 카드', en: 'Stack' },
   'language.auto': { ko: '자동 (브라우저 언어)', en: 'Automatic (browser language)' },
   // Each language is named in itself, in both (so it can be found whatever the page shows).
   'language.ko': { ko: '한국어', en: '한국어' },
@@ -160,8 +160,8 @@ export const MESSAGES = m({
   'reset.tagsNote': { ko: '모든 태그. 이 계정의 모든 PC에서 지워집니다.', en: 'Every tag. Removed on every computer of this account.' },
   'reset.thumbnails': { ko: '썸네일', en: 'Thumbnails' },
   'reset.thumbnailsNote': {
-    ko: '북마크·폴더에 정한 이미지·글자·색과 이 PC의 사진. 이미지 주소·글자·색은 모든 PC에서 지워집니다.',
-    en: 'Images, text and colors set for bookmarks and folders, and this computer’s photos. Image addresses, text and colors are removed on every computer.',
+    ko: '북마크·폴더에 정한 이미지·글자·색, 폴더마다 정한 모양과 이 PC의 사진. 사진 말고는 모든 PC에서 지워집니다.',
+    en: 'Images, text and colors set for bookmarks and folders, each folder’s own shape, and this computer’s photos. All but the photos are removed on every computer.',
   },
   'reset.settings': { ko: '화면 설정', en: 'Display settings' },
   'reset.settingsNote': {
@@ -214,6 +214,7 @@ export const MESSAGES = m({
   // A folder renamed or moved: its color, text and image could not follow it (064).
   'color.moveFailed': { ko: '폴더의 색과 썸네일을 새 자리로 옮기지 못했습니다: {error}', en: 'Could not carry the folder’s color and thumbnail over: {error}' },
   'color.quota': { ko: '폴더 색을 더 저장할 자리가 동기화 저장 공간에 없습니다.', en: 'There is no room left in sync storage for more folder colors.' },
+  'shape.quota': { ko: '폴더 모양을 더 저장할 자리가 동기화 저장 공간에 없습니다.', en: 'There is no room left in sync storage for more folder shapes.' },
   'move.failed': { ko: '옮기지 못했습니다: {error}', en: 'Could not move: {error}' },
   'delete.folderWith': { ko: '‘{name}’ 폴더와 안의 {parts}를 모두 지울까요?', en: 'Delete the folder “{name}” and the {parts} in it?' },
   'delete.folder': { ko: '‘{name}’ 폴더를 지울까요?', en: 'Delete the folder “{name}”?' },
@@ -262,6 +263,10 @@ export const MESSAGES = m({
   'thumb.partAuto': { ko: '자동', en: 'Automatic' },
   'thumb.partImage': { ko: '이미지', en: 'Image' },
   'thumb.partLook': { ko: '글자·색', en: 'Text & color' },
+  'thumb.partShape': { ko: '모양', en: 'Shape' },
+  'thumb.shapes': { ko: '이 폴더 모양', en: 'This folder’s shape' },
+  'thumb.shapeDefault': { ko: '설정 따라', en: 'As in settings' },
+  'thumb.shapeNote': { ko: '이 폴더만 이 모양이 됩니다. 설정 따라는 설정의 폴더 모양을 따릅니다.', en: 'Only this folder takes this shape. “As in settings” follows the folder shape in the settings.' },
   'thumb.autoOn': {
     ko: '미리보기가 켜져 있어 유튜브 썸네일이나 웹 페이지 미리보기를 보여 줍니다. 없으면 첫 글자 그림입니다.',
     en: 'Previews are on: the YouTube thumbnail or the web page preview shows, else the first-letter picture.',

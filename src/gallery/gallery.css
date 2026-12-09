@@ -504,37 +504,8 @@ body {
     linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 6%)));
 }
 
-.palette-shape-icon[data-shape='flat'] {
-  margin-top: 3px;
-  border-radius: 1px 5px 5px 5px;
-}
-
-.palette-shape-icon[data-shape='flat']::before {
-  height: 3px;
-  width: 36%;
-  border-radius: 3px 4px 0 0;
-}
-
-.palette-shape-icon[data-shape='flat'] > span {
-  inset: 48% 0 0;
-  border-radius: 2px 2px 5px 5px;
-  background: hsl(var(--hue) var(--art-s) var(--art-l1));
-}
-
-.palette-shape-icon[data-shape='pocket'] {
-  margin-top: 0;
-  border-radius: 6px;
-}
-
-.palette-shape-icon[data-shape='pocket']::before,
-.palette-shape-icon[data-shape='box']::before {
+.palette-shape-icon:is([data-shape='box'], [data-shape='binder'])::before {
   display: none;
-}
-
-.palette-shape-icon[data-shape='pocket'] > span {
-  inset: 30% 0 0;
-  border-radius: 0 0 6px 6px;
-  clip-path: polygon(0 0, 50% 40%, 100% 0, 100% 100%, 0 100%);
 }
 
 .palette-shape-icon[data-shape='box'] {
@@ -546,6 +517,56 @@ body {
 .palette-shape-icon[data-shape='box'] > span {
   inset: 62% 0 0;
   border-radius: 3px 3px 7px 7px;
+}
+
+/* 바인더 (067): the spine with two rings, the back, a low pocket. */
+.palette-shape-icon[data-shape='binder'] {
+  height: 24px;
+  margin-top: 0;
+  border-radius: 3px 7px 7px 3px;
+  background:
+    radial-gradient(circle at 3px 30%, hsl(var(--hue) 12% 90%) 0 1.5px, transparent 1.8px),
+    radial-gradient(circle at 3px 70%, hsl(var(--hue) 12% 90%) 0 1.5px, transparent 1.8px),
+    linear-gradient(90deg, hsl(var(--hue) var(--art-s) calc(var(--art-l1) - 8%)) 0 6px, hsl(var(--hue) var(--art-s) var(--art-l2)) 6px);
+}
+
+.palette-shape-icon[data-shape='binder'] > span {
+  inset: 64% 0 0 6px;
+  border-radius: 2px 2px 7px 0;
+}
+
+/* 겹친 카드 (067): a card in the front's colors, two narrower ones behind it. */
+.palette-shape-icon[data-shape='stack'] {
+  height: 18px;
+  margin-top: 8px;
+  border-radius: 5px;
+  background:
+    radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 6%)));
+}
+
+.palette-shape-icon[data-shape='stack']::before,
+.palette-shape-icon[data-shape='stack']::after {
+  left: 4px;
+  width: auto;
+  right: 4px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: hsl(var(--hue) var(--art-s) calc(var(--art-l1) - 10%));
+}
+
+.palette-shape-icon[data-shape='stack']::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% + 3px);
+  height: 2.5px;
+  background: hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 20%));
+}
+
+.palette-shape-icon[data-shape='stack'] > span {
+  display: none;
 }
 
 /* Icons are masks filled with the text color, picked by each button's class. */
@@ -2244,169 +2265,199 @@ kbd {
   height: var(--dock-tab);
 }
 
-/* Folder shapes (064, folder-shape.ts): chosen in the settings for every folder, as
-   <html data-folder-shape>. 기본 (classic) is the folder above, as it was. Each other shape is drawn
-   on the same parts (the body, its tab ::before, the front flap, the papers), for the tile, a folder's
-   paper inside another, the dock (where a tab above the picture is cut off) and the list view (below);
-   the window's icon is drawn per shape further down. */
-
-/* 평면: a low tab, one flat color each for the back and the front, a straight front edge, papers
-   upright. In the dock, room above the picture for its tab, whatever it shows (less in a low dock). */
-:root[data-folder-shape='flat'] .folder-thumb {
-  margin-top: 7px;
-  border-radius: 3px 8px 8px 8px;
-  background: hsl(var(--hue) var(--art-s) var(--art-l2));
-}
-
-:root[data-folder-shape='flat'] .folder-thumb::before {
-  width: 36%;
-  height: 7px;
-  border-radius: 6px 8px 0 0;
-}
-
-:root[data-folder-shape='flat'] :is(.folder-thumb--glyph, .folder-thumb--image) {
-  background: hsl(var(--hue) var(--art-s) var(--art-l1));
-}
-
-:root[data-folder-shape='flat'] .folder-flap {
-  inset: 50% 0 0;
-  border-radius: 3px 3px 8px 8px;
-  background: hsl(var(--hue) var(--art-s) var(--art-l1));
-  box-shadow: inset 0 1px 0 var(--sheen);
-}
-
-:root[data-folder-shape='flat'] .folder-paper:is(:first-child, :last-child):not(:only-child) {
-  transform: none;
-}
-
-:root[data-folder-shape='flat'] .folder-paper--folder {
-  margin-top: 5%;
-  border-radius: 1px 4px 4px 4px;
-}
-
-:root[data-folder-shape='flat'] .folder-paper--folder::before {
-  width: 40%;
-  height: 4px;
-  border-radius: 3px 4px 0 0;
-}
-
-:root[data-folder-shape='flat'] .dock-preview .dock-picture.folder-thumb {
-  --dock-tab: min(9px, 6cqh);
-  height: calc(100% - var(--dock-tab));
-  margin-top: var(--dock-tab);
-  border-radius: 4px 14px 14px 14px;
-}
-
-:root[data-folder-shape='flat'] .dock-preview .dock-picture.folder-thumb::before {
-  height: var(--dock-tab);
-}
-
-/* 주머니: no tab; a front with a V cut into its top edge, like an envelope's, the papers rising out of
-   the pocket above its back (in the room a tab has in the other shapes). */
-:root[data-folder-shape='pocket'] .folder-thumb {
-  border-radius: 10px;
-}
-
-:root[data-folder-shape='pocket'] .folder-thumb::before {
-  display: none;
-}
-
-:root[data-folder-shape='pocket'] .folder-papers {
-  inset: -10% 12% 18%;
-}
-
-:root[data-folder-shape='pocket'] .folder-flap {
-  inset: 30% 0 0;
-  border-radius: 0 0 10px 10px;
-  clip-path: polygon(0 0, 50% 38%, 100% 0, 100% 100%, 0 100%);
-}
-
-:root[data-folder-shape='pocket'] .folder-paper--folder {
-  margin-top: 0;
-  border-radius: 5px;
-}
-
-:root[data-folder-shape='pocket'] .folder-paper--folder::before {
-  inset: 34% 0 0;
-  width: auto;
-  height: auto;
-  border-radius: 0 0 5px 5px;
-  background: hsl(var(--hue) var(--art-s) calc(var(--art-l1) + 9%));
-  clip-path: polygon(0 0, 50% 40%, 100% 0, 100% 100%, 0 100%);
-}
-
-/* The dock cuts off what rises above the picture: the papers stay inside. */
-:root[data-folder-shape='pocket'] .dock-preview .dock-picture > .folder-papers {
-  inset: 8% 12% 18%;
-}
-
-/* 주머니 and 상자 have no tab to show a folder with text or an image (064): their front stays, low,
-   so it reads as a pocket or a box. Under the text, clear of it (the text keeps the middle, as large as
-   on the other shapes); over the image, which fills the body behind it. Its lower corners follow the
-   picture's, which are less round in the list view. In the dock it is inside the picture, which keeps
-   no room above it for these shapes. */
-:root:is([data-folder-shape='pocket'], [data-folder-shape='box']) :is(.folder-thumb--glyph, .folder-thumb--image) > .folder-flap {
-  display: block;
-  border-bottom-left-radius: inherit;
-  border-bottom-right-radius: inherit;
-}
-
-:root:is([data-folder-shape='pocket'], [data-folder-shape='box']) .folder-thumb--image > .folder-flap {
-  z-index: 1;
-}
-
-:root:is([data-folder-shape='pocket'], [data-folder-shape='box']) .dock-preview .dock-picture.folder-thumb {
-  --dock-tab: 0px;
-}
-
-:root[data-folder-shape='pocket'] :is(.folder-thumb--glyph, .folder-thumb--image) > .folder-flap {
-  inset: 72% 0 0;
-  clip-path: polygon(0 0, 50% 50%, 100% 0, 100% 100%, 0 100%);
-}
+/* Folder shapes (064, folder-shape.ts; 067: a folder may have its own). A folder's picture carries the
+   shape it is drawn in as data-shape (none: 기본, the folder above, as it was), as do a folder's paper
+   inside another (its own shape, small) and a folder window's title bar (its icon, further down). The
+   other shapes are drawn on the same parts (the body, its tab ::before, the front flap, the papers), for
+   the tile, the paper, the dock (which cuts off what stands above the picture) and the list view (below).
+   The rules weigh as 064's did (:root, the shape, the part). */
 
 /* 상자: no tab, a rounded box as tall as a card's picture, with a low front edge and the papers
    standing upright in it. */
-:root[data-folder-shape='box'] .folder-thumb {
+:root .folder-thumb[data-shape='box'] {
   margin-top: 0;
   aspect-ratio: 16 / 9;
   border-radius: 16px;
 }
 
-:root[data-folder-shape='box'] .folder-thumb::before {
+:root .folder-thumb:is([data-shape='box'], [data-shape='binder'])::before {
   display: none;
 }
 
-:root[data-folder-shape='box'] .folder-papers {
+:root [data-shape='box'] > .folder-papers {
   inset: 12% 10% 14%;
 }
 
-:root[data-folder-shape='box'] .folder-paper:is(:first-child, :last-child):not(:only-child) {
+:root :is([data-shape='box'], [data-shape='binder'], [data-shape='stack']) > .folder-papers > .folder-paper:is(:first-child, :last-child):not(:only-child) {
   transform: none;
 }
 
-:root[data-folder-shape='box'] .folder-flap {
+:root [data-shape='box'] > .folder-flap {
   inset: 64% 0 0;
   border-radius: 6px 6px 16px 16px;
 }
 
-/* With text or an image (064), lower than without (above). */
-:root[data-folder-shape='box'] :is(.folder-thumb--glyph, .folder-thumb--image) > .folder-flap {
+/* 상자 has no tab to show a folder with text or an image (064): its front stays, lower, so it reads as
+   a box: under the text, clear of it (the text keeps the middle); over the image, which fills the body
+   behind it. Its lower corners follow the picture's, which are less round in the list view. */
+:root .folder-thumb--glyph[data-shape='box'] > .folder-flap,
+:root .folder-thumb--image[data-shape='box'] > .folder-flap {
+  display: block;
   inset: 80% 0 0;
-  border-top-left-radius: 4px;
-  border-top-right-radius: 4px;
+  border-radius: 4px 4px 0 0;
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
 }
 
-:root[data-folder-shape='box'] .folder-paper--folder {
+:root .folder-thumb--image[data-shape='box'] > .folder-flap {
+  z-index: 1;
+}
+
+:root .folder-paper--folder[data-shape='box'] {
   margin-top: 0;
   border-radius: 6px;
 }
 
-:root[data-folder-shape='box'] .folder-paper--folder::before {
+:root .folder-paper--folder[data-shape='box']::before {
   inset: 62% 0 0;
   width: auto;
   height: auto;
   border-radius: 3px 3px 6px 6px;
   background: hsl(var(--hue) var(--art-s) calc(var(--art-l1) + 9%));
+}
+
+/* 바인더 (067): no tab; a binder seen from the front, its spine down the left side with two rings
+   through it, the papers standing on its back cover and a low pocket in front of them. With text or an
+   image, they fill the cover beside the spine, which shows it is a folder. */
+:root .folder-thumb[data-shape='binder'] {
+  --spine: 15%;
+  --rings:
+    radial-gradient(circle at calc(var(--spine) / 2) 28%, hsl(var(--hue) 14% 18% / 0.55) 0 2.2px, var(--ring-metal) 2.4px 4.4px, transparent 4.8px),
+    radial-gradient(circle at calc(var(--spine) / 2) 72%, hsl(var(--hue) 14% 18% / 0.55) 0 2.2px, var(--ring-metal) 2.4px 4.4px, transparent 4.8px),
+    linear-gradient(90deg, transparent calc(var(--spine) - 2px), var(--sheen) calc(var(--spine) - 2px) var(--spine), transparent var(--spine)),
+    linear-gradient(180deg, hsl(var(--hue) var(--art-s) calc(var(--art-l1) - 6%)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 12%))) 0 0 / var(--spine) 100% no-repeat;
+  --ring-metal: hsl(var(--hue) 12% 90%);
+  margin-top: 0;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px 14px 14px 6px;
+  background:
+    var(--rings),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l2)), hsl(calc(var(--hue) + 20) var(--art-s) var(--art-l2)));
+}
+
+:root .folder-thumb--glyph[data-shape='binder'],
+:root .folder-thumb--image[data-shape='binder'] {
+  background:
+    var(--rings),
+    radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 6%)));
+}
+
+:root [data-shape='binder'] > .folder-papers {
+  inset: 12% 8% 18% calc(var(--spine) + 7%);
+}
+
+:root [data-shape='binder'] > .folder-flap {
+  inset: 66% 0 0 var(--spine);
+  border-radius: 4px 4px 14px 0;
+}
+
+:root [data-shape='binder'] > .folder-glyph {
+  left: var(--spine);
+}
+
+:root [data-shape='binder'] > .folder-cover {
+  left: calc(var(--spine) + 2px);
+  width: calc(100% - var(--spine) - 5px);
+  border-radius: 3px 11px 11px 3px;
+}
+
+:root .folder-paper--folder[data-shape='binder'] {
+  margin-top: 0;
+  border-radius: 2px 6px 6px 2px;
+  background: linear-gradient(90deg, hsl(var(--hue) var(--art-s) calc(var(--art-l1) - 14%)) 0 22%, hsl(var(--hue) var(--art-s) var(--art-l1)) 22%);
+}
+
+:root .folder-paper--folder[data-shape='binder']::before {
+  display: none;
+}
+
+/* 겹친 카드 (067): no tab; a card in the front's colors with two more behind it, each narrower and
+   deeper, showing above it (its ::before and ::after, as a tab does, so a tile's ring or lift leaves
+   them as they are); the papers lie on the front card, upright. */
+:root .folder-thumb[data-shape='stack'] {
+  margin-top: 13px;
+  border-radius: 12px;
+  background:
+    radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 6%)));
+}
+
+:root .folder-thumb[data-shape='stack']::before,
+:root .folder-thumb[data-shape='stack']::after {
+  content: '';
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 100%;
+  width: auto;
+  height: 7px;
+  border-radius: 10px 10px 0 0;
+  background: hsl(var(--hue) var(--art-s) calc(var(--art-l1) - 10%));
+}
+
+:root .folder-thumb[data-shape='stack']::after {
+  left: 13%;
+  right: 13%;
+  bottom: calc(100% + 7px);
+  height: 6px;
+  border-radius: 8px 8px 0 0;
+  background: hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 20%));
+}
+
+:root [data-shape='stack'] > .folder-papers {
+  inset: 12% 9% 12%;
+}
+
+:root [data-shape='stack'] > .folder-flap {
+  display: none;
+}
+
+:root .folder-paper--folder[data-shape='stack'] {
+  margin-top: 8%;
+  border-radius: 5px;
+}
+
+:root .folder-paper--folder[data-shape='stack']::before {
+  left: 16%;
+  right: 16%;
+  width: auto;
+  height: 5px;
+  border-radius: 4px 4px 0 0;
+  background: hsl(var(--hue) var(--art-s) calc(var(--art-l1) - 12%));
+}
+
+/* The dock: 상자 and 바인더 have nothing above the picture, which keeps no room for a tab there (with
+   text or an image too); 겹친 카드 keeps room for its cards behind, whatever it shows (less in a low
+   dock). */
+:root .dock-preview .dock-picture.folder-thumb:is([data-shape='box'], [data-shape='binder']) {
+  --dock-tab: 0px;
+}
+
+:root .dock-preview .dock-picture.folder-thumb[data-shape='stack'] {
+  --dock-tab: min(13px, 8cqh);
+  height: calc(100% - var(--dock-tab));
+  margin-top: var(--dock-tab);
+  border-radius: 14px;
+}
+
+:root .dock-preview .dock-picture.folder-thumb[data-shape='stack']::before {
+  height: calc(var(--dock-tab) / 2);
+}
+
+:root .dock-preview .dock-picture.folder-thumb[data-shape='stack']::after {
+  bottom: calc(100% + var(--dock-tab) / 2);
+  height: calc(var(--dock-tab) / 2);
 }
 
 .card-body {
@@ -2662,14 +2713,16 @@ kbd {
 
 /* What saves: 적용, in the accent color. */
 .card-thumb-editor .card-thumb-apply,
-.card-thumb-editor .card-thumb-look-apply {
+.card-thumb-editor .card-thumb-look-apply,
+.card-thumb-editor .card-thumb-shape-apply {
   border-color: transparent;
   background: var(--accent);
   color: var(--accent-text);
 }
 
 .card-thumb-editor .card-thumb-apply:hover,
-.card-thumb-editor .card-thumb-look-apply:hover {
+.card-thumb-editor .card-thumb-look-apply:hover,
+.card-thumb-editor .card-thumb-shape-apply:hover {
   background: var(--accent);
   filter: brightness(1.08);
 }
@@ -2721,7 +2774,8 @@ kbd {
   width: 104px;
 }
 
-.card-thumb-look-preview .card-thumb {
+.card-thumb-look-preview .card-thumb,
+.card-thumb-shape-preview .card-thumb {
   border-radius: 8px;
   box-shadow: none;
 }
@@ -2729,12 +2783,12 @@ kbd {
 /* In the dock, the dock's picture shows the look. A screen 720px high or lower leaves that picture
    small (its height goes first, 045) or scrolled away with the text field in view, so the editor's
    own shows it too, beside the field. */
-.dock-editor .card-thumb-look-preview {
+.dock-editor :is(.card-thumb-look-preview, .card-thumb-shape-preview) {
   display: none;
 }
 
 @media (max-height: 720px) {
-  .dock-editor .card-thumb-look-preview {
+  .dock-editor :is(.card-thumb-look-preview, .card-thumb-shape-preview) {
     display: block;
   }
 }
@@ -2776,6 +2830,61 @@ kbd {
 .card-thumb-editor .card-thumb-swatch[aria-checked='true'] {
   border-color: var(--text);
   box-shadow: 0 0 0 3px var(--ring-glow);
+}
+
+/* 모양 (067): each shape beside a small folder drawn in it, two or three to a row, then 적용. */
+.card-thumb-shape {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-thumb-shapes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+}
+
+.card-thumb-editor .card-thumb-shape-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card-thumb-editor .card-thumb-shape-option:hover {
+  background: var(--surface-hover);
+}
+
+.card-thumb-editor .card-thumb-shape-option[aria-checked='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.card-thumb-shape-option > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-thumb-shape-option .palette-shape-icon {
+  width: 32px;
+  transform-origin: left center;
+}
+
+/* Its own copy of the picture (as 글자·색's), where there is no dock or the dock is low. */
+.card-thumb-shape-preview {
+  width: 120px;
 }
 
 .card-thumb-look-foot {
@@ -3256,18 +3365,18 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   background: hsl(var(--folder-hue) 28% 52%);
 }
 
-/* The window's icon in the folder shape chosen (064): a low tab and a straight front (평면), a pocket
-   with a V-cut front (주머니), a rounded box with a low front (상자). */
-:root[data-folder-shape='flat'] .folder-window-header::before {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 6.5h6.5l1.5 1.5H21v11H3z'/%3E%3Cpath d='M3 12h18'/%3E%3C/svg%3E");
-}
-
-:root[data-folder-shape='pocket'] .folder-window-header::before {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14.5' rx='2.5'/%3E%3Cpath d='M3 9.5l9 4.5 9-4.5'/%3E%3C/svg%3E");
-}
-
-:root[data-folder-shape='box'] .folder-window-header::before {
+/* The window's icon in its folder's shape (064, 067): a rounded box with a low front (상자), a binder
+   with its spine and rings (바인더), a card with two behind it (겹친 카드). */
+:root .folder-window-header[data-shape='box']::before {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='4.5'/%3E%3Cpath d='M3 14.5h18'/%3E%3C/svg%3E");
+}
+
+:root .folder-window-header[data-shape='binder']::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='3.5' width='15.5' height='17' rx='2.5'/%3E%3Cpath d='M9.5 3.5v17M3 8.5h4.5M3 15.5h4.5'/%3E%3C/svg%3E");
+}
+
+:root .folder-window-header[data-shape='stack']::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='9' width='18' height='11.5' rx='2.5'/%3E%3Cpath d='M5.5 5.8h13M8.5 2.8h7'/%3E%3C/svg%3E");
 }
 
 /* The shortcuts window (shortcuts-window.ts). */
@@ -3667,19 +3776,25 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   font-size: 0.55rem;
 }
 
-/* The folder shapes (064) in the list view's small pictures: 평면's tab lower still, 상자 without the
-   room for a tab, as tall as a card's picture there. */
-:root[data-folder-shape='flat'] .cards[data-view='list'] .folder-thumb {
-  margin-top: 5px;
-}
-
-:root[data-folder-shape='flat'] .cards[data-view='list'] .folder-thumb::before {
-  height: 5px;
-  border-radius: 4px 6px 0 0;
-}
-
-:root[data-folder-shape='box'] .cards[data-view='list'] .folder-thumb {
+/* The folder shapes (064, 067) in the list view's small pictures: 상자 and 바인더 without the room
+   for a tab, as tall as a card's picture there; 겹친 카드's cards behind lower. */
+.cards[data-view='list'] .folder-thumb:is([data-shape='box'], [data-shape='binder']) {
   margin-top: 0;
+}
+
+.cards[data-view='list'] .folder-thumb[data-shape='stack'] {
+  margin-top: 7px;
+}
+
+.cards[data-view='list'] .folder-thumb[data-shape='stack']::before {
+  height: 4px;
+  border-radius: 5px 5px 0 0;
+}
+
+.cards[data-view='list'] .folder-thumb[data-shape='stack']::after {
+  bottom: calc(100% + 4px);
+  height: 3px;
+  border-radius: 4px 4px 0 0;
 }
 
 :where(.cards)[data-view='list'] .card-body {

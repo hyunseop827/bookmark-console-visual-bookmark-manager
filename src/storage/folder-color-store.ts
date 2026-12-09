@@ -6,12 +6,17 @@
 // all in one. Its shape stays as 057 made it (064 keeps a folder's text and image in "fl.<key>"
 // items, folder-look-store.ts): an older version would drop values of another shape from "fc" and
 // rewrite it without them.
+// The same store keeps folder shapes (067) in their own item "fs" ({ folder key: shape }), carried over
+// to renamed or moved folders the same way (FolderShapeStore): older versions do not know the item.
 import { MAX_ITEMS, QUOTA_BYTES, QUOTA_BYTES_PER_ITEM, itemBytes } from './codec';
 import { TAG_ITEMS_RESERVED } from './thumbnail-store';
 import { isFolderColor, type FolderColor } from '../gallery/folder-colors';
+import { isFolderShape, type FolderShape } from '../gallery/folder-shape';
 import { t } from '../gallery/i18n';
 
 export const FOLDER_COLORS_ITEM = 'fc';
+/** The folder shapes' item (067). */
+export const FOLDER_SHAPES_ITEM = 'fs';
 
 /** The parts of chrome.storage.sync used (a fake implements it in unit tests). */
 export interface FolderColorArea {
@@ -31,18 +36,48 @@ export class FolderColorQuotaError extends Error {
   }
 }
 
-/** The colors kept in `value` (the stored item): only keys of 8 hex digits with a known color. */
-export function parseFolderColors(value: unknown): Map<string, FolderColor> {
-  const colors = new Map<string, FolderColor>();
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return colors;
-  for (const [key, color] of Object.entries(value as Record<string, unknown>)) {
-    if (/^[0-9a-f]{8}$/.test(key) && isFolderColor(color)) colors.set(key, color);
+/** Thrown when the shapes do not fit in what is left of the sync quota (067). */
+export class FolderShapeQuotaError extends Error {
+  constructor() {
+    super(t('shape.quota'));
   }
-  return colors;
 }
 
-export class FolderColorStore {
-  private colors = new Map<string, FolderColor>();
+/** What a store keeps for folders: its item, the values it knows, and the error when they do not fit. */
+export interface FolderValueKind<V extends string> {
+  readonly item: string;
+  readonly isValue: (value: unknown) => value is V;
+  readonly quotaError: () => Error;
+}
+
+/** The values kept in `value` (the stored item): only keys of 8 hex digits with a value `isValue` knows. */
+export function parseFolderValues<V extends string>(value: unknown, isValue: (value: unknown) => value is V): Map<string, V> {
+  const values = new Map<string, V>();
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return values;
+  for (const [key, kept] of Object.entries(value as Record<string, unknown>)) {
+    if (/^[0-9a-f]{8}$/.test(key) && isValue(kept)) values.set(key, kept);
+  }
+  return values;
+}
+
+/** The colors kept in `value` (the stored item): only keys of 8 hex digits with a known color. */
+export function parseFolderColors(value: unknown): Map<string, FolderColor> {
+  return parseFolderValues(value, isFolderColor);
+}
+
+const COLORS: FolderValueKind<FolderColor> = { item: FOLDER_COLORS_ITEM, isValue: isFolderColor, quotaError: () => new FolderColorQuotaError() };
+const SHAPES: FolderValueKind<FolderShape> = { item: FOLDER_SHAPES_ITEM, isValue: isFolderShape, quotaError: () => new FolderShapeQuotaError() };
+
+/** Folder colors (057) in "fc". */
+export type FolderColorStore = FolderValueStore<FolderColor>;
+export const FolderColorStore = { open: (area?: FolderColorArea) => FolderValueStore.open(COLORS, area) };
+/** Folder shapes (067) in "fs". */
+export type FolderShapeStore = FolderValueStore<FolderShape>;
+export const FolderShapeStore = { open: (area?: FolderColorArea) => FolderValueStore.open(SHAPES, area) };
+
+/** A value for each folder key (colors 057, shapes 067), all in one item. */
+export class FolderValueStore<V extends string> {
+  private colors = new Map<string, V>();
   private readonly listeners = new Set<() => void>();
   /**
    * The last write (064: a set or a move), which the next waits for: one at a time, each with what the
@@ -53,20 +88,23 @@ export class FolderColorStore {
    * The write being made (its turn): the colors of the keys it changes as they were before it (`has`
    * answers from them meanwhile), said changed once it is done.
    */
-  private turn: { readonly held: Map<string, FolderColor | undefined>; said: boolean } | undefined;
+  private turn: { readonly held: Map<string, V | undefined>; said: boolean } | undefined;
 
-  private constructor(private readonly area: FolderColorArea) {}
+  private constructor(
+    private readonly area: FolderColorArea,
+    private readonly kind: FolderValueKind<V>,
+  ) {}
 
-  static async open(area: FolderColorArea = chrome.storage.sync): Promise<FolderColorStore> {
-    const store = new FolderColorStore(area);
+  static async open<V extends string>(kind: FolderValueKind<V>, area: FolderColorArea = chrome.storage.sync): Promise<FolderValueStore<V>> {
+    const store = new FolderValueStore(area, kind);
     area.onChanged.addListener((changes) => store.handleChanges(changes));
     const items = await area.get(null);
-    store.colors = parseFolderColors(items[FOLDER_COLORS_ITEM]);
+    store.colors = parseFolderValues(items[kind.item], kind.isValue);
     return store;
   }
 
   /** The color kept for folder key `key`, if any. */
-  get(key: string): FolderColor | undefined {
+  get(key: string): V | undefined {
     return this.colors.get(key);
   }
 
@@ -82,7 +120,7 @@ export class FolderColorStore {
   }
 
   /** Sets (or, with undefined, takes away) the color of `key`, in one write, after the writes before it. */
-  set(key: string, color: FolderColor | undefined): Promise<void> {
+  set(key: string, color: V | undefined): Promise<void> {
     return this.inTurn(async () => {
       if (this.colors.get(key) === color) return;
       const next = new Map(this.colors);
@@ -114,7 +152,7 @@ export class FolderColorStore {
         await this.write(next);
       } catch (error) {
         const stored = await this.area.get(null).catch(() => undefined);
-        if (stored) this.colors = parseFolderColors(stored[FOLDER_COLORS_ITEM]);
+        if (stored) this.colors = parseFolderValues(stored[this.kind.item], this.kind.isValue);
         this.say();
         throw error;
       }
@@ -132,7 +170,7 @@ export class FolderColorStore {
   /** Runs `write` once the writes before it are done (whether they worked or not). */
   private inTurn<T>(write: () => Promise<T>): Promise<T> {
     const run = async () => {
-      const turn = { held: new Map<string, FolderColor | undefined>(), said: false };
+      const turn = { held: new Map<string, V | undefined>(), said: false };
       this.turn = turn;
       try {
         return await write();
@@ -153,15 +191,15 @@ export class FolderColorStore {
     return () => this.listeners.delete(listener);
   }
 
-  private async write(next: Map<string, FolderColor>): Promise<void> {
+  private async write(next: Map<string, V>): Promise<void> {
     const value = Object.fromEntries(next);
     if (next.size > 0) {
-      const otherBytes = (await this.area.getBytesInUse(null)) - (await this.area.getBytesInUse(FOLDER_COLORS_ITEM));
-      const bytes = itemBytes(FOLDER_COLORS_ITEM, value);
-      if (bytes > QUOTA_BYTES_PER_ITEM || otherBytes + bytes > QUOTA_BYTES) throw new FolderColorQuotaError();
+      const otherBytes = (await this.area.getBytesInUse(null)) - (await this.area.getBytesInUse(this.kind.item));
+      const bytes = itemBytes(this.kind.item, value);
+      if (bytes > QUOTA_BYTES_PER_ITEM || otherBytes + bytes > QUOTA_BYTES) throw this.kind.quotaError();
       if (this.colors.size === 0) {
         const items = Object.keys(await this.area.get(null)).length;
-        if (items + 1 > MAX_ITEMS - TAG_ITEMS_RESERVED) throw new FolderColorQuotaError();
+        if (items + 1 > MAX_ITEMS - TAG_ITEMS_RESERVED) throw this.kind.quotaError();
       }
     }
     const previous = this.colors;
@@ -174,8 +212,8 @@ export class FolderColorStore {
     // Known before the write, so its onChanged echo is not a change.
     this.colors = next;
     try {
-      if (next.size === 0) await this.area.remove(FOLDER_COLORS_ITEM);
-      else await this.area.set({ [FOLDER_COLORS_ITEM]: value });
+      if (next.size === 0) await this.area.remove(this.kind.item);
+      else await this.area.set({ [this.kind.item]: value });
     } catch (error) {
       this.colors = previous;
       throw error;
@@ -190,9 +228,9 @@ export class FolderColorStore {
   }
 
   private handleChanges(changes: Record<string, chrome.storage.StorageChange>): void {
-    const change = changes[FOLDER_COLORS_ITEM];
+    const change = changes[this.kind.item];
     if (!change) return;
-    const next = parseFolderColors(change.newValue);
+    const next = parseFolderValues(change.newValue, this.kind.isValue);
     const same = next.size === this.colors.size && [...next].every(([key, color]) => this.colors.get(key) === color);
     if (same) return;
     this.colors = next;

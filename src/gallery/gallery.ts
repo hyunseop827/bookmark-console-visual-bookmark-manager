@@ -5,7 +5,8 @@
 // (dragging) here changes Chrome's bookmarks. Sorting only changes the view.
 import { MetadataStore, type StoreError } from '../storage/metadata-store';
 import { ThumbnailStore } from '../storage/thumbnail-store';
-import { FolderColorStore } from '../storage/folder-color-store';
+import { FolderColorStore, FolderShapeStore } from '../storage/folder-color-store';
+import { readFolderShape, type FolderShape } from './folder-shape';
 import { FolderLookStore } from '../storage/folder-look-store';
 import { colorMoves, folderKey, hueOf, type FolderColor } from './folder-colors';
 import { urlKey } from '../storage/url-key';
@@ -246,6 +247,8 @@ const photos = await PhotoStore.open();
 const folderColors = await FolderColorStore.open();
 /** Folder looks (064): the text or image address typed for a folder, synced, under the same keys. */
 const folderLooks = await FolderLookStore.open();
+/** Folder shapes of their own (067), synced, under the same keys; the others take the settings'. */
+const folderShapes = await FolderShapeStore.open();
 const folderKeys = new Map<string, string>();
 /**
  * Carrying a folder's color (057) or look (064) over when it is renamed or moved (folder-colors.ts
@@ -289,6 +292,13 @@ const lookCarrier: Carrier = {
   carrying: new Map(),
   has: (key) => folderLooks.has(key),
   move: (moves) => folderLooks.move(moves),
+};
+const shapeCarrier: Carrier = {
+  item: 'folderShapeIds',
+  kept: await keptFolders('folderShapeIds'),
+  carrying: new Map(),
+  has: (key) => folderShapes.has(key),
+  move: (moves) => folderShapes.move(moves),
 };
 /** The last load's carrying, which the next waits for, so that each reckons with what the last moved. */
 let carrying: Promise<void> = Promise.resolve();
@@ -526,6 +536,17 @@ function colorOf(id: string): FolderColor | undefined {
   return key === undefined ? undefined : folderColors.get(key);
 }
 
+/** The shape folder `id` has of its own (067), if any. */
+function ownShapeOf(id: string): FolderShape | undefined {
+  const key = folderKeys.get(id);
+  return key === undefined ? undefined : folderShapes.get(key);
+}
+
+/** The shape folder `id` is drawn in (067): its own, else the settings'. */
+function shapeOf(id: string): FolderShape {
+  return ownShapeOf(id) ?? readFolderShape();
+}
+
 /**
  * The text and images chosen for folder `id` (064): its text (synced), and its images, most preferred
  * first: this PC's photo, then the synced address.
@@ -555,8 +576,8 @@ function forgetFolderPhotos(): void {
  * under it does nothing). One failing says so on the status line.
  */
 async function carryFolderLooks(): Promise<void> {
-  const [colors, looks] = await Promise.all([carryFolders(colorCarrier), carryFolders(lookCarrier)]);
-  const failed = colors ?? looks;
+  const [colors, looks, shapes] = await Promise.all([carryFolders(colorCarrier), carryFolders(lookCarrier), carryFolders(shapeCarrier)]);
+  const failed = colors ?? looks ?? shapes;
   if (failed !== undefined) {
     showStatus(t('color.moveFailed', { error: failed.error instanceof Error ? failed.error.message : String(failed.error) }), 'error');
   }
@@ -656,9 +677,10 @@ function tilesOf(nodes: readonly BookmarkNode[]): Tile[] {
       counts: countContents(node),
       changeable: isChangeable(node, rootId),
       color: colorOf(node.id),
+      shape: shapeOf(node.id),
       ...folderLookOf(node.id),
       previews: (node.children ?? []).slice(0, FOLDER_PREVIEWS).flatMap((child): FolderPreview[] => {
-        if (child.url === undefined) return [{ kind: 'folder', title: child.title, color: colorOf(child.id) }];
+        if (child.url === undefined) return [{ kind: 'folder', title: child.title, color: colorOf(child.id), shape: shapeOf(child.id) }];
         const item = itemsById.get(child.id);
         return item ? [{ kind: 'bookmark', item }] : [];
       }),
@@ -1077,8 +1099,9 @@ function renderFolderWindow(win: FolderWin): void {
     windows.close(win);
     return;
   }
-  // The window's list takes drops into its folder (drag.ts).
+  // The window's list takes drops into its folder (drag.ts); its icon is in the folder's shape (067).
   win.cards.dataset.folderId = folder.id;
+  win.bar.dataset.shape = shapeOf(folder.id);
   showWindowView(win);
   // The window's folder icon in the folder's color (057).
   const color = colorOf(folder.id);
@@ -2047,6 +2070,7 @@ function startFolderEditor(
   const photoKey = folderPhotoKey(node.id);
   const look = folderLooks.get(key);
   const color = folderColors.get(key);
+  const shape = folderShapes.get(key);
   const floating = dockHost ? undefined : floatingPanel(card!);
   /** The folder's picture as it is: its tile's, else (a window's folder, 060) drawn as its tile is. */
   const picture = (): HTMLElement => {
@@ -2060,7 +2084,14 @@ function startFolderEditor(
     currentUrl: look?.url,
     currentLook: look?.text !== undefined || color !== undefined ? { ...(look?.text !== undefined && { text: look.text }), ...(color !== undefined && { color }) } : undefined,
     hasPhoto: photos.get(photoKey) !== undefined,
+    currentShape: shape,
+    defaultShape: readFolderShape(),
     returnFocusTo: back,
+    // Its own shape (067), or none (the settings'): apart from its picture, which stays as it is.
+    setShape: async (chosen) => {
+      await folderShapes.set(key, chosen);
+      settleFolder(shapeCarrier, node.id);
+    },
     setUrl: async (url) => {
       await folderLooks.set(key, { url });
       settleFolder(lookCarrier, node.id);
@@ -2171,6 +2202,7 @@ async function reset(parts: ReadonlySet<ResetPart>, everything: boolean): Promis
       await thumbnailStore.clear();
       await folderLooks.clear();
       await folderColors.clear();
+      await folderShapes.clear();
       await photos.clear();
     }
     if (everything) {
@@ -2981,6 +3013,12 @@ folderLooks.onChange(() => {
   rememberFolders(lookCarrier);
   showColors();
 });
+// So with a folder's own shape (067), or the settings' (here or in another tab) for the others.
+folderShapes.onChange(() => {
+  rememberFolders(shapeCarrier);
+  showColors();
+});
+new MutationObserver(showColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-folder-shape'] });
 thumbnailStore.onChange(onThumbnailsChanged);
 // The mouse wheel over the tag wheel turns it.
 tagBar.addEventListener(

@@ -260,10 +260,11 @@ test('any button chooses a window; 썸네일 바꾸기 from the keyboard keeps f
   await page.mouse.click(second.x + 100, second.y + second.height - 20, { button: 'middle' });
   await expect(page.locator('#dock-title')).toHaveText('공부');
 
-  /** In the dock's thumbnail editor (064), from the keyboard: 글자·색, the color after 기본, 적용. */
+  /** In the dock's thumbnail editor (064), from the keyboard: 글자·색 (before 모양, 067), the color after 기본, 적용. */
   const firstColor = async () => {
     await expect(page.locator('#dock-editor .card-thumb-editor')).toBeVisible();
     await page.keyboard.press('End');
+    await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await page.keyboard.press('ArrowRight');

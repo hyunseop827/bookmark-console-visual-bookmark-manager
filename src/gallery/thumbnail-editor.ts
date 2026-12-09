@@ -17,10 +17,13 @@
 // stays open; the warning goes once another part is shown.
 // A folder's look is edited by the same editor (064, `folder`): its 자동 is its papers (no previews to
 // turn on), its 이미지 has no page to capture, its 기본 color is its name's, and applying 글자·색 sets
-// the color, and with text the text in place of the image (without text, the image stays).
+// the color, and with text the text in place of the image (without text, the image stays). A folder's
+// has a fourth part (067), 모양: 설정 따라 or one of the folder shapes, shown on the picture while it is
+// chosen and saved by 적용, apart from the rest of its look.
 import { lockCard, returnFocus, type FocusReturn } from './inline-edit';
 import { PhotoError } from './photo-store';
 import { FOLDER_COLORS, hueOf, type FolderColor } from './folder-colors';
+import { FOLDER_SHAPES, folderShapeIcon, type FolderShape } from './folder-shape';
 import { MAX_THUMBNAIL_TEXT, normalizeLook, normalizeThumbnailUrl, textCharacters, type ThumbnailLook } from '../storage/thumbnail-store';
 import { MESSAGES } from './messages';
 import { languageFor, t } from './i18n';
@@ -34,6 +37,12 @@ export interface ThumbnailEditorOptions {
   currentLook: ThumbnailLook | undefined;
   /** True when this PC has a photo for the card. */
   hasPhoto: boolean;
+  /** The shape a folder has of its own (067), if any. */
+  currentShape?: FolderShape;
+  /** The settings' folder shape, which a folder without one of its own is drawn in (067). */
+  defaultShape?: FolderShape;
+  /** Saves a folder's own shape, or with undefined takes it away (067); with it, the editor has 모양. */
+  setShape?(shape: FolderShape | undefined): Promise<void>;
   /** Whether previews (YouTube thumbnails and web previews, 061) are on now (a bookmark's only). */
   previewsOn?: boolean;
   /** Turns previews on as the toolbar's button does: called in the press, as Chrome asks for access then. */
@@ -77,9 +86,9 @@ export interface ThumbnailEditor {
   previewsChanged(on: boolean): void;
 }
 
-/** The editor's parts, in the order of their tabs. */
-const PARTS = ['auto', 'image', 'look'] as const;
-type Part = (typeof PARTS)[number];
+/** The editor's parts, in the order of their tabs (모양 for a folder only, 067). */
+const ALL_PARTS = ['auto', 'image', 'look', 'shape'] as const;
+type Part = (typeof ALL_PARTS)[number];
 
 /** The right-click menu's words (037) as the page's menu shows them: in Chrome's language (background). */
 function captureMenuName(): string {
@@ -95,6 +104,7 @@ function captureMenuName(): string {
 export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null, options: ThumbnailEditorOptions): ThumbnailEditor {
   const doc = host.ownerDocument;
   const folder = options.folder === true;
+  const PARTS: readonly Part[] = ALL_PARTS.filter((part) => part !== 'shape' || (folder && options.setShape !== undefined));
   const uid = Math.random().toString(36).slice(2);
   const editor = doc.createElement('div');
   editor.className = 'card-thumb-editor';
@@ -117,7 +127,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
   tabs.className = 'card-thumb-parts';
   tabs.setAttribute('role', 'tablist');
   tabs.setAttribute('aria-label', t('thumb.parts'));
-  const labels: Record<Part, string> = { auto: t('thumb.partAuto'), image: t('thumb.partImage'), look: t('thumb.partLook') };
+  const labels: Record<Part, string> = { auto: t('thumb.partAuto'), image: t('thumb.partImage'), look: t('thumb.partLook'), shape: t('thumb.partShape') };
   const tabOf = {} as Record<Part, HTMLButtonElement>;
   const panelOf = {} as Record<Part, HTMLElement>;
   for (const part of PARTS) {
@@ -273,6 +283,51 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
   lookForm.append(textRow, swatches, lookFoot);
   panelOf.look.append(lookForm);
 
+  // 모양 (067): 설정 따라, then each shape beside a small folder drawn in it; the picture shows the
+  // one chosen (its own copy too, as 글자·색's, where there is no dock or the dock is low).
+  const shapeForm = doc.createElement('form');
+  shapeForm.className = 'card-thumb-shape';
+  const shapePreview = doc.createElement('span');
+  shapePreview.className = 'card-thumb-shape-preview';
+  shapePreview.setAttribute('aria-hidden', 'true');
+  const shapeList = doc.createElement('div');
+  shapeList.className = 'card-thumb-shapes';
+  shapeList.setAttribute('role', 'radiogroup');
+  shapeList.setAttribute('aria-label', t('thumb.shapes'));
+  const defaultShape = options.defaultShape ?? 'classic';
+  let shape: FolderShape | undefined = options.currentShape;
+  for (const { value, label } of [{ value: undefined, label: t('thumb.shapeDefault') }, ...FOLDER_SHAPES]) {
+    const option = doc.createElement('button');
+    option.type = 'button';
+    option.className = 'card-thumb-shape-option';
+    option.setAttribute('role', 'radio');
+    option.dataset.shape = value ?? '';
+    const name = doc.createElement('span');
+    name.textContent = label;
+    option.append(folderShapeIcon(value ?? defaultShape, doc), name);
+    shapeList.append(option);
+  }
+  const markShape = () => {
+    for (const option of shapeList.querySelectorAll<HTMLElement>('.card-thumb-shape-option')) {
+      const on = option.dataset.shape === (shape ?? '');
+      option.setAttribute('aria-checked', String(on));
+      option.tabIndex = on ? 0 : -1;
+    }
+  };
+  markShape();
+  const shapeFoot = doc.createElement('div');
+  shapeFoot.className = 'card-thumb-look-foot';
+  const shapeNote = doc.createElement('p');
+  shapeNote.className = 'card-thumb-note';
+  shapeNote.textContent = t('thumb.shapeNote');
+  const shapeApply = doc.createElement('button');
+  shapeApply.type = 'submit';
+  shapeApply.className = 'card-thumb-shape-apply';
+  shapeApply.textContent = t('thumb.apply');
+  shapeFoot.append(shapeNote, shapeApply);
+  shapeForm.append(shapePreview, shapeList, shapeFoot);
+  panelOf.shape?.append(shapeForm);
+
   const warning = doc.createElement('p');
   warning.className = 'card-thumb-warning';
   warning.setAttribute('role', 'status');
@@ -291,14 +346,28 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
   const formLook = (): ThumbnailLook => normalizeLook({ text: text.value, ...(color !== undefined && { color }) }) ?? {};
   /** Whether the text or color was changed here: only then is the look shown on the picture. */
   let touched = false;
+  /** Whether a shape was chosen here (067): only then is it shown on the picture. */
+  let shapeTouched = false;
   let shown: Part = 'auto';
-  /** Shows the look the form says on the picture, or (`off`) the picture as it is. */
+  /** Shows the look (or the shape) the form says on the picture, or (`off`) the picture as it is. */
   const preview = (off = false) => {
     const look = !off && touched && shown === 'look' ? formLook() : undefined;
-    options.showPreview?.(look === undefined ? undefined : (picture) => options.drawLook(picture, look));
+    const drawn = !off && shapeTouched && shown === 'shape' ? (shape ?? defaultShape) : undefined;
+    const draw =
+      look !== undefined
+        ? (picture: HTMLElement) => options.drawLook(picture, look)
+        : drawn !== undefined
+          ? (picture: HTMLElement) => void (picture.dataset.shape = drawn)
+          : undefined;
+    options.showPreview?.(draw);
     const picture = options.picture();
-    if (look !== undefined) options.drawLook(picture, look);
+    draw?.(picture);
     ownPreview.replaceChildren(picture);
+    if (panelOf.shape) {
+      const copy = options.picture();
+      if (drawn !== undefined) copy.dataset.shape = drawn;
+      shapePreview.replaceChildren(copy);
+    }
   };
 
   const show = (part: Part, focus: boolean) => {
@@ -316,6 +385,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
   };
   // The part of the way chosen now.
   const first: Part = options.hasPhoto || options.currentUrl !== undefined ? 'image' : options.currentLook !== undefined ? 'look' : 'auto';
+  // (A folder with only a shape of its own starts on 자동 too: 모양 is a tab away.)
   show(first, false);
   if (first === 'image') {
     input.focus();
@@ -461,6 +531,40 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
     const next = all[(at + step + all.length) % all.length]!;
     next.focus();
     chooseColor(next);
+  });
+  const chooseShape = (option: HTMLElement) => {
+    const value = option.dataset.shape;
+    shape = FOLDER_SHAPES.find((entry) => entry.value === value)?.value;
+    markShape();
+    warning.hidden = true;
+    shapeTouched = true;
+    preview();
+  };
+  shapeList.addEventListener('click', (event) => {
+    const option = (event.target as Element | null)?.closest<HTMLElement>('.card-thumb-shape-option');
+    if (option && !busy) chooseShape(option);
+  });
+  // As the colors: the arrow keys move and choose.
+  shapeList.addEventListener('keydown', (event) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (step === undefined || busy) return;
+    event.preventDefault();
+    const all = [...shapeList.querySelectorAll<HTMLElement>('.card-thumb-shape-option')];
+    const at = all.indexOf(doc.activeElement as HTMLElement);
+    const next = all[(at + step + all.length) % all.length]!;
+    next.focus();
+    chooseShape(next);
+  });
+  shapeForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (busy || !options.setShape) return;
+    // The same shape again: nothing to write.
+    if (shape === options.currentShape) {
+      finish({ committed: false }, true);
+      return;
+    }
+    const chosen = shape;
+    void change(() => options.setShape!(chosen));
   });
   lookForm.addEventListener('submit', (event) => {
     event.preventDefault();
