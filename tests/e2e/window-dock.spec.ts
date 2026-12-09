@@ -299,7 +299,7 @@ test('any button chooses a window; 썸네일 바꾸기 from the keyboard keeps f
 
   // Its name has spaces around it (set before the page opened); left as it is, it is not written
   // (only trimmed, as a tile's own field).
-  await windowOf(page, '공부').locator('.folder-window-header').click({ position: { x: 300, y: 15 } });
+  await windowOf(page, '공부').locator('.folder-window-header').click({ position: { x: 200, y: 15 } });
   await expect(page.locator('#dock-title')).toHaveText('공부');
   await action(page, 'rename').click();
   await expect(page.locator('#folder-name-input')).toHaveValue(' 공부 ');

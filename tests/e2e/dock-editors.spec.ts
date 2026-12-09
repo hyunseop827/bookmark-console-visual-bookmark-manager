@@ -442,7 +442,7 @@ test('the edit ends when the dock moves on, dropping a look not applied; drawn a
   await expect(page.locator('#dock-kind')).toHaveText('열린 폴더');
   await choose(page, 'A');
   await dockButton(page, '썸네일').click();
-  await page.locator('#folder-window .folder-window-header').click({ position: { x: 200, y: 10 } });
+  await page.locator('#folder-window .folder-window-header').click({ position: { x: 120, y: 10 } });
   await expect(page.locator('#dock-kind')).toHaveText('열린 폴더');
   await expect(dockEditor(page)).toBeHidden();
   await page.locator('#folder-close').click();
