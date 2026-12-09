@@ -3,6 +3,7 @@ import { displayHost, displayMeta, displayTitle, isOpenable, type BookmarkItem }
 import { artHueOf, initialOf } from './fallback-art';
 import { folderName } from './folder-name';
 import { hueOf, type FolderColor } from './folder-colors';
+import type { FolderShape } from './folder-shape';
 import { PLACEHOLDER_MAX_WIDTH } from './youtube';
 import { num, t } from './i18n';
 import type { ThumbnailLook } from '../storage/thumbnail-store';
@@ -314,7 +315,7 @@ export function setPaperThumbnail(paper: HTMLElement, src: string, youtube = tru
 export const FOLDER_PREVIEWS = 3;
 
 /** One of the first items of a folder, shown on its tile: a bookmark, or a folder (by its name). */
-export type FolderPreview = { kind: 'bookmark'; item: BookmarkItem } | { kind: 'folder'; title: string; color?: FolderColor };
+export type FolderPreview = { kind: 'bookmark'; item: BookmarkItem } | { kind: 'folder'; title: string; color?: FolderColor; shape?: FolderShape };
 
 /**
  * A folder in a list of tiles: its contents in Chrome's order (`changeable`: may be renamed and
@@ -328,6 +329,8 @@ export interface FolderTile {
   previews: readonly FolderPreview[];
   /** The color chosen for it (057), else the one its name gives. */
   color?: FolderColor;
+  /** The shape it is drawn in (067: its own, else the settings'); none draws 기본. */
+  shape?: FolderShape;
   /** The text typed for it (064), shown large on it in place of its papers. */
   text?: string;
   /**
@@ -357,6 +360,8 @@ function createPaper(preview: FolderPreview, doc: Document): HTMLElement {
     paper.className = 'folder-paper folder-paper--folder';
     paper.style.setProperty('--hue', String(preview.color ? hueOf(preview.color) : artHueOf(folderName(preview.title))));
     if (preview.color) paper.dataset.color = preview.color;
+    // A folder inside is drawn small in its own shape (067).
+    if (preview.shape) paper.dataset.shape = preview.shape;
     return paper;
   }
   const { item } = preview;
@@ -435,6 +440,7 @@ function colorFolder(thumb: HTMLElement, title: string, color: FolderColor | und
 export function createFolderPicture(folder: FolderTile, doc: Document = document): HTMLElement {
   const thumb = doc.createElement('div');
   thumb.className = 'card-thumb folder-thumb';
+  if (folder.shape) thumb.dataset.shape = folder.shape;
   colorFolder(thumb, folder.title, folder.color);
   const papers = doc.createElement('span');
   papers.className = 'folder-papers';
@@ -558,11 +564,13 @@ function signatureOf(tile: ListEntry): string {
     const { label, urls, ids, removable } = tile.header;
     return JSON.stringify(['group', label, urls, ids, removable]);
   }
-  const { title, counts, changeable, previews, color, text, images } = tile.folder;
+  const { title, counts, changeable, previews, color, shape, text, images } = tile.folder;
   const shown = previews.map((preview) =>
-    preview.kind === 'folder' ? ['f', preview.title, preview.color ?? ''] : ['b', preview.item.title, preview.item.url, lookOf(preview.item.url)],
+    preview.kind === 'folder'
+      ? ['f', preview.title, preview.color ?? '', preview.shape ?? '']
+      : ['b', preview.item.title, preview.item.url, lookOf(preview.item.url)],
   );
-  return JSON.stringify(['folder', title, counts.bookmarks, counts.folders, changeable, shown, color ?? '', text ?? '', images ?? []]);
+  return JSON.stringify(['folder', title, counts.bookmarks, counts.folders, changeable, shown, color ?? '', shape ?? '', text ?? '', images ?? []]);
 }
 
 /**

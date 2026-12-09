@@ -4,7 +4,7 @@
 // of its main colors; each backdrop as a swatch painted as it would show in the theme shown now; and
 // (064) each folder shape (folder-shape.ts) as a small folder drawn in that shape.
 import { backdropMenu, paintOf, readBackdrop, saveBackdrop, type Theme } from './backdrop';
-import { FOLDER_SHAPES, readFolderShape, saveFolderShape, type FolderShape } from './folder-shape';
+import { FOLDER_SHAPES, folderShapeIcon, readFolderShape, saveFolderShape, type FolderShape } from './folder-shape';
 import { THEME_CHOICES, readTheme, saveTheme, type ThemeChoice } from './theme';
 import { LANGUAGE_CHOICES, readLanguageChoice, saveLanguageChoice, t, type LanguageChoice } from './i18n';
 
@@ -154,12 +154,7 @@ export function startPalette(): void {
   for (const { value, label } of FOLDER_SHAPES) {
     const option = radio('palette-shape', label);
     option.dataset.shape = value;
-    const icon = document.createElement('span');
-    icon.className = 'palette-shape-icon';
-    icon.dataset.shape = value;
-    icon.setAttribute('aria-hidden', 'true');
-    icon.append(document.createElement('span'));
-    option.prepend(icon);
+    option.prepend(folderShapeIcon(value));
     shapes.append(option);
   }
 

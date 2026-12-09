@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FOLDER_COLORS, colorMoves, folderKey, folderPlace, hashText, hueOf, isFolderColor } from '../../src/gallery/folder-colors';
-import { FolderColorQuotaError, FolderColorStore, parseFolderColors, type FolderColorArea } from '../../src/storage/folder-color-store';
+import { FolderColorQuotaError, FolderColorStore, FolderShapeStore, parseFolderColors, type FolderColorArea } from '../../src/storage/folder-color-store';
 
 type Node = chrome.bookmarks.BookmarkTreeNode;
 
@@ -102,6 +102,20 @@ describe('FolderColorStore (057)', () => {
   it('reads only keys of 8 hex digits with a known color', () => {
     expect([...parseFolderColors({ aaaaaaaa: 'red', bbbbbbbb: 'black', short: 'red', AAAAAAAA: 'blue' })]).toEqual([['aaaaaaaa', 'red']]);
     for (const value of [null, 'x', [], 3]) expect(parseFolderColors(value).size).toBe(0);
+  });
+
+  it('keeps folder shapes the same way in their own item "fs", knowing only the shapes there are now (067)', async () => {
+    const area = fakeArea({ fs: { aaaaaaaa: 'binder', bbbbbbbb: 'flat' }, fc: { aaaaaaaa: 'red' } });
+    const store = await FolderShapeStore.open(area);
+    expect(store.get('aaaaaaaa')).toBe('binder');
+    expect(store.get('bbbbbbbb')).toBeUndefined();
+    await store.set('cccccccc', 'stack');
+    expect(area.items.fs).toEqual({ aaaaaaaa: 'binder', cccccccc: 'stack' });
+    await store.move([{ from: 'aaaaaaaa', to: 'dddddddd' }]);
+    expect(area.items.fs).toEqual({ cccccccc: 'stack', dddddddd: 'binder' });
+    expect(area.items.fc).toEqual({ aaaaaaaa: 'red' });
+    await store.clear();
+    expect(area.items).toEqual({ fc: { aaaaaaaa: 'red' } });
   });
 
   it('clears every color in one write, the item going, said once (066)', async () => {

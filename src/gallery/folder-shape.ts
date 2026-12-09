@@ -1,18 +1,20 @@
-// The folder shape (064): how every folder is drawn (its tile, the papers of folders inside another,
-// the dock's picture of it and its window's icon), chosen in the settings and kept on this PC, as the
-// theme and the backdrop are. The style sheet draws each shape (no OS icon, font or picture file, so it
-// looks the same everywhere) by <html data-folder-shape>, which the head script sets before the page is
-// drawn, so it never shows in another shape first.
+// The folder shape (064): how a folder is drawn (its tile, its paper inside another folder, the dock's
+// picture of it and its window's icon). The settings choose it for every folder, kept on this PC as the
+// theme and the backdrop are, shown as <html data-folder-shape> (the head script sets it before the page
+// is drawn); a folder may have one of its own (067, chosen in its thumbnail editor and synced,
+// FolderShapeStore). Each folder's picture carries the shape it shows as data-shape, which the style
+// sheet draws it by (no OS icon, font or picture file, so it looks the same everywhere). 067 put 바인더
+// and 겹친 카드 in place of 064's 평면 and 주머니: a choice kept from those shows as 기본.
 import { t } from './i18n';
 
-export type FolderShape = 'classic' | 'flat' | 'pocket' | 'box';
+export type FolderShape = 'classic' | 'box' | 'binder' | 'stack';
 
 /** The shapes, in the order the settings list them. 기본 is the folder as it was drawn before 064. */
 export const FOLDER_SHAPES: readonly { value: FolderShape; label: string }[] = [
   { value: 'classic', get label() { return t('shape.classic'); } },
-  { value: 'flat', get label() { return t('shape.flat'); } },
-  { value: 'pocket', get label() { return t('shape.pocket'); } },
   { value: 'box', get label() { return t('shape.box'); } },
+  { value: 'binder', get label() { return t('shape.binder'); } },
+  { value: 'stack', get label() { return t('shape.stack'); } },
 ];
 
 /** The shape shown when none was chosen, or what is kept is not a shape. */
@@ -55,6 +57,19 @@ export function saveFolderShape(shape: FolderShape): void {
 /** Shows `shape` (the saved one by default) on the page: every folder takes it at once (gallery.css). */
 export function applyFolderShape(shape: FolderShape = readFolderShape()): void {
   document.documentElement.dataset.folderShape = shape;
+}
+
+/**
+ * A small folder drawn in `shape` (gallery.css, by its data-shape: its back, its tab, its front), as the
+ * settings and the thumbnail editor (067) show each shape beside its name.
+ */
+export function folderShapeIcon(shape: FolderShape, doc: Document = document): HTMLElement {
+  const icon = doc.createElement('span');
+  icon.className = 'palette-shape-icon';
+  icon.dataset.shape = shape;
+  icon.setAttribute('aria-hidden', 'true');
+  icon.append(doc.createElement('span'));
+  return icon;
 }
 
 /** Shows the saved shape before the page is drawn, and again when another gallery tab changes it. */

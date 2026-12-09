@@ -18,7 +18,7 @@ async function seed(worker: Worker) {
     const store = await g.storeModule.MetadataStore.open();
     store.setTags(key, ['메모']);
     await store.flush();
-    await chrome.storage.sync.set({ [`th.${key}`]: { t: '글', c: 'teal' }, fc: { aaaaaaaa: 'red' }, 'fl.aaaaaaaa': { t: '폴' } });
+    await chrome.storage.sync.set({ [`th.${key}`]: { t: '글', c: 'teal' }, fc: { aaaaaaaa: 'red' }, fs: { aaaaaaaa: 'binder' }, 'fl.aaaaaaaa': { t: '폴' } });
     await chrome.storage.local.set({ cache: 1 });
     return key;
   });
@@ -85,12 +85,12 @@ test('초기화 puts back the tags, the thumbnails and the display settings one 
   // The tags only: the thumbnails and the view stay.
   await reset(page, ['tags'], 'chosen');
   await expect(cardA.locator('.card-tag')).toHaveCount(0);
-  expect(await syncKeys(serviceWorker)).toEqual(expect.arrayContaining([`th.${key}`, 'fc', 'fl.aaaaaaaa']));
+  expect(await syncKeys(serviceWorker)).toEqual(expect.arrayContaining([`th.${key}`, 'fc', 'fs', 'fl.aaaaaaaa']));
   await expect(page.locator('body')).toHaveAttribute('data-view', 'list');
 
   // The thumbnails and the display settings: the language stays.
   await reset(page, ['thumbnails', 'settings'], 'chosen');
-  expect((await syncKeys(serviceWorker)).filter((item) => /^(th\.|fl\.|fc$)/.test(item))).toEqual([]);
+  expect((await syncKeys(serviceWorker)).filter((item) => /^(th\.|fl\.|fc$|fs$)/.test(item))).toEqual([]);
   await expect(page.locator('body')).toHaveAttribute('data-view', 'medium');
   expect(await page.evaluate(() => localStorage.getItem('gallery.language'))).toBe('ko');
 
