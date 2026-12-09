@@ -194,7 +194,7 @@ export function frameFolderWindow(
   };
 
   bar.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || (event.target as Element | null)?.closest('button, a, input')) return;
+    if (event.button !== 0 || (event.target as Element | null)?.closest('button, a, input, select')) return;
     moving = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, from: current(), moved: false };
     bar.setPointerCapture(event.pointerId);
     dialog.classList.add('folder-window--moving');
@@ -230,7 +230,7 @@ export function frameFolderWindow(
   bar.addEventListener('pointerup', stop);
   bar.addEventListener('pointercancel', stop);
   bar.addEventListener('dblclick', (event) => {
-    if ((event.target as Element | null)?.closest('button, a, input')) return;
+    if ((event.target as Element | null)?.closest('button, a, input, select')) return;
     toggleMaximized();
   });
   maximize.addEventListener('click', toggleMaximized);

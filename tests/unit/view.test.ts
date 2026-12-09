@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { alongTile, isView } from '../../src/gallery/view';
+import { alongTile, isView, parseFolderViews } from '../../src/gallery/view';
 
 describe('isView', () => {
   it('knows the four views only', () => {
     for (const value of ['small', 'medium', 'large', 'list']) expect(isView(value)).toBe(true);
     for (const value of ['', 'grid', 'Large', null, undefined, 2]) expect(isView(value)).toBe(false);
+  });
+});
+
+describe('parseFolderViews', () => {
+  it('reads the folders\' own views, leaving out what is not a view', () => {
+    expect(parseFolderViews('{"12":"list","30":"small","7":"grid","8":3}')).toEqual(new Map([['12', 'list'], ['30', 'small']]));
+  });
+
+  it('reads none from nothing, broken text or another shape', () => {
+    for (const text of [null, '', '{', '[]', '"list"', 'null', '3']) expect(parseFolderViews(text)).toEqual(new Map());
   });
 });
 

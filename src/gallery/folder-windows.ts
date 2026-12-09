@@ -12,6 +12,8 @@ export interface FolderWin {
   path: HTMLElement;
   cards: HTMLElement;
   newFolder: HTMLButtonElement;
+  /** The menu of its folder's own view (065). */
+  view: HTMLSelectElement;
   maximize: HTMLButtonElement;
   close: HTMLButtonElement;
   frame: FolderWindowFrame;
@@ -69,6 +71,7 @@ function partsOf(dialog: HTMLDialogElement) {
     path: dialog.querySelector<HTMLElement>('.folder-path')!,
     cards: dialog.querySelector<HTMLElement>('.folder-window-cards')!,
     newFolder: dialog.querySelector<HTMLButtonElement>('.new-folder')!,
+    view: dialog.querySelector<HTMLSelectElement>('.folder-view')!,
     maximize: dialog.querySelector<HTMLButtonElement>('.folder-maximize')!,
     close: dialog.querySelector<HTMLButtonElement>('.folder-close:not(.folder-maximize)')!,
   };
