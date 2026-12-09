@@ -924,7 +924,7 @@ test('a folder has a shape of its own, chosen in its 폴더 설정: synced, carr
   extensionId,
   serviceWorker,
 }) => {
-  const { study, music } = await seed(serviceWorker);
+  const { study, inner, music } = await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const shapeOf = (id: string) => galleryTile(page, id).locator('.folder-thumb');
@@ -968,4 +968,11 @@ test('a folder has a shape of its own, chosen in its 폴더 설정: synced, carr
   await editor(page).locator('.card-thumb-shape-apply').click();
   await expect(shapeOf(study)).toHaveAttribute('data-shape', 'classic');
   await expect.poll(shapesSynced).toEqual([]);
+
+  // A folder inside, in a place: its color with a folder's mark, whatever its own shape.
+  await giveShape(serviceWorker, [study, inner], 'grid');
+  await expect(shapeOf(study)).toHaveAttribute('data-shape', 'grid');
+  const place = shapeOf(study).locator('.folder-paper--folder');
+  await expect(place).toHaveAttribute('data-shape', 'grid');
+  expect(await place.evaluate((paper) => getComputedStyle(paper, '::before').display)).toBe('block');
 });

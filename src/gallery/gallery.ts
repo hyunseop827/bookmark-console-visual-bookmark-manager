@@ -37,6 +37,7 @@ import {
   createCard,
   createFolderCard,
   createFolderPicture,
+  drawFolderPicture,
   folderSummary,
   previewFolderLook,
   previewLook,
@@ -2107,9 +2108,7 @@ function startFolderEditor(
     drawShape: (copy, chosen) => {
       const [tile] = tilesOf([node]);
       if (tile?.kind !== 'folder') return;
-      const fresh = createFolderPicture({ ...tile.folder, shape: chosen });
-      copy.replaceChildren(...fresh.childNodes);
-      copy.dataset.shape = chosen;
+      drawFolderPicture(copy, { ...tile.folder, shape: chosen });
     },
     setUrl: async (url) => {
       await folderLooks.set(key, { url });
