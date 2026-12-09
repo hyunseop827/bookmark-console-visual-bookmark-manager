@@ -18,7 +18,7 @@
 | `src/gallery/messages.ts` | 수정 | `settings.reset`, `reset.*`(`:155`~`:180`) 한국어·영어 | R7 |
 | `tests/unit/metadata-store.test.ts`, `thumbnail-store.test.ts`, `folder-look-store.test.ts`, `folder-colors.test.ts` | 수정 | `clear` 시험(`:62`·읽을 수 없는 태그 `:79`, `:111`, `:59`, `:107`), 썸네일 가짜 저장소의 `remove`가 배열을 받음 | R2, R3 |
 | `tests/e2e/reset.spec.ts` | 생성 | 취소·태그(칸을 Enter로)·썸네일과 화면 설정·모두 | R1~R6 |
-| `tests/e2e/palette.spec.ts` | 수정 | Tab 순서에 초기화 단추(`:172`, `:226`) | R1 |
+| `tests/e2e/palette.spec.ts`, `tests/e2e/top-bar.spec.ts` | 수정 | Tab 순서와 설정 맨 아래 순서에 초기화 단추(`palette.spec.ts:172`, `:226`, `top-bar.spec.ts:251`, `:268`) | R1 |
 | `docs/DECISIONS.md`, `docs/HANDOFF.md`, `docs/PRIVACY.md`, `.workflow/PROJECT_CONTEXT.md` | 수정 | 066 절, 시험 수·다음 번호, 초기화로 지우기, 상태 줄 | R7 |
 
 ## 설계와 달라진 점
