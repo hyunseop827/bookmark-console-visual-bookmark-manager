@@ -104,15 +104,15 @@ describe('FolderColorStore (057)', () => {
     for (const value of [null, 'x', [], 3]) expect(parseFolderColors(value).size).toBe(0);
   });
 
-  it('keeps folder shapes the same way in their own item "fs", knowing only the shapes there are now (067)', async () => {
-    const area = fakeArea({ fs: { aaaaaaaa: 'binder', bbbbbbbb: 'flat' }, fc: { aaaaaaaa: 'red' } });
+  it('keeps folder shapes the same way in their own item "fs", knowing only the shapes there are now (067, 069)', async () => {
+    const area = fakeArea({ fs: { aaaaaaaa: 'film', bbbbbbbb: 'binder' }, fc: { aaaaaaaa: 'red' } });
     const store = await FolderShapeStore.open(area);
-    expect(store.get('aaaaaaaa')).toBe('binder');
+    expect(store.get('aaaaaaaa')).toBe('film');
     expect(store.get('bbbbbbbb')).toBeUndefined();
     await store.set('cccccccc', 'stack');
-    expect(area.items.fs).toEqual({ aaaaaaaa: 'binder', cccccccc: 'stack' });
+    expect(area.items.fs).toEqual({ aaaaaaaa: 'film', cccccccc: 'stack' });
     await store.move([{ from: 'aaaaaaaa', to: 'dddddddd' }]);
-    expect(area.items.fs).toEqual({ cccccccc: 'stack', dddddddd: 'binder' });
+    expect(area.items.fs).toEqual({ cccccccc: 'stack', dddddddd: 'film' });
     expect(area.items.fc).toEqual({ aaaaaaaa: 'red' });
     await store.clear();
     expect(area.items).toEqual({ fc: { aaaaaaaa: 'red' } });

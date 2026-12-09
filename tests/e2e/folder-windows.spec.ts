@@ -152,12 +152,12 @@ test('in a window a folder opens in that window; with Ctrl or from the dock, in 
   // The dock offers 새 창으로 열기 for a folder in a window (not for one in the gallery). (The window
   // now in front is the one chosen, 060, so a press on 재즈 chooses it.)
   await folderTile(window, jazz).locator('.folder-open').click();
-  await expect(page.locator('#dock .dock-action > span')).toHaveText(['열기', '새 창으로 열기', '이름 바꾸기', '썸네일 바꾸기', '폴더로 옮기기', '지우기']);
+  await expect(page.locator('#dock .dock-action > span')).toHaveText(['열기', '새 창으로 열기', '이름 바꾸기', '폴더 설정', '폴더로 옮기기', '지우기']);
   await page.locator('#dock .dock-action', { hasText: '새 창으로 열기' }).click();
   await expect(windows(page)).toHaveCount(2);
   await expect(windowOf(page, '재즈')).toBeVisible();
   await folderTile(page.locator('#cards'), music).locator('.folder-open').focus();
-  await expect(page.locator('#dock .dock-action > span')).toHaveText(['열기', '이름 바꾸기', '썸네일 바꾸기', '폴더로 옮기기', '지우기']);
+  await expect(page.locator('#dock .dock-action > span')).toHaveText(['열기', '이름 바꾸기', '폴더 설정', '폴더로 옮기기', '지우기']);
 });
 
 test('N makes the new folder in the active window, or at the top level when the gallery is active', async ({ context, extensionId, serviceWorker }) => {

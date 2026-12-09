@@ -320,7 +320,7 @@ test('the dock shows the library, then the tile chosen, and its buttons press th
   await expect(dock.locator('#dock-sub')).toHaveText('폴더 1');
   // Its path, from the top like a bookmark's: none right in the bookmark bar.
   await expect(dock.locator('#dock-path')).toBeHidden();
-  await expect(dock.locator('.dock-action > span')).toHaveText(['열기', '이름 바꾸기', '썸네일 바꾸기', '폴더로 옮기기', '지우기']);
+  await expect(dock.locator('.dock-action > span')).toHaveText(['열기', '이름 바꾸기', '폴더 설정', '폴더로 옮기기', '지우기']);
   await dock.locator('.dock-action', { hasText: /^열기/ }).click();
   await expect(page.locator('#folder-window')).toBeVisible();
   // The dock stays where it was beside the folder panel (043), and a tile of the panel shows in it.

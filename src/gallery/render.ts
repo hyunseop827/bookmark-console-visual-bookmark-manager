@@ -3,7 +3,7 @@ import { displayHost, displayMeta, displayTitle, isOpenable, type BookmarkItem }
 import { artHueOf, initialOf } from './fallback-art';
 import { folderName } from './folder-name';
 import { hueOf, type FolderColor } from './folder-colors';
-import type { FolderShape } from './folder-shape';
+import { shapeSlots, type FolderShape } from './folder-shape';
 import { PLACEHOLDER_MAX_WIDTH } from './youtube';
 import { num, t } from './i18n';
 import type { ThumbnailLook } from '../storage/thumbnail-store';
@@ -312,7 +312,7 @@ export function setPaperThumbnail(paper: HTMLElement, src: string, youtube = tru
 }
 
 /** How many of a folder's first items show on its tile, as papers sticking out of it. */
-export const FOLDER_PREVIEWS = 3;
+export const FOLDER_PREVIEWS = 4;
 
 /** One of the first items of a folder, shown on its tile: a bookmark, or a folder (by its name). */
 export type FolderPreview = { kind: 'bookmark'; item: BookmarkItem } | { kind: 'folder'; title: string; color?: FolderColor; shape?: FolderShape };
@@ -444,7 +444,16 @@ export function createFolderPicture(folder: FolderTile, doc: Document = document
   colorFolder(thumb, folder.title, folder.color);
   const papers = doc.createElement('span');
   papers.className = 'folder-papers';
-  papers.append(...folder.previews.map((preview) => createPaper(preview, doc)));
+  // As many of its first items as its shape shows; the shapes made of places fill the rest with
+  // empty ones in its color (069).
+  const { count, fill } = shapeSlots(folder.shape);
+  papers.append(...folder.previews.slice(0, count).map((preview) => createPaper(preview, doc)));
+  while (fill && papers.childElementCount < count) {
+    const empty = doc.createElement('span');
+    empty.className = 'folder-paper folder-paper--empty';
+    empty.setAttribute('aria-hidden', 'true');
+    papers.append(empty);
+  }
   const flap = doc.createElement('span');
   flap.className = 'folder-flap';
   flap.setAttribute('aria-hidden', 'true');
@@ -500,7 +509,7 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   card.append(open);
 
   // In the place a bookmark card has it (064).
-  const buttons = [actionButton(doc, 'card-thumb-edit', t('tile.thumb'), name)];
+  const buttons = [actionButton(doc, 'card-thumb-edit', t('tile.folderSettings'), name)];
   if (folder.changeable) {
     buttons.push(actionButton(doc, 'card-edit', t('tile.folderRename'), name), actionButton(doc, 'card-delete', t('tile.folderDelete'), name));
   }
@@ -516,7 +525,7 @@ export function setFolderCardTitle(card: HTMLElement, title: string): void {
   const shown = card.querySelector('.folder-name');
   if (shown) shown.textContent = name;
   card.querySelector('.folder-open')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderOpen'), name }));
-  card.querySelector('.card-thumb-edit')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.thumb'), name }));
+  card.querySelector('.card-thumb-edit')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderSettings'), name }));
   card.querySelector('.card-edit')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderRename'), name }));
   card.querySelector('.card-delete')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderDelete'), name }));
 }

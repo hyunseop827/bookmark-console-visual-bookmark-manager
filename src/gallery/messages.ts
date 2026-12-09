@@ -19,11 +19,13 @@ export const MESSAGES = m({
   'settings.backdrop': { ko: '배경', en: 'Backdrop' },
   'settings.language': { ko: '언어 · Language', en: 'Language · 언어' },
   // How every folder is drawn (064, folder-shape.ts).
-  'settings.folderShape': { ko: '폴더 모양', en: 'Folder shape' },
   'shape.classic': { ko: '기본', en: 'Classic' },
-  'shape.box': { ko: '상자', en: 'Box' },
-  'shape.binder': { ko: '바인더', en: 'Binder' },
-  'shape.stack': { ko: '겹친 카드', en: 'Stack' },
+  'shape.stack': { ko: '카드', en: 'Cards' },
+  'shape.grid': { ko: '격자', en: 'Grid' },
+  'shape.film': { ko: '필름', en: 'Film' },
+  'shape.clipboard': { ko: '클립보드', en: 'Clipboard' },
+  'shape.drawer': { ko: '서랍', en: 'Drawer' },
+  'shape.bubble': { ko: '캡슐', en: 'Capsule' },
   'language.auto': { ko: '자동 (브라우저 언어)', en: 'Automatic (browser language)' },
   // Each language is named in itself, in both (so it can be found whatever the page shows).
   'language.ko': { ko: '한국어', en: '한국어' },
@@ -115,6 +117,7 @@ export const MESSAGES = m({
   'backdrop.graphite': { ko: '먹색', en: 'Graphite' },
   // Tiles (render.ts)
   'tile.thumb': { ko: '썸네일 바꾸기', en: 'Change thumbnail' },
+  'tile.folderSettings': { ko: '폴더 설정', en: 'Folder settings' },
   'tile.tags': { ko: '태그 편집', en: 'Edit tags' },
   'tile.rename': { ko: '이름 바꾸기', en: 'Rename' },
   'tile.delete': { ko: '지우기', en: 'Delete' },
@@ -139,6 +142,7 @@ export const MESSAGES = m({
   'dock.rename': { ko: '이름 바꾸기', en: 'Rename' },
   'dock.tags': { ko: '태그', en: 'Tags' },
   'dock.thumb': { ko: '썸네일 바꾸기', en: 'Change thumbnail' },
+  'dock.folderSettings': { ko: '폴더 설정', en: 'Folder settings' },
   'dock.move': { ko: '폴더로 옮기기', en: 'Move to folder' },
   'dock.delete': { ko: '지우기', en: 'Delete' },
   'dock.closeWindow': { ko: '창 닫기', en: 'Close window' },
@@ -200,8 +204,8 @@ export const MESSAGES = m({
   },
   'reset.settings': { ko: '화면 설정', en: 'Display settings' },
   'reset.settingsNote': {
-    ko: '보기, 폴더마다 보기, 정렬, 테마, 배경, 폴더 모양, 폴더 창 위치와 크기, 단축키. 이 PC만.',
-    en: 'View, each folder’s view, sort order, theme, backdrop, folder shape, folder window place and size, shortcuts. This computer only.',
+    ko: '보기, 폴더마다 보기, 정렬, 테마, 배경, 폴더 창 위치와 크기, 단축키. 이 PC만.',
+    en: 'View, each folder’s view, sort order, theme, backdrop, folder window place and size, shortcuts. This computer only.',
   },
   'reset.warning': { ko: '되돌릴 수 없습니다. 초기화한 뒤 페이지를 다시 엽니다.', en: 'This can’t be undone. The page opens again afterwards.' },
   'reset.all': { ko: '모두 초기화', en: 'Reset everything' },
@@ -284,6 +288,7 @@ export const MESSAGES = m({
   // The tag editor in the dock (063): it ends with 완료 too.
   'tags.done': { ko: '완료', en: 'Done' },
   'thumb.editor': { ko: '썸네일 바꾸기', en: 'Change thumbnail' },
+  'thumb.folderEditor': { ko: '폴더 설정', en: 'Folder settings' },
   'thumb.url': { ko: '이미지 주소', en: 'Image address' },
   'thumb.apply': { ko: '적용', en: 'Apply' },
   'thumb.upload': { ko: '사진 올리기', en: 'Upload photo' },
@@ -300,8 +305,7 @@ export const MESSAGES = m({
   'thumb.partLook': { ko: '글자·색', en: 'Text & color' },
   'thumb.partShape': { ko: '모양', en: 'Shape' },
   'thumb.shapes': { ko: '이 폴더 모양', en: 'This folder’s shape' },
-  'thumb.shapeDefault': { ko: '설정 따라', en: 'As in settings' },
-  'thumb.shapeNote': { ko: '이 폴더만 이 모양이 됩니다. 설정 따라는 설정의 폴더 모양을 따릅니다.', en: 'Only this folder takes this shape. “As in settings” follows the folder shape in the settings.' },
+  'thumb.shapeNote': { ko: '이 폴더만 이 모양이 되고, 모든 PC에서 같게 보입니다.', en: 'Only this folder takes this shape, the same on every computer.' },
   'thumb.autoOn': {
     ko: '미리보기가 켜져 있어 유튜브 썸네일이나 웹 페이지 미리보기를 보여 줍니다. 없으면 첫 글자 그림입니다.',
     en: 'Previews are on: the YouTube thumbnail or the web page preview shows, else the first-letter picture.',

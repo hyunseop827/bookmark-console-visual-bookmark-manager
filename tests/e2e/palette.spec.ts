@@ -159,10 +159,8 @@ test('the palette stays open while choosing, and closes when Tab leaves it', asy
   await checkedTheme(page).focus();
   await page.keyboard.press('Tab');
   await expect(checkedBackdrop(page)).toBeFocused();
-  // Then the folder shape (064), the language menu (053), the shortcuts row (051), the maker's link at
-  // the bottom (061), then out.
-  await page.keyboard.press('Tab');
-  await expect(page.locator('.palette-shape[aria-checked="true"]')).toBeFocused();
+  // Then the language menu (053; 069 took the folder shape away), the shortcuts row (051), the maker's
+  // link at the bottom (061), then out.
   await page.keyboard.press('Tab');
   await expect(page.locator('#palette-language')).toBeFocused();
   await page.keyboard.press('Tab');
@@ -202,9 +200,6 @@ test('in a short window the palette fits below its button and scrolls to its las
     await page.locator('#palette').evaluate((panel) => (panel.scrollTop = panel.scrollHeight));
     const last = (await page.locator('.palette-backdrop').last().boundingBox())!;
     expect(last.y + last.height).toBeLessThanOrEqual(height);
-    // The folder shapes under the backdrops (064), whole too.
-    const shape = (await page.locator('.palette-shape').last().boundingBox())!;
-    expect(shape.y + shape.height).toBeLessThanOrEqual(height);
   }
 });
 
@@ -216,8 +211,6 @@ test('Tab past the palette closes it even with nothing after it on the page', as
   await expect(checkedTheme(page)).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(checkedBackdrop(page)).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.locator('.palette-shape[aria-checked="true"]')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#palette-language')).toBeFocused();
   await page.keyboard.press('Tab');
