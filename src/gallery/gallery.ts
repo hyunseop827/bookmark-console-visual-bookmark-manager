@@ -1136,7 +1136,8 @@ function chooseWindowView(win: FolderWin): void {
   else folderViews.delete(id);
   for (const kept of [...folderViews.keys()]) if (!nodesById.has(kept)) folderViews.delete(kept);
   saveFolderViews(folderViews);
-  showWindowView(win);
+  // Every window showing the folder (one may have gone into it from another, 056).
+  for (const other of windows.all()) if (other.folderId === id) showWindowView(other);
 }
 
 /**
