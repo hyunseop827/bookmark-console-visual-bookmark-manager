@@ -42,7 +42,7 @@ test('a press on a folder window, not on its tiles, shows its folder in the dock
   await expect(page.locator('#dock-sub')).toHaveText('북마크 1 · 폴더 1');
   await expect(page.locator('#dock-path')).toBeHidden();
   await expect(page.locator('#dock-preview .folder-thumb .folder-paper')).toHaveCount(2);
-  await expect(actionNames(page)).toHaveText(['이름 바꾸기', '썸네일 바꾸기', '폴더로 옮기기', '지우기', '창 닫기']);
+  await expect(actionNames(page)).toHaveText(['이름 바꾸기', '폴더 설정', '폴더로 옮기기', '지우기', '창 닫기']);
   await expect(action(page, 'close').locator('kbd')).toHaveText('Esc');
   await expect(page.locator('#dock .dock-action--main')).toHaveCount(0);
   await expect(action(page, 'rename')).toHaveAttribute('aria-label', '이름 바꾸기: 음악');
@@ -206,7 +206,7 @@ test('other bookmarks offer only its thumbnail and close; focus into a window sh
   await placeFolderWindow(page, { x: 40, y: 460, width: 520, height: 360 });
   await folderTile(page.locator('#cards'), '2').locator('.folder-open').dblclick();
   await expect(page.locator('#dock-title')).toHaveText('기타 북마크');
-  await expect(actionNames(page)).toHaveText(['썸네일 바꾸기', '창 닫기']);
+  await expect(actionNames(page)).toHaveText(['폴더 설정', '창 닫기']);
 
   // A gallery tile chosen by focus; then focus comes into the window, not onto a tile.
   const a = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) });
@@ -260,11 +260,10 @@ test('any button chooses a window; 썸네일 바꾸기 from the keyboard keeps f
   await page.mouse.click(second.x + 100, second.y + second.height - 20, { button: 'middle' });
   await expect(page.locator('#dock-title')).toHaveText('공부');
 
-  /** In the dock's thumbnail editor (064), from the keyboard: 글자·색 (before 모양, 067), the color after 기본, 적용. */
+  /** In the dock's 폴더 설정 (064, 069), from the keyboard: 글자·색 (its last part), the color after 기본, 적용. */
   const firstColor = async () => {
     await expect(page.locator('#dock-editor .card-thumb-editor')).toBeVisible();
     await page.keyboard.press('End');
-    await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await page.keyboard.press('ArrowRight');
@@ -318,7 +317,7 @@ test('an open folder in the dock speaks English too', async ({ context, extensio
   await folderTile(page.locator('#cards'), study).locator('.folder-open').dblclick();
   await expect(page.locator('#dock-kind')).toHaveText('Open folder');
   await expect(page.locator('#dock-sub')).toHaveText('1 bookmark');
-  await expect(actionNames(page)).toHaveText(['Rename', 'Change thumbnail', 'Move to folder', 'Delete', 'Close window']);
+  await expect(actionNames(page)).toHaveText(['Rename', 'Folder settings', 'Move to folder', 'Delete', 'Close window']);
   await action(page, 'rename').click();
   await expect(page.locator('#folder-name-label')).toHaveText('Folder name');
   await expect(page.locator('#folder-name-create')).toHaveText('Rename');

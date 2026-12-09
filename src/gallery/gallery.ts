@@ -6,7 +6,7 @@
 import { MetadataStore, type StoreError } from '../storage/metadata-store';
 import { ThumbnailStore } from '../storage/thumbnail-store';
 import { FolderColorStore, FolderShapeStore } from '../storage/folder-color-store';
-import { readFolderShape, type FolderShape } from './folder-shape';
+import { DEFAULT_FOLDER_SHAPE, type FolderShape } from './folder-shape';
 import { FolderLookStore } from '../storage/folder-look-store';
 import { colorMoves, folderKey, hueOf, type FolderColor } from './folder-colors';
 import { urlKey } from '../storage/url-key';
@@ -37,6 +37,7 @@ import {
   createCard,
   createFolderCard,
   createFolderPicture,
+  drawFolderPicture,
   folderSummary,
   previewFolderLook,
   previewLook,
@@ -553,9 +554,9 @@ function ownShapeOf(id: string): FolderShape | undefined {
   return key === undefined ? undefined : folderShapes.get(key);
 }
 
-/** The shape folder `id` is drawn in (067): its own, else the settings'. */
+/** The shape folder `id` is drawn in (067): its own, else 기본 (069). */
 function shapeOf(id: string): FolderShape {
-  return ownShapeOf(id) ?? readFolderShape();
+  return ownShapeOf(id) ?? DEFAULT_FOLDER_SHAPE;
 }
 
 /**
@@ -2097,12 +2098,17 @@ function startFolderEditor(
     currentLook: look?.text !== undefined || color !== undefined ? { ...(look?.text !== undefined && { text: look.text }), ...(color !== undefined && { color }) } : undefined,
     hasPhoto: photos.get(photoKey) !== undefined,
     currentShape: shape,
-    defaultShape: readFolderShape(),
     returnFocusTo: back,
-    // Its own shape (067), or none (the settings'): apart from its picture, which stays as it is.
+    // Its own shape (067), or none (기본): apart from its picture, which stays as it is.
     setShape: async (chosen) => {
       await folderShapes.set(key, chosen);
       settleFolder(shapeCarrier, node.id);
+    },
+    // Drawn again in the shape being chosen (069: the shapes show different numbers of its items).
+    drawShape: (copy, chosen) => {
+      const [tile] = tilesOf([node]);
+      if (tile?.kind !== 'folder') return;
+      drawFolderPicture(copy, { ...tile.folder, shape: chosen });
     },
     setUrl: async (url) => {
       await folderLooks.set(key, { url });
@@ -3042,12 +3048,11 @@ folderLooks.onChange(() => {
   rememberFolders(lookCarrier);
   showColors();
 });
-// So with a folder's own shape (067), or the settings' (here or in another tab) for the others.
+// So with a folder's own shape (067).
 folderShapes.onChange(() => {
   rememberFolders(shapeCarrier);
   showColors();
 });
-new MutationObserver(showColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-folder-shape'] });
 thumbnailStore.onChange(onThumbnailsChanged);
 // The mouse wheel over the tag wheel turns it.
 tagBar.addEventListener(

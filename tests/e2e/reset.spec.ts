@@ -18,7 +18,7 @@ async function seed(worker: Worker) {
     const store = await g.storeModule.MetadataStore.open();
     store.setTags(key, ['메모']);
     await store.flush();
-    await chrome.storage.sync.set({ [`th.${key}`]: { t: '글', c: 'teal' }, fc: { aaaaaaaa: 'red' }, fs: { aaaaaaaa: 'binder' }, 'fl.aaaaaaaa': { t: '폴' } });
+    await chrome.storage.sync.set({ [`th.${key}`]: { t: '글', c: 'teal' }, fc: { aaaaaaaa: 'red' }, fs: { aaaaaaaa: 'grid' }, 'fl.aaaaaaaa': { t: '폴' } });
     await chrome.storage.local.set({ cache: 1 });
     return key;
   });

@@ -72,8 +72,9 @@ const FOLDER_ACTIONS: readonly DockAction[] = [
   { name: 'open', get label() { return t('dock.open'); }, key: '⏎', control: '.folder-open' },
   { name: 'apart', get label() { return t('dock.openApart'); }, key: '', control: '.folder-open', apart: true },
   { name: 'rename', get label() { return t('dock.rename'); }, key: 'F2', control: '.card-edit' },
-  // Any folder (other bookmarks too): its look is the gallery's own, not Chrome's (057's color; 064).
-  { name: 'thumb', get label() { return t('dock.thumb'); }, key: '', control: '.card-thumb-edit' },
+  // Any folder (other bookmarks too): its look is the gallery's own, not Chrome's (057's color; 064;
+  // 069: 폴더 설정, its shape first).
+  { name: 'thumb', get label() { return t('dock.folderSettings'); }, key: '', control: '.card-thumb-edit' },
   { name: 'move', get label() { return t('dock.move'); }, key: '', control: '.card-delete', move: true },
   { name: 'delete', get label() { return t('dock.delete'); }, key: 'Del', control: '.card-delete' },
 ];
@@ -85,7 +86,7 @@ const FOLDER_ACTIONS: readonly DockAction[] = [
  */
 const WINDOW_ACTIONS: readonly { name: WindowAction; label: string; key: string; changeable?: true }[] = [
   { name: 'rename', get label() { return t('dock.rename'); }, key: '', changeable: true },
-  { name: 'thumb', get label() { return t('dock.thumb'); }, key: '' },
+  { name: 'thumb', get label() { return t('dock.folderSettings'); }, key: '' },
   { name: 'move', get label() { return t('dock.move'); }, key: '', changeable: true },
   { name: 'delete', get label() { return t('dock.delete'); }, key: '', changeable: true },
   { name: 'close', get label() { return t('dock.closeWindow'); }, key: 'Esc' },

@@ -59,7 +59,7 @@ test('the outer view shows the bookmark bar opened, then other non-empty top-lev
   // Top-level folders cannot be renamed or deleted; other folders can. Every folder's thumbnail can
   // change (064: it is the gallery's own).
   await expect(folderTile(page, otherTitle).locator('.card-action')).toHaveCount(1);
-  await expect(folderTile(page, otherTitle).locator('.card-thumb-edit')).toHaveAttribute('aria-label', `썸네일 바꾸기: ${otherTitle}`);
+  await expect(folderTile(page, otherTitle).locator('.card-thumb-edit')).toHaveAttribute('aria-label', `폴더 설정: ${otherTitle}`);
   await expect(folderTile(page, '음악').locator('.card-edit')).toHaveAttribute('aria-label', '폴더 이름 바꾸기: 음악');
   await expect(folderTile(page, '음악').locator('.card-delete')).toHaveAttribute('aria-label', '폴더 지우기: 음악');
   await expect(folderTile(page, '음악').locator('.folder-open')).toHaveAttribute('aria-label', '폴더 열기: 음악');

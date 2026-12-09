@@ -30,7 +30,7 @@ const swatch = (page: Page, color: string) => editor(page).locator(`.card-thumb-
 /** Opens folder `id`'s thumbnail editor in the dock, on its 글자·색. */
 async function openColors(page: Page, id: string) {
   await folderTile(page, id).locator('.folder-open').focus();
-  await page.locator('#dock .dock-action', { hasText: '썸네일 바꾸기' }).click();
+  await page.locator('#dock .dock-action', { hasText: '폴더 설정' }).click();
   await expect(editor(page)).toBeVisible();
   await editor(page).locator('.card-thumb-part', { hasText: '글자·색' }).click();
 }
@@ -47,7 +47,7 @@ test('a folder takes a color from the dock: its tile and window show it, synced 
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await folderTile(page, music).locator('.folder-open').focus();
-  await expect(page.locator('#dock .dock-action > span')).toHaveText(['열기', '이름 바꾸기', '썸네일 바꾸기', '폴더로 옮기기', '지우기']);
+  await expect(page.locator('#dock .dock-action > span')).toHaveText(['열기', '이름 바꾸기', '폴더 설정', '폴더로 옮기기', '지우기']);
   await openColors(page, music);
   // 기본 and eight colors, 기본 chosen; named for a screen reader.
   await expect(editor(page).locator('.card-thumb-swatches')).toHaveAttribute('aria-label', '폴더 색');
