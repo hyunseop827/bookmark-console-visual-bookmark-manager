@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 08 타일 큐브: 세 면이 모두 타일 격자인 정육면체. 많은 북마크를 한 덩어리로 담은 갤러리. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#171b46"/><stop offset="1" stop-color="#090b22"/></linearGradient>
+    <linearGradient id="top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9ff7e3"/><stop offset="1" stop-color="#5ff0cf"/></linearGradient>
+    <linearGradient id="left" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7aa6ff"/><stop offset="1" stop-color="#5a46d6"/></linearGradient>
+    <linearGradient id="right" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9ad1"/><stop offset="1" stop-color="#b98cff"/></linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <path d="M64 24 L100 44 L64 64 L28 44 Z" fill="url(#top)"/>
+  <path d="M28 44 L64 64 V106 L28 86 Z" fill="url(#left)"/>
+  <path d="M64 64 L100 44 V86 L64 106 Z" fill="url(#right)"/>
+  <g stroke="#0d1030" stroke-width="3.5" stroke-linecap="round" fill="none">
+    <path d="M46 34 L82 54 M82 34 L46 54"/>
+    <path d="M46 54 V96 M28 65 L64 85"/>
+    <path d="M82 54 V96 M64 85 L100 65"/>
+  </g>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 06 꼬리표: 밝은 바탕에 기울어진 짐표(태그) 하나, 안에 썸네일 네 칸. 태그로 모아 보기. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#f5efe4"/>
+  <g transform="rotate(-14 64 64)">
+    <path d="M44 22 H84 L100 40 V102 a8 8 0 0 1 -8 8 H36 a8 8 0 0 1 -8 -8 V40 Z" fill="#1d2258"/>
+    <circle cx="64" cy="36" r="5" fill="#f5efe4"/>
+    <rect x="38" y="50" width="24" height="24" rx="4" fill="#5ff0cf"/>
+    <rect x="66" y="50" width="24" height="24" rx="4" fill="#ff7aa8"/>
+    <rect x="38" y="78" width="24" height="24" rx="4" fill="#ffd27a"/>
+    <rect x="66" y="78" width="24" height="24" rx="4" fill="#b98cff"/>
+  </g>
+  <path d="M58 33 C46 18 30 18 22 26" fill="none" stroke="#1d2258" stroke-width="3" stroke-linecap="round"/>
+</svg>
