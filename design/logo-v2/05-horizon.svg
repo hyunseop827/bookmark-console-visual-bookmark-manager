@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 05 수평선: 밤의 수평선 위로 타일이 한 줄, 가운데 고른 타일이 빛난다. 콘솔 홈 화면 감성(오리지널). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A0920"/><stop offset="0.58" stop-color="#2E2378"/><stop offset="0.585" stop-color="#15123C"/><stop offset="1" stop-color="#08071A"/></linearGradient>
+    <filter id="soft" x="-0.6" y="-0.6" width="2.2" height="2.2"><feGaussianBlur stdDeviation="6"/></filter>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.3"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="rm" maskContentUnits="userSpaceOnUse"><rect x="0" y="71" width="128" height="40" fill="url(#fade)"/></mask>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <ellipse cx="64" cy="70" rx="54" ry="5" fill="#A78BFA" filter="url(#soft)" opacity="0.9"/>
+  <g id="row">
+    <rect x="14" y="52" width="14" height="14" rx="3" fill="#5A53B0" opacity="0.55"/>
+    <rect x="31" y="49" width="17" height="17" rx="3.5" fill="#6A62C8" opacity="0.8"/>
+    <rect x="80" y="49" width="17" height="17" rx="3.5" fill="#6A62C8" opacity="0.8"/>
+    <rect x="100" y="52" width="14" height="14" rx="3" fill="#5A53B0" opacity="0.55"/>
+    <rect x="49" y="34" width="30" height="32" rx="6" fill="#FFFFFF"/>
+  </g>
+  <rect x="45" y="30" width="38" height="40" rx="9" fill="none" stroke="#6EE7D2" stroke-width="2.5" opacity="0.9"/>
+  <g mask="url(#rm)"><use href="#row" transform="translate(0 132) scale(1 -1)"/></g>
+</svg>

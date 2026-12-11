@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 03 펼친 책: 두 쪽이 썸네일 타일인 펼친 책, 가운데에서 책갈피 리본이 내려온다. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262061"/><stop offset="1" stop-color="#0D0B27"/></linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.10"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="shadow" x="-0.4" y="-0.4" width="1.8" height="1.8"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000" flood-opacity="0.4"/></filter>
+    <filter id="soft" x="-0.6" y="-0.6" width="2.2" height="2.2"><feGaussianBlur stdDeviation="9"/></filter>
+    <linearGradient id="au" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6EE7D2"/><stop offset="0.38" stop-color="#60A5FA"/><stop offset="0.72" stop-color="#8B5CF6"/><stop offset="1" stop-color="#F472B6"/></linearGradient>
+    <linearGradient id="au2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6EE7D2"/><stop offset="0.38" stop-color="#60A5FA"/><stop offset="0.72" stop-color="#8B5CF6"/><stop offset="1" stop-color="#F472B6"/></linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DAD5FA"/></linearGradient>
+    <linearGradient id="rib" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6D28D9"/><stop offset="0.5" stop-color="#A78BFA"/><stop offset="1" stop-color="#6D28D9"/></linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#sheen)"/>
+  <path d="M64 36 C52 28 34 28 20 32 V90 C34 86 52 86 64 94 C76 86 94 86 108 90 V32 C94 28 76 28 64 36 Z" fill="url(#paper)" filter="url(#shadow)"/>
+  <path d="M27 38 C38 35 50 36 58 40 V78 C50 74 38 73 27 76 Z" fill="url(#au)"/>
+  <path d="M101 38 C90 35 78 36 70 40 V78 C78 74 90 73 101 76 Z" fill="url(#au2)"/>
+  <path d="M64 36 V94" stroke="#B7B0E6" stroke-width="1.5"/>
+  <path d="M60 88 H68 V112 L64 107 L60 112 Z" fill="url(#rib)"/>
+</svg>

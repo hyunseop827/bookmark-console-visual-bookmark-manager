@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" shape-rendering="crispEdges">
-  <!-- R3 메뉴 커서: 가로로 늘어선 타일 중 가운데를 도트 커서가 가리킨다. 게임 메뉴 감성(오리지널). -->
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="#0E1024" shape-rendering="auto"/>
-  <g fill="#353B78"><rect x="16" y="48" width="24" height="24"/><rect x="88" y="48" width="24" height="24"/></g>
-  <rect x="44" y="36" width="40" height="40" fill="#FFB547"/>
-  <g fill="#FFFFFF"><rect x="60" y="84" width="8" height="6"/><rect x="54" y="90" width="20" height="6"/><rect x="48" y="96" width="32" height="6"/></g>
-</svg>

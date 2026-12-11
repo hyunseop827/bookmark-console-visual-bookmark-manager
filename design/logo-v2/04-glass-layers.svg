@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 04 유리 층: 반투명 판 석 장이 쌓이고 맨 위만 타일 격자. 북마크가 층층이 쌓인 갤러리. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#221C58"/><stop offset="1" stop-color="#0A0921"/></linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.10"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="shadow" x="-0.4" y="-0.4" width="1.8" height="1.8"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000" flood-opacity="0.4"/></filter>
+    <filter id="soft" x="-0.6" y="-0.6" width="2.2" height="2.2"><feGaussianBlur stdDeviation="9"/></filter>
+    <linearGradient id="au" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6EE7D2"/><stop offset="0.38" stop-color="#60A5FA"/><stop offset="0.72" stop-color="#8B5CF6"/><stop offset="1" stop-color="#F472B6"/></linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#sheen)"/>
+  <g transform="matrix(1 0.5 -1 0.5 64 82)"><rect x="-23" y="-23" width="46" height="46" rx="8" fill="#FFFFFF" fill-opacity="0.10" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g>
+  <g transform="matrix(1 0.5 -1 0.5 64 66)"><rect x="-23" y="-23" width="46" height="46" rx="8" fill="#FFFFFF" fill-opacity="0.16" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g>
+  <g transform="matrix(1 0.5 -1 0.5 64 50)"><rect x="-23" y="-23" width="46" height="46" rx="8" fill="url(#au)" fill-opacity="1" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="M0 -23 V23 M-23 0 H23" stroke="#1A1648" stroke-width="3" vector-effect="non-scaling-stroke"/></g>
+</svg>

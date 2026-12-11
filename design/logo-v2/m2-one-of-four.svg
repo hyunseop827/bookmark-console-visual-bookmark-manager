@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- M2 넷 중 하나: 타일 격자에서 한 칸만 책갈피로 솟는다. -->
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="#0E1024"/>
-  <g fill="#2B3066"><rect x="34" y="36" width="26" height="26" rx="6"/><rect x="34" y="68" width="26" height="26" rx="6"/><rect x="68" y="68" width="26" height="26" rx="6"/></g>
-  <path d="M74 26 H88 a6 6 0 0 1 6 6 V64 L81 56 L68 64 V32 a6 6 0 0 1 6 -6 Z" fill="#FFC861"/>
-</svg>

@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- M4 포커스: 고르기 모서리 표시 안의 책갈피. 키보드로 고르는 콘솔 손맛. -->
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="#0B0C1A"/>
-  <path d="M26 44 V32 a6 6 0 0 1 6 -6 H44 M84 26 H96 a6 6 0 0 1 6 6 V44 M102 84 V96 a6 6 0 0 1 -6 6 H84 M44 102 H32 a6 6 0 0 1 -6 -6 V84" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
-  <path d="M54 42 H74 a4 4 0 0 1 4 4 V88 L64 77 L50 88 V46 a4 4 0 0 1 4 -4 Z" fill="#7CF2D4"/>
-</svg>
