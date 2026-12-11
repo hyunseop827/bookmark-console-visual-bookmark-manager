@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 오로라 책갈피 색 변형: 라벤더. 모양은 06과 같고 색만 다르다. -->
+  <defs>
+    <radialGradient id="bg" cx="0.5" cy="0.35" r="0.8"><stop offset="0" stop-color="#221A4E"/><stop offset="1" stop-color="#0B0920"/></radialGradient>
+    <linearGradient id="au" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3E8FF"/><stop offset="0.38" stop-color="#C4B5FD"/><stop offset="0.72" stop-color="#A78BFA"/><stop offset="1" stop-color="#6D28D9"/></linearGradient>
+    <linearGradient id="hi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.35"/><stop offset="0.45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="soft" x="-0.6" y="-0.6" width="2.2" height="2.2"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <path d="M44 22 H84 a8 8 0 0 1 8 8 V102 a3 3 0 0 1 -4.8 2.4 L64 87 L40.8 104.4 A3 3 0 0 1 36 102 V30 a8 8 0 0 1 8 -8 Z" fill="url(#au)" filter="url(#soft)" opacity="0.55" transform="translate(0 6)"/>
+  <path d="M44 22 H84 a8 8 0 0 1 8 8 V102 a3 3 0 0 1 -4.8 2.4 L64 87 L40.8 104.4 A3 3 0 0 1 36 102 V30 a8 8 0 0 1 8 -8 Z" fill="url(#au)"/>
+  <path d="M44 22 H84 a8 8 0 0 1 8 8 V102 a3 3 0 0 1 -4.8 2.4 L64 87 L40.8 104.4 A3 3 0 0 1 36 102 V30 a8 8 0 0 1 8 -8 Z" fill="url(#hi)"/>
+</svg>
