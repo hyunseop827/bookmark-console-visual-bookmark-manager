@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- M1 홈 파인 카드: 가로 타일 아래에 책갈피 홈. 북마크가 곧 타일. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#0E1024"/>
+  <path d="M30 34 H98 a8 8 0 0 1 8 8 V86 a8 8 0 0 1 -8 8 H78 L64 80 L50 94 H30 a8 8 0 0 1 -8 -8 V42 a8 8 0 0 1 8 -8 Z" fill="#B4A8FF"/>
+</svg>
