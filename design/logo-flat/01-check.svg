@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 체크 책갈피: 정리 끝. 책갈피에 체크가 뚫려 있다. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#FFD43B"/>
+  <path d="M46 22 H82 a8 8 0 0 1 8 8 V106 L64.0 86 L38 106 V30 a8 8 0 0 1 8 -8 Z" fill="#1F1F1F"/>
+  <path d="M51 54 L61 64 L78 46" fill="none" stroke="#FFD43B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

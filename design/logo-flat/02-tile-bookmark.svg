@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 타일 책갈피: 책갈피 안에 썸네일 타일 넷. 북마크를 타일로 본다. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#3B82F6"/>
+  <path d="M44 20 H84 a8 8 0 0 1 8 8 V108 L64.0 88 L36 108 V28 a8 8 0 0 1 8 -8 Z" fill="#FFFFFF"/>
+  <g fill="#3B82F6"><rect x="45" y="31" width="17" height="17" rx="4"/><rect x="66" y="31" width="17" height="17" rx="4"/><rect x="45" y="52" width="17" height="17" rx="4"/><rect x="66" y="52" width="17" height="17" rx="4"/></g>
+</svg>

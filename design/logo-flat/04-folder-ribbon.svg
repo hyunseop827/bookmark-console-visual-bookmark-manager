@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 폴더 리본: 폴더 앞에 책갈피 리본. 북마크를 폴더로 정리. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#22C55E"/>
+  <path d="M22 40 a6 6 0 0 1 6 -6 H52 L60 42 H100 a6 6 0 0 1 6 6 V94 a6 6 0 0 1 -6 6 H28 a6 6 0 0 1 -6 -6 Z" fill="#FFFFFF"/>
+  <path d="M74 42 H92 a0 0 0 0 1 0 0 V82 L83.0 74 L74 82 V42 a0 0 0 0 1 0 0 Z" fill="#15803D"/>
+</svg>
