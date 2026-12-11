@@ -1,5 +1,5 @@
 # 070 로고 시안 2차와 웹스토어 등록 안내
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -65,14 +65,34 @@ A 확인: `git diff --name-only c3f77f5 HEAD -- . ':!branches/'` → 출력 없�
 찾은 문제: 없음
 A 확인: `git diff --name-only 9b75a10 HEAD -- . ':!branches/'` → 출력 없음(대상 커밋 뒤 기록 폴더 밖 변경 없음)
 
+## A 4차
+
+대상 커밋: 9ab00a7 (리뷰: A)
+
+요청: "걍 오로라 책갈피인데 저거 색만 좀 바꿔서 여러개 뽑아봐"
+
+무엇을 왜:
+- 06 오로라 책갈피의 모양은 그대로 두고 책갈피 그라데이션·바탕색만 바꾼 열두 벌을 `design/logo-v2/aurora-colors/`에 둠(오로라 원본, 노을, 심해, 라벤더, 안개 숲, 벚꽃, 금빛, 은빛, 네온, 성운, 얼음, 밝은 바탕). 앞의 열 안은 그대로 둠.
+- 견줄 수 있게 `aurora-colors/preview.html`·`preview.png`, `design/logo-v2/README.md`에 절 하나를 더함.
+
+실행한 확인:
+- 다시 읽기: `design/logo-v2/README.md` 새 절 다시 읽음 → 이름 열두 개가 파일·`preview.html`과 맞음
+- diff: `git diff --stat 9b75a10 9ab00a7` → SVG 12, preview 둘, README, REVIEW
+- 빌드·시험: 없음(코드 변경 없음)
+- 경계 값: `xmllint --noout design/logo-v2/aurora-colors/*.svg` → 모두 ok. headless Chromium으로 `preview.png`를 찍어 눈으로 확인 → 열두 벌 모두 128~16px에서 그려짐
+- 실행·검증 명령: 없음(바뀐 명령 없음)
+
+찾은 문제: 없음
+A 확인: `git diff --name-only 9ab00a7 HEAD -- . ':!branches/'` → 출력 없음(대상 커밋 뒤 기록 폴더 밖 변경 없음)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 9ab00a7
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
