@@ -102,6 +102,99 @@
 - ISSUE-005 (권고) 파일에 없는 폴더 키의, 이 버전이 읽지 못하는 `fc`·`fs` 값을 지운다
 - 작업 밖 원인으로 막힌 확인: 없음
 
+## A 2차
+
+대상 커밋: 58b8c78 (리뷰: 서브 에이전트. 다시 하는 리뷰: 이전 대상 eb84a58, 볼 것 ISSUE-001·ISSUE-002·ISSUE-003·ISSUE-004)
+
+### R별 판정
+
+- R1 참: 이번 차수 diff에는 창·버튼 코드가 없음. backup.spec 1번, palette.spec·top-bar.spec(자리·Tab 순서) 통과.
+- R2 참: 내보내기 경로는 바뀌지 않음. backup.spec 1번(파일 이름, 태그만 든 파일, 알림) 통과, manifest는 diff에 없음.
+- R3 참: 읽기 함수는 바뀌지 않았고 단위·e2e 통과.
+- R4 참: ISSUE-003 문구가 DESIGN:40에 들어갔고 동작이 문구와 같음(P15~P17). 아닌 파일·더 새 파일 e2e 통과.
+- R5 참: 파일에 있는 키는 파일 값으로, 없는 키는 그대로(P9, P14, 단위 시험). e2e의 되살리기와 일부 묶음 가져오기 통과.
+- R6 참: 항목 안 값이 하나라도 틀리면 항목 전체를 건너뛰고 세며 지금 값은 그대로(B9·B9b·B10·P4~P8b·P10b·P11·P13·P14). 크롬에서도 B9 알림에 건너뛴 1개가 나오고 fc·fs·fl이 그대로.
+- R7 거짓(경계 값): ISSUE-001의 바이트 경우(S2)와 항목 수 경우(P23)는 크롬에서 가져와짐. ISSUE-004 셈(B12·P18~P21)은 DESIGN대로. 그러나 값에 `<`가 든 저장소가 한도 가까이일 때, 한도를 넘는 가져오기가 폴더 이미지를 지운 채 실패함(ISSUE-006).
+- R8 참: 이번 차수에 새 글이 없고 i18n 단위 시험 통과.
+- R9 참: DECISIONS 073 절(:464-466)이 바뀐 동작과 맞음(먼저 지우기, 항목 전체 건너뛰기, 객체인 묶음, 496칸 셈). HANDOFF 시험 수(단위 410·브라우저 252)가 이번 실행 결과와 같음. IMPLEMENTATION의 줄 번호(gallery.ts:2302-2387·2407·2454·515)와 backup.test 18개가 맞음.
+
+### 실행한 확인
+
+- 다시 읽기: Read 도구로 DESIGN.md, IMPLEMENTATION.md, ISSUES.md, FIXES.md(작업 트리), `src/gallery/backup.ts` 전체, 경로를 붙인 diff 출력 전체, round2.diff 68-227줄(ISSUES·REVIEW 부분)을 읽음. REVIEW.md는 판단 근거로 쓰지 않음. 명령:
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git status --short && git log --oneline -8 && ls branches/073-feature-backup/ && ls` → 깨끗함, HEAD 15728db, 기록 폴더 문서 5개
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff --name-status 58b8c78 15728db && git diff --name-status 58b8c78 && git status --short` → 대상 커밋 뒤에는 FIXES.md(A)·ISSUES.md(M)만 바뀜. 작업 트리 소스 = 대상 커밋.
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 2380,2470p src/gallery/gallery.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "export\|CHUNK\|8064\|8_064\|chunkSlots\|function toItems\|itemBytes" src/storage/codec.ts | head -60`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 85,190p src/storage/codec.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "export function normalizeLook\|export function storedChoice\|export function toStored\|export function normalizeThumbnailUrl\|TAG_ITEMS_RESERVED\|LOOK_TEXT\|MAX_\|export type Choice" src/storage/thumbnail-store.ts | head -30; echo ---; grep -n "storedFolderLook\|export\|MAX" src/storage/folder-look-store.ts | head -30`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 40,150p src/storage/thumbnail-store.ts; echo ---; sed -n 1,60p src/storage/folder-look-store.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 195,260p tests/unit/backup.test.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "export function normalizeTags" -B 12 -A 20 src/storage/metadata-store.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && cat playwright.config.ts vitest.config.ts && ls tests/e2e | head -50 && sed -n 1,80p tests/e2e/backup.spec.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 80,260p tests/e2e/backup.spec.ts && sed -n 1,80p tests/e2e/fixtures.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 80,130p src/gallery/backup-window.ts && git log --oneline -S "CHUNK_TEXT_BYTES = " -- src/storage/codec.ts | cat` → c2cd06d 하나
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 30,56p tests/unit/backup.test.ts && grep -n "urlKeyOf" tests/unit/backup.test.ts | head -3 && sed -n 260,320p tests/unit/backup.test.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "onChanged.addListener" -A 14 src/storage/folder-look-store.ts src/storage/folder-color-store.ts src/storage/thumbnail-store.ts | grep -n "set(\|remove(\|save\|write" | head -20` → 변경 알림에서 다시 쓰는 곳 없음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && ls docs && ls *.md && git ls-files | grep -i -E "changelog|contributing|readme" | head` → CHANGELOG·CONTRIBUTING 없음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -rn "remove. 한 번 더\|remove 한 번 더\|지울 것이 있으면\|지울 항목이 있으면\|지금 스토어처럼\|묶음 키가 있으면" docs .workflow/PROJECT_CONTEXT.md branches/073-feature-backup/DESIGN.md branches/073-feature-backup/IMPLEMENTATION.md src/gallery/backup.ts src/gallery/gallery.ts src/gallery/backup-window.ts tests/unit/backup.test.ts tests/e2e/backup.spec.ts | cat` → 옛 문구 없음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "073\|백업" .workflow/PROJECT_CONTEXT.md | cut -c1-400`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff 7a76ba4 ddf3008 --stat | tail -3; git show --stat --oneline ddf3008 | head -5; git log --oneline main -3` → main = ddf3008
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "^function photoGroups\|^function folderIdsByKey\|^async function backupCounts\|^function backupCounts\|^async function backupData\|^function backupData\|^async function exportBackup\|^async function importBackup\|^function sayImportDone\|writeSyncPlan(chrome\|sayImportDone()" src/gallery/gallery.ts; grep -n "it(" tests/unit/backup.test.ts | sed -n 1,40p | awk -F: '{print $1}' | tr '\n' ' '; echo; grep -c "^  it(\|^    it(\| it('" tests/unit/backup.test.ts` → 줄 번호 맞음, 18개
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "setLook\|normalizeThumbnailText" src/storage/folder-look-store.ts | head -10; grep -rn "setLook(" src/gallery/*.ts | head -5`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 108,150p src/storage/folder-look-store.ts` → 스토어도 빈 글자를 "모양 없음"으로 씀
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 36,60p src/storage/codec.ts` → 태그 문서는 태그 글을 그대로 담은 JSON
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git status --short && git rev-parse --abbrev-ref HEAD && git rev-parse --short HEAD` → 깨끗함, feature/073-backup, 15728db
+- diff:
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff --stat eb84a58...58b8c78 && git diff --name-status eb84a58...58b8c78` → 9개 파일, +291 −40
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff eb84a58...58b8c78 -- src docs tests branches/073-feature-backup/DESIGN.md branches/073-feature-backup/IMPLEMENTATION.md` → 경로를 붙여 먼저 읽음. 지시대로 경로 없이 아래에서 다시 읽음.
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff eb84a58...58b8c78 > /private/tmp/claude-501/s/782379623709/scratchpad/round2.diff; wc -l /private/tmp/claude-501/s/782379623709/scratchpad/round2.diff; grep -n "^diff --git" /private/tmp/claude-501/s/782379623709/scratchpad/round2.diff` → 556줄, 9개 파일(경로 없는 diff, 모두 읽음)
+- 빌드·시험:
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && npm run check > /private/tmp/claude-501/s/782379623709/scratchpad/check.log 2>&1; echo "exit=$?" >> /private/tmp/claude-501/s/782379623709/scratchpad/check.log` → exit=0. tsc 통과, 단위 33개 파일 410개 통과, `built dist/`, 브라우저 252개 통과(9.2분)
+  - (Monitor) `f=/private/tmp/claude-501/s/782379623709/scratchpad/check.log; until grep -q '^exit=' "$f" 2>/dev/null; do sleep 5; done; grep -E '^exit=|Test Files|Tests  |passed|failed|flaky|error TS' "$f" | tail -15` → 33 passed / 410 passed / 252 passed / exit=0
+  - `f=/private/tmp/claude-501/s/782379623709/scratchpad/check.log; head -12 "$f"; echo ...; grep -nE "Test Files|Tests  |passed|failed|flaky|skipped|error|exit=|did not run|Duration" "$f" | tail -20` → 실패 없음
+  - `f=/private/tmp/claude-501/s/782379623709/scratchpad/check.log; sed -n 56,80p "$f"; grep -n "backup.spec\|palette.spec.*settings\|top-bar.spec" "$f" | head -12` → backup.spec 2개 통과
+- 경계 값: 임시 탐침(`probe/unit-probe.ts`·`probe/out/unit-probe.mjs`·`probe/e2e/probe.spec.ts`·`probe/e2e/bytes.spec.ts`·`probe/e2e/lt.spec.ts`·`probe/pw.config.mjs`·`probe/package.json`, 모두 임시 디렉터리, 스크립트 원문 뺌). 명령:
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && S=/private/tmp/claude-501/s/782379623709/scratchpad/probe && npx esbuild "$S/unit-probe.ts" --bundle --platform=node --format=esm --log-level=warning --outfile="$S/out/unit-probe.mjs" && node "$S/out/unit-probe.mjs"` → 아래 단위 결과
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && npx playwright test --config /private/tmp/claude-501/s/782379623709/scratchpad/probe/pw.config.mjs 2>&1 | tail -30` → 임시 설정이 CJS로 읽혀 `import.meta` 오류, 시험 0개
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && printf '{ "type": "module" }\n' > /private/tmp/claude-501/s/782379623709/scratchpad/probe/package.json && npx playwright test --config /private/tmp/claude-501/s/782379623709/scratchpad/probe/pw.config.mjs 2>&1 | tail -30` → 1개 통과(S2·P23·B9 결과)
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && npx playwright test --config /private/tmp/claude-501/s/782379623709/scratchpad/probe/pw.config.mjs bytes 2>&1 | tail -8` → 바이트 셈 결과
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && npx playwright test --config /private/tmp/claude-501/s/782379623709/scratchpad/probe/pw.config.mjs lt 2>&1 | tail -12` → ISSUE-006 재현
+  - 결과(입력 → 기대 → 결과). 지금 값은 `fc {abcdef01:red, 12345678:blue}`, `fs {abcdef01:grid}`, `fl.abcdef01 {t:폴}`, `th.AAAAAAAA {t:old,c:red}`, F = abcdef01, G = 12345678, A = AAAAAAAA:
+    - ISSUE-002 폴더 항목 B9 `{color:'nope',shape:'film'}`, B9b `{color:'gold'}`, P6 `{color:'red',url:'ftp://…'}`, P7 `{color:'red',text:5}`, P8 `{color:null}`, P8b `{color:'red',shape:null}`, P11 `{url 맞음,text:5}` → 항목 하나를 건너뛰고 세고 지금 값은 그대로 → 모두 folders 셈 1, 지금 값 그대로. 맞음
+    - ISSUE-002 썸네일 항목 B10 `{text:'abc',color:'nope'}`, P4 `{url 맞음,color:'nope'}`, P5 `{url:'ftp://…',text:'abc'}`, P5b `{url:null,text:'abc'}` → 항목 하나를 건너뛰고 세고 th.A는 그대로 → 모두 thumbnails 셈 1, th.A 그대로. 맞음
+    - P9 `{color:'red',shape:'film',note:'x'}` → 모르는 이름은 무시하고 파일 값으로 바꿈(모양 글자가 없으니 fl 지움) → fc F=red, fs F=film, remove fl.F, 셈 0. 맞음
+    - P10 `{color:'red',text:'   '}` → 스토어 규칙상 빈 글자는 "모양 없음"(folder-look-store set:118-121도 같음) → {color:red}, fl.F·fs 지움, 셈 0. 맞음
+    - P10b `{text:'   '}` → 정리하면 남는 것이 없어 셈 1 → 셈 1, 그대로. 맞음
+    - P12 썸네일 `{text:'   ',color:'red'}` → normalizeLook → th.A=`{c:red}`, 셈 0. 맞음
+    - P13 썸네일 `{}`, 폴더 `[]` → 각각 셈 1 → 각각 1. 맞음
+    - P14 F `{color:'nope'}` + G `{color:'red'}` → F는 건너뛰고 red 유지, G만 red → fc {F:red, G:red}, 셈 1. 맞음
+    - 크롬 B9 → 건너뛴 1개 알림, 값 그대로 → `가져왔습니다. 맞는 폴더가 없거나 읽을 수 없는 1개는 건너뛰었습니다.`, fc·fs·fl.F 그대로. 맞음
+    - ISSUE-003 P15 묶음 다섯 각각의 값이 `[]`·`null`·`"x"`·`0`·`true`·`1.5` → 없는 묶음, 셈 0 → 30가지 모두 그대로. 맞음
+    - P16 photos `{bookmarks:null,folders:[]}`·`{bookmarks:'x'}`·`{}` → 사진 묶음 있음, 두 쪽 빈 것 → 그대로. 맞음
+    - P17 `tags:[]` + thumbnails → thumbnails만 → 그대로. 맞음
+    - ISSUE-004(새 썸네일) 태그 문서 2칸 + th 494 + 1개 → ok → ok(497칸). 맞음
+    - 2칸 + th 495 + 1개 → ok → ok(498칸). 맞음
+    - 2칸 + th 496 + 1개 → quota → quota. 맞음
+    - 14칸(m·c0·빈 c1~c12) + th 495 + 1개 → ok → ok(510칸). 맞음
+    - 14칸 + th 495 + 2개 → quota → quota. 맞음
+    - P22 102,400바이트 글 → 13조각 → 13조각. 들어가는 문서는 14항목, 101,894바이트. 맞음
+    - ISSUE-001 P23(단위, 가짜 저장소) 510항목(태그 14 + th 493 + fl 3), fl 셋을 색으로 바꾸고(fc 새로) 새 썸네일 2개 → 가져옴 → remove 3 → set 3, 510항목(set을 먼저 하면 513항목). 맞음
+    - S2(크롬) 101,900바이트(확장·크롬 셈 같음) → 가져옴 → `가져왔습니다.`, 101,814바이트, fc 들어감, fl.F 사라짐, th.A 들어감. 맞음
+    - P23(크롬) → 가져옴 → `가져왔습니다.`, 510항목, fc 셋, fl 0, 새 th 2. 맞음
+    - P24(단위, remove는 되고 set은 거부되는 가짜 저장소) → 정한 곳 없음 → fl.F 사라지고 F의 red는 안 들어감(부분 변경)
+    - 크롬 바이트 셈(확장 / 크롬): `{t:'abcdefghij'}` 23 / 23, `<` 10자 20 / 70, U+2028 2자 16 / 22
+    - 크롬 LT → 아무것도 바꾸지 않음 + 한도 알림(R7) → fl.abcdef01만 사라짐, 크롬 원문 오류. 다름(ISSUE-006)
+- 실행·검증 명령: 다시 하는 리뷰라 볼 것에 들지 않아 맞춰 보지 않음. 읽은 명령: `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "실행·검증 명령" -A 30 .workflow/PROJECT_CONTEXT.md | head -60; cat package.json`
+
+### 발행한 ISSUE·찾은 문제
+
+- ISSUE-001 확인됨(고쳐짐: 예): `writeSyncPlan`(backup.ts:465-468)이 remove 다음 set으로 쓰고 gallery.ts:2437이 이를 씀. S2에서 set을 먼저 하면 `Resource::kQuotaBytes quota exceeded`로 거부됨을 크롬에서 확인했고, 가져오기는 `가져왔습니다.`로 끝나 101,814바이트. 항목 수 경우(P23, 510항목)도 set을 먼저 하면 `Resource::kMaxItems quota exceeded`, 가져오기는 `가져왔습니다.`, 510항목.
+- ISSUE-002 확인됨(고쳐짐: 예): parseThumbnail·parseFolder(backup.ts:302-331)가 위 입력에서 모두 건너뛰고 세며 지금 값은 그대로. 크롬 B9 결과도 같음.
+- ISSUE-003 확인됨(고쳐짐: 예): 동작은 그대로이고 DESIGN·주석·DECISIONS가 그 동작을 적음. 묶음 다섯 × 객체가 아닌 값 여섯, 30가지 모두 문구와 같음.
+- ISSUE-004 확인됨(고쳐짐: 예): DESIGN:42의 셈이 코드(backup.ts:439-449)와 같음. "많아야 14칸"도 맞음(P22, CHUNK_TEXT_BYTES는 c2cd06d부터 8,064 그대로). IMPLEMENTATION "설계와 달라진 점"도 맞음.
+- ISSUE-006 (차단) 값에 `<`가 있으면 한도 셈이 크롬보다 작아, 한도를 넘는 가져오기에서 먼저 지운 항목만 사라진다
+- 작업 밖 원인으로 막힌 확인: 없음
+
 ## 최종 확인
 
 대상 커밋: 없음

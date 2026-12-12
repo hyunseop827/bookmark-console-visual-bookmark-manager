@@ -26,7 +26,6 @@ import {
   chunkSlots,
   decodeMetadata,
   encodeMetadata,
-  itemBytes,
   toItems,
 } from '../storage/codec';
 import { normalizeTags } from '../storage/metadata-store';
@@ -372,6 +371,61 @@ function parseSettings(value: Record<string, unknown>, skip: () => void): Settin
   return settings;
 }
 
+const encoder = new TextEncoder();
+
+/**
+ * Bytes storage.sync counts for an item, as Chrome counts them: the key's UTF-8 and the value's JSON as
+ * Chrome writes it. That differs from JavaScript's JSON (codec's itemBytes, which the stores use): `<`,
+ * U+2028 and U+2029 take six bytes (`\u003C`, `\u2028`, `\u2029`), a lone surrogate three (U+FFFD),
+ * and a number past 32 bits is written as a double (chromeNumberText).
+ */
+export function syncItemBytes(key: string, value: unknown): number {
+  return encoder.encode(key).length + chromeJsonBytes(value);
+}
+
+/** UTF-8 bytes of `value` written as JSON by Chrome (what storage.sync holds: no undefined, functions or dates). */
+function chromeJsonBytes(value: unknown): number {
+  if (typeof value === 'string') return chromeStringBytes(value);
+  if (typeof value === 'number') return chromeNumberText(value).length;
+  if (typeof value === 'boolean') return value ? 4 : 5;
+  if (Array.isArray(value)) {
+    // Brackets and commas, then each item (undefined is written as null).
+    return value.reduce((sum: number, item: unknown) => sum + chromeJsonBytes(item ?? null), 1 + Math.max(value.length, 1));
+  }
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value).filter(([, item]) => item !== undefined);
+    return entries.reduce((sum, [name, item]) => sum + chromeStringBytes(name) + 1 + chromeJsonBytes(item), 1 + Math.max(entries.length, 1));
+  }
+  return 4; // null
+}
+
+/** UTF-8 bytes of `text` as a JSON string written by Chrome: controls, `<`, U+2028 and U+2029 as `\uXXXX`. */
+function chromeStringBytes(text: string): number {
+  let bytes = 2;
+  for (const char of text) {
+    const code = char.codePointAt(0)!;
+    if ('"\\\b\f\n\r\t'.includes(char)) bytes += 2;
+    else if (code < 0x20 || code === 0x3c || code === 0x2028 || code === 0x2029) bytes += 6;
+    else bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4; // a lone surrogate: U+FFFD
+  }
+  return bytes;
+}
+
+/**
+ * `value` as Chrome writes it in JSON: a whole number within 32 bits as it is; any other as a double in
+ * its shortest digits, with an exponent from 10^12 or under 10^-6 (JavaScript's from 10^21) and with
+ * `.0` when it has neither a point nor an exponent.
+ */
+function chromeNumberText(value: number): string {
+  if (!Number.isFinite(value)) return 'null';
+  if (Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff) return String(value);
+  const [digits = '', power = '0'] = value.toExponential().split('e');
+  const exponent = Number(power);
+  if (exponent < -6 || exponent >= 12) return `${digits}e${exponent < 0 ? '-' : '+'}${Math.abs(exponent)}`;
+  const text = String(value);
+  return text.includes('.') ? text : `${text}.0`;
+}
+
 export type SyncPlan =
   | { ok: true; set: Record<string, unknown>; remove: string[] }
   | { ok: false; reason: 'quota' | 'tagsUnreadable' | 'tagsIncomplete' };
@@ -384,9 +438,10 @@ export type SyncPlan =
  * shape and look, each removed when the file has none. The tag document is made again (codec.ts) with
  * the tags kept and the file's in place of theirs, under `revision`. Not ok when the tags kept cannot be
  * read now (they would be lost: a newer format, damaged, or another PC's save still arriving), or when
- * storage.sync would afterwards go past its limits (bytes in all and per item, and items, of which the
- * items other than the tag document's leave TAG_ITEMS_RESERVED to it: the stores count all items when
- * they add one, but the tag document takes 14 items at most, so it always has room): nothing is written.
+ * storage.sync would afterwards go past its limits (bytes in all and per item, counted as Chrome counts
+ * them: syncItemBytes; and items, of which the items other than the tag document's leave
+ * TAG_ITEMS_RESERVED to it: the stores count all items when they add one, but the tag document takes 14
+ * items at most, so it always has room): nothing is written.
  */
 export function planSyncImport(current: Record<string, unknown>, data: BackupData, parts: ReadonlySet<BackupPart>, revision: string): SyncPlan {
   const after = new Map(Object.entries(current));
@@ -439,7 +494,7 @@ export function planSyncImport(current: Record<string, unknown>, data: BackupDat
   let bytes = 0;
   let tagItems = 0;
   for (const [item, value] of after) {
-    const size = itemBytes(item, value);
+    const size = syncItemBytes(item, value);
     if (Object.hasOwn(set, item) && size > QUOTA_BYTES_PER_ITEM) return { ok: false, reason: 'quota' };
     bytes += size;
     if (item === MANIFEST_KEY || CHUNK_KEY.test(item)) tagItems += 1;
@@ -452,19 +507,44 @@ export function planSyncImport(current: Record<string, unknown>, data: BackupDat
 
 /** The parts of chrome.storage.sync an import writes with (a fake implements it in unit tests). */
 export interface SyncWriter {
+  get(keys: string[]): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
   remove(keys: string[]): Promise<void>;
 }
 
 /**
- * Writes `plan` (planSyncImport): the items to remove first, in one call, then those to set, in one.
- * planSyncImport checks storage.sync as it is afterwards; removing first never goes past that on the
- * way, while setting first could (storage.sync refuses a write that goes past its quota, even when a
- * removal right after would make room).
+ * Writes `plan` (planSyncImport, made from `current`: storage.sync as it was read for it): the items to
+ * remove first, in one call, then those to set, in one. planSyncImport checks storage.sync as it is
+ * afterwards; removing first never goes past that on the way, while setting first could (storage.sync
+ * refuses a write that goes past its quota, even when a removal right after would make room). When the
+ * set is refused all the same (another PC's write arriving meanwhile, the writes a minute), what was
+ * removed is written back as `current` had it, but not over what was written there since, so that
+ * nothing is changed; then the set's error is thrown (also when writing back fails: it stays removed).
  */
-export async function writeSyncPlan(area: SyncWriter, plan: { set: Record<string, unknown>; remove: string[] }): Promise<void> {
+export async function writeSyncPlan(
+  area: SyncWriter,
+  plan: { set: Record<string, unknown>; remove: string[] },
+  current: Record<string, unknown>,
+): Promise<void> {
   if (plan.remove.length > 0) await area.remove(plan.remove);
-  if (Object.keys(plan.set).length > 0) await area.set(plan.set);
+  if (Object.keys(plan.set).length === 0) return;
+  try {
+    await area.set(plan.set);
+  } catch (error) {
+    await putBack(area, plan.remove, current).catch(() => {
+      // Left removed: the set's error is the one said.
+    });
+    throw error;
+  }
+}
+
+/** Writes back, in one call, the items of `keys` that `current` had and that are still not there. */
+async function putBack(area: SyncWriter, keys: string[], current: Record<string, unknown>): Promise<void> {
+  const removed = keys.filter((key) => Object.hasOwn(current, key));
+  if (removed.length === 0) return;
+  const now = await area.get(removed);
+  const back = Object.fromEntries(removed.filter((key) => !Object.hasOwn(now, key)).map((key) => [key, current[key]]));
+  if (Object.keys(back).length > 0) await area.set(back);
 }
 
 /**

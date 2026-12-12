@@ -15,6 +15,7 @@ import {
   readTags,
   readThumbnails,
   settingsItems,
+  syncItemBytes,
   writeSyncPlan,
   type BackupData,
   type BackupPart,
@@ -53,19 +54,25 @@ function written(current: Record<string, unknown>, plan: { set: Record<string, u
   return next;
 }
 
-/** Bytes storage.sync counts for `items`. */
-const bytesOf = (items: Record<string, unknown>) => Object.entries(items).reduce((sum, [key, value]) => sum + itemBytes(key, value), 0);
+/** Bytes storage.sync counts for `items` (as Chrome counts them), and those of JavaScript's JSON. */
+const bytesOf = (items: Record<string, unknown>) => Object.entries(items).reduce((sum, [key, value]) => sum + syncItemBytes(key, value), 0);
+const jsonBytesOf = (items: Record<string, unknown>) => Object.entries(items).reduce((sum, [key, value]) => sum + itemBytes(key, value), 0);
 
 /**
  * storage.sync holding `items` that, as Chrome's, refuses a write that would go past its quota (bytes
- * or items); what it holds is `kept`.
+ * or items), and any write `refuse` gives an error for (refused all the same); what it holds is `kept`.
  */
-function quotaArea(items: Record<string, unknown>) {
+function quotaArea(items: Record<string, unknown>, refuse: (next: Record<string, unknown>) => string | undefined = () => undefined) {
   const kept: Record<string, unknown> = { ...items };
   return {
     kept,
+    async get(keys: string[]) {
+      return Object.fromEntries(keys.filter((key) => Object.hasOwn(kept, key)).map((key) => [key, kept[key]]));
+    },
     async set(next: Record<string, unknown>) {
       const after = { ...kept, ...next };
+      const refused = refuse(next);
+      if (refused !== undefined) throw new Error(refused);
       if (bytesOf(after) > QUOTA_BYTES || Object.keys(after).length > MAX_ITEMS) throw new Error('QUOTA_BYTES quota exceeded');
       Object.assign(kept, next);
     },
@@ -350,9 +357,74 @@ describe('importing into storage.sync', () => {
     // Set first, the items would not fit before the removal made room.
     await expect(quotaArea(current).set(plan.set)).rejects.toThrow('quota');
     const area = quotaArea(current);
-    await writeSyncPlan(area, plan);
+    await writeSyncPlan(area, plan, current);
     expect(area.kept).toEqual(written(current, plan));
     expect(bytesOf(area.kept)).toBeLessThanOrEqual(QUOTA_BYTES);
+  });
+
+  it('counts bytes as Chrome counts them (as measured in Chrome 156)', () => {
+    // `<`, U+2028 and U+2029 take six bytes; a lone surrogate three; controls as JavaScript writes them.
+    expect(syncItemBytes('k', 'a<b')).toBe(11);
+    expect(syncItemBytes('k', '\u2028')).toBe(9);
+    expect(syncItemBytes('k', '\u2029x')).toBe(10);
+    expect(syncItemBytes('k', '\ud800')).toBe(6);
+    expect(syncItemBytes('k', ">&'/\u007f\u0001\u001f😀")).toBe(24);
+    expect(syncItemBytes('k', '\\"')).toBe(7);
+    expect(syncItemBytes('k<', 'x')).toBe(5);
+    expect(syncItemBytes('k', { '<': 1 })).toBe(13);
+    expect(syncItemBytes('th.AAAAAAAA', { t: '폴더<' })).toBe(31);
+    // Numbers: within 32 bits as they are; past them as doubles (`.0`, or an exponent from 10^12).
+    expect(syncItemBytes('k', 2147483647)).toBe(11);
+    expect(syncItemBytes('k', 2147483648)).toBe(13);
+    expect(syncItemBytes('k', -2147483649)).toBe(14);
+    expect(syncItemBytes('k', 999999999999)).toBe(15);
+    expect(syncItemBytes('k', 1e12)).toBe(6);
+    expect(syncItemBytes('k', 1765000000000)).toBe(10);
+    expect(syncItemBytes('k', 1234567890123.5)).toBe(20);
+    expect(syncItemBytes('k', 2 ** 53)).toBe(22);
+    expect(syncItemBytes('k', 0.000001)).toBe(9);
+    expect(syncItemBytes('k', 1.5e-7)).toBe(7);
+    expect(syncItemBytes('k', -0)).toBe(2);
+    expect(syncItemBytes('k', { t: '<', n: 3000000000 })).toBe(32);
+    expect(syncItemBytes('k', [1, '<', null, true, 4294967296])).toBe(36);
+    // What this extension keeps (no `<` in an address, small whole numbers) counts as JavaScript counts it.
+    const kept = sync({ [A]: ['게임', 'b'] }, { [`th.${A}`]: { u: 'https://img.example/a.png' }, fc: { [F]: 'red' }, [`fl.${G}`]: { t: '폴' } });
+    for (const [key, value] of Object.entries(kept)) expect(syncItemBytes(key, value)).toBe(itemBytes(key, value));
+  });
+
+  it('refuses an import that goes past the quota only as Chrome counts the bytes', () => {
+    // 1,000 `<` count 6,000 bytes in Chrome, 1,000 in JavaScript.
+    const current: Record<string, unknown> = { [`th.${C}`]: { t: '<'.repeat(1_000) } };
+    for (let n = 0; jsonBytesOf(current) < QUOTA_BYTES - 14_000; n += 1) current[`pad${n}`] = 'x'.repeat(8_000);
+    current.last = 'x'.repeat(QUOTA_BYTES - 6_000 - jsonBytesOf(current) - itemBytes('last', ''));
+    expect(jsonBytesOf(current)).toBe(QUOTA_BYTES - 6_000);
+    expect(bytesOf(current)).toBe(QUOTA_BYTES - 1_000);
+    const data: BackupData = { thumbnails: new Map([[A, { url: `https://img.example/${'a'.repeat(1_980)}` }]]) };
+    expect(planSyncImport(current, data, ALL, 'r1')).toEqual({ ok: false, reason: 'quota' });
+    // With room as Chrome counts it, the same import goes in.
+    delete current.last;
+    expect(planSyncImport(current, data, ALL, 'r1').ok).toBe(true);
+  });
+
+  it('puts back what it removed when storage.sync refuses the set all the same: nothing is changed', async () => {
+    const current = { [`fl.${F}`]: { u: 'https://img.example/f.png' }, [`fl.${G}`]: { t: '폴' }, fc: { [H]: 'blue' } };
+    const plan = { set: { fc: { [F]: 'red', [G]: 'red', [H]: 'blue' } }, remove: [`fl.${F}`, `fl.${G}`] };
+    const minute = 'MAX_WRITE_OPERATIONS_PER_MINUTE quota exceeded';
+    const refused = quotaArea(current, (next) => ('fc' in next ? minute : undefined));
+    await expect(writeSyncPlan(refused, plan, current)).rejects.toThrow(minute);
+    expect(refused.kept).toEqual(current);
+    // What another PC wrote meanwhile under a key removed stays as it is written.
+    const meanwhile = quotaArea(current, (next) => {
+      if (!('fc' in next)) return undefined;
+      meanwhile.kept[`fl.${G}`] = { t: '새' };
+      return 'QUOTA_BYTES quota exceeded';
+    });
+    await expect(writeSyncPlan(meanwhile, plan, current)).rejects.toThrow('QUOTA_BYTES');
+    expect(meanwhile.kept).toEqual({ ...current, [`fl.${G}`]: { t: '새' } });
+    // Refused again when written back: it stays removed, and the set's error is the one thrown.
+    const again = quotaArea(current, () => minute);
+    await expect(writeSyncPlan(again, plan, current)).rejects.toThrow(minute);
+    expect(again.kept).toEqual({ fc: { [H]: 'blue' } });
   });
 
   it('stops when the tags kept cannot be read now, unless the tags are not imported', () => {
