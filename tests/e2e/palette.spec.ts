@@ -159,13 +159,15 @@ test('the palette stays open while choosing, and closes when Tab leaves it', asy
   await checkedTheme(page).focus();
   await page.keyboard.press('Tab');
   await expect(checkedBackdrop(page)).toBeFocused();
-  // Then the language menu (053; 069 took the folder shape away), the shortcuts row (051), the maker's
-  // link at the bottom (061), then out.
+  // Then the language menu (053; 069 took the folder shape away), the shortcuts row (051), 백업 (073),
+  // 초기화 (066), the maker's link at the bottom (061), then out.
   await page.keyboard.press('Tab');
   await expect(page.locator('#palette-language')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#shortcuts-button')).toBeFocused();
   await expect(page.locator('#palette')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#backup-button')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#reset-button')).toBeFocused();
   await page.keyboard.press('Tab');
@@ -215,6 +217,8 @@ test('Tab past the palette closes it even with nothing after it on the page', as
   await expect(page.locator('#palette-language')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#shortcuts-button')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#backup-button')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#reset-button')).toBeFocused();
   await page.keyboard.press('Tab');

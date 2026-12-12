@@ -53,6 +53,24 @@ export async function preparePhoto(file: Blob): Promise<Blob> {
   }
 }
 
+/**
+ * The photo to store for an image read from a backup (073): kept as it is when it is as photos are
+ * stored (WebP, within PHOTO_MAX_WIDTH × PHOTO_MAX_HEIGHT), else prepared as a picked file is. Throws
+ * PhotoError when it is not a picture that can be shown, or too big.
+ */
+export async function importedPhoto(image: Blob): Promise<Blob> {
+  checkPhotoFile(image);
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(image);
+  } catch {
+    throw new PhotoError(t('photo.unreadable'));
+  }
+  const fits = bitmap.width <= PHOTO_MAX_WIDTH && bitmap.height <= PHOTO_MAX_HEIGHT;
+  bitmap.close();
+  return image.type === PHOTO_TYPE && fits ? image : preparePhoto(image);
+}
+
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
@@ -126,6 +144,19 @@ export class PhotoStore {
   /** The keys of every photo this PC has. */
   keys(): string[] {
     return [...this.urls.keys()];
+  }
+
+  /** Every photo this PC has, by key, as stored (073: for a backup). */
+  async entries(): Promise<Map<string, Blob>> {
+    const entries = new Map<string, Blob>();
+    if (!this.db) return entries;
+    const store = this.db.transaction(STORE, 'readonly').objectStore(STORE);
+    const [keys, blobs] = await Promise.all([requestResult(store.getAllKeys()), requestResult(store.getAll())]);
+    keys.forEach((key, index) => {
+      const blob = blobs[index];
+      if (typeof key === 'string' && blob instanceof Blob) entries.set(key, blob);
+    });
+    return entries;
   }
 
   /** Reads the photo of `key` again (stored elsewhere, by the service worker): shown, or gone. */

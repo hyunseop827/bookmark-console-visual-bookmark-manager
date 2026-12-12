@@ -122,10 +122,10 @@ function storedLook(value: unknown): ThumbnailLook | undefined {
 }
 
 /** What a bookmark has chosen: an image address, or a look (063). */
-type Choice = string | ThumbnailLook;
+export type Choice = string | ThumbnailLook;
 
-/** A stored value as a choice: an address that passes the check, else a look, else nothing. */
-function storedChoice(value: unknown): Choice | undefined {
+/** A stored value as a choice: an address that passes the check, else a look, else nothing (also read by backups, 073). */
+export function storedChoice(value: unknown): Choice | undefined {
   return isStoredUrl(value) ? value : storedLook(value);
 }
 
@@ -135,8 +135,8 @@ function sameChoice(a: Choice | undefined, b: Choice | undefined): boolean {
   return a === b;
 }
 
-/** A choice as it is written: the address, or { t, c } with only what the look has. */
-function toStored(choice: Choice): unknown {
+/** A choice as it is written: the address, or { t, c } with only what the look has (also by backups, 073). */
+export function toStored(choice: Choice): unknown {
   if (typeof choice === 'string') return choice;
   return { ...(choice.text !== undefined && { t: choice.text }), ...(choice.color !== undefined && { c: choice.color }) };
 }

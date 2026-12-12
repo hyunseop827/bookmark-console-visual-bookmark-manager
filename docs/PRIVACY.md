@@ -13,8 +13,9 @@ Bookmark Tile Gallery(이하 "확장")는 크롬 북마크를 썸네일 타일�
 | 웹 미리보기·유튜브 재생목록 썸네일 주소 캐시, 색이나 썸네일, 모양을 고른 폴더의 이 PC 북마크 번호 | `chrome.storage.local` | 이 PC에만 있습니다. |
 | 사용자가 고른 썸네일 사진(북마크와 폴더), 사용자가 캡처한 페이지 화면 | 확장의 IndexedDB | 이 PC에만 있고 동기화하지 않습니다. 줄인 사본만 저장합니다. 폴더 사진은 이 PC의 폴더 번호로 저장하고, 폴더가 없어지면 지웁니다. 화면은 사용자가 그 페이지의 우클릭 메뉴로 요청할 때만, 북마크한 페이지일 때만 찍습니다. |
 | 화면 설정(정렬 방식, 보기, 폴더마다 보기, 테마, 배경, 언어, 단축키) | 확장 페이지의 localStorage | 이 PC에만 있습니다. |
+| 백업 파일(사용자가 고른 태그, 직접 지정한 썸네일, 폴더 꾸미기, 사진, 화면 설정. 폴더 사진과 폴더마다 보기는 폴더 자리를 줄인 값으로) | 사용자가 내보낸 JSON 파일 | 설정의 `백업`에서 사용자가 내보낼 때만 만들어 브라우저의 다운로드로 저장합니다. 확장이 어디로도 보내지 않으며, 사용자가 고른 파일에서만 가져옵니다. 북마크 자체는 담지 않습니다. |
 
-설정의 `초기화`로 태그, 썸네일, 화면 설정을 골라 지우거나 이 확장이 저장한 모든 것을 지울 수 있습니다. 태그와 썸네일은 동기화된 모든 PC에서 지워집니다.
+설정의 `초기화`로 태그, 썸네일, 화면 설정을 골라 지우거나 이 확장이 저장한 모든 것을 지울 수 있습니다. 태그와 썸네일은 동기화된 모든 PC에서 지워집니다. 지우기 전에 `백업`으로 파일에 담아 두었다가 다시 가져올 수 있습니다. 가져온 태그·썸네일·폴더 꾸미기는 동기화된 모든 PC에 반영됩니다.
 
 ## 네트워크 요청
 
@@ -48,8 +49,9 @@ Bookmark Tile Gallery ("the extension") shows your Chrome bookmarks as thumbnail
 | Cached web preview and YouTube playlist thumbnail URLs, this computer's bookmark ids of the folders you gave a color, a thumbnail or a shape | `chrome.storage.local` | This computer only. |
 | Thumbnail photos you choose (for bookmarks and folders), page screens you capture | The extension's IndexedDB | This computer only, not synced; a reduced copy is stored. A folder's photo is kept by the folder's id on this computer and removed once the folder is gone. A page is captured only when you ask from its right-click menu, and only if it is bookmarked. |
 | Display settings (sort order, view, each folder's view, theme, backdrop, language, shortcuts) | The extension page's localStorage | This computer only. |
+| Backup files (the tags, thumbnails you set, folder styles, photos and display settings you choose; folder photos and each folder's view by that short hash) | A JSON file you export | Made only when you export one from `Backup` in the settings, and saved through the browser's downloads. The extension sends it nowhere, and imports only from a file you choose. Your bookmarks themselves are not in it. |
 
-`Reset` in the settings deletes the tags, the thumbnails or the display settings you choose, or everything the extension keeps. Tags and thumbnails are deleted on every synced computer.
+`Reset` in the settings deletes the tags, the thumbnails or the display settings you choose, or everything the extension keeps. Tags and thumbnails are deleted on every synced computer. Before that, `Backup` can save them to a file to import later; imported tags, thumbnails and folder styles reach every synced computer.
 
 ## Network requests
 
