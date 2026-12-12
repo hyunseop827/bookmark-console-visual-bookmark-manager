@@ -34,7 +34,7 @@ import { FOLDER_COLORS_ITEM, FOLDER_SHAPES_ITEM, parseFolderValues } from '../st
 import { storedFolderLook } from '../storage/folder-look-store';
 import { BACKDROP_KEY, isBackdropId } from './backdrop';
 import { isFolderColor, type FolderColor } from './folder-colors';
-import { isFolderShape, type FolderShape } from './folder-shape';
+import { isFolderShape, isRetiredFolderShape, type FolderShape } from './folder-shape';
 import { LANGUAGE_KEY, isLanguageChoice, type LanguageChoice } from './i18n';
 import { SHORTCUTS_KEY, parseShortcuts, type Shortcuts } from './shortcuts';
 import { SORT_KEY, isSortOrder, type SortOrder } from './sort';
@@ -311,13 +311,15 @@ function parseThumbnail(value: unknown): ThumbnailEntry | undefined {
 
 /**
  * A folder's color, shape and look (text, or an image address, which wins when both are there, as the
- * store reads them). Any of its values that breaks its rule, or nothing left: not read.
+ * store reads them). Any of its values that breaks its rule, or nothing left: not read. A shape this
+ * extension no longer has (074: 필름, 클립보드 and 서랍, kept by 073's files) is read as 기본, none of its
+ * own, as a folder kept in one is drawn: the folder is read with what else it has, or as having none.
  */
 function parseFolder(value: unknown): FolderEntry | undefined {
   if (!isRecord(value)) return undefined;
   const { color, shape, text, url } = value;
   if (color !== undefined && !isFolderColor(color)) return undefined;
-  if (shape !== undefined && !isFolderShape(shape)) return undefined;
+  if (shape !== undefined && !isFolderShape(shape) && !isRetiredFolderShape(shape)) return undefined;
   if (text !== undefined && typeof text !== 'string') return undefined;
   if (url !== undefined && (typeof url !== 'string' || !normalizeThumbnailUrl(url).ok)) return undefined;
   const entry: FolderEntry = {};
@@ -326,7 +328,7 @@ function parseFolder(value: unknown): FolderEntry | undefined {
   const look = storedFolderLook({ ...(typeof text === 'string' && { t: text }), ...(typeof url === 'string' && { u: url }) });
   if (look?.url !== undefined) entry.url = look.url;
   else if (look?.text !== undefined) entry.text = look.text;
-  return Object.keys(entry).length > 0 ? entry : undefined;
+  return Object.keys(entry).length > 0 || isRetiredFolderShape(shape) ? entry : undefined;
 }
 
 /** A photo: an image's data URL. Whether it is a picture that can be shown is told when it is stored. */

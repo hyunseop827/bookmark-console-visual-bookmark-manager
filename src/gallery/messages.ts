@@ -22,9 +22,6 @@ export const MESSAGES = m({
   'shape.classic': { ko: '기본', en: 'Classic' },
   'shape.stack': { ko: '카드', en: 'Cards' },
   'shape.grid': { ko: '격자', en: 'Grid' },
-  'shape.film': { ko: '필름', en: 'Film' },
-  'shape.clipboard': { ko: '클립보드', en: 'Clipboard' },
-  'shape.drawer': { ko: '서랍', en: 'Drawer' },
   'shape.bubble': { ko: '캡슐', en: 'Capsule' },
   'language.auto': { ko: '자동 (브라우저 언어)', en: 'Automatic (browser language)' },
   // Each language is named in itself, in both (so it can be found whatever the page shows).
