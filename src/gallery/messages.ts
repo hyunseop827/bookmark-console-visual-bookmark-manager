@@ -174,7 +174,6 @@ export const MESSAGES = m({
     ko: '외부 서버가 없습니다. 태그와 썸네일은 크롬 계정 동기화로만 저장되고, 사진은 이 PC에만 있습니다.',
     en: 'There is no server. Tags and thumbnails are kept by Chrome sync only, and photos stay on this computer.',
   },
-  'welcome.skip': { ko: '건너뛰기', en: 'Skip' },
   'welcome.next': { ko: '다음', en: 'Next' },
   'welcome.settings': { ko: '처음 설정', en: 'First settings' },
   'welcome.settingsLead': { ko: '모두 나중에 오른쪽 위 설정에서 바꿀 수 있습니다.', en: 'You can change all of these later in Settings, top right.' },

@@ -14,6 +14,26 @@ async function openWelcome(context: BrowserContext, worker: Worker): Promise<Pag
   return page;
 }
 
+/**
+ * How far a step's dots are from the middle of its row of buttons, and its main button (다음,
+ * 시작하기) from the row's right end (072: both 0 on both steps, the first having no button at the left).
+ */
+async function actionsOffsets(page: Page, step: 1 | 2): Promise<{ dots: number; main: number }> {
+  return page.locator(`#welcome [data-step="${step}"] .welcome-actions`).evaluate((row) => {
+    const box = row.getBoundingClientRect();
+    const dots = row.querySelector('.welcome-dots')!.getBoundingClientRect();
+    const main = row.querySelector('.welcome-primary')!.getBoundingClientRect();
+    return { dots: Math.abs(dots.left + dots.width / 2 - (box.left + box.width / 2)), main: Math.abs(box.right - main.right) };
+  });
+}
+
+/** Expects `step` to have its dots in the middle and its main button at the right end. */
+async function expectActionsInPlace(page: Page, step: 1 | 2) {
+  const { dots, main } = await actionsOffsets(page, step);
+  expect(dots).toBeLessThan(1);
+  expect(main).toBeLessThan(1);
+}
+
 test.describe('first install', () => {
   test.use({ keepWelcome: true });
 
@@ -43,6 +63,10 @@ test('the welcome: thanks and what to know, then the first settings, shown once'
   await expect(welcome.locator('.welcome-source')).toHaveAttribute('href', 'https://github.com/hyunseop827/chrome-bookmarker');
   await expect(welcome.locator('.welcome-source')).toHaveAttribute('target', '_blank');
   await expect(welcome.locator('.welcome-next')).toBeFocused();
+  // No 건너뛰기 (072): the first step only goes on, its dots in the middle as on the second.
+  await expect(welcome.locator('[data-step="1"] .welcome-actions button')).toHaveText(['다음']);
+  await expect(welcome.locator('.welcome-skip')).toHaveCount(0);
+  await expectActionsInPlace(page, 1);
   // Page shortcuts wait while it is open.
   await page.keyboard.press('/');
   await expect(page.locator('#search')).not.toBeFocused();
@@ -51,6 +75,8 @@ test('the welcome: thanks and what to know, then the first settings, shown once'
   await expect(welcome.locator('#welcome-settings-title')).toHaveText('처음 설정');
   await expect(welcome.locator('.welcome-language')).toBeFocused();
   await expect(welcome.locator('.welcome-row-name')).toHaveText(['언어', '테마', '단축키', '미리보기']);
+  await expect(welcome.locator('[data-step="2"] .welcome-actions button')).toHaveText(['이전', '시작하기']);
+  await expectActionsInPlace(page, 2);
   // The theme at once (by the arrow keys too).
   await expect(welcome.locator('.welcome-theme[aria-checked="true"]')).toHaveAttribute('data-choice', 'dark');
   await welcome.locator('.welcome-theme[data-choice="light"]').click();
@@ -86,7 +112,7 @@ test('the welcome: thanks and what to know, then the first settings, shown once'
   expect(await page.evaluate(() => localStorage.getItem('gallery.shortcutHint'))).toBe('shown');
 });
 
-test('the welcome in another language opens again on its settings; Escape or 건너뛰기 closes it', async ({ context, serviceWorker }) => {
+test('the welcome in another language opens again on its settings; Escape closes it', async ({ context, serviceWorker }) => {
   const page = await openWelcome(context, serviceWorker);
   const welcome = page.locator('#welcome');
   await welcome.locator('.welcome-next').click();
@@ -96,18 +122,23 @@ test('the welcome in another language opens again on its settings; Escape or 건
   await expect(page.locator('#welcome .welcome-language')).toHaveValue('en');
   await page.locator('#welcome .welcome-back').click();
   await expect(page.locator('#welcome .welcome-note-name')).toHaveText(['Open source', 'Made with Claude', 'Your data stays in your Chrome']);
+  await expect(page.locator('#welcome [data-step="1"] .welcome-actions button')).toHaveText(['Next']);
   await page.keyboard.press('Escape');
   await expect(page.locator('#welcome')).toBeHidden();
 
-  // Skipped before its settings: the shortcut is still offered later (049).
+  // Closed by Escape before its settings: the shortcut is still offered later (049).
   await page.evaluate(() => localStorage.removeItem('gallery.shortcutHint'));
   const again = await openWelcome(context, serviceWorker);
-  await again.locator('#welcome .welcome-skip').click();
+  await expect(again.locator('#welcome .welcome-next')).toBeFocused();
+  await again.keyboard.press('Escape');
   await expect(again.locator('#welcome')).toBeHidden();
   expect(await again.evaluate(() => localStorage.getItem('gallery.shortcutHint'))).toBeNull();
-  // A narrow window: nothing scrolls sideways.
+  // A narrow window: nothing scrolls sideways, and the dots and the main button keep their places (072).
   const narrow = await openWelcome(context, serviceWorker);
   await narrow.setViewportSize({ width: 380, height: 700 });
+  await expectActionsInPlace(narrow, 1);
   await narrow.locator('#welcome .welcome-next').click();
+  await expect(narrow.locator('#welcome [data-step="2"] .welcome-actions button')).toHaveText(['Back', 'Get started']);
+  await expectActionsInPlace(narrow, 2);
   expect(await narrow.evaluate(() => document.querySelector('#welcome')!.scrollWidth <= document.querySelector('#welcome')!.clientWidth)).toBe(true);
 });

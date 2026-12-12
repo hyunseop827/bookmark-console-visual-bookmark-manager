@@ -3,7 +3,8 @@
 // gallery: thanks and what to know first (open source, made with Claude, no server of its own), then
 // the first settings (the language, the theme, the shortcut that opens the gallery, previews). Each
 // setting takes effect at once, as in 설정, where it can be changed later; a new language opens the
-// page again, back on the second step (#welcome-settings). Escape, 건너뛰기 and 시작하기 close it.
+// page again, back on the second step (#welcome-settings). Escape and 시작하기 close it; the first step
+// only goes on to the settings (072 took 건너뛰기 away).
 import { LANGUAGE_CHOICES, readLanguageChoice, saveLanguageChoice, t, type LanguageChoice } from './i18n';
 import { THEME_CHOICES, readTheme, saveTheme, type ThemeChoice } from './theme';
 
@@ -84,9 +85,8 @@ export function startWelcome(hooks: WelcomeHooks): Welcome {
   note('claude', t('welcome.claude'), t('welcome.claudeAbout'));
   note('private', t('welcome.private'), t('welcome.privateAbout'));
   const firstActions = element('div', 'welcome-actions');
-  const skip = button('welcome-skip', t('welcome.skip'));
   const next = button('welcome-next welcome-primary', t('welcome.next'));
-  firstActions.append(skip, element('span', 'welcome-dots'), next);
+  firstActions.append(element('span', 'welcome-dots'), next);
   first.append(hero, notes, firstActions);
 
   // 2: the first settings.
@@ -172,7 +172,6 @@ export function startWelcome(hooks: WelcomeHooks): Welcome {
     if (focus) (step === 1 ? next : language).focus();
   };
 
-  skip.addEventListener('click', () => dialog.close());
   next.addEventListener('click', () => show(2));
   back.addEventListener('click', () => show(1));
   start.addEventListener('click', () => dialog.close());
