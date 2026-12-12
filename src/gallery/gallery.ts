@@ -2401,9 +2401,9 @@ async function photoFrom(url: string): Promise<Blob | undefined> {
  * Imports `parts` of `backup` (073), then opens the page again, saying it was done and how many were
  * skipped (a key or value the file breaks the rules with, a photo that is no picture, a folder's photo
  * or view no folder here has the key of). Everything is read and checked first; the parts kept in
- * storage.sync are written in one go (what goes away first, to make room, and is put back when the write
- * is refused all the same: writeSyncPlan), and when they would not fit (bytes as Chrome counts them) or
- * the tags cannot be read now, nothing is changed. Then the photos and the settings.
+ * storage.sync are written in one set, which storage.sync takes whole or not at all (writeSyncPlan), and
+ * when they would not fit (bytes as Chrome counts them) or the tags cannot be read now, nothing is
+ * changed. Then the photos and the settings.
  */
 async function importBackup(backup: ParsedBackup, parts: ReadonlySet<BackupPart>): Promise<void> {
   const { data } = backup;
@@ -2433,10 +2433,9 @@ async function importBackup(backup: ParsedBackup, parts: ReadonlySet<BackupPart>
     if (parts.has('tags') || parts.has('thumbnails') || parts.has('folders')) {
       // Tag edits waiting to be saved go first, so that they do not come after and write over these.
       await store.flush();
-      const current = await chrome.storage.sync.get(null);
-      const plan = planSyncImport(current, data, parts, newRevision());
+      const plan = planSyncImport(await chrome.storage.sync.get(null), data, parts, newRevision());
       if (!plan.ok) throw new Error(t(plan.reason === 'quota' ? 'backup.quota' : 'backup.tagsUnreadable'));
-      await writeSyncPlan(chrome.storage.sync, plan, current);
+      await writeSyncPlan(chrome.storage.sync, plan);
     }
     for (const [key, photo] of photosToPut) await photos.put(key, photo);
     for (const [item, value] of Object.entries(settings)) localStorage.setItem(item, value);

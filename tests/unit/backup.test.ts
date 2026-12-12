@@ -17,6 +17,7 @@ import {
   settingsItems,
   syncItemBytes,
   writeSyncPlan,
+  EMPTY_ITEM,
   type BackupData,
   type BackupPart,
 } from '../../src/gallery/backup';
@@ -314,7 +315,11 @@ describe('importing into storage.sync', () => {
       set: { [`th.${A}`]: 'https://img.example/new.png' },
       remove: [],
     });
-    expect(planSyncImport(current, data, new Set(['folders']), 'r1')).toEqual({ ok: true, set: { fs: { [F]: 'grid' } }, remove: [`fl.${F}`] });
+    expect(planSyncImport(current, data, new Set(['folders']), 'r1')).toEqual({
+      ok: true,
+      set: { fs: { [F]: 'grid' }, [`fl.${F}`]: EMPTY_ITEM },
+      remove: [`fl.${F}`],
+    });
   });
 
   it('writes nothing when storage.sync would go past its limits: bytes, bytes of an item, items', () => {
@@ -341,7 +346,7 @@ describe('importing into storage.sync', () => {
     expect(after.fs).toEqual({ [F]: 'grid' });
   });
 
-  it('removes first, then sets: a nearly full storage.sync takes what fits once the import is done', async () => {
+  it('writes what goes away as an empty item in the same set: a nearly full storage.sync takes what fits once the import is done', async () => {
     // F's image (about 1,000 bytes) goes away for a color, and A gets an image address of about 900.
     const current: Record<string, unknown> = { [`fl.${F}`]: { u: `https://img.example/${'f'.repeat(980)}` } };
     for (let n = 0; bytesOf(current) < QUOTA_BYTES - 8_400; n += 1) current[`pad${n}`] = 'x'.repeat(8_000);
@@ -354,10 +359,12 @@ describe('importing into storage.sync', () => {
     const plan = planSyncImport(current, data, ALL, 'r1');
     if (!plan.ok) throw new Error(plan.reason);
     expect(plan.remove).toEqual([`fl.${F}`]);
-    // Set first, the items would not fit before the removal made room.
-    await expect(quotaArea(current).set(plan.set)).rejects.toThrow('quota');
+    expect(plan.set[`fl.${F}`]).toBe(EMPTY_ITEM);
+    // Without the empty item, the set would not fit before a removal made room.
+    const { [`fl.${F}`]: _emptied, ...rest } = plan.set;
+    await expect(quotaArea(current).set(rest)).rejects.toThrow('quota');
     const area = quotaArea(current);
-    await writeSyncPlan(area, plan, current);
+    await writeSyncPlan(area, plan);
     expect(area.kept).toEqual(written(current, plan));
     expect(bytesOf(area.kept)).toBeLessThanOrEqual(QUOTA_BYTES);
   });
@@ -406,25 +413,55 @@ describe('importing into storage.sync', () => {
     expect(planSyncImport(current, data, ALL, 'r1').ok).toBe(true);
   });
 
-  it('puts back what it removed when storage.sync refuses the set all the same: nothing is changed', async () => {
-    const current = { [`fl.${F}`]: { u: 'https://img.example/f.png' }, [`fl.${G}`]: { t: '폴' }, fc: { [H]: 'blue' } };
-    const plan = { set: { fc: { [F]: 'red', [G]: 'red', [H]: 'blue' } }, remove: [`fl.${F}`, `fl.${G}`] };
-    const minute = 'MAX_WRITE_OPERATIONS_PER_MINUTE quota exceeded';
-    const refused = quotaArea(current, (next) => ('fc' in next ? minute : undefined));
-    await expect(writeSyncPlan(refused, plan, current)).rejects.toThrow(minute);
+  it('changes nothing when storage.sync refuses the set, whatever it refuses it for: the import is one write', async () => {
+    // ISSUE-007: past the writes a minute, Chrome refuses every set and still takes removals.
+    const current = { [`fl.${F}`]: { u: 'https://img.example/f.png' }, fs: { [F]: 'grid' } };
+    const plan = planSyncImport(current, { folders: new Map([[F, { color: 'red' as const }]]) }, ALL, 'r1');
+    if (!plan.ok) throw new Error(plan.reason);
+    expect(plan).toEqual({ ok: true, set: { fc: { [F]: 'red' }, fs: EMPTY_ITEM, [`fl.${F}`]: EMPTY_ITEM }, remove: [`fl.${F}`, 'fs'] });
+    const minute = 'This request exceeds the MAX_WRITE_OPERATIONS_PER_MINUTE quota.';
+    const refused = quotaArea(current, () => minute);
+    await expect(writeSyncPlan(refused, plan)).rejects.toThrow(minute);
     expect(refused.kept).toEqual(current);
-    // What another PC wrote meanwhile under a key removed stays as it is written.
-    const meanwhile = quotaArea(current, (next) => {
-      if (!('fc' in next)) return undefined;
-      meanwhile.kept[`fl.${G}`] = { t: '새' };
-      return 'QUOTA_BYTES quota exceeded';
-    });
-    await expect(writeSyncPlan(meanwhile, plan, current)).rejects.toThrow('QUOTA_BYTES');
-    expect(meanwhile.kept).toEqual({ ...current, [`fl.${G}`]: { t: '새' } });
-    // Refused again when written back: it stays removed, and the set's error is the one thrown.
-    const again = quotaArea(current, () => minute);
-    await expect(writeSyncPlan(again, plan, current)).rejects.toThrow(minute);
-    expect(again.kept).toEqual({ fc: { [H]: 'blue' } });
+    const done = quotaArea(current);
+    await writeSyncPlan(done, plan);
+    expect(done.kept).toEqual({ fc: { [F]: 'red' } });
+  });
+
+  it('removes the empty items right after the set, but not what another PC wrote since, and leaves them showing nothing when that fails', async () => {
+    const current = { [`fl.${F}`]: { u: 'https://img.example/f.png' }, [`fl.${G}`]: { t: '폴' }, fc: { [H]: 'blue' } };
+    const colors = { [F]: 'red', [G]: 'red', [H]: 'blue' };
+    const plan = { set: { fc: colors, [`fl.${F}`]: EMPTY_ITEM, [`fl.${G}`]: EMPTY_ITEM }, remove: [`fl.${F}`, `fl.${G}`] };
+    const area = quotaArea(current);
+    await writeSyncPlan(area, plan);
+    expect(area.kept).toEqual({ fc: colors });
+    // Another PC's write under G arrives between the set and the removal: it stays.
+    const meanwhile = quotaArea(current);
+    await writeSyncPlan(
+      {
+        ...meanwhile,
+        async get(keys: string[]) {
+          meanwhile.kept[`fl.${G}`] = { t: '새' };
+          return meanwhile.get(keys);
+        },
+      },
+      plan,
+    );
+    expect(meanwhile.kept).toEqual({ fc: colors, [`fl.${G}`]: { t: '새' } });
+    // The removal fails: the import is done all the same, and the empty items show no look, color or shape.
+    const failing = quotaArea(current);
+    await writeSyncPlan(
+      {
+        ...failing,
+        async remove() {
+          throw new Error('remove refused');
+        },
+      },
+      plan,
+    );
+    expect(failing.kept).toEqual({ ...current, ...plan.set });
+    expect(readFolders(failing.kept)).toEqual(readFolders({ fc: colors }));
+    expect(readFolders({ fc: EMPTY_ITEM, fs: EMPTY_ITEM, [`fl.${F}`]: EMPTY_ITEM })).toEqual(new Map());
   });
 
   it('stops when the tags kept cannot be read now, unless the tags are not imported', () => {

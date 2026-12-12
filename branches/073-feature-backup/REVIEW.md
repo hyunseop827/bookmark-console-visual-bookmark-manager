@@ -195,6 +195,75 @@
 - ISSUE-006 (차단) 값에 `<`가 있으면 한도 셈이 크롬보다 작아, 한도를 넘는 가져오기에서 먼저 지운 항목만 사라진다
 - 작업 밖 원인으로 막힌 확인: 없음
 
+## A 3차
+
+대상 커밋: 41c2c35 (리뷰: 서브 에이전트. 다시 하는 리뷰: 이전 대상 58b8c78, 볼 것 ISSUE-006)
+
+### R별 판정
+
+- R1 참: 이번 diff에 창·버튼 코드가 없음. 전체 시험의 backup.spec(7·8번)과 palette·top-bar 시험 통과.
+- R2·R3·R4·R6 참: 내보내기·읽기·파일 검사·건너뛰기 코드는 이번 diff에서 바뀌지 않았고 단위·e2e 모두 통과.
+- R5 참: 크롬에서 한도 안의 가져오기가 그대로 됨(경계 값 B2, measure). 파일의 키는 파일 값으로 바뀌고 `fl.abcdef01`은 지워짐. e2e 통과.
+- R7 참(R7에 적힌 바이트·항목 한도에 대해): ISSUE-006 입력이 미리 거부되고 아무것도 바뀌지 않음(B1). 크롬 셈으로 가져온 뒤 102,400바이트면 가져오고 102,401바이트면 거부(B2·B3). 쓰기 횟수 한도는 R7에 없지만 설계 "동기화 쓰기"가 그 경우를 되돌린다고 적고 있어 ISSUE-007로 올림.
+- R8 참: 새 글이 없음(`backup.quota`·`import.failed`는 기존 키). i18n 단위 시험 통과.
+- R9 거짓: `docs/DECISIONS.md:466`은 "그래도 `set`이 거부되면 지운 항목을 되돌려 써서 아무것도 바꾸지 않음"이라고 조건 없이 적지만, 크롬의 분당 쓰기 한도에서는 되돌리기도 거부되어 지운 채 남음(ISSUE-007). 나머지(HANDOFF의 단위 413개, IMPLEMENTATION 표의 파일이 모두 `git diff --name-status main...41c2c35`에 있고 `gallery.ts:2408`·`:2456`과 backup.test 21개가 맞음, FIXES의 줄 번호 `backup.ts:382-428`·`:497`·`:524-548`, `gallery.ts:2436-2439`, 시험 `:365`·`:395`·`:409`)는 실제와 맞음.
+
+### 실행한 확인
+
+- 다시 읽기: Read 도구로 `branches/073-feature-backup/DESIGN.md`·`IMPLEMENTATION.md`·`ISSUES.md`·`FIXES.md`(작업 트리), `src/gallery/backup.ts` 436-555줄, 아래 diff 출력 전체를 읽음. REVIEW.md는 판단 근거로 쓰지 않음. 명령:
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && ls branches/073-feature-backup/ && git log --oneline -8 && git status --short` → 기록 문서 5개, HEAD e36e210, 깨끗함
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff --name-status 41c2c35 HEAD && git status --short && git rev-parse --abbrev-ref HEAD && grep -n "실행·검증 명령" -A 25 .workflow/PROJECT_CONTEXT.md | head -50 && cat package.json` → 대상 뒤로는 FIXES.md·ISSUES.md만 바뀜(작업 트리 소스 = 41c2c35), feature/073-backup
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "syncItemBytes\|chromeJsonBytes\|chromeStringBytes\|chromeNumberText\|export function planSyncImport\|export async function writeSyncPlan\|async function putBack\|QUOTA_BYTES\|MAX_ITEMS\|TAG_ITEMS_RESERVED" src/gallery/backup.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 2396,2470p src/gallery/gallery.ts`
+  - `ls -la /private/tmp/claude-501/s/782379623709/scratchpad/ /private/tmp/claude-501/s/782379623709/scratchpad/probe /private/tmp/claude-501/s/782379623709/scratchpad/probe/e2e 2>&1 | head -50`
+  - `cd /private/tmp/claude-501/s/782379623709/scratchpad/probe && cat pw.config.mjs package.json && echo ---- && cat e2e/lt.spec.ts && echo ---- && cat e2e/bytes.spec.ts && ls ../073` → 2차 리뷰의 임시 탐침(LT 입력)을 확인함
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 1,80p tests/e2e/fixtures.ts && cat playwright.config.ts && cat vitest.config.ts 2>/dev/null | head -20`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 1,40p src/gallery/backup.ts && grep -n "export function normalizeTags" -A 25 src/storage/metadata-store.ts | head -40 && grep -n "CHUNK_TEXT_BYTES\|export function itemBytes\|export function toItems\|export function chunkSlots" -A 6 src/storage/codec.ts | head -60`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "export function toStored\|export function storedChoice\|export type Choice\|export function normalizeLook\|export function normalizeThumbnailUrl\|export const TAG_ITEMS_RESERVED" -A 14 src/storage/thumbnail-store.ts | head -90`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 61,105p src/storage/thumbnail-store.ts && grep -n "export function storedFolderLook" -A 20 src/storage/folder-look-store.ts | head -30`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "'backup.quota'\|'import.failed'\|'import.done'\|'import.doneSkipped'" src/gallery/messages.ts | head && grep -n "FOLDER_COLORS\b\|export const FOLDER_COLORS\|'red'\|'blue'" src/gallery/folder-colors.ts | head -5 && grep -n "export async function openPalette" -A 8 tests/e2e/fixtures.ts && grep -n "backup-import\|import-go\|filechooser" tests/e2e/backup.spec.ts | head`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "^function sayImportDone\|^async function importBackup\|writeSyncPlan(chrome" src/gallery/gallery.ts && sed -n 376,384p src/gallery/backup.ts && sed -n 426,430p src/gallery/backup.ts && grep -n "  it(" tests/unit/backup.test.ts | awk -F: '{print $1}' | tr '\n' ' ' && echo && grep -c "^  it(" tests/unit/backup.test.ts && grep -n "counts bytes as Chrome\|refuses an import that goes past the quota only\|puts back what it removed" tests/unit/backup.test.ts` → 2408·2439·2456, 21개, `:365`·`:395`·`:409`. 기록 문서와 맞음.
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "function uniqueTags\|MAX_TAGS\s*=\|MAX_TAG_LENGTH\|export const MAX_TAG" -A 8 src/storage/metadata-store.ts | head -30`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "그래도 .set.이 거부되면" docs/DECISIONS.md | cut -c1-80 && grep -n "분당 쓰기 한도에 걸리는 등" branches/073-feature-backup/DESIGN.md | cut -c1-40 && grep -n "the writes a minute\|MAX_WRITE_OPERATIONS_PER_MINUTE" src/gallery/backup.ts tests/unit/backup.test.ts` → DECISIONS:466, DESIGN:41, backup.ts:520, backup.test.ts:412
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git status --short && git rev-parse --abbrev-ref HEAD && git rev-parse --short HEAD` → 깨끗함, feature/073-backup, e36e210
+- diff:
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff --stat 58b8c78...41c2c35 && git diff --name-status main...41c2c35` → 10개 파일 +311 −35. 브랜치 전체는 23개 파일.
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff 58b8c78...41c2c35` → 경로를 붙이지 않음. 63.8KB 출력을 전부 읽음.
+- 빌드·시험:
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && mkdir -p /private/tmp/claude-501/s/782379623709/scratchpad && npm run check > /private/tmp/claude-501/s/782379623709/scratchpad/check3.log 2>&1; echo "exit=$?" >> /private/tmp/claude-501/s/782379623709/scratchpad/check3.log` → exit=0. tsc 통과, 단위 33개 파일 413개 통과, `built dist/`, 브라우저 252개 통과(7.4분).
+  - `grep -E "Test Files|Tests  |passed|failed|error TS|exit=" /private/tmp/claude-501/s/782379623709/scratchpad/check3.log | tail -8` → (진행 중) 33 passed / 413 passed
+  - `grep -cE "✓|✘" /private/tmp/claude-501/s/782379623709/scratchpad/check3.log; grep -E "✘|failed|flaky" /private/tmp/claude-501/s/782379623709/scratchpad/check3.log | head -5` → 252, 실패 줄 없음
+  - `f=/private/tmp/claude-501/s/782379623709/scratchpad/check3.log; head -8 "$f"; echo ...; grep -nE "Test Files|Tests  |passed|failed|flaky|skipped|error TS|exit=|built|Duration" "$f" | tail -12; grep -n "backup.spec" "$f" | head -5` → 252 passed (7.4m), exit=0, backup.spec 7·8번 통과
+- 경계 값: 임시 탐침(모두 OS 임시 폴더 `/private/tmp/claude-501/s/782379623709/scratchpad/probe3/`, 스크립트 원문은 뺌). 명령:
+  - `mkdir -p /private/tmp/claude-501/s/782379623709/scratchpad/probe3/e2e && cd /private/tmp/claude-501/s/782379623709/scratchpad/probe3 && printf '{ "type": "module" }\n' > package.json && cat > pw.config.mjs <<'EOF' …(설정 원문 뺌)… EOF` 이어서 `sed -e 's|073 re-review, ISSUE-001 boundary|073 3rd review, ISSUE-006 as reported|' /private/tmp/claude-501/s/782379623709/scratchpad/probe/e2e/lt.spec.ts > e2e/lt.spec.ts && ls -la . e2e`
+  - Write 도구로 임시 파일 만듦: `e2e/bytes3.spec.ts`, `e2e/edge.spec.ts`, `e2e/minute.spec.ts`, `e2e/minute-import.spec.ts`, `unit3.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && S=/private/tmp/claude-501/s/782379623709/scratchpad/probe3 && npx esbuild "$S/unit3.ts" --bundle --platform=node --format=esm --log-level=warning --outfile="$S/out/unit3.mjs" && node "$S/out/unit3.mjs"` → T2~T5 결과. 첫 T1은 같은 태그만 써서 조각이 하나뿐이라 입력이 맞지 않았음.
+  - `cd /private/tmp/claude-501/s/782379623709/scratchpad/probe3 && python3 - <<'EOF' …(T1 입력을 서로 다른 태그로 바꾸는 스크립트, 원문 뺌)… EOF` 이어서 `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && S=/private/tmp/claude-501/s/782379623709/scratchpad/probe3 && npx esbuild "$S/unit3.ts" --bundle --platform=node --format=esm --log-level=warning --outfile="$S/out/unit3.mjs" && node "$S/out/unit3.mjs" 2>/dev/null | head -4`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && npx playwright test --config /private/tmp/claude-501/s/782379623709/scratchpad/probe3/pw.config.mjs bytes3 2>&1 | tail -120` → 1 passed
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && npx playwright test --config /private/tmp/claude-501/s/782379623709/scratchpad/probe3/pw.config.mjs lt edge 2>&1 | tail -30` → 2 passed
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && npx playwright test --config /private/tmp/claude-501/s/782379623709/scratchpad/probe3/pw.config.mjs minute.spec 2>&1 | tail -20` → 1 passed
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && npx playwright test --config /private/tmp/claude-501/s/782379623709/scratchpad/probe3/pw.config.mjs minute-import 2>&1 | tail -20` → 1 passed
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && npx playwright --version && node -e "const b=require('./node_modules/playwright-core/browsers.json');console.log(JSON.stringify(b.browsers.filter(x=>x.name==='chromium').map(x=>[x.name,x.revision,x.browserVersion])))"` → Playwright 1.64.1, Chromium 156.0.8078.4
+  - 결과(입력 → 기대 → 결과):
+    - B1(크롬, ISSUE-006 원래 입력) 127항목, `<` 12자 썸네일 글자 25개, 크롬 셈 102,000바이트(확장 셈 100,500), 파일 `folders {abcdef01:{color:'red'}}`와 900자 주소 2개 → 크롬 셈으로 가져온 뒤 102,827바이트이므로 아무것도 바꾸지 않고 한도 알림(R7) → `가져오지 못했습니다: 동기화 저장 공간의 한도를 넘습니다`, 바뀐 항목 없음, 102,000바이트 그대로. 맞음
+    - B2(크롬) 같은 꼴(`fl.abcdef01` 지움 + `fc` + `<` 12자 글자·색 썸네일 + 900자 주소 2개, 크롬 셈 변화 969바이트로 Node 계산과 같음), 가져온 뒤 크롬 셈 102,400(확장 셈 100,840) → 한도를 넘지 않으므로 가져옴 → `가져왔습니다.`, 102,400바이트, `fl.abcdef01` 지워짐, `fc`·`th.AAAAAAAA`·`th.BBBBBBBB`·`th.CCCCCCCC` 써짐. 맞음
+    - B3(크롬) B2와 같은 꼴, 가져온 뒤 크롬 셈 102,401(확장 셈 100,841) → 아무것도 바꾸지 않고 한도 알림 → 같은 한도 알림, 바뀐 항목 없음, 101,432 그대로. 맞음. Node T2(planSyncImport)도 같음: 102,400은 ok, 102,401은 quota
+    - B4(크롬, bytes3, `syncItemBytes`와 `getBytesInUse` 비교) 103가지(문자열 25: `<`, `</script>`, U+007F·0080·00A0·0085·2028·2029·FEFF·FFFE·FFFF·FFFD, 짝 없는 서로게이트 4가지, 이모지, U+10FFFF, NUL·VT·U+001F, `\b\f\n\r\t`, 한글 등 / 수 49: 0, -0, ±2^31 경계, 2^32, 0.1, 1/3, 1e-6, 9.99e-7, 1e-7, 5e-324, 최대·최소 double, 1e12 경계, 1e15, 1e20, 1e21, 2^53, -2147483648.5, 0.1+0.2 등 / true·false·null, 배열·객체 18 / 키 8) → DESIGN "바이트는 크롬이 세는 대로"이므로 둘이 같음 → 102가지 같음. 다른 하나는 키 `k\ud800`의 `getBytesInUse(key)`가 0을 준 것(크롬이 그 키를 찾지 못함). 전체 `getBytesInUse(null)` 2,222 = `get(null)`로 다시 읽은 값의 `syncItemBytes` 합 2,222이므로 셈 차이는 아님. 이 확장은 그런 키를 쓰지 않음. 맞음
+    - B5(크롬, minute.spec) `storage.set`을 거부될 때까지 부름 → 정한 곳 없음(크롬 동작 확인용) → 121번째 set 거부(`This request exceeds the MAX_WRITE_OPERATIONS_PER_MINUTE quota.`, 26ms). 바로 뒤 remove는 됨. set은 바로 뒤·다시 모두 거부되고, 이어서 0회 더 들어감
+    - B6(크롬, minute-import, 실제 가져오기 흐름) ISSUE-007의 입력 → DESIGN:41에 따라 되돌려 아무것도 바꾸지 않고 크롬 오류 → `가져오지 못했습니다: This request exceeds the MAX_WRITE_OPERATIONS_PER_MINUTE quota.`, `fl.abcdef01`·`fs` 사라짐, `fc` 없음. 다름(ISSUE-007)
+    - T1(Node) 북마크 60개 × 서로 다른 `<` 태그 10개, 태그 문서 조각 c0·c1이 확장 셈 8,081바이트, 크롬 셈 38,001·37,961바이트 → R7 항목당 8,192바이트를 넘으므로 거부 → quota. 맞음. 같은 꼴의 `a` 태그는 ok(c0·c1 8,081바이트)
+    - T3(Node) set 거부 + 되돌리기의 get 실패 → DESIGN에 따라 지운 채 두고 set 오류 → `set refused`, `fl.abcdef01` 사라짐. 맞음
+    - T4(Node) set할 것 없이 지울 것만 → remove만 → remove만 부름. 맞음
+    - T5(Node) remove 거부 → 아무것도 바뀌지 않고 그 오류 → `remove refused`, set·get 부르지 않음, 그대로. 맞음
+  - 다른 PC의 동기화 쓰기가 remove와 set 사이에 도착하는 경우: 실제 동기화 계정과 두 번째 PC가 없어 크롬에서 실행하지 못함(작업 밖 원인. 논리만 단위 시험 `:409`와 Node 탐침 T3로 봄). 사용자 결정: 이 확인은 빼고 진행(이후 차수에서도 뺌).
+- 실행·검증 명령: 다시 하는 리뷰이고 볼 것에 들지 않아 맞춰 보지 않음. 명령을 알려고 PROJECT_CONTEXT §17만 읽음(위 다시 읽기의 grep).
+
+### 발행한 ISSUE·찾은 문제
+
+- ISSUE-006 다시 열림(고쳐짐: 아니오, 일부만): 보고된 입력(LT)은 크롬에서 `가져오지 못했습니다: 동기화 저장 공간의 한도를 넘습니다`, 바뀐 항목 없음, 102,000바이트 그대로. `syncItemBytes`는 크롬 `getBytesInUse`와 103가지 중 102가지에서 같음(B4), 크롬 셈 기준 정확히 한도인 경우와 1바이트 넘는 경우도 맞음. 근거에 적힌 "분당 쓰기 한도" 경우는 크롬에서 여전히 먼저 지운 항목만 사라짐(B5·B6).
+- ISSUE-007 (차단) 분당 쓰기 한도로 set이 거부되면 되돌리는 set도 거부되어, 먼저 지운 항목만 사라진다
+- 작업 밖 원인으로 막힌 확인: 다른 PC의 동기화 쓰기가 remove와 set 사이에 도착하는 경우의 크롬 확인(실제 동기화 계정과 두 번째 PC 없음). 사용자가 빼기로 함.
+
 ## 최종 확인
 
 대상 커밋: 없음

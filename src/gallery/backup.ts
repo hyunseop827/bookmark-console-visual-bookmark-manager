@@ -426,22 +426,28 @@ function chromeNumberText(value: number): string {
   return text.includes('.') ? text : `${text}.0`;
 }
 
+/**
+ * The value an import writes for an item that goes away, in the same set as the rest (writeSyncPlan
+ * removes it right after): every reader takes it as none, as codec's unused chunk slots (UNUSED_CHUNK).
+ */
+export const EMPTY_ITEM = 0;
+
 export type SyncPlan =
   | { ok: true; set: Record<string, unknown>; remove: string[] }
   | { ok: false; reason: 'quota' | 'tagsUnreadable' | 'tagsIncomplete' };
 
 /**
  * What to write to storage.sync (`current`: all it holds now) to import `parts` of `data`: the items
- * to set, all in one write (a write each would run into the 120 writes a minute), and those to remove
- * (writeSyncPlan removes them first).
+ * to set, all in one write (a write each would run into the 120 writes a minute), an item that goes away
+ * among them as EMPTY_ITEM, and those items to remove after it (writeSyncPlan).
  * For each key the file has, its value takes the place of the one kept; a folder takes the file's color,
  * shape and look, each removed when the file has none. The tag document is made again (codec.ts) with
  * the tags kept and the file's in place of theirs, under `revision`. Not ok when the tags kept cannot be
  * read now (they would be lost: a newer format, damaged, or another PC's save still arriving), or when
- * storage.sync would afterwards go past its limits (bytes in all and per item, counted as Chrome counts
- * them: syncItemBytes; and items, of which the items other than the tag document's leave
- * TAG_ITEMS_RESERVED to it: the stores count all items when they add one, but the tag document takes 14
- * items at most, so it always has room): nothing is written.
+ * storage.sync would go past its limits as that write leaves it, EMPTY_ITEMs and all (bytes in all and
+ * per item, counted as Chrome counts them: syncItemBytes; and items, of which the items other than the
+ * tag document's leave TAG_ITEMS_RESERVED to it: the stores count all items when they add one, but the
+ * tag document takes 14 items at most, so it always has room): nothing is written.
  */
 export function planSyncImport(current: Record<string, unknown>, data: BackupData, parts: ReadonlySet<BackupPart>, revision: string): SyncPlan {
   const after = new Map(Object.entries(current));
@@ -453,9 +459,14 @@ export function planSyncImport(current: Record<string, unknown>, data: BackupDat
     remove.delete(item);
   };
   const drop = (item: string) => {
-    if (!after.has(item)) return;
-    after.delete(item);
-    delete set[item];
+    if (!Object.hasOwn(current, item)) {
+      // Not kept now (at most put by this plan): it is not written.
+      after.delete(item);
+      delete set[item];
+      return;
+    }
+    after.set(item, EMPTY_ITEM);
+    set[item] = EMPTY_ITEM;
     remove.add(item);
   };
 
@@ -513,38 +524,25 @@ export interface SyncWriter {
 }
 
 /**
- * Writes `plan` (planSyncImport, made from `current`: storage.sync as it was read for it): the items to
- * remove first, in one call, then those to set, in one. planSyncImport checks storage.sync as it is
- * afterwards; removing first never goes past that on the way, while setting first could (storage.sync
- * refuses a write that goes past its quota, even when a removal right after would make room). When the
- * set is refused all the same (another PC's write arriving meanwhile, the writes a minute), what was
- * removed is written back as `current` had it, but not over what was written there since, so that
- * nothing is changed; then the set's error is thrown (also when writing back fails: it stays removed).
+ * Writes `plan` (planSyncImport) in one set, which storage.sync takes whole or refuses whole, whatever it
+ * refuses it for (its quota, the writes a minute, ...): a refused import changes nothing. What goes away
+ * is in that set as EMPTY_ITEM, since a removal of its own could leave half of the import (before the
+ * set, what goes away is lost when the set is then refused; after it, the set can go past the quota
+ * before the removal makes room). Right after the set those items are removed in one call, the ones still
+ * EMPTY_ITEM (what another PC wrote since stays); when that fails they stay, each showing nothing until
+ * written over, and the import is done all the same.
  */
-export async function writeSyncPlan(
-  area: SyncWriter,
-  plan: { set: Record<string, unknown>; remove: string[] },
-  current: Record<string, unknown>,
-): Promise<void> {
-  if (plan.remove.length > 0) await area.remove(plan.remove);
+export async function writeSyncPlan(area: SyncWriter, plan: { set: Record<string, unknown>; remove: string[] }): Promise<void> {
   if (Object.keys(plan.set).length === 0) return;
+  await area.set(plan.set);
+  if (plan.remove.length === 0) return;
   try {
-    await area.set(plan.set);
-  } catch (error) {
-    await putBack(area, plan.remove, current).catch(() => {
-      // Left removed: the set's error is the one said.
-    });
-    throw error;
+    const now = await area.get(plan.remove);
+    const empty = plan.remove.filter((key) => now[key] === EMPTY_ITEM);
+    if (empty.length > 0) await area.remove(empty);
+  } catch {
+    // They stay, each showing nothing.
   }
-}
-
-/** Writes back, in one call, the items of `keys` that `current` had and that are still not there. */
-async function putBack(area: SyncWriter, keys: string[], current: Record<string, unknown>): Promise<void> {
-  const removed = keys.filter((key) => Object.hasOwn(current, key));
-  if (removed.length === 0) return;
-  const now = await area.get(removed);
-  const back = Object.fromEntries(removed.filter((key) => !Object.hasOwn(now, key)).map((key) => [key, current[key]]));
-  if (Object.keys(back).length > 0) await area.set(back);
 }
 
 /**
