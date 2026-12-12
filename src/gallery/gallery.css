@@ -4189,15 +4189,29 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   outline-offset: 2px;
 }
 
+/*
+ * Three columns, the outer two of one width (072): the dots in the middle and the main button at the
+ * right end on both steps, 이전 at the left on the second (the first has no button there).
+ */
 .welcome-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 10px;
 }
 
+.welcome-actions > button {
+  justify-self: start;
+}
+
+.welcome-actions > .welcome-primary {
+  grid-column: 3;
+  justify-self: end;
+}
+
 .welcome-dots {
+  grid-column: 2;
   display: flex;
-  flex: 1;
   justify-content: center;
   gap: 6px;
 }
