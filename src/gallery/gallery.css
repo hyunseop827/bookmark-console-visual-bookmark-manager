@@ -4052,9 +4052,35 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   color: var(--warning);
 }
 
+/* The backup windows (073), in the reset window's frame (066): nothing is removed, so the parts chosen
+   show in the accent; 가져오기 leaves out the parts its file does not have; 파일에서 가져오기 stands
+   apart on the left, and the day the file was made goes above the note. */
+.backup-part:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.backup-part input {
+  accent-color: var(--accent);
+}
+
+.backup-part[hidden] {
+  display: none;
+}
+
+.confirm-actions .backup-import {
+  margin-right: auto;
+}
+
+.reset-note.import-from {
+  margin-bottom: 4px;
+  color: var(--text);
+  font-weight: 500;
+}
+
 /* The welcome (068): a window over the gallery after the first install, in two steps. First thanks
    under the icon in a glow of the accent, and three notes (open source, made with Claude, no server),
-   each with its icon; then the first settings, a row each. Dots between the buttons say which step. */
+   each with its icon; then the first settings, a row each. Dots in the buttons' row say which step (the
+   first step has no button left of them since 072). */
 .welcome {
   width: min(700px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);

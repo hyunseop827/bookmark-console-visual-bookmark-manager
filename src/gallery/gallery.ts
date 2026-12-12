@@ -3,7 +3,7 @@
 // metadata store, and reloads when bookmarks or tags change in Chrome (including changes synced
 // from other PCs). Folders and bookmarks are Chrome's own: creating, renaming, deleting and moving
 // (dragging) here changes Chrome's bookmarks. Sorting only changes the view.
-import { MetadataStore, type StoreError } from '../storage/metadata-store';
+import { MetadataStore, newRevision, type StoreError } from '../storage/metadata-store';
 import { ThumbnailStore } from '../storage/thumbnail-store';
 import { FolderColorStore, FolderShapeStore } from '../storage/folder-color-store';
 import { DEFAULT_FOLDER_SHAPE, type FolderShape } from './folder-shape';
@@ -31,7 +31,27 @@ import { startDock } from './dock';
 import { startPalette } from './palette';
 import { openGalleryKey, startShortcuts } from './shortcuts-window';
 import { startWelcome } from './welcome';
-import { PhotoStore, preparePhoto } from './photo-store';
+import { PhotoStore, importedPhoto, preparePhoto } from './photo-store';
+import {
+  FOLDER_PHOTO_PREFIX,
+  IMPORT_DONE_KEY,
+  backupFileName,
+  backupText,
+  blobToDataUrl,
+  dataUrlToBlob,
+  partCounts,
+  planSyncImport,
+  readFolders,
+  readSettings,
+  readTags,
+  readThumbnails,
+  settingsItems,
+  writeSyncPlan,
+  type BackupData,
+  type BackupPart,
+  type ParsedBackup,
+} from './backup';
+import { startBackupWindow } from './backup-window';
 import { PlaylistThumbnails } from './playlist-thumbnails';
 import {
   createCard,
@@ -491,8 +511,8 @@ async function load(): Promise<void> {
   syncDockTop();
   document.body.dataset.ready = 'true';
   // The welcome after the first install (068), which shows the shortcut in its second step; else,
-  // right after a reset, that is said (the shortcut is offered the next time, 066).
-  if (!welcome.openIfAsked() && !sayResetDone()) offerShortcut();
+  // right after a reset (066) or an import (073), that is said (the shortcut is offered the next time).
+  if (!welcome.openIfAsked() && !sayResetDone() && !sayImportDone()) offerShortcut();
   requestPlaylistThumbnails();
   requestWebPreviews();
 }
@@ -2274,6 +2294,185 @@ resetDialog.addEventListener('close', () => {
   }
 });
 document.getElementById('reset-button')!.addEventListener('click', openReset);
+
+/**
+ * The photos a backup has (073), by their keys on this PC: the bookmarks' (by URL key), and the folders'
+ * by folder key, the first folder with the key (as their colors); a photo of a folder without one is left out.
+ */
+function photoGroups(keys: Iterable<string>): { bookmarks: string[]; folders: Map<string, string> } {
+  const bookmarks: string[] = [];
+  const folders = new Map<string, string>();
+  for (const key of keys) {
+    if (!key.startsWith(FOLDER_PHOTO_PREFIX)) {
+      bookmarks.push(key);
+      continue;
+    }
+    const folder = folderKeys.get(key.slice(FOLDER_PHOTO_PREFIX.length));
+    if (folder !== undefined && !folders.has(folder)) folders.set(folder, key);
+  }
+  return { bookmarks, folders };
+}
+
+/** This PC's folders with each folder key, by id (073: a backup's folder photos and views go to all of them). */
+function folderIdsByKey(): Map<string, string[]> {
+  const ids = new Map<string, string[]>();
+  for (const [id, key] of folderKeys) ids.set(key, [...(ids.get(key) ?? []), id]);
+  return ids;
+}
+
+/** This PC's display settings as a backup has them (073): those saved, folders' views by folder key. */
+function savedSettings() {
+  return readSettings((item) => localStorage.getItem(item), (id) => folderKeys.get(id));
+}
+
+/** How much of each part this extension keeps now (073: the backup window); tags that cannot be read now, none. */
+async function backupCounts(): Promise<Record<BackupPart, number>> {
+  await store.flush();
+  const items = await chrome.storage.sync.get(null);
+  const tags = readTags(items);
+  const photoKeys = photoGroups(photos.keys());
+  return {
+    ...partCounts({ thumbnails: readThumbnails(items), folders: readFolders(items), settings: savedSettings() }),
+    tags: typeof tags === 'string' ? 0 : tags.size,
+    photos: photoKeys.bookmarks.length + photoKeys.folders.size,
+  };
+}
+
+/**
+ * What this extension keeps of `parts` now, for a backup (073). Tag edits waiting to be saved are saved
+ * first; tags that cannot be read now (a newer format, damaged, another PC's save arriving) stop it.
+ */
+async function backupData(parts: ReadonlySet<BackupPart>): Promise<BackupData> {
+  const data: BackupData = {};
+  if (parts.has('tags')) await store.flush();
+  const items = await chrome.storage.sync.get(null);
+  if (parts.has('tags')) {
+    const tags = readTags(items);
+    if (typeof tags === 'string') throw new Error(t('backup.tagsUnreadable'));
+    data.tags = tags;
+  }
+  if (parts.has('thumbnails')) data.thumbnails = readThumbnails(items);
+  if (parts.has('folders')) data.folders = readFolders(items);
+  if (parts.has('photos')) {
+    const blobs = await photos.entries();
+    const groups = photoGroups(blobs.keys());
+    const bookmarks = new Map<string, string>();
+    for (const key of groups.bookmarks) bookmarks.set(key, await blobToDataUrl(blobs.get(key)!));
+    const folders = new Map<string, string>();
+    for (const [folder, key] of groups.folders) folders.set(folder, await blobToDataUrl(blobs.get(key)!));
+    data.photos = { bookmarks, folders };
+  }
+  if (parts.has('settings')) data.settings = savedSettings();
+  return data;
+}
+
+/** Saves `parts` of what this extension keeps to a backup file (073), downloaded as a link's file is. */
+async function exportBackup(parts: ReadonlySet<BackupPart>): Promise<void> {
+  try {
+    const data = await backupData(parts);
+    const now = new Date();
+    const text = backupText(data, parts, { exportedAt: now.toISOString(), extensionVersion: chrome.runtime.getManifest().version });
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = backupFileName(now);
+    link.click();
+    // The download has read it long before.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    showStatus(t('backup.exportFailed', { message: (error as Error).message }), 'error');
+    return;
+  }
+  showStatus(t('backup.exported'));
+}
+
+/** A backup's photo as it is stored (importedPhoto), or undefined when it is not a picture that can be. */
+async function photoFrom(url: string): Promise<Blob | undefined> {
+  const image = dataUrlToBlob(url);
+  if (image === undefined) return undefined;
+  try {
+    return await importedPhoto(image);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Imports `parts` of `backup` (073), then opens the page again, saying it was done and how many were
+ * skipped (a key or value the file breaks the rules with, a photo that is no picture, a folder's photo
+ * or view no folder here has the key of). Everything is read and checked first; the parts kept in
+ * storage.sync are written in one set, which storage.sync takes whole or not at all (writeSyncPlan), and
+ * when they would not fit (bytes as Chrome counts them) or the tags cannot be read now, nothing is
+ * changed. Then the photos and the settings.
+ */
+async function importBackup(backup: ParsedBackup, parts: ReadonlySet<BackupPart>): Promise<void> {
+  const { data } = backup;
+  let skipped = [...parts].reduce((sum, part) => sum + backup.skipped[part], 0);
+  try {
+    const idsByKey = folderIdsByKey();
+    const photosToPut: [string, Blob][] = [];
+    if (parts.has('photos') && data.photos) {
+      for (const [key, url] of data.photos.bookmarks) {
+        const photo = await photoFrom(url);
+        if (photo === undefined) skipped += 1;
+        else photosToPut.push([key, photo]);
+      }
+      for (const [folder, url] of data.photos.folders) {
+        const ids = idsByKey.get(folder) ?? [];
+        const photo = ids.length === 0 ? undefined : await photoFrom(url);
+        if (photo === undefined) skipped += 1;
+        else for (const id of ids) photosToPut.push([FOLDER_PHOTO_PREFIX + id, photo]);
+      }
+    }
+    let settings: Record<string, string> = {};
+    if (parts.has('settings') && data.settings) {
+      const result = settingsItems(data.settings, idsByKey, readFolderViews());
+      settings = result.items;
+      skipped += result.skipped;
+    }
+    if (parts.has('tags') || parts.has('thumbnails') || parts.has('folders')) {
+      // Tag edits waiting to be saved go first, so that they do not come after and write over these.
+      await store.flush();
+      const plan = planSyncImport(await chrome.storage.sync.get(null), data, parts, newRevision());
+      if (!plan.ok) throw new Error(t(plan.reason === 'quota' ? 'backup.quota' : 'backup.tagsUnreadable'));
+      await writeSyncPlan(chrome.storage.sync, plan);
+    }
+    for (const [key, photo] of photosToPut) await photos.put(key, photo);
+    for (const [item, value] of Object.entries(settings)) localStorage.setItem(item, value);
+  } catch (error) {
+    showStatus(t('import.failed', { message: (error as Error).message }), 'error');
+    return;
+  }
+  try {
+    sessionStorage.setItem(IMPORT_DONE_KEY, String(skipped));
+  } catch {
+    // Without storage, the page opens again without saying so.
+  }
+  location.reload();
+}
+
+/** Says an import was done, and how many were skipped, once, when the page opened again after it (073); whether it did. */
+function sayImportDone(): boolean {
+  let skipped: number;
+  try {
+    const saved = sessionStorage.getItem(IMPORT_DONE_KEY);
+    if (saved === null) return false;
+    sessionStorage.removeItem(IMPORT_DONE_KEY);
+    skipped = Number(saved);
+  } catch {
+    return false;
+  }
+  showStatus(skipped > 0 ? t('import.doneSkipped', { n: num(skipped) }) : t('import.done'));
+  return true;
+}
+
+// 백업 (073): its window and 가져오기's (backup-window.ts).
+startBackupWindow({
+  counts: backupCounts,
+  exportParts: exportBackup,
+  importParts: importBackup,
+  say: showStatus,
+});
 
 /**
  * Asks before deleting: resolves true only when the delete button is pressed. Focus starts on

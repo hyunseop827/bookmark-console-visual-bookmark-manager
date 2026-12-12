@@ -90,7 +90,8 @@ export function normalizeTags(tags: readonly string[]): string[] {
   return uniqueTags(tags).slice(0, MAX_TAGS);
 }
 
-function newRevision(): string {
+/** A new revision for the tag document (also made by backups when they import tags, 073). */
+export function newRevision(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 

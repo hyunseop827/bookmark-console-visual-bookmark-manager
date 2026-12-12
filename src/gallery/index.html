@@ -58,6 +58,9 @@
               <button id="shortcuts-button" class="palette-shortcuts" type="button" aria-haspopup="dialog">
                 <span data-i18n="settings.shortcuts">단축키 보기·바꾸기</span><kbd>?</kbd>
               </button>
+              <button id="backup-button" class="palette-shortcuts palette-backup" type="button" aria-haspopup="dialog">
+                <span data-i18n="settings.backup">백업</span>
+              </button>
               <button id="reset-button" class="palette-shortcuts palette-reset" type="button" aria-haspopup="dialog">
                 <span data-i18n="settings.reset">초기화</span>
               </button>
@@ -183,6 +186,75 @@
           <button value="all" class="reset-all" data-i18n="reset.all">모두 초기화</button>
           <button value="cancel" class="confirm-cancel" autofocus data-i18n="common.cancel">취소</button>
           <button value="chosen" class="confirm-delete reset-chosen" data-i18n="reset.chosen" disabled>고른 것 초기화</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="backup-dialog" class="confirm-dialog reset-dialog backup-dialog" aria-labelledby="backup-title">
+      <form method="dialog">
+        <h2 id="backup-title" class="reset-title" data-i18n="backup.title">백업</h2>
+        <p class="reset-note" data-i18n="backup.note">고른 것을 파일 하나로 내보냅니다. 북마크(이름·주소·폴더·순서)는 Chrome이 동기화하므로 담지 않습니다.</p>
+        <fieldset class="reset-parts">
+          <legend class="visually-hidden" data-i18n="backup.parts">내보낼 것</legend>
+          <label class="reset-part backup-part">
+            <input type="checkbox" name="part" value="tags" />
+            <span><b data-i18n="backup.tags">태그</b><small data-count="tags"></small></span>
+          </label>
+          <label class="reset-part backup-part">
+            <input type="checkbox" name="part" value="thumbnails" />
+            <span><b data-i18n="backup.thumbnails">북마크 썸네일</b><small data-count="thumbnails"></small></span>
+          </label>
+          <label class="reset-part backup-part">
+            <input type="checkbox" name="part" value="folders" />
+            <span><b data-i18n="backup.folders">폴더 꾸미기</b><small data-count="folders"></small></span>
+          </label>
+          <label class="reset-part backup-part">
+            <input type="checkbox" name="part" value="photos" />
+            <span><b data-i18n="backup.photos">사진</b><small data-count="photos"></small></span>
+          </label>
+          <label class="reset-part backup-part">
+            <input type="checkbox" name="part" value="settings" />
+            <span><b data-i18n="backup.settings">화면 설정</b><small data-count="settings"></small></span>
+          </label>
+        </fieldset>
+        <input id="backup-file" type="file" accept=".json,application/json" hidden />
+        <div class="confirm-actions reset-actions">
+          <button value="import" class="backup-import" data-i18n="backup.import">파일에서 가져오기</button>
+          <button value="cancel" class="confirm-cancel" autofocus data-i18n="common.cancel">취소</button>
+          <button value="export" class="confirm-create backup-export" data-i18n="backup.export">내보내기</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="import-dialog" class="confirm-dialog reset-dialog backup-dialog" aria-labelledby="import-title">
+      <form method="dialog">
+        <h2 id="import-title" class="reset-title" data-i18n="import.title">가져오기</h2>
+        <p id="import-from" class="reset-note import-from" hidden></p>
+        <p class="reset-note" data-i18n="import.note">고른 것을 이 파일의 것으로 바꿉니다. 파일에 없는 것은 그대로 둡니다. 가져온 뒤 페이지를 다시 엽니다.</p>
+        <fieldset class="reset-parts">
+          <legend class="visually-hidden" data-i18n="import.parts">가져올 것</legend>
+          <label class="reset-part backup-part">
+            <input type="checkbox" name="part" value="tags" />
+            <span><b data-i18n="backup.tags">태그</b><small data-count="tags"></small></span>
+          </label>
+          <label class="reset-part backup-part">
+            <input type="checkbox" name="part" value="thumbnails" />
+            <span><b data-i18n="backup.thumbnails">북마크 썸네일</b><small data-count="thumbnails"></small></span>
+          </label>
+          <label class="reset-part backup-part">
+            <input type="checkbox" name="part" value="folders" />
+            <span><b data-i18n="backup.folders">폴더 꾸미기</b><small data-count="folders"></small></span>
+          </label>
+          <label class="reset-part backup-part">
+            <input type="checkbox" name="part" value="photos" />
+            <span><b data-i18n="backup.photos">사진</b><small data-count="photos"></small></span>
+          </label>
+          <label class="reset-part backup-part">
+            <input type="checkbox" name="part" value="settings" />
+            <span><b data-i18n="backup.settings">화면 설정</b><small data-count="settings"></small></span>
+          </label>
+        </fieldset>
+        <div class="confirm-actions reset-actions">
+          <button value="cancel" class="confirm-cancel" autofocus data-i18n="common.cancel">취소</button>
+          <button value="import" class="confirm-create import-go" data-i18n="import.go">가져오기</button>
         </div>
       </form>
     </dialog>
