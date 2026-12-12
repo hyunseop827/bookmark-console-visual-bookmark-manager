@@ -2,7 +2,7 @@
 
 ## ISSUE-001 (차단) 가져온 뒤 한도 안인데 크롬이 쓰기를 거부한다
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R7
 - 위치: `src/gallery/gallery.ts:2436-2437`(`set` 뒤에 `remove`), `src/gallery/backup.ts:419-430`(한도는 set과 remove를 모두 한 뒤의 상태만 계산)
 - 기대·실제: 입력은 동기화 저장소 사용량 102,000바이트(`fl.abcdef01` 폴더 이미지 주소 약 1,000바이트 포함), 파일 `folders {abcdef01:{color:'red'}}`(그 폴더의 이미지 주소를 지우게 됨)와 `thumbnails {AAAAAAAA:{url 898자}}`. 기대: 가져온 뒤가 101,934바이트(B15)로 한도 안이므로 가져오고, 다시 열린 뒤 `가져왔습니다.`. 실제(S2): set만 한 중간 상태가 102,931바이트라 크롬이 set을 거부하고, 페이지가 다시 열리지 않고, 한국어 화면에 크롬 원문 `가져오지 못했습니다: Resource::kQuotaBytes quota exceeded`. 저장소는 그대로(데이터 손상 없음).
@@ -10,7 +10,7 @@
 
 ## ISSUE-002 (차단) 항목 안 일부 값이 틀리면 세지 않고 빼고, 폴더는 지금 값을 지운다
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R6, R5
 - 위치: `src/gallery/backup.ts:304-313`(parseFolder), `src/gallery/backup.ts:401-417`, `tests/unit/backup.test.ts:199,216`(이 동작을 고정)
 - 기대·실제: 입력(B9)은 파일 `folders {abcdef01:{color:'nope', shape:'film'}}`, 지금 값 `fc {abcdef01:red, 12345678:blue}`, `fs {abcdef01:grid}`. 기대: R6의 "규칙에 맞지 않는 키·값은 건너뛰고 … 건너뛴 개수"와 DESIGN의 "규칙에 맞지 않거나 … 항목은 건너뛰고 센다"에 따라 틀린 값은 세고 지금 색은 지우지 않는다(값 단위로 빼는 것이 의도라면 그것과 "지금 값을 지운다"는 점이 DESIGN에 없음. DESIGN은 글자와 이미지가 함께 있는 경우만 적음). 실제: 항목은 `{shape:'film'}`로 남고 건너뛴 수 0, plan이 `fc {12345678:blue}`로 abcdef01의 red를 지움, 알림은 개수 없이 `가져왔습니다.`(코드상 합계 0). 비교: B9b `{color:'gold'}`만 있으면 건너뛰고 세며 지금 색은 그대로. B10 썸네일 `{text:'abc', color:'nope'}` → `{text:'abc'}`, 셈 0(썸네일은 통째로 바뀌므로 normalizeLook으로 정리한 것으로 볼 수 있지만 같은 부류).
@@ -18,7 +18,7 @@
 
 ## ISSUE-003 (차단) 묶음 값이 객체가 아니면 묶음이 없는 것으로 본다
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R4
 - 위치: `src/gallery/backup.ts:260-270`, `src/gallery/backup-window.ts:94-97`
 - 기대·실제: 입력(B7)은 묶음이 하나뿐인 파일에서 `tags: []`, `null`, `"x"`, `0`. 기대: DESIGN의 "묶음 키가 있으면 그 묶음이 든 것이다"와 R4 "맞는 파일이면 가져오기 창이 열리고, 파일에 든 묶음만 … 보인다"에 따라 태그 묶음이 있는 것으로 본다. 실제: `data {}`, 건너뛴 수 0, 창 대신 `이 백업 파일에는 가져올 것이 없습니다.`(다른 묶음이 함께 있으면 태그 칸이 숨음). 반면 `photos: {bookmarks: [], folders: "x"}`(B8)는 사진 묶음이 있는 것으로 봄(빈 묶음, 셈 0). 서로 다르게 다룸.
@@ -26,7 +26,7 @@
 
 ## ISSUE-004 (차단) 16칸 규칙이 DESIGN의 "지금 스토어처럼"과 다르다
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R7
 - 위치: `src/gallery/backup.ts:427`(태그 항목을 뺀 항목 수 ≤ 496), 스토어 규칙 `src/storage/thumbnail-store.ts:231`·`folder-look-store.ts:188`·`folder-color-store.ts:202`(모든 항목 수 + 1 > 496이면 거부), `tests/unit/backup.test.ts:282`(태그 2칸 + 썸네일 496개, 모두 498칸을 통과로 고정)
 - 기대·실제: 입력(B12)은 지금 태그 문서 2칸(m, c0)과 `th.*` 494개로 모두 496칸, 새 썸네일 1개를 가져옴. 기대: DESIGN의 "지금 스토어처럼 태그 문서용 16칸을 남긴다" → 스토어라면 거부(quota). 실제: ok(497칸).
@@ -34,7 +34,7 @@
 
 ## ISSUE-005 (권고) 파일에 없는 폴더 키의, 이 버전이 읽지 못하는 `fc`·`fs` 값을 지운다
 
-- 상태: 미해결
+- 상태: 철회
 - 관련 R: R5
 - 위치: `src/gallery/backup.ts:401-417`
 - 기대·실제: 입력(B22)은 지금 값 `fc {abcdef01:'gold'}`(이 버전이 모르는 색), `fs {abcdef01:'box'(067의 옛 모양), 12345678:'grid'}`, 파일 `folders {12345678:{color:'red'}}`. 결과: set `fc {12345678:red}`, remove `fs`, abcdef01의 gold와 box가 사라짐. folders 묶음이 비어 있어도 `fc`를 지우고 `fs`를 다시 씀.
