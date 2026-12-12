@@ -34,6 +34,7 @@ export const MESSAGES = m({
   // Who made it, at the bottom of the settings (061).
   'settings.credit': { ko: 'Claude와 바이브 코딩으로 만들었습니다', en: 'Vibe-coded with Claude' },
   'settings.creditLink': { ko: '만든 이 · GitHub hyunseop827', en: 'Made by hyunseop827 on GitHub' },
+  'settings.version': { ko: '버전 {version}', en: 'Version {version}' },
   'rail.label': { ko: '태그 목록', en: 'Tags' },
   'rail.wheel': { ko: '태그 {n}개', en: '{n} tags', enOne: '1 tag' },
   'rail.previous': { ko: '이전 태그', en: 'Previous tags' },

@@ -206,11 +206,14 @@ body {
 }
 
 /* Who made it (061): two small lines at the very bottom of the settings, under a faint line; the
-   link opens the maker's GitHub page in a new tab. Long words wrap in a narrow panel. */
+   link opens the maker's GitHub page in a new tab. Long words wrap in a narrow panel. Since 071 an
+   about block, as a phone's settings head an app's page: the app's icon at the left, and the
+   extension's name and version above the two lines. */
 .palette-credit {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   justify-items: start;
-  gap: 2px;
+  gap: 2px 12px;
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
@@ -218,6 +221,35 @@ body {
   font-size: 0.76rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.palette-credit > * {
+  grid-column: 2;
+}
+
+.palette-credit > .palette-about-icon {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: center;
+  width: 36px;
+  height: 36px;
+  /* The icon's own corner (28 of its 120 units), for the shadow. */
+  border-radius: 23.3%;
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.5);
+}
+
+.palette-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 0;
+}
+
+.palette-app-name {
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
 }
 
 .palette-credit-note {
@@ -648,6 +680,21 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px 24px;
+}
+
+/* The app's icon at the left end of the bar (071), where a desktop's menu bar or a console's home
+   screen shows whose it is: only a picture (the hidden h1 names the page), nothing on a press. Only
+   in the full layout, with the dock (1001px and wider): in narrower windows the bar needs its room
+   (one row from 721px fits the icon only from 749px with a long English date and the sync warning;
+   in two rows it would push the clock and 설정 onto a row of their own). */
+.gallery-brand {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-right: -6px;
+  /* The icon's own corner (28 of its 120 units), for the shadow. */
+  border-radius: 23.3%;
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.55);
 }
 
 /* The clock (055): the time large and thin with a soft glow of the accent, its 오전/오후 small beside
@@ -1843,9 +1890,10 @@ kbd {
   padding: 0 0 128px;
 }
 
-/* A narrow window has no room for the dock. */
+/* A narrow window has no room for the dock, nor the app's icon in the top bar (071). */
 @media (max-width: 1000px) {
-  .dock {
+  .dock,
+  .gallery-brand {
     display: none;
   }
 }
@@ -4044,10 +4092,11 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   text-align: center;
 }
 
+/* The app's icon (icon.svg since 071, filling the box), its shadow round the icon's own corner. */
 .welcome-icon {
   width: 72px;
   height: 72px;
-  border-radius: 18px;
+  border-radius: 23.3%;
   box-shadow: 0 12px 32px -10px var(--ring-glow);
 }
 

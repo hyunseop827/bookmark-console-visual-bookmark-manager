@@ -31,6 +31,12 @@ test('the welcome: thanks and what to know, then the first settings, shown once'
   await expect(welcome).toBeVisible();
   // The address no longer asks for it: opened again, the page shows the gallery.
   expect(page.url()).not.toContain('#welcome');
+  // The app's icon over the thanks (071): its drawing, filling a 72px box.
+  const icon = welcome.locator('.welcome-hero > .welcome-icon');
+  await expect(icon).toHaveAttribute('src', '../icons/icon.svg');
+  await expect.poll(() => icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(120);
+  const iconBox = (await icon.boundingBox())!;
+  expect([iconBox.width, iconBox.height]).toEqual([72, 72]);
   await expect(welcome.locator('.welcome-kicker')).toHaveText('설치해 주셔서 감사합니다');
   await expect(welcome.locator('#welcome-title')).toHaveText('Bookmark Tile Gallery에 오신 것을 환영합니다');
   await expect(welcome.locator('.welcome-note-name')).toHaveText(['오픈소스', 'Claude와 함께 만들었습니다', '내 데이터는 내 크롬에']);

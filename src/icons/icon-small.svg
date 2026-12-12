@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- icon.svg made for the toolbar and the tab (071), seen 16 px across (icon-16.png, and
+       icon-32.png for screens of twice the pixels): its edges on the 16 px grid (8 units to a
+       pixel), filling the square, with a larger badge and a thicker check that still read there. -->
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#67E8F9"/>
+      <stop offset="0.5" stop-color="#0EA5E9"/>
+      <stop offset="1" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#sea)"/>
+  <path d="M32 16 H72 a8 8 0 0 1 8 8 V112 L56 96 L24 112 V24 a8 8 0 0 1 8 -8 Z" fill="#FFFFFF"/>
+  <circle cx="88" cy="88" r="36" fill="url(#sea)"/>
+  <circle cx="88" cy="88" r="28" fill="#FFFFFF"/>
+  <path d="M74 88 L84 98 L102 78" fill="none" stroke="#1A7FE0" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

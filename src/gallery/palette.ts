@@ -207,6 +207,10 @@ export function startPalette(): void {
     if (option?.dataset.backdrop) saveBackdrop(option.dataset.backdrop);
   });
   moveInGroup(themes, (option) => saveTheme(option.dataset.choice as ThemeChoice));
+  // The about block (071): the extension's name (its _locales name, as Chrome and the store show it)
+  // and version, from the extension itself.
+  document.getElementById('palette-app-name')!.textContent = chrome.i18n.getMessage('appName');
+  document.getElementById('palette-version')!.textContent = t('settings.version', { version: chrome.runtime.getManifest().version });
   // The language (053): kept on this PC, then the page opens again in it (every word is drawn anew).
   const language = document.getElementById('palette-language') as HTMLSelectElement;
   for (const { value, label } of LANGUAGE_CHOICES) language.append(new Option(label, value));

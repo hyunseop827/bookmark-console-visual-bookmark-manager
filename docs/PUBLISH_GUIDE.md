@@ -5,7 +5,7 @@
 ## 0. 출시 전에 정할 것
 
 - [ ] 이름: 지금은 `Bookmark Tile Gallery`. 바꾸면 `src/_locales/ko|en/messages.json`의 `appName`, `docs/STORE.md`, `docs/PRIVACY.md`를 함께 바꿉니다.
-- [ ] 아이콘: `design/logo-v2/`(또는 `design/logo/`)에서 하나 고른 뒤 `src/icons/`를 다시 그립니다(`npm run icons`).
+- [x] 아이콘: 바다 아이콘으로 정했습니다(071, `src/icons/icon.svg`). 바꾸려면 `src/icons/icon.svg`(16·32px은 `icon-small.svg`)를 고친 뒤 `npm run icons`로 PNG를 다시 그립니다.
 - [ ] 버전: 첫 출시는 `src/manifest.json`의 `0.1.0` 그대로 써도 됩니다. 이후 올릴 때마다 숫자를 올려야 업로드됩니다.
 - [ ] 연락처 이메일: 개인 메일 대신 출시용 메일을 하나 만들어 두면 좋습니다(스토어에 공개됨).
 
