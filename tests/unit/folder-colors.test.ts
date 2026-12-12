@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FOLDER_COLORS, colorMoves, folderKey, folderPlace, hashText, hueOf, isFolderColor } from '../../src/gallery/folder-colors';
+import { FOLDER_SHAPES, RETIRED_FOLDER_SHAPES, isFolderShape, isRetiredFolderShape, shapeSlots } from '../../src/gallery/folder-shape';
 import { FolderColorQuotaError, FolderColorStore, FolderShapeStore, parseFolderColors, type FolderColorArea } from '../../src/storage/folder-color-store';
 
 type Node = chrome.bookmarks.BookmarkTreeNode;
@@ -98,21 +99,49 @@ function fakeArea(items: Record<string, unknown> = {}): FolderColorArea & { item
   };
 }
 
+describe('folder shapes (069, 074)', () => {
+  it('has four shapes, in the order 폴더 설정 lists them; those no longer there are known apart', () => {
+    expect(FOLDER_SHAPES.map((shape) => shape.value)).toEqual(['classic', 'stack', 'grid', 'bubble']);
+    for (const shape of ['classic', 'stack', 'grid', 'bubble']) {
+      expect(isFolderShape(shape)).toBe(true);
+      expect(isRetiredFolderShape(shape)).toBe(false);
+    }
+    expect(RETIRED_FOLDER_SHAPES).toEqual(['box', 'binder', 'film', 'clipboard', 'drawer']);
+    for (const shape of RETIRED_FOLDER_SHAPES) {
+      expect(isFolderShape(shape)).toBe(false);
+      expect(isRetiredFolderShape(shape)).toBe(true);
+    }
+    for (const value of ['star', 'Film', '', 3, null, undefined, ['film']]) {
+      expect(isFolderShape(value)).toBe(false);
+      expect(isRetiredFolderShape(value)).toBe(false);
+    }
+  });
+
+  it('shows four items in 격자, three in 카드 and 캡슐 (empty places filled), and three in 기본', () => {
+    expect(shapeSlots('grid')).toEqual({ count: 4, fill: true });
+    expect(shapeSlots('stack')).toEqual({ count: 3, fill: true });
+    expect(shapeSlots('bubble')).toEqual({ count: 3, fill: true });
+    expect(shapeSlots('classic')).toEqual({ count: 3, fill: false });
+    expect(shapeSlots(undefined)).toEqual({ count: 3, fill: false });
+  });
+});
+
 describe('FolderColorStore (057)', () => {
   it('reads only keys of 8 hex digits with a known color', () => {
     expect([...parseFolderColors({ aaaaaaaa: 'red', bbbbbbbb: 'black', short: 'red', AAAAAAAA: 'blue' })]).toEqual([['aaaaaaaa', 'red']]);
     for (const value of [null, 'x', [], 3]) expect(parseFolderColors(value).size).toBe(0);
   });
 
-  it('keeps folder shapes the same way in their own item "fs", knowing only the shapes there are now (067, 069)', async () => {
-    const area = fakeArea({ fs: { aaaaaaaa: 'film', bbbbbbbb: 'binder' }, fc: { aaaaaaaa: 'red' } });
+  it('keeps folder shapes the same way in their own item "fs", knowing only the shapes there are now (067, 069, 074)', async () => {
+    const area = fakeArea({ fs: { aaaaaaaa: 'bubble', bbbbbbbb: 'binder', eeeeeeee: 'film', ffffffff: 'drawer', '99999999': 'clipboard' }, fc: { aaaaaaaa: 'red' } });
     const store = await FolderShapeStore.open(area);
-    expect(store.get('aaaaaaaa')).toBe('film');
-    expect(store.get('bbbbbbbb')).toBeUndefined();
+    expect(store.get('aaaaaaaa')).toBe('bubble');
+    // Shapes no longer there (069: 바인더; 074: 필름, 서랍, 클립보드) are not read (drawn in 기본), and go at the next write.
+    for (const key of ['bbbbbbbb', 'eeeeeeee', 'ffffffff', '99999999']) expect(store.get(key)).toBeUndefined();
     await store.set('cccccccc', 'stack');
-    expect(area.items.fs).toEqual({ aaaaaaaa: 'film', cccccccc: 'stack' });
+    expect(area.items.fs).toEqual({ aaaaaaaa: 'bubble', cccccccc: 'stack' });
     await store.move([{ from: 'aaaaaaaa', to: 'dddddddd' }]);
-    expect(area.items.fs).toEqual({ cccccccc: 'stack', dddddddd: 'film' });
+    expect(area.items.fs).toEqual({ cccccccc: 'stack', dddddddd: 'bubble' });
     expect(area.items.fc).toEqual({ aaaaaaaa: 'red' });
     await store.clear();
     expect(area.items).toEqual({ fc: { aaaaaaaa: 'red' } });

@@ -5,21 +5,26 @@
 // carries the shape it is drawn in as data-shape, which the style sheet draws it by (no OS icon, font
 // or picture file, so it looks the same everywhere).
 // 069 kept 기본 and 카드 (067's 겹친 카드, now one bookmark's picture on each card) and put five shapes
-// of their own in place of 상자 and 바인더: a shape kept from before shows as 기본.
+// of their own in place of 상자 and 바인더; 074 kept 기본, 카드, 격자 and 캡슐 of them. A shape kept
+// from before (RETIRED_FOLDER_SHAPES) shows as 기본.
 import { t } from './i18n';
 
-export type FolderShape = 'classic' | 'stack' | 'grid' | 'film' | 'clipboard' | 'drawer' | 'bubble';
+export type FolderShape = 'classic' | 'stack' | 'grid' | 'bubble';
 
 /** The shapes, in the order 폴더 설정 lists them. 기본 is the folder as it was drawn before 064. */
 export const FOLDER_SHAPES: readonly { value: FolderShape; label: string }[] = [
   { value: 'classic', get label() { return t('shape.classic'); } },
   { value: 'stack', get label() { return t('shape.stack'); } },
   { value: 'grid', get label() { return t('shape.grid'); } },
-  { value: 'film', get label() { return t('shape.film'); } },
-  { value: 'clipboard', get label() { return t('shape.clipboard'); } },
-  { value: 'drawer', get label() { return t('shape.drawer'); } },
   { value: 'bubble', get label() { return t('shape.bubble'); } },
 ];
+
+/**
+ * The shapes this extension no longer has: 067's 상자 and 바인더 (gone in 069), 069's 필름, 클립보드
+ * and 서랍 (gone in 074). A folder kept in one is drawn in 기본 (its value is not read, and goes when
+ * the folder shapes are next written), and a backup's folder in one (073) is read as one in 기본.
+ */
+export const RETIRED_FOLDER_SHAPES: readonly string[] = ['box', 'binder', 'film', 'clipboard', 'drawer'];
 
 /** The shape of a folder without one of its own. */
 export const DEFAULT_FOLDER_SHAPE: FolderShape = 'classic';
@@ -34,21 +39,23 @@ export function isFolderShape(value: unknown): value is FolderShape {
   return FOLDER_SHAPES.some((shape) => shape.value === value);
 }
 
+/** Whether `value` is a shape this extension no longer has (RETIRED_FOLDER_SHAPES): drawn in 기본. */
+export function isRetiredFolderShape(value: unknown): boolean {
+  return typeof value === 'string' && RETIRED_FOLDER_SHAPES.includes(value);
+}
+
 /**
  * How many of a folder's first items its picture shows in `shape` (render.ts), and whether the rest of
- * its places are filled with empty ones in its color (069: 카드's cards, 격자's cells, 필름's frames,
- * 캡슐's circles), so a folder with fewer items keeps its shape.
+ * its places are filled with empty ones in its color (069: 카드's cards, 격자's cells, 캡슐's circles),
+ * so a folder with fewer items keeps its shape.
  */
 export function shapeSlots(shape: FolderShape | undefined): { count: number; fill: boolean } {
   switch (shape) {
     case 'grid':
       return { count: 4, fill: true };
     case 'stack':
-    case 'film':
     case 'bubble':
       return { count: 3, fill: true };
-    case 'clipboard':
-      return { count: 1, fill: false };
     default:
       return { count: 3, fill: false };
   }

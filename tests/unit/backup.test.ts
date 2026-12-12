@@ -232,7 +232,7 @@ describe('reading a file', () => {
           [D]: { text: '   ' },
         },
         // F: the image wins over the text, as the store reads them. H: a color not known leaves out its shape.
-        folders: { [F]: { shape: 'grid', url: 'https://img.example/f.png', text: '무시' }, XYZ12345: { color: 'red' }, [G]: {}, [H]: { color: 'nope', shape: 'film' } },
+        folders: { [F]: { shape: 'grid', url: 'https://img.example/f.png', text: '무시' }, XYZ12345: { color: 'red' }, [G]: {}, [H]: { color: 'nope', shape: 'grid' } },
         photos: { bookmarks: { [A]: 'data:image/webp;base64,AAEC', [B]: 'https://img.example/b.png' }, folders: { [F]: 'data:text/plain;base64,AAEC' } },
         settings: { theme: 'sepia', view: 'list', folderViews: { [F]: 'small', [G]: 'huge' }, shortcuts: 'S', extra: 1 },
         cache: { anything: 1 },
@@ -273,7 +273,7 @@ describe('importing into storage.sync', () => {
         [`th.${A}`]: 'https://img.example/old.png',
         [`th.${B}`]: { t: 'B' },
         fc: { [F]: 'blue', [G]: 'red' },
-        fs: { [F]: 'film' },
+        fs: { [F]: 'bubble' },
         [`fl.${F}`]: { u: 'https://img.example/old.png' },
         [`fl.${G}`]: { t: 'G' },
         other: 1,
@@ -334,8 +334,34 @@ describe('importing into storage.sync', () => {
     expect(planSyncImport(sync({}), { thumbnails: thumbnails(497) }, ALL, 'r1')).toEqual({ ok: false, reason: 'quota' });
   });
 
+  it('reads a shape no longer there (074: 필름, 클립보드, 서랍) as 기본: the folder comes in with what else it has, or with none', () => {
+    const read = parseBackupText(
+      fileText({ folders: { [F]: { shape: 'film' }, [G]: { color: 'red', shape: 'drawer' }, [H]: { shape: 'clipboard', text: '폴' }, aaaaaaaa: { shape: 'star' } } }),
+    );
+    if (!read.ok) throw new Error(read.reason);
+    // A shape not known at all (a later version's, say) breaks the rule as before: that entry is skipped.
+    expect(read.backup.skipped.folders).toBe(1);
+    expect(read.backup.data.folders).toEqual(
+      new Map<string, unknown>([
+        [F, {}],
+        [G, { color: 'red' }],
+        [H, { text: '폴' }],
+      ]),
+    );
+    expect(partCounts(read.backup.data).folders).toBe(3);
+    const current = sync({}, { fc: { [F]: 'blue' }, fs: { [F]: 'grid', [G]: 'bubble', [H]: 'stack' }, [`fl.${F}`]: { t: '옛' } });
+    const plan = planSyncImport(current, read.backup.data, ALL, 'r1');
+    if (!plan.ok) throw new Error(plan.reason);
+    const after = written(current, plan);
+    // Each in 기본 (no shape of its own), with only what the file has.
+    expect(after.fs).toBeUndefined();
+    expect(after.fc).toEqual({ [G]: 'red' });
+    expect(after[`fl.${F}`]).toBeUndefined();
+    expect(after[`fl.${H}`]).toEqual({ t: '폴' });
+  });
+
   it('keeps what a folder has when the file’s entry for it breaks a rule: the entry is skipped and counted', () => {
-    const read = parseBackupText(fileText({ folders: { [F]: { color: 'nope', shape: 'film' } } }));
+    const read = parseBackupText(fileText({ folders: { [F]: { color: 'nope', shape: 'bubble' } } }));
     if (!read.ok) throw new Error(read.reason);
     expect(read.backup.skipped.folders).toBe(1);
     const current = sync({}, { fc: { [F]: 'red', [G]: 'blue' }, fs: { [F]: 'grid' } });

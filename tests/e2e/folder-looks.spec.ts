@@ -1,7 +1,7 @@
 // Folder thumbnails and shapes (064): a folder's look is changed with the thumbnail editor (063) from
 // its tile's button or the dock (for a tile or a folder window): text or an image (an address, synced
 // in "fl.<folder key>", or a photo on this PC) in place of its papers, and its color (057, "fc"). Every
-// folder is drawn in a shape of its own (067, 069: 기본, 카드, 격자, 필름, 클립보드, 서랍, 캡슐), chosen in its 폴더 설정.
+// folder is drawn in a shape of its own (067, 069; 074: 기본, 카드, 격자, 캡슐), chosen in its 폴더 설정.
 import type { Locator, Page, Worker } from '@playwright/test';
 import { blockInternet, chooseTheme, expect, installModule, placeFolderWindow, test } from './fixtures';
 import { solidPng } from './png';
@@ -55,8 +55,8 @@ const editor = (page: Page) => page.locator('.card-thumb-editor');
 const part = (page: Page, label: string) => editor(page).locator('.card-thumb-part', { hasText: label });
 const dockPicture = (page: Page) => page.locator('#dock-preview .dock-picture');
 
-/** The folder shapes (069), in the order 폴더 설정 lists them. */
-const SHAPES = ['classic', 'stack', 'grid', 'film', 'clipboard', 'drawer', 'bubble'];
+/** The folder shapes (069, 074), in the order 폴더 설정 lists them. */
+const SHAPES = ['classic', 'stack', 'grid', 'bubble'];
 
 /** Gives folders `ids` the shape `shape` of their own (069), as their 폴더 설정 would (storage.sync "fs"). */
 async function giveShape(worker: Worker, ids: string[], shape: string) {
@@ -827,8 +827,7 @@ test('every shape fits in every view, the dock and the window, with text, an ima
   /**
    * Whether each folder with text or an image (no papers) still shows as a folder, not as a bookmark's
    * picture (069): in 기본 its tab shows, and in 카드 the cards behind it, also inside the dock's preview,
-   * which cuts off what is above it (`room`); in 격자 the mark of four squares; in 필름 its holes; in 클립
-   * 보드 its clip and sheet; in 서랍 its front, the text on it; 캡슐 is a capsule.
+   * which cuts off what is above it (`room`); in 격자 the mark of four squares; 캡슐 is a capsule.
    */
   const showsFolder = async (scope: Locator, shape: string, room?: Locator) => {
     const top = room ? (await room.boundingBox())!.y : null;
@@ -843,19 +842,9 @@ test('every shape fits in every view, the dock and the window, with text, an ima
               return tab.display !== 'none' && height >= 4 && (top === null || thumb.getBoundingClientRect().top - height >= (top as number) - 1);
             }
             const before = getComputedStyle(thumb, '::before');
-            const outer = thumb.getBoundingClientRect();
             if (shape === 'grid') return before.display !== 'none' && parseFloat(before.width) >= 8;
-            if (shape === 'film') return getComputedStyle(thumb).backgroundImage.includes('repeating-linear-gradient');
-            if (shape === 'clipboard') return before.display !== 'none' && getComputedStyle(thumb, '::after').display !== 'none';
-            if (shape === 'bubble') return parseFloat(getComputedStyle(thumb).borderTopLeftRadius) >= outer.height / 2 - 1;
-            const flap = thumb.querySelector('.folder-flap')!;
-            if (getComputedStyle(flap).display === 'none') return false;
-            const glyph = thumb.querySelector('.folder-glyph');
-            if (!glyph || thumb.classList.contains('folder-thumb--image')) return true;
-            const front = flap.getBoundingClientRect();
-            const range = document.createRange();
-            range.selectNodeContents(glyph);
-            return range.getBoundingClientRect().top >= front.top - 1;
+            if (shape === 'bubble') return parseFloat(getComputedStyle(thumb).borderTopLeftRadius) >= thumb.getBoundingClientRect().height / 2 - 1;
+            return false;
           }),
       [shape, top] as const,
     );
@@ -880,22 +869,78 @@ test('every shape fits in every view, the dock and the window, with text, an ima
     }
   }
 
-  // In a low dock (045) the room for the tab goes down with the preview: the picture keeps nearly all
-  // of its height, and its text its size, in 카드 as in 기본.
-  await page.setViewportSize({ width: 1440, height: 560 });
-  const low: number[] = [];
-  for (const shape of ['classic', 'stack']) {
-    await shapeAll(shape);
-    await page.reload();
-    await expect(page.locator('body[data-ready="true"]')).toBeVisible();
-    await galleryTile(page, music).locator('.folder-open').focus();
+  // In a low dock (045) a folder keeps its proportions (074): its picture, with the room above it for
+  // its tab (a small part of it, less in a low dock), is the largest 16:9 box the preview has room for,
+  // in the middle, smaller rather than flatter, its text inside it, as large in 카드 as in 기본; with
+  // its papers too, and with each shape chosen in 폴더 설정, which draws it on the dock's picture.
+  const papers = await serviceWorker.evaluate(async () => {
+    const folder = await chrome.bookmarks.create({ parentId: '1', title: '종이' });
+    await chrome.bookmarks.create({ parentId: folder.id, title: 'Q1', url: 'https://q1.example/' });
+    await chrome.bookmarks.create({ parentId: folder.id, title: 'Q2', url: 'https://q2.example/' });
+    return folder.id;
+  });
+  /** Whether the dock's picture is in that box, as the preview is now: how far off, by what. */
+  const inBox = async (label: string) => {
     const preview = (await page.locator('#dock-preview').boundingBox())!;
     const picture = (await dockPicture(page).boundingBox())!;
-    expect(preview.height).toBeLessThan(60);
-    expect(picture.height).toBeGreaterThan(preview.height * 0.9);
-    low.push(await dockPicture(page).locator('.folder-glyph').evaluate((glyph) => parseFloat(getComputedStyle(glyph).fontSize)));
+    const tab = await dockPicture(page).evaluate((thumb) => parseFloat(getComputedStyle(thumb).marginTop));
+    expect(picture.width / (picture.height + tab), `${label} 16:9`).toBeCloseTo(16 / 9, 1);
+    expect(Math.abs(picture.height + tab - preview.height), `${label} as tall as the preview`).toBeLessThan(1);
+    expect(Math.abs(picture.x + picture.width / 2 - (preview.x + preview.width / 2)), `${label} in the middle`).toBeLessThan(1);
+    expect(tab, `${label} its tab's room`).toBeLessThanOrEqual(preview.height * 0.1);
+    expect(await fits(dockPicture(page)), `${label} its text inside`).toBe(true);
+    return preview;
+  };
+  await page.setViewportSize({ width: 1440, height: 560 });
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  const low: number[] = [];
+  for (const shape of SHAPES) {
+    await giveShape(serviceWorker, [study, music, bar, papers], shape);
+    for (const id of [study, music, bar, papers]) {
+      await expect(galleryTile(page, id).locator('.folder-thumb')).toHaveAttribute('data-shape', shape);
+      await galleryTile(page, id).locator('.folder-open').focus();
+      await expect(dockPicture(page)).toHaveAttribute('data-shape', shape);
+      expect((await inBox(`low ${shape} ${id}`)).height).toBeLessThan(60);
+      if (id === music && (shape === 'classic' || shape === 'stack')) {
+        low.push(await dockPicture(page).locator('.folder-glyph').evaluate((glyph) => parseFloat(getComputedStyle(glyph).fontSize)));
+      }
+    }
   }
   expect(low[1]).toBe(low[0]);
+  // 폴더 설정 in a dock less low (where the editor has no picture of its own: windows over 720px high).
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await openEditor(page, papers);
+  for (const shape of SHAPES) {
+    await editor(page).locator(`.card-thumb-shape-option[data-shape="${shape}"]`).click();
+    await expect(dockPicture(page)).toHaveAttribute('data-shape', shape);
+    const preview = await inBox(`폴더 설정 ${shape}`);
+    expect(preview.height).toBeLessThan((preview.width * 9) / 16 - 10);
+  }
+  await page.keyboard.press('Escape');
+});
+
+test('a shape no longer there (074: 필름, 클립보드, 서랍) is drawn in 기본, and goes when the folder shapes are next written', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { study, music } = await seed(serviceWorker);
+  await giveShape(serviceWorker, [study, music], 'film');
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  for (const id of [study, music]) await expect(galleryTile(page, id).locator('.folder-thumb')).toHaveAttribute('data-shape', 'classic');
+  await openEditor(page, music);
+  await expect(editor(page).locator('.card-thumb-shape-option[aria-checked="true"]')).toHaveText('기본');
+  await editor(page).locator('.card-thumb-shape-option', { hasText: '카드' }).click();
+  await editor(page).locator('.card-thumb-shape-apply').click();
+  await expect(galleryTile(page, music).locator('.folder-thumb')).toHaveAttribute('data-shape', 'stack');
+  await expect(galleryTile(page, study).locator('.folder-thumb')).toHaveAttribute('data-shape', 'classic');
+  await expect
+    .poll(() => serviceWorker.evaluate(async () => Object.values(((await chrome.storage.sync.get('fs')).fs ?? {}) as Record<string, string>)))
+    .toEqual(['stack']);
 });
 
 test('a folder’s thumbnail and the shapes in English', async ({ context, extensionId, serviceWorker }) => {
@@ -915,7 +960,7 @@ test('a folder’s thumbnail and the shapes in English', async ({ context, exten
   await expect(editor(page).locator('.card-thumb-swatch').first()).toHaveAttribute('aria-label', 'Default (by name)');
   await part(page, 'Shape').click();
   await expect(editor(page).locator('.card-thumb-shapes')).toHaveAttribute('aria-label', 'This folder’s shape');
-  await expect(editor(page).locator('.card-thumb-shape-option')).toHaveText(['Classic', 'Cards', 'Grid', 'Film', 'Clipboard', 'Drawer', 'Capsule']);
+  await expect(editor(page).locator('.card-thumb-shape-option')).toHaveText(['Classic', 'Cards', 'Grid', 'Capsule']);
   await page.keyboard.press('Escape');
 });
 
@@ -932,8 +977,8 @@ test('a folder has a shape of its own, chosen in its 폴더 설정: synced, carr
   await openEditor(page, study);
   await expect(part(page, '모양')).toHaveAttribute('aria-selected', 'true');
   const options = editor(page).locator('.card-thumb-shape-option');
-  await expect(options).toHaveText(['기본', '카드', '격자', '필름', '클립보드', '서랍', '캡슐']);
-  await expect(options.locator('.folder-shape-icon')).toHaveCount(7);
+  await expect(options).toHaveText(['기본', '카드', '격자', '캡슐']);
+  await expect(options.locator('.folder-shape-icon')).toHaveCount(4);
   await expect(editor(page).locator('.card-thumb-shape-option[aria-checked="true"]')).toHaveText('기본');
   // Shown on the dock's picture while chosen (by the arrow keys too), drawn again with as many places
   // as the shape has: 공부 has S1 and 안쪽, so 격자's other two places are empty, as is 카드's third card.
