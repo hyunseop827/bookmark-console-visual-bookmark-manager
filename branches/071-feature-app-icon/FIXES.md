@@ -2,7 +2,7 @@
 
 ## ISSUE-001
 
-- 수정: 이름과 버전을 `chrome.runtime.getManifest()`의 `name`·`version`으로 채우고 `chrome.i18n.getMessage`를 쓰지 않음(`src/gallery/palette.ts:210`). getManifest의 이름은 크롬이 `_locales`의 `appName`으로 바꿔 둔 것이고, 리뷰에서 i18n 메시지가 빈 때에도 바른 값이었음. `DESIGN.md` 설계와 이유(설정), `docs/DECISIONS.md` 071 절을 맞춤. 커밋 f932bab.
+- 수정: 이름과 버전을 `chrome.runtime.getManifest()`의 `name`·`version`으로 채우고 `chrome.i18n.getMessage`를 쓰지 않음(`src/gallery/palette.ts:213`). getManifest의 이름은 크롬이 `_locales`의 `appName`으로 바꿔 둔 것이고, 리뷰에서 i18n 메시지가 빈 때에도 바른 값이었음. `DESIGN.md` 설계와 이유(설정), `docs/DECISIONS.md` 071 절을 맞춤. 커밋 f932bab.
 - 확인: `npm run build` 뒤 `npx playwright test tests/e2e/top-bar.spec.ts -g "the settings end with" --repeat-each=10` → 10 통과(고치기 전 리뷰에서 2/5 실패).
 
 ## ISSUE-002
