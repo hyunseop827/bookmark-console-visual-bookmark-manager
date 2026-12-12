@@ -61,7 +61,7 @@ export function startWelcome(hooks: WelcomeHooks): Welcome {
   first.dataset.step = '1';
   const hero = element('div', 'welcome-hero');
   const icon = element('img', 'welcome-icon');
-  icon.src = '../icons/icon-128.png';
+  icon.src = '../icons/icon.svg';
   icon.alt = '';
   const kicker = element('p', 'welcome-kicker', t('welcome.thanks'));
   const title = element('h2', 'welcome-title', t('welcome.title'));

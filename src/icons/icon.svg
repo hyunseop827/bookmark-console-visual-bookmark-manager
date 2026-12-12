@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 120 120" width="120" height="120">
+  <!-- The extension's icon (071), the 바다 draft (design/logo-ios/check-colors/08-sea.svg): a white
+       bookmark with a check badge, bookmarks kept in order, on a sea-blue rounded square that fills
+       the box. The gallery shows it as it is; npm run icons draws icon-48.png and icon-128.png from
+       it (icon-small.svg is for 16 and 32 px). -->
+  <defs>
+    <linearGradient id="sea" x1="0" y1="4" x2="0" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#67E8F9"/>
+      <stop offset="0.5" stop-color="#0EA5E9"/>
+      <stop offset="1" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#sea)"/>
+  <path d="M38 20 H76 a8 8 0 0 1 8 8 V106 L57 88 L30 106 V28 a8 8 0 0 1 8 -8 Z" fill="#FFFFFF"/>
+  <circle cx="86" cy="86" r="22" fill="url(#sea)"/>
+  <circle cx="86" cy="86" r="17" fill="#FFFFFF"/>
+  <path d="M78 86 L84 92 L95 80" fill="none" stroke="#1A7FE0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

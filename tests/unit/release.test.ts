@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { inflateRawSync } from 'node:zlib';
+import { inflateRawSync, inflateSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from 'vitest';
 
 const temp = mkdtempSync(path.join(os.tmpdir(), 'release-test-'));
@@ -13,6 +13,18 @@ function files(dir: string): string[] {
     .filter((entry) => entry.isFile())
     .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
     .sort();
+}
+
+/** The pixels of a PNG icon as scripts/icons.mjs writes it (8-bit RGBA, one IDAT, rows unfiltered). */
+function pixels(file: string): (x: number, y: number) => number[] {
+  const png = readFileSync(file);
+  const size = png.readUInt32BE(16);
+  const idat = png.indexOf('IDAT');
+  const raw = inflateSync(png.subarray(idat + 4, idat + 4 + png.readUInt32BE(idat - 4)));
+  const row = size * 4 + 1;
+  expect(raw.length).toBe(row * size);
+  for (let y = 0; y < size; y += 1) expect(raw[y * row]).toBe(0);
+  return (x, y) => [...raw.subarray(y * row + 1 + x * 4, y * row + 5 + x * 4)];
 }
 
 /** The entries of a zip, read from its central directory: name to contents. */
@@ -97,6 +109,31 @@ describe('release build and package', () => {
       expect(png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(true);
       expect(png.toString('ascii', 12, 16)).toBe('IHDR');
       expect([png.readUInt32BE(16), png.readUInt32BE(20), png[24], png[25]]).toEqual([size, size, 8, 6]);
+    }
+  });
+
+  it('draws the 바다 icon (071): at 128 px 96 px of it in a clear margin of 16 px, smaller ones filling their square', () => {
+    const big = pixels(path.join('src', 'icons', 'icon-128.png'));
+    for (let y = 0; y < 128; y += 1)
+      for (let x = 0; x < 128; x += 1) if (x < 16 || y < 16 || x >= 112 || y >= 112) expect(big(x, y)[3], `${x},${y}`).toBe(0);
+    // The drawing's straight edges lie on the margin: opaque from their first pixel.
+    for (const [x, y] of [[16, 64], [111, 64], [64, 16], [64, 111]]) expect(big(x!, y!)[3], `${x},${y}`).toBe(255);
+    // Sea blue, light at the top and deep at the bottom, under a white bookmark.
+    const [r1, g1, b1] = big(64, 17);
+    expect(r1).toBeLessThan(130);
+    expect(g1).toBeGreaterThan(200);
+    expect(b1).toBeGreaterThan(230);
+    const [r2, g2, b2] = big(64, 110);
+    expect(r2).toBeLessThan(70);
+    expect(g2).toBeLessThan(130);
+    expect(b2).toBeGreaterThan(200);
+    expect(big(52, 52)).toEqual([255, 255, 255, 255]);
+    for (const size of [16, 32, 48]) {
+      const small = pixels(path.join('src', 'icons', `icon-${size}.png`));
+      const middle = size / 2;
+      for (const [x, y] of [[0, middle], [size - 1, middle], [middle, 0], [middle, size - 1]]) expect(small(x!, y!)[3], `${size}: ${x},${y}`).toBe(255);
+      // Round corners: the very corner is clear.
+      expect(small(0, 0)[3], `${size}`).toBeLessThan(128);
     }
   });
 });

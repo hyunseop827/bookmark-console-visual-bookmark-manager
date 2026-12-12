@@ -1,6 +1,8 @@
 // The top bar (061): the search pill, the clock and 설정 in a band across the whole window that stays at
 // the top of the screen, apart from the dock and the tiles below it; folder windows stay below it and
-// the settings come over them; who made it at the bottom of the settings.
+// the settings come over them; who made it at the bottom of the settings. The app's icon (071) in the
+// tab, at the left end of the bar and in the settings' about block.
+import { readFileSync } from 'node:fs';
 import type { Page, Worker } from '@playwright/test';
 import { expect, test } from './fixtures';
 
@@ -19,6 +21,9 @@ async function openGallery(page: Page, extensionId: string, size: { width: numbe
   await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
 }
+
+/** The extension's version, as its manifest has it. */
+const VERSION = (JSON.parse(readFileSync('src/manifest.json', 'utf8')) as { version: string }).version;
 
 /** Where `selector` is on the screen now. */
 const rectOf = (page: Page, selector: string) =>
@@ -255,6 +260,21 @@ test('the settings end with how it was made and the maker’s GitHub link, reach
   await expect(link).toHaveAttribute('href', 'https://github.com/hyunseop827');
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  // An about block (071): the app's icon at the left, the extension's name and version above the
+  // two lines, beside it.
+  const icon = page.locator('.palette-credit > .palette-about-icon');
+  await expect(icon).toHaveAttribute('src', '../icons/icon.svg');
+  await expect(icon).toHaveAttribute('alt', '');
+  await expect.poll(() => icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(120);
+  await expect(page.locator('#palette-app-name')).toHaveText('Bookmark Tile Gallery');
+  await expect(page.locator('#palette-version')).toHaveText(`버전 ${VERSION}`);
+  const iconBox = await rectOf(page, '.palette-about-icon');
+  expect([iconBox.width, iconBox.height]).toEqual([36, 36]);
+  const lines = [];
+  for (const selector of ['.palette-about', '.palette-credit-note', '#palette-credit-link']) lines.push(await rectOf(page, selector));
+  for (const line of lines) expect(line.x).toBeGreaterThanOrEqual(iconBox.right);
+  expect(lines[1]!.y).toBeGreaterThanOrEqual(lines[0]!.bottom - 1);
+  expect(lines[2]!.y).toBeGreaterThanOrEqual(lines[1]!.bottom - 1);
   // Small and dim, under a faint line.
   const credit = page.locator('.palette-credit');
   await expect(credit).toHaveCSS('border-top-width', '1px');
@@ -293,6 +313,7 @@ test('the settings end with how it was made and the maker’s GitHub link, reach
   const linkBox = await rectOf(page, '#palette-credit-link');
   expect(linkBox.x).toBeGreaterThanOrEqual(panelBox.x);
   expect(linkBox.right).toBeLessThanOrEqual(panelBox.right);
+  expect((await rectOf(page, '.palette-about-icon')).x).toBeGreaterThanOrEqual(panelBox.x);
   expect(await page.locator('#palette').evaluate((panel) => panel.scrollWidth <= panel.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 
@@ -305,4 +326,51 @@ test('the settings end with how it was made and the maker’s GitHub link, reach
   await expect(page.locator('.palette-credit-note')).toHaveText('Vibe-coded with Claude');
   await expect(link).toHaveText('Made by hyunseop827 on GitHub');
   await expect(link).toHaveAttribute('href', 'https://github.com/hyunseop827');
+  await expect(page.locator('#palette-app-name')).toHaveText('Bookmark Tile Gallery');
+  await expect(page.locator('#palette-version')).toHaveText(`Version ${VERSION}`);
+});
+
+test('the app’s icon (071): in the tab, and at the left end of the bar in the full layout, as a picture only', async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await openGallery(page, extensionId, { width: 1440, height: 1000 });
+  // The tab's icon: the drawing made for 16 px, and its double for screens of twice the pixels.
+  const icons = await page.evaluate(() =>
+    Promise.all(
+      [...document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]')].map(async (link) => ({
+        href: link.getAttribute('href'),
+        sizes: link.sizes.value,
+        type: link.type,
+        found: (await fetch(link.href)).ok,
+      })),
+    ),
+  );
+  expect(icons).toEqual([
+    { href: '../icons/icon-16.png', sizes: '16x16', type: 'image/png', found: true },
+    { href: '../icons/icon-32.png', sizes: '32x32', type: 'image/png', found: true },
+  ]);
+  // First in the bar, before the search pill: a picture, with no words of its own (the hidden h1
+  // names the page) and nothing to reach by Tab.
+  const brand = page.locator('.gallery-bar > .gallery-brand');
+  await expect(page.locator('.gallery-bar > :first-child')).toHaveClass('gallery-brand');
+  await expect(brand).toHaveAttribute('src', '../icons/icon.svg');
+  await expect(brand).toHaveAttribute('alt', '');
+  await expect.poll(() => brand.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(120);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('북마크 갤러리');
+  expect(await brand.evaluate((image) => image.tabIndex)).toBe(-1);
+  for (const width of [1440, 1001]) {
+    await page.setViewportSize({ width, height: 900 });
+    const bar = await rectOf(page, '.gallery-header');
+    const icon = await rectOf(page, '.gallery-brand');
+    const search = await rectOf(page, '.gallery-search-box');
+    expect([icon.x, icon.width, icon.height], `${width}`).toEqual([48, 34, 34]);
+    expect(icon.right, `${width}`).toBeLessThan(search.x);
+    expect(Math.abs(icon.y + icon.height / 2 - (search.y + search.height / 2)), `${width}`).toBeLessThanOrEqual(1);
+    expect(icon.bottom, `${width}`).toBeLessThanOrEqual(bar.bottom);
+  }
+  // Not in narrower windows, with no dock either (1000px and less): the bar keeps its room, one row
+  // or two.
+  for (const width of [1000, 721, 720, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(brand, `${width}`).toBeHidden();
+  }
 });
