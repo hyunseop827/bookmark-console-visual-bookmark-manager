@@ -15,18 +15,21 @@ import {
   readTags,
   readThumbnails,
   settingsItems,
+  writeSyncPlan,
   type BackupData,
   type BackupPart,
 } from '../../src/gallery/backup';
-import { assemble, decodeMetadata, encodeMetadata, toItems } from '../../src/storage/codec';
+import { MAX_ITEMS, QUOTA_BYTES, assemble, decodeMetadata, encodeMetadata, itemBytes, toItems } from '../../src/storage/codec';
 import { parseShortcuts } from '../../src/gallery/shortcuts';
 
 /** URL keys (8 base64url characters) and folder keys (8 hex digits). */
 const A = 'AAAAAAAA';
 const B = 'BBBB-_bb';
 const C = 'CCCCCCCC';
+const D = 'DDDDDDDD';
 const F = 'abcdef01';
 const G = '12345678';
+const H = 'fedcba98';
 const ALL: ReadonlySet<BackupPart> = new Set(['tags', 'thumbnails', 'folders', 'photos', 'settings']);
 const META = { exportedAt: '2026-12-10T10:30:00.000Z', extensionVersion: '0.1.0' };
 const NONE_SKIPPED = { tags: 0, thumbnails: 0, folders: 0, photos: 0, settings: 0 };
@@ -48,6 +51,28 @@ function written(current: Record<string, unknown>, plan: { set: Record<string, u
   const next = { ...current, ...plan.set };
   for (const item of plan.remove) delete next[item];
   return next;
+}
+
+/** Bytes storage.sync counts for `items`. */
+const bytesOf = (items: Record<string, unknown>) => Object.entries(items).reduce((sum, [key, value]) => sum + itemBytes(key, value), 0);
+
+/**
+ * storage.sync holding `items` that, as Chrome's, refuses a write that would go past its quota (bytes
+ * or items); what it holds is `kept`.
+ */
+function quotaArea(items: Record<string, unknown>) {
+  const kept: Record<string, unknown> = { ...items };
+  return {
+    kept,
+    async set(next: Record<string, unknown>) {
+      const after = { ...kept, ...next };
+      if (bytesOf(after) > QUOTA_BYTES || Object.keys(after).length > MAX_ITEMS) throw new Error('QUOTA_BYTES quota exceeded');
+      Object.assign(kept, next);
+    },
+    async remove(keys: string[]) {
+      for (const key of keys) delete kept[key];
+    },
+  };
 }
 
 /** A backup file's text with `parts`. */
@@ -186,17 +211,20 @@ describe('reading a file', () => {
     expect(parseBackupText(fileText({ version: 2 }))).toEqual({ ok: false, reason: 'newer' });
   });
 
-  it('leaves out the entries that break the rules they are kept by, counting them by part', () => {
+  it('leaves out the entries that break the rules they are kept by, whole, counting them by part', () => {
     const read = parseBackupText(
       fileText({
         exportedAt: 'not a date',
         tags: { [A]: ['  힙합 ', '힙합', 'x'.repeat(26)], short: ['a'], [B]: [], [C]: 'nope' },
         thumbnails: {
           [A]: { url: 'ftp://img.example/a.png' },
-          [B]: { text: '   ', color: 'nope' },
-          [C]: { text: '글자가아주아주아주긴글자입니다', color: 'teal' },
+          // A color not known leaves out the text that would be read too.
+          [B]: { text: 'abc', color: 'nope' },
+          [C]: { text: '글자가아주아주아주긴글자입니다', color: 'teal', note: '모르는 이름은 보지 않음' },
+          [D]: { text: '   ' },
         },
-        folders: { [F]: { color: 'nope', shape: 'grid', url: 'https://img.example/f.png', text: '무시' }, XYZ12345: { color: 'red' }, [G]: {} },
+        // F: the image wins over the text, as the store reads them. H: a color not known leaves out its shape.
+        folders: { [F]: { shape: 'grid', url: 'https://img.example/f.png', text: '무시' }, XYZ12345: { color: 'red' }, [G]: {}, [H]: { color: 'nope', shape: 'film' } },
         photos: { bookmarks: { [A]: 'data:image/webp;base64,AAEC', [B]: 'https://img.example/b.png' }, folders: { [F]: 'data:text/plain;base64,AAEC' } },
         settings: { theme: 'sepia', view: 'list', folderViews: { [F]: 'small', [G]: 'huge' }, shortcuts: 'S', extra: 1 },
         cache: { anything: 1 },
@@ -213,8 +241,18 @@ describe('reading a file', () => {
           settings: { view: 'list', folderViews: { [F]: 'small' } },
         },
         exportedAt: undefined,
-        skipped: { tags: 3, thumbnails: 2, folders: 2, photos: 2, settings: 3 },
+        skipped: { tags: 3, thumbnails: 3, folders: 3, photos: 2, settings: 3 },
       },
+    });
+  });
+
+  it('takes a part as in the file only when its value is an object; the photos’ two groups, as empty when they are not', () => {
+    for (const tags of [[], null, 'x', 0]) {
+      expect(parseBackupText(fileText({ tags }))).toEqual({ ok: true, backup: { data: {}, exportedAt: undefined, skipped: NONE_SKIPPED } });
+    }
+    expect(parseBackupText(fileText({ photos: { bookmarks: [], folders: 'x' } }))).toEqual({
+      ok: true,
+      backup: { data: { photos: { bookmarks: new Map(), folders: new Map() } }, exportedAt: undefined, skipped: NONE_SKIPPED },
     });
   });
 });
@@ -277,10 +315,44 @@ describe('importing into storage.sync', () => {
     expect(planSyncImport(sync({}), { tags }, ALL, 'r1')).toEqual({ ok: false, reason: 'quota' });
     const colors = new Map(Array.from({ length: 600 }, (_, n) => [n.toString(16).padStart(8, '0'), { color: 'red' as const }]));
     expect(planSyncImport(sync({}), { folders: colors }, ALL, 'r1')).toEqual({ ok: false, reason: 'quota' });
-    // Thumbnails and folders leave 16 items to the tags, as their stores do.
+    // Thumbnails and folders leave 16 items to the tag document: counted without its items (2 here, 14
+    // at most), so it always has room.
     const thumbnails = (count: number) => new Map(Array.from({ length: count }, (_, n) => [urlKeyOf(n), { url: 'https://i.example/' }]));
     expect(planSyncImport(sync({}), { thumbnails: thumbnails(496) }, ALL, 'r1').ok).toBe(true);
     expect(planSyncImport(sync({}), { thumbnails: thumbnails(497) }, ALL, 'r1')).toEqual({ ok: false, reason: 'quota' });
+  });
+
+  it('keeps what a folder has when the file’s entry for it breaks a rule: the entry is skipped and counted', () => {
+    const read = parseBackupText(fileText({ folders: { [F]: { color: 'nope', shape: 'film' } } }));
+    if (!read.ok) throw new Error(read.reason);
+    expect(read.backup.skipped.folders).toBe(1);
+    const current = sync({}, { fc: { [F]: 'red', [G]: 'blue' }, fs: { [F]: 'grid' } });
+    const plan = planSyncImport(current, read.backup.data, ALL, 'r1');
+    if (!plan.ok) throw new Error(plan.reason);
+    const after = written(current, plan);
+    expect(after.fc).toEqual({ [F]: 'red', [G]: 'blue' });
+    expect(after.fs).toEqual({ [F]: 'grid' });
+  });
+
+  it('removes first, then sets: a nearly full storage.sync takes what fits once the import is done', async () => {
+    // F's image (about 1,000 bytes) goes away for a color, and A gets an image address of about 900.
+    const current: Record<string, unknown> = { [`fl.${F}`]: { u: `https://img.example/${'f'.repeat(980)}` } };
+    for (let n = 0; bytesOf(current) < QUOTA_BYTES - 8_400; n += 1) current[`pad${n}`] = 'x'.repeat(8_000);
+    current.last = 'x'.repeat(QUOTA_BYTES - 400 - bytesOf(current) - itemBytes('last', ''));
+    expect(bytesOf(current)).toBe(QUOTA_BYTES - 400);
+    const data: BackupData = {
+      folders: new Map([[F, { color: 'red' as const }]]),
+      thumbnails: new Map([[A, { url: `https://img.example/${'a'.repeat(880)}` }]]),
+    };
+    const plan = planSyncImport(current, data, ALL, 'r1');
+    if (!plan.ok) throw new Error(plan.reason);
+    expect(plan.remove).toEqual([`fl.${F}`]);
+    // Set first, the items would not fit before the removal made room.
+    await expect(quotaArea(current).set(plan.set)).rejects.toThrow('quota');
+    const area = quotaArea(current);
+    await writeSyncPlan(area, plan);
+    expect(area.kept).toEqual(written(current, plan));
+    expect(bytesOf(area.kept)).toBeLessThanOrEqual(QUOTA_BYTES);
   });
 
   it('stops when the tags kept cannot be read now, unless the tags are not imported', () => {

@@ -10,7 +10,8 @@
 //   folders:    { <folder key>: { color?, shape?, text? | url? } }
 //   photos:     { bookmarks: { <url key>: data URL }, folders: { <folder key>: data URL } }
 //   settings:   { theme?, backdrop?, view?, folderViews?: { <folder key>: view }, sort?, shortcuts?, language? }
-// A part is in the file when its name is. Folders' photos and own views are kept on this PC by folder
+// A part is in the file when its name is, with an object (a part that is not one is taken as not in it).
+// Folders' photos and own views are kept on this PC by folder
 // id, which differs on every PC: the file has them by folder key (folder-colors.ts, as colors), so they
 // find the folder of the same name in the same place on any PC. Importing a part puts what the file has
 // for each key (url key, folder key, setting) in place of what is kept for it, and leaves the keys the
@@ -241,8 +242,11 @@ export type BackupReadResult = { ok: true; backup: ParsedBackup } | { ok: false;
 
 /**
  * Reads a backup file's text. Not a backup (not JSON, not this extension's) or from a newer version:
- * not ok. Each entry is checked by the rules it is kept by (url keys, folder keys, tags, addresses,
- * looks, colors, shapes, photos, settings); one that breaks them is left out and counted.
+ * not ok. A part is read when its value is an object (else it is taken as not in the file; so are the
+ * photos' two groups, as empty). Each entry is checked by the rules it is kept by (url keys, folder
+ * keys, tags, addresses, looks, colors, shapes, photos, settings): one with a value that breaks them is
+ * left out whole and counted, so that what is kept for its key stays as it is. Values of names this
+ * version does not know are not read.
  */
 export function parseBackupText(text: string): BackupReadResult {
   let file: unknown;
@@ -290,23 +294,37 @@ function parseTagList(value: unknown): string[] | undefined {
   return tags.length > 0 ? tags : undefined;
 }
 
-/** A thumbnail: an address that passes the check it is typed with, else a look with something left. */
+/**
+ * A thumbnail: an address that passes the check it is typed with, else a look with something left
+ * once normalized (as the store keeps it). Any of its values that breaks its rule (an address that
+ * fails the check, text that is not text, a color not known): not read.
+ */
 function parseThumbnail(value: unknown): ThumbnailEntry | undefined {
   if (!isRecord(value)) return undefined;
-  if (value.url !== undefined) {
-    const checked = typeof value.url === 'string' ? normalizeThumbnailUrl(value.url) : undefined;
+  const { url, text, color } = value;
+  if ((text !== undefined && typeof text !== 'string') || (color !== undefined && !isFolderColor(color))) return undefined;
+  if (url !== undefined) {
+    const checked = typeof url === 'string' ? normalizeThumbnailUrl(url) : undefined;
     return checked?.ok ? { url: checked.url } : undefined;
   }
-  return normalizeLook({ ...(typeof value.text === 'string' && { text: value.text }), ...(isFolderColor(value.color) && { color: value.color }) });
+  return normalizeLook({ ...(typeof text === 'string' && { text }), ...(isFolderColor(color) && { color }) });
 }
 
-/** A folder's color, shape and look, those known; nothing known: not read. */
+/**
+ * A folder's color, shape and look (text, or an image address, which wins when both are there, as the
+ * store reads them). Any of its values that breaks its rule, or nothing left: not read.
+ */
 function parseFolder(value: unknown): FolderEntry | undefined {
   if (!isRecord(value)) return undefined;
+  const { color, shape, text, url } = value;
+  if (color !== undefined && !isFolderColor(color)) return undefined;
+  if (shape !== undefined && !isFolderShape(shape)) return undefined;
+  if (text !== undefined && typeof text !== 'string') return undefined;
+  if (url !== undefined && (typeof url !== 'string' || !normalizeThumbnailUrl(url).ok)) return undefined;
   const entry: FolderEntry = {};
-  if (isFolderColor(value.color)) entry.color = value.color;
-  if (isFolderShape(value.shape)) entry.shape = value.shape;
-  const look = storedFolderLook({ ...(typeof value.text === 'string' && { t: value.text }), ...(typeof value.url === 'string' && { u: value.url }) });
+  if (isFolderColor(color)) entry.color = color;
+  if (isFolderShape(shape)) entry.shape = shape;
+  const look = storedFolderLook({ ...(typeof text === 'string' && { t: text }), ...(typeof url === 'string' && { u: url }) });
   if (look?.url !== undefined) entry.url = look.url;
   else if (look?.text !== undefined) entry.text = look.text;
   return Object.keys(entry).length > 0 ? entry : undefined;
@@ -360,13 +378,15 @@ export type SyncPlan =
 
 /**
  * What to write to storage.sync (`current`: all it holds now) to import `parts` of `data`: the items
- * to set, all in one write (a write each would run into the 120 writes a minute), and those to remove.
+ * to set, all in one write (a write each would run into the 120 writes a minute), and those to remove
+ * (writeSyncPlan removes them first).
  * For each key the file has, its value takes the place of the one kept; a folder takes the file's color,
  * shape and look, each removed when the file has none. The tag document is made again (codec.ts) with
  * the tags kept and the file's in place of theirs, under `revision`. Not ok when the tags kept cannot be
  * read now (they would be lost: a newer format, damaged, or another PC's save still arriving), or when
  * storage.sync would afterwards go past its limits (bytes in all and per item, and items, of which the
- * thumbnails and folders leave TAG_ITEMS_RESERVED to the tags, as their stores do): nothing is written.
+ * items other than the tag document's leave TAG_ITEMS_RESERVED to it: the stores count all items when
+ * they add one, but the tag document takes 14 items at most, so it always has room): nothing is written.
  */
 export function planSyncImport(current: Record<string, unknown>, data: BackupData, parts: ReadonlySet<BackupPart>, revision: string): SyncPlan {
   const after = new Map(Object.entries(current));
@@ -428,6 +448,23 @@ export function planSyncImport(current: Record<string, unknown>, data: BackupDat
     return { ok: false, reason: 'quota' };
   }
   return { ok: true, set, remove: [...remove] };
+}
+
+/** The parts of chrome.storage.sync an import writes with (a fake implements it in unit tests). */
+export interface SyncWriter {
+  set(items: Record<string, unknown>): Promise<void>;
+  remove(keys: string[]): Promise<void>;
+}
+
+/**
+ * Writes `plan` (planSyncImport): the items to remove first, in one call, then those to set, in one.
+ * planSyncImport checks storage.sync as it is afterwards; removing first never goes past that on the
+ * way, while setting first could (storage.sync refuses a write that goes past its quota, even when a
+ * removal right after would make room).
+ */
+export async function writeSyncPlan(area: SyncWriter, plan: { set: Record<string, unknown>; remove: string[] }): Promise<void> {
+  if (plan.remove.length > 0) await area.remove(plan.remove);
+  if (Object.keys(plan.set).length > 0) await area.set(plan.set);
 }
 
 /**
