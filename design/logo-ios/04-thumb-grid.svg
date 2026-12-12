@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 썸네일 격자: 알록달록한 썸네일 타일 넷, 한 칸에 책갈피. -->
+  <defs><linearGradient id="bg" x1="0" y1="4" x2="0" y2="124" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F2F2F7"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/><rect x="4.5" y="4.5" width="119" height="119" rx="27.5" fill="none" stroke="#000" stroke-opacity="0.08"/>
+  <rect x="24" y="24" width="38" height="38" rx="10" fill="#FF9500"/>
+  <rect x="66" y="24" width="38" height="38" rx="10" fill="#0A84FF"/>
+  <rect x="24" y="66" width="38" height="38" rx="10" fill="#34C759"/>
+  <rect x="66" y="66" width="38" height="38" rx="10" fill="#AF52DE"/>
+  <path d="M84 24 H96 a0 0 0 0 1 0 0 V44 L90.0 39 L84 44 V24 a0 0 0 0 1 0 0 Z" fill="#FFFFFF"/>
+</svg>

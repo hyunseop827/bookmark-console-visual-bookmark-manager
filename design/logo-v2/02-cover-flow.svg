@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 02 펼친 갤러리: 가운데 타일이 앞으로 나오고 양옆이 비스듬히 물러난다. 바닥에 비친 그림자. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#221D55"/><stop offset="1" stop-color="#09081E"/></linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.10"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="shadow" x="-0.4" y="-0.4" width="1.8" height="1.8"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000" flood-opacity="0.4"/></filter>
+    <filter id="soft" x="-0.6" y="-0.6" width="2.2" height="2.2"><feGaussianBlur stdDeviation="9"/></filter>
+    <linearGradient id="au" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6EE7D2"/><stop offset="0.38" stop-color="#60A5FA"/><stop offset="0.72" stop-color="#8B5CF6"/><stop offset="1" stop-color="#F472B6"/></linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4B4596"/><stop offset="1" stop-color="#2C2866"/></linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.35"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="rm" maskContentUnits="userSpaceOnUse"><rect x="0" y="86" width="128" height="40" fill="url(#fade)"/></mask>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#sheen)"/>
+  <g id="row">
+    <path d="M16 42 L40 35 V81 L16 74 Z" fill="url(#side)"/>
+    <path d="M112 42 L88 35 V81 L112 74 Z" fill="url(#side)"/>
+    <rect x="38" y="28" width="52" height="56" rx="7" fill="url(#au)"/>
+    <path d="M74 28 H84 V46 L79 41.5 L74 46 Z" fill="#FFFFFF"/>
+  </g>
+  <g mask="url(#rm)"><use href="#row" transform="translate(0 172) scale(1 -1)"/></g>
+</svg>

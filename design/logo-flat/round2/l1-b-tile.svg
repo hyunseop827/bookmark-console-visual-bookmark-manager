@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 글자형 타일 b: 소문자 b, 둥근 속이 썸네일 타일. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#2563EB"/>
+  <g fill="#FFFFFF"><rect x="30" y="18" width="20" height="90" rx="10"/><rect x="30" y="50" width="70" height="58" rx="29"/></g>
+  <rect x="52" y="66" width="30" height="26" rx="6" fill="#2563EB"/>
+</svg>

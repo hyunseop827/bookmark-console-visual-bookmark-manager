@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 책갈피 목록: 흰 책갈피 안에 줄 셋. 북마크를 목록으로. -->
+  <defs><linearGradient id="bg" x1="0" y1="4" x2="0" y2="124" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FF6961"/><stop offset="1" stop-color="#FF3B30"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <path d="M42 18 H86 a8 8 0 0 1 8 8 V110 L64.0 90 L34 110 V26 a8 8 0 0 1 8 -8 Z" fill="#FFFFFF"/>
+  <g fill="#FF3B30"><rect x="46" y="36" width="36" height="7" rx="3.5"/><rect x="46" y="51" width="36" height="7" rx="3.5"/><rect x="46" y="66" width="24" height="7" rx="3.5"/></g>
+</svg>

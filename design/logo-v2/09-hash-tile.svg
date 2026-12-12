@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 09 해시 타일: 태그의 #, 그 가운데 칸이 빛나는 타일. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1C1850"/><stop offset="1" stop-color="#0A0920"/></linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.10"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="shadow" x="-0.4" y="-0.4" width="1.8" height="1.8"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000" flood-opacity="0.4"/></filter>
+    <filter id="soft" x="-0.6" y="-0.6" width="2.2" height="2.2"><feGaussianBlur stdDeviation="9"/></filter>
+    <linearGradient id="mint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A7F3E4"/><stop offset="1" stop-color="#2DD4BF"/></linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#sheen)"/>
+  <g stroke="#F2F0FF" stroke-width="10" stroke-linecap="round">
+    <path d="M49 26 V102 M79 26 V102 M26 49 H102 M26 79 H102"/>
+  </g>
+  <rect x="54" y="54" width="20" height="20" rx="3" fill="#2DD4BF" filter="url(#soft)"/>
+  <rect x="55" y="55" width="18" height="18" rx="3" fill="url(#mint)"/>
+</svg>

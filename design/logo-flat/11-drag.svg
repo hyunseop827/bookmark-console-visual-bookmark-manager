@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 끌어 정리: 손잡이 점이 있는 카드와 책갈피. 끌어서 정리. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#0EA5E9"/>
+  <rect x="22" y="30" width="84" height="68" rx="12" fill="#FFFFFF"/>
+  <g fill="#0EA5E9"><circle cx="38" cy="50" r="4"/><circle cx="50" cy="50" r="4"/><circle cx="38" cy="64" r="4"/><circle cx="50" cy="64" r="4"/><circle cx="38" cy="78" r="4"/><circle cx="50" cy="78" r="4"/></g>
+  <path d="M70 30 H92 a0 0 0 0 1 0 0 V70 L81.0 61 L70 70 V30 a0 0 0 0 1 0 0 Z" fill="#0F172A"/>
+</svg>

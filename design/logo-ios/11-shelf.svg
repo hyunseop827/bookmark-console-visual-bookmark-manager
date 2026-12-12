@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 북마크 서재: 색이 다른 책갈피가 책처럼 나란히. 모아서 관리. -->
+  <defs><linearGradient id="bg" x1="0" y1="4" x2="0" y2="124" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F2F2F7"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/><rect x="4.5" y="4.5" width="119" height="119" rx="27.5" fill="none" stroke="#000" stroke-opacity="0.08"/>
+  <path d="M30 34 H42 a4 4 0 0 1 4 4 V104 L36.0 96 L26 104 V38 a4 4 0 0 1 4 -4 Z" fill="#FF3B30"/>
+  <path d="M58 22 H70 a4 4 0 0 1 4 4 V104 L64.0 96 L54 104 V26 a4 4 0 0 1 4 -4 Z" fill="#FF9500"/>
+  <path d="M86 40 H98 a4 4 0 0 1 4 4 V104 L92.0 96 L82 104 V44 a4 4 0 0 1 4 -4 Z" fill="#0A84FF"/>
+</svg>

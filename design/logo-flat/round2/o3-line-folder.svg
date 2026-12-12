@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 선 아이콘형 선 폴더: 선 폴더 안에 빨간 책갈피. -->
+  <rect x="5" y="5" width="118" height="118" rx="27" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="2"/>
+  <path d="M24 44 a8 8 0 0 1 8 -8 H52 L60 44 H96 a8 8 0 0 1 8 8 V92 a8 8 0 0 1 -8 8 H32 a8 8 0 0 1 -8 -8 Z" fill="none" stroke="#111827" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M58 56 H70 a2 2 0 0 1 2 2 V86 L64.0 79 L56 86 V58 a2 2 0 0 1 2 -2 Z" fill="#EF4444"/>
+</svg>

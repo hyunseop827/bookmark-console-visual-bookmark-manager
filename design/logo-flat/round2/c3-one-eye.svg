@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 캐릭터형 외눈 책갈피: 큰 눈 하나로 북마크를 지켜본다. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#F43F5E"/>
+  <path d="M48 20 H80 a12 12 0 0 1 12 12 V108 L64.0 88 L36 108 V32 a12 12 0 0 1 12 -12 Z" fill="#FFFFFF"/>
+  <circle cx="64" cy="56" r="14" fill="#1F1F1F"/><circle cx="69" cy="51" r="4.5" fill="#FFFFFF"/>
+</svg>

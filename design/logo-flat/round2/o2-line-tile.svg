@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 선 아이콘형 선 타일: 선으로 그린 타일 위에 꽂힌 흰 책갈피. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#111827"/>
+  <rect x="26" y="32" width="76" height="68" rx="14" fill="none" stroke="#FFFFFF" stroke-width="7"/>
+  <path d="M73 22 H87 a3 3 0 0 1 3 3 V62 L80.0 53 L70 62 V25 a3 3 0 0 1 3 -3 Z" fill="#FFFFFF" stroke="#111827" stroke-width="4"/>
+</svg>

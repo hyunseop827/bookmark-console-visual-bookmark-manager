@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 도형형 두 톤 리본: 왼쪽은 흰색, 오른쪽은 옅은 색으로 접힌 리본처럼. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#FF7A45"/>
+  <path d="M46 20 H64 V86 L38 106 V28 a8 8 0 0 1 8 -8 Z" fill="#FFFFFF"/>
+  <path d="M64 20 H82 a8 8 0 0 1 8 8 V106 L64 86 Z" fill="#FFD9C7"/>
+</svg>

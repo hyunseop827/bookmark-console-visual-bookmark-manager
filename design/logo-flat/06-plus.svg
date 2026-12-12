@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 더하기 책갈피: 책갈피에 + 가 뚫려 있다. 담기 쉬움. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#FF6B6B"/>
+  <path d="M46 22 H82 a8 8 0 0 1 8 8 V106 L64.0 86 L38 106 V30 a8 8 0 0 1 8 -8 Z" fill="#FFFFFF"/>
+  <path d="M64 42 V70 M50 56 H78" stroke="#FF6B6B" stroke-width="9" stroke-linecap="round"/>
+</svg>

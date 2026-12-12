@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 목록 책갈피: 책갈피와 정리된 줄 셋. 한눈에 관리. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#7C3AED"/>
+  <path d="M27 30 H47 a5 5 0 0 1 5 5 V94 L37.0 82 L22 94 V35 a5 5 0 0 1 5 -5 Z" fill="#FFFFFF"/>
+  <g fill="#FFFFFF"><rect x="60" y="34" width="46" height="10" rx="5"/><rect x="60" y="57" width="46" height="10" rx="5"/><rect x="60" y="80" width="32" height="10" rx="5"/></g>
+</svg>

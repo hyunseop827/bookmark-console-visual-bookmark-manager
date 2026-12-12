@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 캐릭터형 고양이 책갈피: 귀가 달린 책갈피 고양이. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#A78BFA"/>
+  <path d="M38 34 L42 14 L58 26 Z M90 34 L86 14 L70 26 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M48 24 H80 a12 12 0 0 1 12 12 V108 L64.0 88 L36 108 V36 a12 12 0 0 1 12 -12 Z" fill="#FFFFFF"/>
+  <circle cx="53" cy="54" r="5" fill="#1F1F1F"/><circle cx="75" cy="54" r="5" fill="#1F1F1F"/>
+  <path d="M60 64 L64 68 L68 64" fill="none" stroke="#F472B6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
