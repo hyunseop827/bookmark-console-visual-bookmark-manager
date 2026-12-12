@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 정리 완료: 흰 책갈피에 체크 배지. 정리된 북마크. -->
+  <defs><linearGradient id="bg" x1="0" y1="4" x2="0" y2="124" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5EDB7D"/><stop offset="1" stop-color="#34C759"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <path d="M38 20 H76 a8 8 0 0 1 8 8 V106 L57.0 88 L30 106 V28 a8 8 0 0 1 8 -8 Z" fill="#FFFFFF"/>
+  <circle cx="86" cy="86" r="22" fill="url(#bg)"/>
+  <circle cx="86" cy="86" r="17" fill="#FFFFFF"/>
+  <path d="M78 86 L84 92 L95 80" fill="none" stroke="#34C759" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

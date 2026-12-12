@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 브라우저 북마크: 브라우저 창 위에 꽂힌 책갈피, 안에 썸네일 타일. -->
+  <defs><linearGradient id="bg" x1="0" y1="4" x2="0" y2="124" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5AC8FA"/><stop offset="1" stop-color="#0A84FF"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="18" y="28" width="92" height="74" rx="12" fill="#FFFFFF"/>
+  <g fill="#C7C7CC"><circle cx="30" cy="39" r="3.5"/><circle cx="41" cy="39" r="3.5"/><circle cx="52" cy="39" r="3.5"/></g>
+  <g fill="#CFE6FF"><rect x="28" y="52" width="34" height="18" rx="5"/><rect x="66" y="52" width="34" height="18" rx="5"/><rect x="28" y="74" width="34" height="18" rx="5"/><rect x="66" y="74" width="34" height="18" rx="5"/></g>
+  <path d="M84 22 H98 V50 L91 44 L84 50 Z" fill="#FF9500"/>
+</svg>

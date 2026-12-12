@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 폴더 리본: 폴더 위로 색 책갈피 셋이 삐져나옴. 폴더로 정리. -->
+  <defs><linearGradient id="bg" x1="0" y1="4" x2="0" y2="124" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5AC8FA"/><stop offset="1" stop-color="#0A84FF"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <path d="M36 22 L43.0 27 L50 22 V62 H36 Z" fill="#FF3B30"/>
+  <path d="M56 16 L63.0 21 L70 16 V56 H56 Z" fill="#FFCC00"/>
+  <path d="M76 26 L83.0 31 L90 26 V66 H76 Z" fill="#34C759"/>
+  <path d="M20 46 a8 8 0 0 1 8 -8 H50 L58 46 H100 a8 8 0 0 1 8 8 V98 a8 8 0 0 1 -8 8 H28 a8 8 0 0 1 -8 -8 Z" fill="#FFFFFF" fill-opacity="0.75"/>
+  <rect x="20" y="52" width="88" height="54" rx="9" fill="#FFFFFF"/>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 카드 묶음: 썸네일 카드 묶음, 앞 카드에 빨간 책갈피. -->
+  <defs><linearGradient id="bg" x1="0" y1="4" x2="0" y2="124" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7D7AFF"/><stop offset="1" stop-color="#5856D6"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="36" y="22" width="56" height="50" rx="10" fill="#FFFFFF" fill-opacity="0.45"/>
+  <rect x="31" y="29" width="66" height="56" rx="11" fill="#FFFFFF" fill-opacity="0.7"/>
+  <rect x="26" y="38" width="76" height="66" rx="12" fill="#FFFFFF"/>
+  <rect x="34" y="46" width="60" height="32" rx="7" fill="#C9C8FF"/>
+  <rect x="34" y="85" width="36" height="7" rx="3.5" fill="#D1D1D6"/>
+  <path d="M78 38 H92 a0 0 0 0 1 0 0 V64 L85.0 58 L78 64 V38 a0 0 0 0 1 0 0 Z" fill="#FF3B30"/>
+</svg>

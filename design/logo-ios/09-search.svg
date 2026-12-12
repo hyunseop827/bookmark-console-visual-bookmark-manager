@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 북마크 찾기: 흰 책갈피와 돋보기. 쉽게 찾기. -->
+  <defs><linearGradient id="bg" x1="0" y1="4" x2="0" y2="124" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#64D2FF"/><stop offset="1" stop-color="#30B0C7"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <path d="M34 20 H70 a8 8 0 0 1 8 8 V104 L52.0 86 L26 104 V28 a8 8 0 0 1 8 -8 Z" fill="#FFFFFF"/>
+  <circle cx="80" cy="76" r="19" fill="none" stroke="url(#bg)" stroke-width="16"/>
+  <circle cx="80" cy="76" r="19" fill="none" stroke="#FFFFFF" stroke-width="7"/>
+  <path d="M94 90 L106 102" stroke="url(#bg)" stroke-width="16" stroke-linecap="round"/>
+  <path d="M94 90 L106 102" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+</svg>

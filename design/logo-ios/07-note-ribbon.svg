@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- 책갈피 꽂힌 쪽: 줄 그은 흰 쪽에 빨간 리본이 꽂혀 있음. -->
+  <defs><linearGradient id="bg" x1="0" y1="4" x2="0" y2="124" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFE066"/><stop offset="1" stop-color="#FFCC00"/></linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="28" y="20" width="72" height="88" rx="10" fill="#FFFFFF"/>
+  <g fill="#E5E5EA"><rect x="38" y="44" width="52" height="5" rx="2.5"/><rect x="38" y="58" width="52" height="5" rx="2.5"/><rect x="38" y="72" width="52" height="5" rx="2.5"/><rect x="38" y="86" width="34" height="5" rx="2.5"/></g>
+  <path d="M74 14 H88 V50 L81 44 L74 50 Z" fill="#FF3B30"/>
+</svg>
