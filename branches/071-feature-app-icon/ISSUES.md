@@ -2,7 +2,7 @@
 
 ## ISSUE-001 (차단) 설정의 확장 이름이 자주 빈칸으로 보이고, 이 작업의 시험이 간헐적으로 실패한다
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R6
 - 위치: `src/gallery/palette.ts:212`, 시험 `tests/e2e/top-bar.spec.ts:244`(269행)
 - 기대·실제: `#palette-app-name`이 늘 `Bookmark Tile Gallery`여야 한다. 실제로는 `''`.
@@ -14,7 +14,7 @@
 
 ## ISSUE-002 (차단) `npm run icons`의 실패 입력 동작이 요청·DESIGN.md 설계와 이유에 없다
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R3
 - 위치: `scripts/icons.mjs:42-57`
 - 기대·실제: 기대는 정하지 않음. 실제(임시 사본에서 실행): icon.svg가 0바이트이거나 SVG가 아닌 글이면 exit 1, `page.evaluate: EncodingError: The source image cannot be decoded.`이고, 그 전에 icon-16·32.png를 이미 다시 썼고 48·128은 쓰지 않음(일부만 바뀐 상태). icon-small.svg가 없으면 exit 1, ENOENT, 아무것도 쓰지 않음.
@@ -22,7 +22,7 @@
 
 ## ISSUE-003 (권고) `.workflow/PROJECT_CONTEXT.md:7`의 "마지막 업데이트: 2026-12-09"가 그대로다
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R9
 - 위치: `.workflow/PROJECT_CONTEXT.md:7`
 - 기대·실제: 상태 줄은 2026-12-12에 바뀌었는데 날짜 줄은 2026-12-09.

@@ -1,5 +1,5 @@
 # 071 바다 앱 아이콘 적용
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -96,14 +96,97 @@
 - ISSUE-002 (차단) `npm run icons`의 실패 입력 동작이 요청·DESIGN.md 설계와 이유에 없다.
 - ISSUE-003 (권고) `.workflow/PROJECT_CONTEXT.md:7`의 "마지막 업데이트: 2026-12-09"가 그대로다.
 
+## A 2차
+
+대상 커밋: f932bab (리뷰: 서브 에이전트. 다시 하는 리뷰: 이전 대상 f477faa, 볼 것 ISSUE-001·ISSUE-002·ISSUE-003)
+
+### R별 판정
+
+- R1 참: `tests/unit/release.test.ts:115` 통과. 사본에서 두 SVG로 다시 그린 PNG 넷이 커밋본과 바이트가 같음. 이번 수정 diff에는 PNG 변경 없음.
+- R2 참: `release.test.ts:115-138` 통과(128px 여백 투명, 가장자리 불투명, 16·32·48px 꽉 참).
+- R3 참: ISSUE-002 근거와 아래 경계 값 A~K.
+- R4 참: `top-bar.spec.ts:333` 통과.
+- R5 참: `top-bar.spec.ts:35`·`:333`, `language.spec.ts`, `home.spec.ts` 통과.
+- R6 참: `top-bar.spec.ts:244` 통과, 10회 반복 10/10, 탐침 8/8.
+- R7 참: `welcome.spec.ts` 세 시험 통과.
+- R8 참: `src/`에서 `icons/`를 쓰는 곳은 `manifest.json:9-12, 32-33`, `index.html:9, 10, 18, 65`, `welcome.ts:64`뿐.
+- R9 참: 날짜 줄(`.workflow/PROJECT_CONTEXT.md:7`)이 2026-12-12. `DECISIONS.md` 071 절이 고친 동작과 맞음. `HANDOFF.md:46`의 시험 수(단위 392·브라우저 250)가 이번 실행과 같음. `PUBLISH_GUIDE.md`, `design/logo-ios/README.md`는 이번 수정 diff 밖이라 다시 보지 않음. 기록 문서도 실제 변경과 맞음(`IMPLEMENTATION.md` 변경 표의 파일은 `git diff --name-status main...f932bab`에 모두 있고, `palette.ts`·`icons.mjs`·`PROJECT_CONTEXT.md` 줄과 `FIXES.md`의 내용·커밋·`palette.ts:213`이 실제와 같음).
+
+### 실행한 확인
+
+- 다시 읽기: Read 도구로 기록 폴더의 `DESIGN.md`, `IMPLEMENTATION.md`, `ISSUES.md`, `FIXES.md`를 읽음(`REVIEW.md`는 읽지 않음, 인라인 스크립트와 diff 본문은 뺌). 명령:
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git status --short && git branch --show-current && git log --oneline -8 && ls branches/071-feature-app-icon/` → 작업 트리 깨끗, `feature/071-app-icon`, HEAD 313fb7c, 기록 폴더 문서 다섯
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && cat scripts/icons.mjs && echo ---- && cat package.json && echo ---- && sed -n 1,60p .workflow/PROJECT_CONTEXT.md | head -80` → 읽음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "실행·검증 명령" -A 30 .workflow/PROJECT_CONTEXT.md | head -60 && grep -n "^## 17" -A 30 .workflow/PROJECT_CONTEXT.md | head -50` → §17 읽음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 195,225p src/gallery/palette.ts && echo ---- && grep -rn "getMessage\|chrome.i18n" src/ | head -30 && echo ---- && ls tests/e2e/ && grep -rln "welcome" tests/e2e/ | head` → `src/`의 `chrome.i18n`은 `palette.ts:211` 주석뿐
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && cat tests/e2e/fixtures.ts | head -120 && echo ---- && cat playwright.config.* 2>/dev/null | head -60 && echo ---- && cat src/manifest.json 2>/dev/null || find . -name manifest.json -not -path "./node_modules/*" -not -path "./dist/*" | head` → manifest의 `name`은 `__MSG_appName__`, `version`은 `0.1.0`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && ls src/_locales/ && for f in src/_locales/*/messages.json; do echo "== $f"; cat "$f"; done` → `en`·`ko` 모두 `appName`이 `Bookmark Tile Gallery`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "test(" tests/e2e/top-bar.spec.ts && sed -n 230,300p tests/e2e/top-bar.spec.ts` → 읽음
+  - `cat /Users/hyunseop/.claude/projects/-Users-hyunseop-Developer-Projects-chrome-bookmarker/memory/feedback-light-verification.md` → 메모 읽음(전체 check는 병합 전 한 번)
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git show main:scripts/icons.mjs | head -30 && echo ... && git show main:scripts/icons.mjs | grep -n "writeFileSync\|readFileSync\|process.exit\|throw"` → 예전 스크립트도 PNG를 하나씩 썼음(96행)
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && ls && ls docs && git log --format='%h %s' -- .workflow/PROJECT_CONTEXT.md | head -15` → 규칙 문서(CHANGELOG 등) 없음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git log -3 --format='%h %ad %s' --date=iso f932bab && git show f932bab:.workflow/PROJECT_CONTEXT.md | sed -n 7,8p | cut -c1-80 && git show main:.workflow/PROJECT_CONTEXT.md | sed -n 7p && grep -n "마지막 업데이트" .workflow/PROJECT_CONTEXT.md` → f932bab 2026-12-12 12:03, f477faa 2026-12-12 11:31. 7행은 f932bab에서 2026-12-12, main에서 2026-12-09
+  - `cat /Users/hyunseop/Developer/Projects/chrome-bookmarker/src/icons/icon.svg; echo; echo ----; cat /Users/hyunseop/Developer/Projects/chrome-bookmarker/src/icons/icon-small.svg` → 읽음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -rn "welcome" src/background* src/*.ts 2>/dev/null | head -20; ls src; grep -rn "onInstalled" src | head` → 첫 설치 때 `onInstalled`가 `gallery/index.html#welcome`을 엶
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -rn "icons/" src --include=*.ts --include=*.html --include=*.css --include=*.json | grep -v "^src/icons/"` → R8 근거의 위치들
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 60,76p src/gallery/index.html && grep -n "settings.version" src/gallery/messages.ts` → 이름 칸은 빈 `strong`. `messages.ts:37`은 `버전 {version}` / `Version {version}`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "071\|단위 392\|브라우저 250\|다음 번호" docs/HANDOFF.md | head -12` → 46행 단위 392·브라우저 250
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 300,332p tests/e2e/top-bar.spec.ts` → 영어 확인 부분 읽음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "071\|opaque\|alpha\|fill" tests/unit/release.test.ts | head -20` → 115행, 119행
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "const drawn\|drawn.push\|throw new Error\|for (const \[file, data\]\|await browser.close" scripts/icons.mjs && grep -n "const manifest\|palette-app-name\|palette-version" src/gallery/palette.ts` → `icons.mjs` 42, 60, 62, 66, 68행, `palette.ts` 213~215행
+  - `sed -n 115,150p tests/unit/release.test.ts` → 아이콘 픽셀 시험 본문을 읽음
+- diff:
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff --name-status f477faa...f932bab && echo ---- && git diff f477faa...f932bab` → 바뀐 파일 8개: `.workflow/PROJECT_CONTEXT.md`, 기록 폴더의 `DESIGN.md`·`IMPLEMENTATION.md`·`ISSUES.md`(새 파일)·`REVIEW.md`, `docs/DECISIONS.md`, `scripts/icons.mjs`, `src/gallery/palette.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff f477faa...f932bab -- scripts/icons.mjs src/gallery/palette.ts docs/DECISIONS.md` → 읽음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff f477faa...f932bab -- branches/071-feature-app-icon/DESIGN.md branches/071-feature-app-icon/IMPLEMENTATION.md` → 읽음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff --name-status f932bab HEAD && echo ---- && git diff --name-status main...f932bab` → f932bab 뒤로는 `FIXES.md`만 더해짐. 브랜치 전체는 25개 파일이고 변경 표의 파일이 모두 들어 있음
+- 빌드·시험:
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && ls node_modules | wc -l && node --version && npx playwright --version && mkdir -p /private/tmp/claude-501/s/612111580279/scratchpad && echo ok` → 38, v26.15.0, Playwright 1.64.1
+  - (백그라운드) `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && npm run check > /private/tmp/claude-501/s/612111580279/scratchpad/check.log 2>&1; echo "exit=$?" >> /private/tmp/claude-501/s/612111580279/scratchpad/check.log` → exit=0. 타입 검사 통과, 단위 `Test Files 32 passed (32)`·`Tests 392 passed (392)`, 빌드 성공, 브라우저 `250 passed (8.9m)`
+  - (Monitor) `L=/private/tmp/claude-501/s/612111580279/scratchpad/check.log; until grep -q '^exit=' "$L" 2>/dev/null; do sleep 2; done; grep '^exit=' "$L"; grep -E '^\s+[0-9]+ (passed|failed|flaky|skipped)|Tests +[0-9]+|Test Files' "$L" | head -10` → exit=0, 32 files, 392, 250 passed
+  - (Monitor) `L=/private/tmp/claude-501/s/612111580279/scratchpad/check.log; until grep -q '^exit=' "$L" 2>/dev/null; do sleep 3; done; echo done` → done
+  - `L=/private/tmp/claude-501/s/612111580279/scratchpad/check.log; grep '^exit=' "$L"; head -12 "$L"; echo ...; grep -nE "Test Files|Tests +[0-9]|passed|failed|flaky|skipped|✘|Error:" "$L" | head -20; echo ...; tail -6 "$L"` → 실패 없음
+  - `L=/private/tmp/claude-501/s/612111580279/scratchpad/check.log; sed -n 50,64p "$L"; grep -n "top-bar.spec\|welcome.spec" "$L" | head -20` → 빌드 실행됨. top-bar 4개, welcome 3개 통과
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && npx playwright test tests/e2e/top-bar.spec.ts -g "the settings end with" --repeat-each=10 2>&1 | tail -5` → `10 passed (22.8s)`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git status --short && echo "(status above; empty = clean)" && git rev-parse --short HEAD && cat .gitignore 2>/dev/null | head` → 작업 트리 깨끗, HEAD 313fb7c. `dist/`·`test-results/`는 gitignore 대상
+- 경계 값(입력 → 기대 → 결과, 기대값은 요청이 정하지 않아 DESIGN의 R3·R6과 설계와 이유에서):
+  - A. 정상 SVG 둘 → 종료 0, PNG 넷을 다시 씀 → 종료 0, 넷 모두 커밋본과 같음.
+  - B. 빈 `icon.svg`(0바이트) → 종료 1, 오류에 파일 이름, PNG 그대로 → 종료 1, `Error: could not draw src/icons/icon.svg at 48 px: page.evaluate: EncodingError: The source image cannot be decoded.`, 넷 그대로.
+  - C. `icon-small.svg` 없음 → 같음 → 종료 1, `…icon-small.svg at 16 px: ENOENT: no such file or directory…`, 넷 그대로.
+  - D. `icon.svg` 없음(16·32px을 먼저 그린 뒤 실패) → 같음 → 종료 1, `…icon.svg at 48 px: ENOENT…`, 넷 그대로.
+  - E. 글만 든 `icon-small.svg` → 같음 → 종료 1, EncodingError, 넷 그대로.
+  - F. 글만 든 `icon.svg`(16·32px은 이미 그려짐) → 같음 → 종료 1, EncodingError, 넷 그대로.
+  - G. PNG 바이트를 `icon.svg`로 → 같음 → 종료 1, EncodingError, 넷 그대로.
+  - H. `icon.svg`가 폴더 → 같음 → 종료 1, `EISDIR: illegal operation on a directory, read`, 넷 그대로.
+  - I. 앞 500/1123바이트만 남은 `icon.svg`(주석 중간에서 끊김) → 같음 → 종료 1, EncodingError, 넷 그대로. I2. 닫는 `</svg>`가 없는 `icon.svg` → 같음 → 종료 1, EncodingError, 넷 그대로.
+  - J. SVG 이름공간(`xmlns`)이 없는 `icon.svg` → 같음 → 종료 1, EncodingError, 넷 그대로.
+  - K. 크기 0인 SVG(`width="0" height="0"`, 빨간 사각형)를 `icon.svg`로 → SVG이고 디코드되므로 R3의 오류 조건(없음, SVG 아님)에 들지 않아 그려서 씀, 종료 0 → 종료 0, 48·128px이 완전 투명(불투명 픽셀 0/2304, 0/16384), 16·32px은 커밋본과 같음. DESIGN과 맞아 문제로 보지 않음(이런 PNG는 `release.test.ts:120`의 불투명 확인에 걸려 `npm test`가 잡음).
+  - 실패 입력마다 PNG 넷을 표식 바이트(`SENTINEL-n`)로 미리 바꿔 두어 같은 내용으로 다시 쓰더라도 쓰기 여부가 드러나게 함.
+  - ISSUE-001 / R6: 환영 탭을 불러오는 중에 닫고 갤러리를 열기 8회 → 이름 `Bookmark Tile Gallery`, 버전 `버전 0.1.0` → 8/8 같음(그중 1회는 i18n이 `''`인 원인 조건). 설정 시험 `--repeat-each=10` → 모두 통과 → 10/10 통과.
+  - 명령:
+    - `set -e; S=/private/tmp/claude-501/s/612111580279/scratchpad; R=/Users/hyunseop/Developer/Projects/chrome-bookmarker; rm -rf "$S/icons-copy"; mkdir -p "$S/icons-copy/scripts" "$S/icons-copy/src"; cp "$R/scripts/icons.mjs" "$S/icons-copy/scripts/"; cp -R "$R/src/icons" "$S/icons-copy/src/icons"; ln -s "$R/node_modules" "$S/icons-copy/node_modules"; mkdir -p "$S/icons-orig"; cp "$R/src/icons/"* "$S/icons-orig/"; ls -la "$S/icons-copy" "$S/icons-copy/src/icons"; cd "$R" && git diff --quiet f932bab -- scripts/icons.mjs src/icons && echo "working tree matches f932bab for script and icons"; shasum "$S/icons-orig/"*.png` → 사본 만듦. 스크립트와 아이콘이 f932bab과 같음. 원본 PNG sha1 기록
+    - `ln -sfn /Users/hyunseop/Developer/Projects/chrome-bookmarker/node_modules /private/tmp/claude-501/s/612111580279/scratchpad/harness/node_modules && chmod +x /private/tmp/claude-501/s/612111580279/scratchpad/harness/icons-cases.sh && ls -la /private/tmp/claude-501/s/612111580279/scratchpad/harness/` → 준비됨
+    - `/private/tmp/claude-501/s/612111580279/scratchpad/harness/icons-cases.sh 2>&1` → 경계 값 A~K. 끝에 사본을 원래대로 되돌림
+    - 크기 0 SVG 다시 실행: `S=/private/tmp/claude-501/s/612111580279/scratchpad; C="$S/icons-copy"; I="$C/src/icons"; O="$S/icons-orig"` / `printf '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" viewBox="0 0 120 120"><rect width="120" height="120" fill="#f00"/></svg>' > "$I/icon.svg"` / `(cd "$S" && node "$C/scripts/icons.mjs"; echo "exit=$?")` / `node -e '<PNG를 풀어 48·128px의 불투명·빨강 픽셀 수를 세는 인라인 스크립트>' "$I"` / `cp "$O/icon.svg" "$I/icon.svg"; for n in 16 32 48 128; do cp "$O/icon-$n.png" "$I/icon-$n.png"; done; echo restored` → exit=0, 불투명 픽셀 0/2304와 0/16384, restored
+    - `cd /private/tmp/claude-501/s/612111580279/scratchpad/harness && node name-probe.mjs 8 2>&1 | tail -12` → `runs=8 blankName=0 blankI18n(appName)=1`
+- 실행·검증 명령: 다시 하는 리뷰라 볼 것(ISSUE-002의 `npm run icons`)에 든 것만: §17의 아이콘 명령을 `package.json`과 맞춰 봄(위 `cat package.json`, §17 읽기). `npm run icons`는 위 사본에서 실행.
+- A 확인: `git diff --name-only f932bab HEAD -- . ':!branches/'` → 빈 결과(종료 코드 0)
+
+### 발행한 ISSUE·찾은 문제
+
+- ISSUE-001 확인됨(고쳐짐: 예): 이름과 버전을 `chrome.runtime.getManifest()`에서 가져옴(`src/gallery/palette.ts:213-215`), `src/`의 `chrome.i18n`은 주석 하나뿐. 원인 조건(i18n이 `''`)에서도 이름이 보임(탐침 8/8), 반복 시험 10/10, 전체 시험의 `top-bar.spec.ts:244` 통과.
+- ISSUE-002 확인됨(고쳐짐: 예): `scripts/icons.mjs`가 넷을 모두 그려 모은 뒤 브라우저를 닫고 한꺼번에 씀(42·60·66·68행), 실패하면 파일 이름을 담은 오류(62행). 실패 입력 10가지 모두 종료 코드 1, 오류에 파일 이름, PNG 넷이 그대로. `DESIGN.md` R3·설계와 이유, `docs/DECISIONS.md` 071 절에 적힘.
+- ISSUE-003 확인됨(고쳐짐: 예): `.workflow/PROJECT_CONTEXT.md:7`이 `마지막 업데이트: 2026-12-12`.
+- 새로 찾은 문제: 없음. 작업 밖 원인으로 막힌 확인: 없음.
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: f932bab
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
