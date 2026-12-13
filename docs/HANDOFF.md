@@ -44,7 +44,7 @@
 - 웹 미리보기(021): 머리글 `웹 미리보기 켜기`(061부터 `미리보기 켜기`, 유튜브 썸네일도 함께)로 사이트 접근 권한(선택 권한 `http://*/*`·`https://*/*`)을 받으면, 일반 사이트 카드에 그 페이지의 `og:image` 등을 보임(쿠키 없이 직접 받음, `storage.local` 캐시 30일/7일/1일). `끄기`로 권한을 돌려줌. 022에서 내부망 주소는 받지 않게 막음.
 - 콘솔풍 UI(024): 라이트·다크 테마(크롬 모양 설정을 따름), 빛 리본 배경, 그림 타일과 포커스 링, 아이콘 버튼 막대, 머리글 아래 태그 카테고리 줄(`전체` 포함), 타일 차례 등장, 새 확장 아이콘.
 - 끄는 동안 비켜서기(025): 끄는 타일이 빈칸이 되어 놓일 자리로 옮겨 가고 다른 타일이 미끄러져 자리를 만듦(iOS 홈 화면처럼). 024의 스프링 폴더는 뺌. 027에서 미끄러짐·등장·떠오름·패널 열림을 조금 느리게. 결정은 `docs/DECISIONS.md` "콘솔풍 UI와 테마".
-- 출시 자료(023): 아이콘 `src/icons/`(`npm run icons`로 SVG에서 다시 그림, 071), 배포 zip `npm run package`(source map 없음), 스크린샷 `npm run screenshots`(다크·라이트 두 장, 075부터 작은 홍보 타일 `release/promo-small.png`도), 개인정보처리방침 `docs/PRIVACY.md`, 등록 문안·제출 순서 `docs/STORE.md`.
+- 출시 자료(023): 아이콘 `src/icons/`(`npm run icons`로 SVG에서 다시 그림, 071), 배포 zip `npm run package`(source map 없음), 스크린샷 `npm run screenshots`(다크·라이트 두 장, 076부터 영어 `screenshot-1·2`와 한국어 `screenshot-ko-1·2` 네 장에 예시 그림 썸네일, 075부터 작은 홍보 타일 `release/promo-small.png`도), 개인정보처리방침 `docs/PRIVACY.md`, 등록 문안·제출 순서 `docs/STORE.md`.
 - 확인: `npm run check`(타입 검사 + 단위 419개 + 브라우저 253개) 통과. 처음 한 번은 `npx playwright install chromium`이 필요.
 - 써 보기: `npm run build` → `chrome://extensions` 개발자 모드 → "압축해제된 확장 프로그램 로드" → `dist/`.
 
