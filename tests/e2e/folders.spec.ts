@@ -54,6 +54,10 @@ test('the outer view shows the bookmark bar opened, then other non-empty top-lev
   await expect(page.locator('#cards .card')).toHaveCount(1);
   await expect(page.locator('#cards .folder-card')).toHaveCount(2);
   await expect(page.locator('#count')).toHaveText('북마크 4개');
+  // The heading counts every bookmark, those in folders too (077), not the three tiles.
+  await expect(page.locator('#section-count')).toHaveText('4');
+  // In one piece, so a cut heading never shows part of the number (077).
+  await expect(page.locator('#section-count')).toHaveCSS('display', 'inline-block');
   await expect(folderTile(page, '음악').locator('.card-meta')).toHaveText('북마크 1 · 폴더 1');
   await expect(folderTile(page, otherTitle).locator('.card-meta')).toHaveText('북마크 1');
   // Top-level folders cannot be renamed or deleted; other folders can. Every folder's thumbnail can
@@ -354,6 +358,8 @@ test('searching shows every matching bookmark, folders included, without folder 
   await page.locator('#search').fill('');
   await expect(page.locator('#cards .folder-card')).toHaveCount(2);
   expect(await titlesIn(page, '#cards')).toContain('음악');
+  // No words: every bookmark again (077), not the number found.
+  await expect(page.locator('#section-count')).toHaveText('4');
 });
 
 test('changes made elsewhere show in the open folder window, which closes if its folder goes away', async ({
@@ -369,10 +375,14 @@ test('changes made elsewhere show in the open folder window, which closes if its
   await serviceWorker.evaluate((id) => chrome.bookmarks.create({ parentId: id, title: '새 곡', url: 'https://new.example/' }), music);
   await expect.poll(() => titlesIn(page, '#folder-cards')).toEqual(['힙합 영상', '재즈', '새 곡']);
   await expect(folderTile(page, '음악').locator('.card-meta')).toHaveText('북마크 2 · 폴더 1');
+  // One made in a folder counts, though the tiles stay the same (077).
+  await expect(page.locator('#section-count')).toHaveText('5');
 
   await serviceWorker.evaluate((id) => chrome.bookmarks.removeTree(id), music);
   await expect(page.locator('#folder-window')).toBeHidden();
   await expect(folderTile(page, '음악')).toHaveCount(0);
+  // Those in a folder taken away go with it: A and O1 are left (077).
+  await expect(page.locator('#section-count')).toHaveText('2');
 });
 
 test('a redraw puts focus back on the same button of the same tile', async ({ context, extensionId, serviceWorker }) => {
