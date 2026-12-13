@@ -1,4 +1,4 @@
-// The welcome after the first install (068): thanks and what to know (open source, made with Claude,
+// The welcome after the first install (068): thanks and what to know (source available, made with Claude,
 // no server), then the first settings (language, theme, shortcut, previews); shown once.
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { expect, fakePermissions, installModule, test } from './fixtures';

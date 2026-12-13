@@ -3782,7 +3782,7 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
 }
 
 /* The welcome (068): a window over the gallery after the first install, in two steps. First thanks
-   under the icon in a glow of the accent, and three notes (open source, made with Claude, no server),
+   under the icon in a glow of the accent, and three notes (source available, made with Claude, no server),
    each with its icon; then the first settings, a row each. Dots in the buttons' row say which step (the
    first step has no button left of them since 072). */
 .welcome {
