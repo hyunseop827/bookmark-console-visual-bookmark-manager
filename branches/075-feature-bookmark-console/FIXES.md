@@ -53,7 +53,7 @@
 
 ## ISSUE-008
 
-- 수정(a73da28): 백업 내보내기 파일 이름을 `bookmark-console-backup-<날짜>-<시각>.json`으로 바꿨다(`src/gallery/backup.ts:228`).
+- 수정(a73da28): 백업 내보내기 파일 이름을 `bookmark-console-backup-<날짜>-<시각>.json`으로 바꿨다(`src/gallery/backup.ts:231`, 주석을 더해 228에서 옮겨짐).
   - 시험 `tests/unit/backup.test.ts:201`·`tests/e2e/backup.spec.ts:162`을 바꿨다.
   - 파일 안의 표지 `app: "bookmark-gallery"`(`backup.ts:52`)와 사진 저장소 이름은 옛 백업과 사진을 읽으려고 그대로 둔다. 가져오기는 파일 이름을 보지 않으므로(`index.html:219`, `.json`이면 고를 수 있음) 옛 이름의 파일도 가져온다.
   - 이 내용을 DESIGN(R2, 설계와 이유 "백업 파일 이름"), IMPLEMENTATION, DECISIONS 075 절에 적었다.
