@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { TAG_TIERS, TAG_TIE_LOCALE, matchesTagQuery, sortGroups, tagGroups, tagTier } from '../../src/gallery/tag-index';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLang } from '../../src/gallery/i18n';
+import { SETTINGS_KEYS, resetSettings } from '../../src/gallery/reset';
+import { TAG_ORDERS, TAG_SORT_KEY, TAG_TIERS, TAG_TIE_LOCALE, isTagOrder, matchesTagQuery, sortGroups, tagGroups, tagTier } from '../../src/gallery/tag-index';
 
 interface Item {
   id: string;
@@ -141,5 +143,26 @@ describe('matchesTagQuery (078)', () => {
     expect(matchesTagQuery(lofi!, 'jazz')).toBe(false);
     expect(matchesTagQuery(lofi!, 'lo jazz')).toBe(false);
     expect(matchesTagQuery(lofi!, 'fi#')).toBe(false);
+  });
+});
+
+describe('the tag view’s order (078)', () => {
+  afterEach(() => setLang('ko'));
+
+  it('offers most used first, then by name, in the page’s language, and knows only those', () => {
+    expect(TAG_ORDERS.map((order) => order.value)).toEqual(['count', 'name']);
+    expect(TAG_ORDERS.map((order) => order.label)).toEqual(['많이 쓴 순', '이름순']);
+    setLang('en');
+    expect(TAG_ORDERS.map((order) => order.label)).toEqual(['Most used', 'By name']);
+    for (const { value } of TAG_ORDERS) expect(isTagOrder(value)).toBe(true);
+    for (const value of [null, undefined, '', 'Count', 'bookmark', 'recent', 1]) expect(isTagOrder(value)).toBe(false);
+  });
+
+  it('is kept on this PC with the display settings, which 화면 설정 puts back', () => {
+    expect(TAG_SORT_KEY).toBe('gallery.tagSort');
+    expect(SETTINGS_KEYS).toContain(TAG_SORT_KEY);
+    const removed: string[] = [];
+    resetSettings({ removeItem: (key) => removed.push(key) });
+    expect(removed).toContain('gallery.tagSort');
   });
 });

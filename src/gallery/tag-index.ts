@@ -1,11 +1,13 @@
 // The tags of the bookmarks as the gallery lists them (078): spellings that differ only in letter case
 // (AI, ai) are one tag (metadata-store.ts tagKey), named by the spelling used most and counted by
 // bookmark. The rail, the tag editor's suggestions and the tag view take them from here, with how big
-// a tag shows (tagTier), their orders (sortGroups) and which ones a search shows (matchesTagQuery).
+// a tag shows (tagTier), their orders (sortGroups, and the tag view's kept on this PC: TAG_SORT_KEY)
+// and which ones a search shows (matchesTagQuery).
 // Tags are grouped on screen only: each key keeps its spelling as stored until the tag is renamed
 // (metadata-store.ts renameTag).
 import { tagKey } from '../storage/metadata-store';
 import type { BookmarkItem } from './bookmarks';
+import { t } from './i18n';
 import { parseSearch } from './search';
 
 /** Tags used as often, and tags in the name order, go by name Latin first, whatever the page's or browser's language (053). */
@@ -39,6 +41,19 @@ export interface TagGroup {
 
 /** Orders of tags (sortGroups): most used first, or by name. */
 export type TagOrder = 'count' | 'name';
+
+/** Where this PC keeps the order the tag view lists the tags in (078, localStorage of the gallery page). */
+export const TAG_SORT_KEY = 'gallery.tagSort';
+
+/** The tag view's orders, as its menu lists them: most used first (the first, kept when none is chosen) or by name. */
+export const TAG_ORDERS: readonly { value: TagOrder; label: string }[] = [
+  { value: 'count', get label() { return t('tagSort.count'); } },
+  { value: 'name', get label() { return t('tagSort.name'); } },
+];
+
+export function isTagOrder(value: unknown): value is TagOrder {
+  return TAG_ORDERS.some((order) => order.value === value);
+}
 
 /** Names in TAG_TIE_LOCALE's order; ones it sees as equal by their code units, so every PC orders them the same. */
 function compareNames(a: string, b: string): number {

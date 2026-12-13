@@ -69,6 +69,7 @@ test('초기화 puts back the tags, the thumbnails and the display settings one 
   await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
   await page.evaluate(() => {
     localStorage.setItem('gallery.view', 'list');
+    localStorage.setItem('gallery.tagSort', 'name');
     localStorage.setItem('gallery.language', 'ko');
   });
   await page.reload();
@@ -88,11 +89,14 @@ test('초기화 puts back the tags, the thumbnails and the display settings one 
   await expect(cardA.locator('.card-tag')).toHaveCount(0);
   expect(await syncKeys(serviceWorker)).toEqual(expect.arrayContaining([`th.${key}`, 'fc', 'fs', 'fl.aaaaaaaa']));
   await expect(page.locator('body')).toHaveAttribute('data-view', 'list');
+  await expect(page.locator('#tag-sort')).toHaveValue('name');
 
-  // The thumbnails and the display settings: the language stays.
+  // The thumbnails and the display settings (태그's order too, 078): the language stays.
   await reset(page, ['thumbnails', 'settings'], 'chosen');
   expect((await syncKeys(serviceWorker)).filter((item) => /^(th\.|fl\.|fc$|fs$)/.test(item))).toEqual([]);
   await expect(page.locator('body')).toHaveAttribute('data-view', 'medium');
+  await expect(page.locator('#tag-sort')).toHaveValue('count');
+  expect(await page.evaluate(() => localStorage.getItem('gallery.tagSort'))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem('gallery.language'))).toBe('ko');
 
   // Everything: storage.sync and storage.local emptied, the language gone; the bookmarks stay.

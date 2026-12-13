@@ -3,7 +3,7 @@
 // metadata store, and reloads when bookmarks or tags change in Chrome (including changes synced
 // from other PCs). Folders and bookmarks are Chrome's own: creating, renaming, deleting and moving
 // (dragging) here changes Chrome's bookmarks. Sorting only changes the view.
-import { MetadataStore, newRevision, type StoreError } from '../storage/metadata-store';
+import { MAX_TAG_LENGTH, MetadataStore, newRevision, tagKey, type StoreError, type TagChange, type TagEdit } from '../storage/metadata-store';
 import { ThumbnailStore } from '../storage/thumbnail-store';
 import { FolderColorStore, FolderShapeStore } from '../storage/folder-color-store';
 import { DEFAULT_FOLDER_SHAPE, type FolderShape } from './folder-shape';
@@ -95,8 +95,19 @@ import {
 import { SORT_KEY, SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { RESET_DONE_KEY, isResetPart, resetSettings, type ResetPart } from './reset';
 import { startTagEdit } from './tag-editor';
-import { TERM_SEPARATORS } from './tags';
-import { sortGroups, tagGroups, type TagGroup } from './tag-index';
+import { TERM_SEPARATORS, parseTagName } from './tags';
+import {
+  TAG_ORDERS,
+  TAG_SORT_KEY,
+  isTagOrder,
+  matchesTagQuery,
+  sortGroups,
+  tagGroups,
+  tagTier,
+  type TagFolder,
+  type TagGroup,
+  type TagOrder,
+} from './tag-index';
 import { startThumbnailEditor, type ThumbnailEditor } from './thumbnail-editor';
 import { BOTTOM_EDGE, GUIDE_ROOM } from './folder-window';
 import { startFolderWindows, type FolderWin } from './folder-windows';
@@ -159,6 +170,8 @@ const nameDialog = document.getElementById('folder-name-dialog') as HTMLDialogEl
 const nameInput = document.getElementById('folder-name-input') as HTMLInputElement;
 const nameCreate = document.getElementById('folder-name-create') as HTMLButtonElement;
 const nameLabel = document.getElementById('folder-name-label')!;
+/** Why the name typed cannot be one (078: a tag's), under the field. */
+const nameError = document.getElementById('folder-name-error')!;
 const count = document.getElementById('count')!;
 const status = document.getElementById('status')!;
 const search = document.getElementById('search') as HTMLInputElement;
@@ -174,6 +187,17 @@ const noResults = document.getElementById('no-results')!;
 const resultStatus = document.getElementById('result-status')!;
 const storageWarning = document.getElementById('storage-warning')!;
 const sortSelect = document.getElementById('sort') as HTMLSelectElement;
+/** 태그's order (078), in the sort menu's place there. */
+const tagSortSelect = document.getElementById('tag-sort') as HTMLSelectElement;
+const newFolderButton = document.getElementById('new-folder')!;
+/**
+ * 태그 (078): every tag as a tile, sized by use; under them, the open tag's details (its name and
+ * numbers, 이름 바꾸기 and 지우기, the folders of its bookmarks), its bookmarks in the outer list.
+ */
+const tagCloud = document.getElementById('tag-cloud')!;
+const tagDetail = document.getElementById('tag-detail')!;
+const tagDetailTitle = document.getElementById('tag-detail-title')!;
+const tagFolders = document.getElementById('tag-folders')!;
 const viewSelect = document.getElementById('view') as HTMLSelectElement;
 const header = document.querySelector<HTMLElement>('.gallery-header')!;
 const sectionHeading = document.querySelector<HTMLElement>('.section-heading')!;
@@ -249,6 +273,25 @@ let wheelStart = 0;
  * the tags or the bookmarks change (onTagsChanged, loadAndDraw).
  */
 let tagGroupCache: TagGroup[] | undefined;
+/** The order 태그 lists the tags in (078), kept on this PC. */
+let tagOrder: TagOrder = readTagOrder();
+/**
+ * The tag open in 태그 (078), by its key, and its name as last shown (to say it is gone): its details
+ * and bookmarks show under the tags. Not kept: leaving 태그 closes it.
+ */
+let openTagKey: string | undefined;
+let openTagName = '';
+/** The tag tile last focused (078): the tags' one Tab stop while it shows. */
+let cloudFocusKey: string | undefined;
+/** While a rename or delete of a tag made here changes the store (078), its drawing waits for the end (changeTags). */
+let changingTags = false;
+/**
+ * The renames and deletes of tags asked for here (078), one after another: each, from its question to
+ * its drawing, ends this; one asked for meanwhile (a key pressed as a dialog closes) waits for it.
+ */
+let tagEditChain: Promise<void> = Promise.resolve();
+/** True while the tags are drawn again for a change to them (refreshTags): an open tag gone then is said so. */
+let redrawingTags = false;
 /** Metadata key of each bookmark URL (see url-key.ts), computed once per URL. */
 const keysByUrl = new Map<string, string>();
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -881,6 +924,28 @@ function readSortOrder(): SortOrder {
   }
 }
 
+/** The order of 태그 this PC chose last (078): most used first when none, or when storage is unavailable. */
+function readTagOrder(): TagOrder {
+  try {
+    const saved = localStorage.getItem(TAG_SORT_KEY);
+    return isTagOrder(saved) ? saved : 'count';
+  } catch {
+    return 'count';
+  }
+}
+
+/** Lists the tags of 태그 in the order chosen in its menu (078), kept on this PC. */
+function changeTagSort(): void {
+  if (!isTagOrder(tagSortSelect.value)) return;
+  tagOrder = tagSortSelect.value;
+  try {
+    localStorage.setItem(TAG_SORT_KEY, tagOrder);
+  } catch {
+    // Without storage, the choice lasts until the page closes.
+  }
+  render();
+}
+
 function itemKey(item: BookmarkItem): SortKey {
   return { id: item.id, folder: false, name: displayTitle(item), added: nodesById.get(item.id)?.dateAdded ?? 0 };
 }
@@ -1005,28 +1070,27 @@ async function dropTile(id: string, target: HTMLElement, placement: Placement): 
 function render(): void {
   const restoreFocus = rememberFocus();
   searching = parseSearch(search.value).length > 0;
-  // Every bookmark at once (a search's, or 북마크's, 078) comes in without the tiles' entrance.
-  cards.classList.toggle('cards--instant', searching || scope === 'bookmarks');
+  // Every bookmark at once (a search's, 북마크's, or an open tag's, 078) comes in without the tiles' entrance.
+  cards.classList.toggle('cards--instant', searching || scope === 'bookmarks' || scope === 'tags');
   const pages = scope === 'duplicates' ? duplicatePages() : [];
   // The outer list takes drops into the bookmark bar only while it shows the bookmark bar (drag.ts).
   if (barId === undefined || !atHome()) delete cards.dataset.folderId;
   else cards.dataset.folderId = barId;
+  if (scope !== 'tags') hideTagView();
   // A scope's tiles, searched within while there are words (059; applyFilter hides the others).
   if (scope === 'folders') renderTiles(cards, sorted(tilesOf(allFolders()), tileKey), tagsOf, emptyText());
   else if (scope === 'untagged') renderTiles(cards, bookmarkTiles(sorted(items.filter((item) => tagsOf(item).length === 0), itemKey)), tagsOf, emptyText());
   // Each page's bookmarks together under its header (062), so the copies sit side by side.
   else if (scope === 'duplicates') renderTiles(cards, duplicateTiles(pages), tagsOf, emptyText());
-  // 태그 (078) lists no tiles of its own: with no tags at all it says so.
-  else if (scope === 'tags') {
-    if (currentTagGroups().length === 0) renderTiles(cards, [], tagsOf, emptyText());
-    else cards.replaceChildren();
-  }
+  // 태그 (078): the tags as tiles, searched by their names; the open tag's bookmarks in the outer list.
+  else if (scope === 'tags') renderTagView();
   // 북마크 (078) is every bookmark on its own, however deep in folders, and not the folders; a search
   // in 전체 looks through the same.
   else if (searching || scope === 'bookmarks') renderCards(cards, sorted(items, itemKey), tagsOf);
   else renderTiles(cards, [...sorted(barTiles, tileKey), ...otherTiles], tagsOf, t('empty.none'));
-  // The chosen sort, which equal matches keep (applyFilter orders by how well they match, 047).
-  if (searching) cards.querySelectorAll<HTMLElement>('.card, .folder-card').forEach((tile, at) => (tile.dataset.searchOrder = String(at)));
+  // The chosen sort, which equal matches keep (applyFilter orders by how well they match, 047). In 태그
+  // the words look for tags, not for the open tag's bookmarks.
+  if (searching && scope !== 'tags') cards.querySelectorAll<HTMLElement>('.card, .folder-card').forEach((tile, at) => (tile.dataset.searchOrder = String(at)));
   showScope(pages);
   for (const win of windows.all()) renderFolderWindow(win);
   renderTagBar();
@@ -1049,6 +1113,10 @@ function showScope(pages: readonly DuplicatePage[]): void {
   searchClear.hidden = !searching;
   duplicateRule.hidden = scope !== 'duplicates';
   cleanAllButton.hidden = !pages.some((page) => page.remove.length > 0);
+  // 태그 (078) has its own order in the sort menu's place, and no new folder to make there.
+  sortSelect.parentElement!.hidden = scope === 'tags';
+  tagSortSelect.parentElement!.hidden = scope !== 'tags';
+  newFolderButton.hidden = scope === 'tags';
 }
 
 /** × (078): clears the words only; the view chosen in 보여 줄 것 stays. */
@@ -1096,6 +1164,21 @@ function rememberFocus(): () => void {
       if (!now) return;
       const same = now === shownWindow && action !== undefined ? dockAside.querySelector<HTMLElement>(`.dock-action[data-action="${action}"]`) : null;
       (same ?? dockAside.querySelector<HTMLElement>('.dock-action'))?.focus();
+    };
+  }
+  // In 태그 (078): a tag's tile, or a folder of the open tag's, the same again once drawn; gone (or
+  // hidden by the words), the open tag's tile, else the one in its place, else the tags' Tab stop.
+  if (active instanceof HTMLElement && (tagCloud.contains(active) || tagDetail.contains(active))) {
+    const key = active.closest<HTMLElement>('.tag-tile')?.dataset.tagKey;
+    const folderId = active.closest<HTMLElement>('.tag-folder')?.dataset.folderId;
+    const index = key === undefined ? -1 : shownTagTiles().findIndex((tile) => tile.dataset.tagKey === key);
+    return () => {
+      const now = document.activeElement;
+      if (now !== null && now !== document.body && now.isConnected && now.closest('[hidden]') === null) return;
+      const chip = folderId === undefined || tagDetail.hidden ? null : tagFolders.querySelector<HTMLElement>(`.tag-folder[data-folder-id="${CSS.escape(folderId)}"]`);
+      const shown = shownTagTiles();
+      const target = tagTileOf(key) ?? chip ?? tagTileOf(openTagKey) ?? (index < 0 ? undefined : shown[Math.min(index, shown.length - 1)]) ?? cloudTabStop();
+      target?.focus({ preventScroll: true });
     };
   }
   // A page's 하나만 남기기 in 중복 (062): the same page's again, if it is still there.
@@ -1301,6 +1384,8 @@ function windowClosed(win: FolderWin, next: FolderWin | undefined): void {
   } else if (win.closingByKeyboard) {
     const opener = win.openerId === undefined ? null : tileOf(win.openerId, 'folder');
     if (opener) focusTile(opener);
+    // Opened from a folder of a tag's details (078): back to it.
+    else if (win.openerId !== undefined) tagFolders.querySelector<HTMLElement>(`.tag-folder[data-folder-id="${CSS.escape(win.openerId)}"]`)?.focus();
   }
   delete win.cards.dataset.folderId;
   win.cards.replaceChildren();
@@ -1314,9 +1399,14 @@ function windowClosed(win: FolderWin, next: FolderWin | undefined): void {
  */
 function refreshTags(): void {
   // 태그 없음 lists bookmarks by their tags, and 태그 (078) the tags: draw it again (tiles kept as they
-  // are come back as they were).
+  // are come back as they were). An open tag gone with the change is closed, and said so.
   if (scope === 'untagged' || scope === 'tags') {
-    render();
+    redrawingTags = true;
+    try {
+      render();
+    } finally {
+      redrawingTags = false;
+    }
     return;
   }
   for (const card of document.querySelectorAll<HTMLElement>('.card')) {
@@ -1357,6 +1447,12 @@ function renderTagBar(): void {
   // The tag with focus (a press, or a move by the keyboard) keeps it in the new row.
   const active = document.activeElement;
   const focused = active instanceof HTMLElement && tagBar.contains(active) ? { key: active.dataset.tagKey, turn: active.dataset.turn } : undefined;
+  // 태그 (078) shows every tag itself: no rail over it.
+  if (scope === 'tags') {
+    tagBar.hidden = true;
+    tagBar.replaceChildren();
+    return;
+  }
   const terms = parseSearch(search.value);
   const all = currentTagGroups();
   tagBar.hidden = all.length === 0;
@@ -1426,6 +1522,477 @@ function turnTagWheel(steps: number): void {
 }
 
 /**
+ * 태그 (078): every tag as a tile, most used first or by name (its menu), the tags used most in bigger
+ * letters (tagTier, among every tag, whatever the search words show); with one open, its details under
+ * them and its bookmarks in the outer list. With no tags at all, what to do, and the way to the
+ * bookmarks without tags. An open tag gone with a change of the tags is closed and said so
+ * (refreshTags); one gone with its bookmarks (deleted here, the way back offered) closes without a word.
+ */
+function renderTagView(): void {
+  const groups = currentTagGroups();
+  if (openTagKey !== undefined && !groups.some((group) => group.key === openTagKey)) {
+    if (redrawingTags) showStatus(t('tagView.gone', { tag: openTagName }));
+    openTagKey = undefined;
+  }
+  renderTagCloud(groups);
+  renderTagDetail(groups);
+}
+
+/** Leaving 태그 (078): its tags and details go, and its open tag closes. */
+function hideTagView(): void {
+  openTagKey = undefined;
+  tagCloud.hidden = true;
+  tagCloud.replaceChildren();
+  tagDetail.hidden = true;
+  tagFolders.replaceChildren();
+}
+
+/** The tags' tiles (078), each in the size of its tier (data-tier); applyFilter hides those the words leave out. */
+function renderTagCloud(groups: readonly TagGroup[]): void {
+  let least = Infinity;
+  let most = 0;
+  for (const { count: uses } of groups) {
+    least = Math.min(least, uses);
+    most = Math.max(most, uses);
+  }
+  tagCloud.hidden = groups.length === 0;
+  // With a tag open, the tags scroll within a part of the window, its details under them (gallery.css).
+  tagCloud.toggleAttribute('data-open', openTagKey !== undefined);
+  tagCloud.replaceChildren(...sortGroups(groups, tagOrder).map((group) => tagTile(group, tagTier(group.count, least, most))));
+}
+
+/** A tag's tile (078): its name and number, in the size of `tier`; read as '#태그, 북마크 N개'. */
+function tagTile(group: TagGroup, tier: number): HTMLElement {
+  const item = document.createElement('li');
+  item.className = 'tag-cloud-item';
+  const tile = document.createElement('button');
+  tile.type = 'button';
+  tile.className = 'tag-tile';
+  tile.dataset.tagKey = group.key;
+  tile.dataset.tier = String(tier);
+  tile.tabIndex = -1;
+  tile.setAttribute('aria-expanded', String(group.key === openTagKey));
+  tile.setAttribute('aria-controls', tagDetail.id);
+  tile.setAttribute('aria-label', `#${group.name}, ${t('tagView.bookmarks', { n: num(group.count) })}`);
+  const name = document.createElement('span');
+  name.className = 'tag-tile-name';
+  name.textContent = `#${group.name}`;
+  const uses = document.createElement('span');
+  uses.className = 'tag-tile-count';
+  uses.textContent = num(group.count);
+  tile.append(name, uses);
+  item.append(tile);
+  return item;
+}
+
+/**
+ * The open tag's details (078): '#이름 · 북마크 N개 · 폴더 M곳', the folders its bookmarks are in, and
+ * its bookmarks (every spelling of it, that tag only) in the outer list, in the chosen sort.
+ */
+function renderTagDetail(groups: readonly TagGroup[]): void {
+  const group = openTagKey === undefined ? undefined : groups.find((entry) => entry.key === openTagKey);
+  tagDetail.hidden = group === undefined;
+  if (!group) {
+    tagFolders.replaceChildren();
+    if (groups.length > 0) cards.replaceChildren();
+    else if (!cards.querySelector('.tag-empty')) cards.replaceChildren(tagsEmpty());
+    return;
+  }
+  openTagName = group.name;
+  tagDetailTitle.textContent = [`#${group.name}`, t('tagView.bookmarks', { n: num(group.count) }), t('tagView.folders', { n: num(group.folders.length) })].join(' · ');
+  tagFolders.replaceChildren(...group.folders.map(tagFolderChip));
+  const list = group.bookmarkIds.map((id) => itemsById.get(id)).filter((item): item is BookmarkItem => item !== undefined);
+  renderCards(cards, sorted(list, itemKey), tagsOf);
+}
+
+/**
+ * A folder of the open tag's bookmarks (078): its path and how many of them; pressed, it opens in a
+ * folder window (openTagFolder). The bookmark bar's own are 맨 위, which goes to 전체, the bar's view
+ * (the bar has no window of its own).
+ */
+function tagFolderChip(folder: TagFolder): HTMLElement {
+  const chip = document.createElement('button');
+  chip.type = 'button';
+  chip.className = 'tag-folder';
+  chip.dataset.folderId = folder.id;
+  const top = folder.id === barId;
+  const trail = top ? [] : folderTrail(nodesById, folder.id, barId);
+  const path = trail.length === 0 ? t('move.top') : trail.map((node) => folderName(node.title)).join(' › ');
+  if (top) {
+    chip.dataset.top = '';
+    chip.title = t('tagView.top');
+  }
+  chip.setAttribute('aria-label', `${path}, ${t('tagView.bookmarks', { n: num(folder.count) })}`);
+  const name = document.createElement('span');
+  name.className = 'tag-folder-name';
+  name.textContent = path;
+  const uses = document.createElement('span');
+  uses.className = 'tag-folder-count';
+  uses.textContent = num(folder.count);
+  chip.append(name, ' · ', uses);
+  return chip;
+}
+
+/** 태그 with no tags at all (078): what to do, and the way to the bookmarks without tags (북마크's 태그 없음). */
+function tagsEmpty(): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'cards-empty tag-empty';
+  const text = document.createElement('p');
+  text.className = 'tag-empty-text';
+  text.textContent = t('category.tagsEmpty');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'tool-button tag-empty-untagged';
+  button.textContent = t('tagView.showUntagged');
+  box.append(text, button);
+  return box;
+}
+
+/** The tag tiles shown (078: those the search words leave), in order. */
+function shownTagTiles(): HTMLElement[] {
+  return [...tagCloud.querySelectorAll<HTMLElement>('.tag-tile')].filter((tile) => !tile.parentElement!.hidden);
+}
+
+/** The tile of tag `key` (078), if it shows. */
+function tagTileOf(key: string | undefined): HTMLElement | undefined {
+  return key === undefined ? undefined : shownTagTiles().find((tile) => tile.dataset.tagKey === key);
+}
+
+/** The tags' one Tab stop (078): the tile focused last, else the open tag's, else the first shown. */
+function cloudTabStop(): HTMLElement | undefined {
+  const shown = shownTagTiles();
+  return shown.find((tile) => tile.dataset.tagKey === cloudFocusKey) ?? shown.find((tile) => tile.dataset.tagKey === openTagKey) ?? shown[0];
+}
+
+/** Makes cloudTabStop the only tag tile Tab reaches (078); the arrow keys move between them. */
+function setCloudTabStop(): void {
+  const stop = cloudTabStop();
+  for (const tile of tagCloud.querySelectorAll<HTMLElement>('.tag-tile')) tile.tabIndex = tile === stop ? 0 : -1;
+}
+
+/** The tag of the current bookmarks with key `key` (078), if there is one. */
+function tagGroupOf(key: string | undefined): TagGroup | undefined {
+  return key === undefined ? undefined : currentTagGroups().find((group) => group.key === key);
+}
+
+/**
+ * 태그's search (078): the tags whose name has every word show (matchesTagQuery: letter case and "#"
+ * do not matter), each in its size; the heading and a screen reader say how many of all the tags, or
+ * that none matched. The open tag stays open, shown or not.
+ */
+function filterTags(terms: ReturnType<typeof parseSearch>): void {
+  const query = search.value;
+  const tiles = [...tagCloud.querySelectorAll<HTMLElement>('.tag-tile')];
+  let shown = 0;
+  for (const tile of tiles) {
+    const visible = matchesTagQuery({ key: tile.dataset.tagKey ?? '' }, query);
+    tile.parentElement!.hidden = !visible;
+    if (visible) shown += 1;
+  }
+  count.textContent = t('count.bookmarks', { n: num(items.length) });
+  const empty = terms.length > 0 && shown === 0 && tiles.length > 0;
+  noResults.hidden = !empty;
+  noResults.textContent = empty ? t('empty.noMatchTags', { query: query.trim() }) : '';
+  const found = t('count.foundIn', { scope: CATEGORIES.find((entry) => entry.value === 'tags')!.label, total: num(tiles.length), n: num(shown) });
+  announceResult(terms.length > 0 ? (empty ? noResults.textContent : found) : '');
+  setCloudTabStop();
+  showSection(terms, shown);
+  dock.refresh();
+}
+
+/**
+ * Opens tag `key` in 태그 (078): its details and bookmarks under the tags, its tile marked open and in
+ * sight, and a screen reader told what it holds. Its tile takes focus when `focus` (Enter in the
+ * search field).
+ */
+function openTag(key: string, focus = false): void {
+  const group = tagGroupOf(key);
+  if (!group) return;
+  openTagKey = key;
+  cloudFocusKey = key;
+  render();
+  const tile = tagTileOf(key);
+  if (tile && focus) tile.focus({ preventScroll: true });
+  if (tile) reveal(tile);
+  announceResult(`#${group.name}: ${t('tagView.bookmarks', { n: num(group.count) })}, ${t('tagView.folders', { n: num(group.folders.length) })}`);
+}
+
+/** Closes the open tag (078); with `focusBack` (Escape, 닫기), focus goes back to its tile. */
+function closeTag(focusBack = false): void {
+  const key = openTagKey;
+  if (key === undefined) return;
+  openTagKey = undefined;
+  render();
+  announceResult('');
+  if (!focusBack) return;
+  const tile = tagTileOf(key) ?? cloudTabStop();
+  if (!tile) return;
+  tile.focus({ preventScroll: true });
+  reveal(tile);
+}
+
+/**
+ * Keys on a tag tile (078): the arrow keys, Home and End move between the tags shown (keyboard-nav.ts;
+ * ArrowUp on the first row goes to 보여 줄 것, ArrowDown on the last to the open tag's first bookmark);
+ * F2 renames the tag and Delete deletes it (after asking), as on a bookmark's tile. Enter and Space
+ * open it (it is a button), Escape closes it (closeTagOnEscape).
+ */
+function tagTileKeys(event: KeyboardEvent): void {
+  const tile = (event.target as Element | null)?.closest<HTMLElement>('.tag-tile');
+  const key = tile?.dataset.tagKey;
+  if (!tile || key === undefined || !isPlainKey(event)) return;
+  if (MOVE_KEYS.has(event.key)) {
+    const shown = shownTagTiles();
+    const at = shown.indexOf(tile);
+    if (at < 0) return;
+    // Where the tiles are laid out: each stands in an item as high as its row (gallery.css).
+    const boxes = shown.map((entry) => {
+      const item = entry.parentElement!;
+      return { left: item.offsetLeft, top: item.offsetTop, width: item.offsetWidth };
+    });
+    const to = tileTarget(boxes, at, event.key);
+    event.preventDefault();
+    if (to === 'above') showSwitch.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+    else if (to !== undefined) {
+      shown[to]!.focus({ preventScroll: true });
+      reveal(shown[to]!);
+    } else if (event.key === 'ArrowDown' && openTagKey !== undefined) focusTile(focusableTiles(cards)[0]);
+    return;
+  }
+  if (event.key === 'F2') {
+    event.preventDefault();
+    void renameTagNamed(key);
+  } else if (event.key === 'Delete') {
+    event.preventDefault();
+    void deleteTagNamed(key);
+  }
+}
+
+/**
+ * Escape closes the open tag (078), focus going back to its tile: from the tags, its details, or its
+ * bookmarks (unless a folder window is active, whose Escape closes it: closePanelOnEscape, which runs
+ * after this). Not while an editor or a dialog takes it, an input method is composing, or in a field.
+ */
+function closeTagOnEscape(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || scope !== 'tags' || openTagKey === undefined) return;
+  if (editing || confirmDialog.open || nameDialog.open) return;
+  const target = event.target as Element | null;
+  if (!target || target.closest('input, textarea, select')) return;
+  const inTags = tagCloud.contains(target) || tagDetail.contains(target);
+  if (!inTags && !(cards.contains(target) && !windows.active())) return;
+  event.preventDefault();
+  closeTag(true);
+}
+
+/**
+ * A folder of the open tag's bookmarks pressed (078): opened in a folder window, focus going into it
+ * from the keyboard as from a folder tile (and back to the folder when it closes so: windowClosed); 맨
+ * 위 shows 전체 without search words, the bookmark bar's view.
+ */
+function openTagFolder(event: MouseEvent): void {
+  const chip = (event.target as Element | null)?.closest<HTMLElement>('.tag-folder');
+  const id = chip?.dataset.folderId;
+  if (!chip || id === undefined) return;
+  if (chip.dataset.top !== undefined) {
+    search.value = '';
+    setScope('all');
+    if (event.detail === 0) focusTile(focusableTiles(cards)[0]);
+    return;
+  }
+  const win = openFolder(id);
+  win.openerId = id;
+  if (event.detail === 0 && !focusTile(focusableTiles(win.cards)[0])) win.close.focus();
+}
+
+/** Why `text` cannot be a tag's name (078, tags.ts parseTagName), as the name dialog says it; none when it can. */
+function tagNameProblem(text: string): string | undefined {
+  const name = parseTagName(text);
+  if (name.ok) return undefined;
+  if (name.reason === 'tooLong') return t('tags.tooLong', { length: MAX_TAG_LENGTH });
+  return t(name.reason === 'empty' ? 'tagView.nameEmpty' : 'tagView.nameSeparator');
+}
+
+/**
+ * Changes the tags by `change` (078: a rename, a delete, or the way back), drawn once when it is done:
+ * the change events of the store wait meanwhile (onTagsChanged). What it did.
+ */
+function changeTags(change: () => TagEdit): TagEdit {
+  changingTags = true;
+  try {
+    return change();
+  } finally {
+    changingTags = false;
+  }
+}
+
+/** Two edits of the tags one after the other as one (078: a merge), for one way back: each key's tags before the first and after the last. */
+function joinTagChanges(first: readonly TagChange[], second: readonly TagChange[]): TagChange[] {
+  const joined = new Map<string, TagChange>();
+  for (const change of first) joined.set(change.key, { ...change });
+  for (const change of second) {
+    const earlier = joined.get(change.key);
+    if (earlier) earlier.after = change.after;
+    else joined.set(change.key, { ...change });
+  }
+  return [...joined.values()];
+}
+
+/**
+ * Renames tag `key` (078: 이름 바꾸기 in its details, or F2 on its tile) to the name typed in the name
+ * dialog, which says why a name cannot be one (tags.ts parseTagName). A tag editor open is saved and
+ * closed first (pressing here took focus from it), and nothing is done while one is open. The name of
+ * another tag joins the two, after asking; the tag joined takes the name typed too, every spelling of
+ * it, so the tag is named as typed. One save for all of it (metadata-store.ts); the details show the
+ * tag under its new name (the one joined), and 되돌리기 is offered for a while.
+ */
+async function renameTagNamed(key: string): Promise<void> {
+  const end = await tagEditTurn();
+  try {
+    await editDone;
+    const group = editing ? undefined : tagGroupOf(key);
+    if (!group) return;
+    const typed = await askName({ label: t('tagView.renameLabel', { tag: group.name }), button: t('name.renameButton'), value: group.name, check: tagNameProblem });
+    const parsed = typed === undefined ? undefined : parseTagName(typed);
+    if (!parsed?.ok) return;
+    const name = parsed.tag;
+    await editDone;
+    if (editing) return;
+    const from = tagGroupOf(key);
+    if (!from) {
+      showStatus(t('tagView.gone', { tag: group.name }));
+      return;
+    }
+    const to = tagKey(name);
+    // The same name, spelled so everywhere: nothing to change.
+    if (to === from.key && from.name === name && from.spellings.length === 1) return;
+    const into = to === from.key ? undefined : tagGroupOf(to);
+    if (into) {
+      const mine = new Set(from.bookmarkIds);
+      const both = into.bookmarkIds.filter((id) => mine.has(id)).length;
+      const vars = { from: from.name, to: name, n: num(from.count + into.count - both), both: num(both) };
+      if (!(await confirmDelete(t(both > 0 ? 'tagView.mergeConfirmBoth' : 'tagView.mergeConfirm', vars), t('tagView.merge')))) return;
+      await editDone;
+      if (editing) return;
+    }
+    let edit: TagEdit;
+    try {
+      edit = changeTags(() => {
+        const renamed = store.renameTag(from.name, name);
+        if (!renamed.ok || !into) return renamed;
+        const joined = store.renameTag(name, name);
+        return joined.ok ? { ok: true, changes: joinTagChanges(renamed.changes, joined.changes) } : renamed;
+      });
+    } catch (error) {
+      refreshTags();
+      showStatus(t('edit.tagsFailed', { error: error instanceof Error ? error.message : String(error) }), 'error');
+      return;
+    }
+    if (!edit.ok) {
+      showStatus(t('tagView.notReady'), 'error');
+      return;
+    }
+    // The tag under its new name (or the one it joined) shows open; its tile, focused (F2) or with
+    // focus lost, takes it again.
+    const focusTag = scope === 'tags' && focusOnTagOrLost();
+    if (scope === 'tags') {
+      openTagKey = to;
+      cloudFocusKey = to;
+    }
+    refreshTags();
+    if (focusTag) tagTileOf(to)?.focus();
+    if (edit.changes.length === 0) return;
+    const { changes } = edit;
+    showStatus(t(into ? 'tagView.merged' : 'tagView.renamed', { from: from.name, to: name }), 'info', {
+      label: t('common.undo'),
+      run: () => void undoTagEdit(changes, from.key, to, true),
+    });
+  } finally {
+    end();
+  }
+}
+
+/**
+ * Deletes tag `key` (078: 지우기 in its details, or Delete on its tile) from every bookmark after asking
+ * (the bookmarks stay); a tag editor open is saved and closed first, as for a rename. Its details close,
+ * focus goes to the tile after it (else the one before), and 되돌리기 is offered for a while.
+ */
+async function deleteTagNamed(key: string): Promise<void> {
+  const end = await tagEditTurn();
+  try {
+    await editDone;
+    const group = editing ? undefined : tagGroupOf(key);
+    if (!group) return;
+    if (!(await confirmDelete(t('tagView.deleteConfirm', { tag: group.name, n: num(group.count) }), t('tagView.deleteButton')))) return;
+    await editDone;
+    if (editing) return;
+    const gone = tagGroupOf(key);
+    if (!gone) {
+      showStatus(t('tagView.gone', { tag: group.name }));
+      return;
+    }
+    const shown = shownTagTiles();
+    const at = shown.findIndex((tile) => tile.dataset.tagKey === key);
+    const nextKey = at < 0 ? undefined : (shown[at + 1] ?? shown[at - 1])?.dataset.tagKey;
+    const edit = changeTags(() => store.deleteTag(gone.name));
+    if (!edit.ok) {
+      showStatus(t('tagView.notReady'), 'error');
+      return;
+    }
+    const wasOpen = openTagKey === key;
+    if (wasOpen) openTagKey = undefined;
+    if (cloudFocusKey === key) cloudFocusKey = nextKey;
+    refreshTags();
+    if (scope === 'tags') (tagTileOf(nextKey) ?? cloudTabStop() ?? search).focus();
+    const { changes } = edit;
+    showStatus(t('tagView.deleted', { tag: gone.name, n: num(gone.count) }), 'info', {
+      label: t('common.undo'),
+      run: () => void undoTagEdit(changes, key, undefined, wasOpen),
+    });
+  } finally {
+    end();
+  }
+}
+
+/** Waits for the rename or delete of a tag before this one to end (078, tagEditChain); call what it gives when this one ends. */
+async function tagEditTurn(): Promise<() => void> {
+  const before = tagEditChain;
+  let end = () => {};
+  tagEditChain = new Promise((resolve) => (end = resolve));
+  await before;
+  return end;
+}
+
+/** Whether focus is on a tag's tile, or nowhere (078: its element gone with what was drawn, or a toast's button pressed). */
+function focusOnTagOrLost(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || tagCloud.contains(active);
+}
+
+/**
+ * 되돌리기 of a rename or delete of a tag (078): the keys not changed again since get back what they had
+ * (metadata-store.ts revertTagEdit), in one save. In 태그, tag `back` opens again (`reopen`: after a
+ * rename, or a delete of the tag open) when the tag open now is still the one the change left
+ * (`after`: the new name's, none after a delete); focus, gone with the 되돌리기 pressed, goes to its tile.
+ */
+async function undoTagEdit(changes: readonly TagChange[], back: string, after: string | undefined, reopen: boolean): Promise<void> {
+  await editDone;
+  if (editing) return;
+  const edit = changeTags(() => store.revertTagEdit(changes));
+  if (!edit.ok) {
+    showStatus(t('tagView.notReady'), 'error');
+    return;
+  }
+  const focusTag = scope === 'tags' && focusOnTagOrLost();
+  if (scope === 'tags') {
+    if (reopen && openTagKey === after) openTagKey = back;
+    if (after === undefined || cloudFocusKey === after) cloudFocusKey = back;
+  }
+  refreshTags();
+  showStatus(t('restore.done'));
+  if (focusTag) (tagTileOf(back) ?? cloudTabStop() ?? search).focus();
+}
+
+/**
  * Shows only the tiles that match the search words, and updates the count. Starting or clearing a
  * search draws the outer list again (in 전체, the bookmark bar or every bookmark).
  */
@@ -1433,6 +2000,10 @@ function applyFilter(): void {
   const terms = parseSearch(search.value);
   if ((terms.length > 0) !== searching) {
     render();
+    return;
+  }
+  if (scope === 'tags') {
+    filterTags(terms);
     return;
   }
   let shown = 0;
@@ -1591,10 +2162,12 @@ async function changeTogether(change: () => Promise<void>): Promise<void> {
 function onTagsChanged(): void {
   // Whatever lists the tags meanwhile (an editor's suggestions) works them out again (078).
   tagGroupCache = undefined;
-  if (editing) tagsPending = true;
-  else refreshTags();
   clearTimeout(usageTimer);
   usageTimer = setTimeout(() => void checkUsage(), USAGE_CHECK_DELAY_MS);
+  // A rename or delete of a tag made here (078) is drawn once, when it is done (changeTags).
+  if (changingTags) return;
+  if (editing) tagsPending = true;
+  else refreshTags();
 }
 
 /**
@@ -2632,14 +3205,24 @@ startBackupWindow({
 
 /**
  * Asks before deleting: resolves true only when the delete button is pressed. Focus starts on
- * cancel, and Escape cancels.
+ * cancel, and Escape cancels. `button` names the delete button for this question (078: 합치기, 태그
+ * 떼기); it is 지우기 again after.
  */
-function confirmDelete(message: string): Promise<boolean> {
+function confirmDelete(message: string, button?: string): Promise<boolean> {
+  const yes = confirmDialog.querySelector<HTMLElement>('.confirm-delete')!;
+  if (button !== undefined) yes.textContent = button;
   confirmMessage.textContent = message;
   confirmDialog.returnValue = '';
   confirmDialog.showModal();
   return new Promise((resolve) => {
-    confirmDialog.addEventListener('close', () => resolve(confirmDialog.returnValue === 'delete'), { once: true });
+    confirmDialog.addEventListener(
+      'close',
+      () => {
+        yes.textContent = t('common.delete');
+        resolve(confirmDialog.returnValue === 'delete');
+      },
+      { once: true },
+    );
   });
 }
 
@@ -3056,17 +3639,24 @@ function focusTile(tile: HTMLElement | undefined): boolean {
   return true;
 }
 
-/** Scrolls `element` (a tile, or a page's header in 중복, 062) into view, below the header that stays on top. */
+/** Scrolls `element` (a tile, a page's header in 중복, 062, or a tag's tile, 078) into view, below the header that stays on top. */
 function reveal(element: HTMLElement): void {
   element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  if (cards.contains(element)) {
+  if (cards.contains(element) || tagCloud.contains(element)) {
     const covered = header.getBoundingClientRect().bottom + 8 - element.getBoundingClientRect().top;
     if (covered > 0) window.scrollBy(0, -covered);
   }
 }
 
-/** Focuses the pressed tag, else the first tag shown, else (no tags, 059) the search field. */
+/**
+ * Focuses the pressed tag, else the first tag shown, else (no tags, 059) the search field. 태그 (078) has
+ * no rail: there the open tag's tile, else the tags' Tab stop.
+ */
 function focusRail(): void {
+  if (scope === 'tags') {
+    (tagTileOf(openTagKey) ?? cloudTabStop() ?? search).focus();
+    return;
+  }
   const chip = tagBar.querySelector<HTMLElement>('.tag-chip[aria-pressed="true"]:not([hidden])') ?? tagBar.querySelector<HTMLElement>('.tag-chip:not([hidden])');
   (chip ?? search).focus();
 }
@@ -3171,6 +3761,20 @@ function clearSearchOnEscape(event: KeyboardEvent): void {
 /** ArrowDown in the search field goes to the first tile shown (the first result while searching). */
 function searchToTiles(event: KeyboardEvent): void {
   if (!isPlainKey(event) || event.isComposing) return;
+  // In 태그 (078), the first tag shown; Enter, while searching, opens it.
+  if (scope === 'tags') {
+    const first = shownTagTiles()[0];
+    const key = first?.dataset.tagKey;
+    if (!first || key === undefined) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      first.focus();
+    } else if (event.key === 'Enter' && searching) {
+      event.preventDefault();
+      openTag(key, true);
+    }
+    return;
+  }
   if (event.key === 'ArrowDown' && focusTile(focusableTiles(cards)[0])) event.preventDefault();
   // Enter opens the first (best) result, as Enter on it would (047): a bookmark, or (in 폴더, 059) a
   // folder, in a window.
@@ -3182,25 +3786,54 @@ function searchToTiles(event: KeyboardEvent): void {
   }
 }
 
+/** How the name dialog checks the name typed while it is open (078: a tag's): why it cannot be one, or none. */
+let nameCheck: ((name: string) => string | undefined) | undefined;
+
 /**
- * Asks for a folder's name: resolves the trimmed name when create is pressed (or Enter), or
- * undefined on cancel or Escape. For a new folder the field starts as "새 폴더"; to rename one (060),
- * as its name, under its own label and button. Either way selected, so typing replaces it.
+ * Asks for a name in the name dialog, under `label`: resolves the trimmed name when `button` is pressed
+ * (or Enter), or undefined on cancel or Escape. The field starts as `value`, selected, so typing
+ * replaces it. The button is off while the field is empty or `check` finds a problem with the name
+ * (078), which shows under the field (checkName).
  */
-function askFolderName(rename?: { value: string }): Promise<string | undefined> {
-  nameLabel.textContent = t(rename ? 'name.renameLabel' : 'name.label');
-  nameCreate.textContent = t(rename ? 'name.renameButton' : 'common.create');
-  nameInput.value = rename ? rename.value : t('name.default');
-  nameCreate.disabled = nameInput.value.trim() === '';
+function askName({ label, button, value, check }: { label: string; button: string; value: string; check?: (name: string) => string | undefined }): Promise<string | undefined> {
+  nameLabel.textContent = label;
+  nameCreate.textContent = button;
+  nameInput.value = value;
+  nameCheck = check;
+  checkName();
   nameDialog.returnValue = '';
   nameDialog.showModal();
   nameInput.select();
   return new Promise((resolve) => {
     nameDialog.addEventListener(
       'close',
-      () => resolve(nameDialog.returnValue === 'create' ? nameInput.value.trim() : undefined),
+      () => {
+        nameCheck = undefined;
+        resolve(nameDialog.returnValue === 'create' ? nameInput.value.trim() : undefined);
+      },
       { once: true },
     );
+  });
+}
+
+/** The name typed now: the dialog's button is off while it is empty or (078) not one the check takes, and why shows under it. */
+function checkName(): void {
+  const problem = nameCheck?.(nameInput.value);
+  nameError.textContent = problem ?? '';
+  if (problem === undefined) nameInput.removeAttribute('aria-invalid');
+  else nameInput.setAttribute('aria-invalid', 'true');
+  nameCreate.disabled = nameInput.value.trim() === '' || problem !== undefined;
+}
+
+/**
+ * Asks for a folder's name (askName): for a new folder the field starts as "새 폴더"; to rename one
+ * (060), as its name, under its own label and button.
+ */
+function askFolderName(rename?: { value: string }): Promise<string | undefined> {
+  return askName({
+    label: t(rename ? 'name.renameLabel' : 'name.label'),
+    button: t(rename ? 'name.renameButton' : 'common.create'),
+    value: rename ? rename.value : t('name.default'),
   });
 }
 
@@ -3302,6 +3935,46 @@ sortSelect.replaceChildren(
 );
 sortSelect.value = sortOrder;
 sortSelect.addEventListener('change', changeSort);
+tagSortSelect.replaceChildren(
+  ...TAG_ORDERS.map(({ value, label }) => {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    return option;
+  }),
+);
+tagSortSelect.value = tagOrder;
+tagSortSelect.addEventListener('change', changeTagSort);
+// 태그 (078): a tag's tile opens it (or closes it, open), its keys, and its details' buttons and folders.
+tagCloud.addEventListener('click', (event) => {
+  const key = (event.target as Element | null)?.closest<HTMLElement>('.tag-tile')?.dataset.tagKey;
+  if (key === undefined) return;
+  if (key === openTagKey) closeTag();
+  else openTag(key);
+});
+tagCloud.addEventListener('keydown', tagTileKeys);
+tagCloud.addEventListener('focusin', (event) => {
+  const key = (event.target as Element | null)?.closest<HTMLElement>('.tag-tile')?.dataset.tagKey;
+  if (key === undefined) return;
+  cloudFocusKey = key;
+  setCloudTabStop();
+});
+tagFolders.addEventListener('click', openTagFolder);
+document.getElementById('tag-rename')!.addEventListener('click', () => {
+  if (openTagKey !== undefined) void renameTagNamed(openTagKey);
+});
+document.getElementById('tag-delete')!.addEventListener('click', () => {
+  if (openTagKey !== undefined) void deleteTagNamed(openTagKey);
+});
+document.getElementById('tag-close')!.addEventListener('click', () => closeTag(true));
+// Before the document's Escape (closePanelOnEscape): the open tag's, from the tags and what they show.
+homeMain.addEventListener('keydown', closeTagOnEscape);
+// With no tags (078): the bookmarks without tags, in 북마크; from the keyboard, focus to the first.
+cards.addEventListener('click', (event) => {
+  if (!(event.target as Element | null)?.closest('.tag-empty-untagged')) return;
+  setScope('untagged');
+  if (event.detail === 0 && !focusTile(focusableTiles(cards)[0])) bookmarkFilter.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+});
 viewSelect.replaceChildren(
   ...VIEWS.map(({ value, label }) => {
     const option = document.createElement('option');
@@ -3362,14 +4035,14 @@ const welcome = startWelcome({
     if (!document.activeElement || document.activeElement === document.body) focusTile(focusableTiles(cards)[0]);
   },
 });
-nameInput.addEventListener('input', () => (nameCreate.disabled = nameInput.value.trim() === ''));
+nameInput.addEventListener('input', checkName);
 // Enter creates (the form's first button is cancel, so implicit submit would cancel).
 nameInput.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.isComposing) return;
   event.preventDefault();
   if (!nameCreate.disabled) nameDialog.close('create');
 });
-document.getElementById('new-folder')!.addEventListener('click', () => void newFolder(barId));
+newFolderButton.addEventListener('click', () => void newFolder(barId));
 document.addEventListener('keydown', closePanelOnEscape);
 search.addEventListener('input', applyFilter);
 search.addEventListener('keydown', searchToTiles);
