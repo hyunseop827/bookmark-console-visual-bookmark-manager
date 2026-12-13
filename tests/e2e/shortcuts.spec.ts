@@ -155,14 +155,19 @@ async function fakeOpenKey(page: Page, key: string) {
   }, key);
 }
 
-test('the key that opens the gallery from anywhere comes first: as installed, it is suggested', async ({ context, extensionId }) => {
+test('Chrome’s keys for any tab come first: as installed, the suggested ones', async ({ context, extensionId }) => {
   const page = await context.newPage();
   await openGallery(page, extensionId);
   // In the settings since 051.
   await page.locator('#palette-button').click();
   await page.locator('#shortcuts-button').click();
-  // The extension suggests Alt+Shift+B (049): Chrome gives it on install.
-  await expect(page.locator('#shortcuts-open-state .shortcut-key')).toHaveText(/B$/);
+  // The extension suggests Alt+Shift+B to open the gallery (049) and Alt+Shift+S to bookmark the page
+  // (078): Chrome gives them on install.
+  await expect(page.locator('#shortcuts-open-title')).toHaveText('어느 탭에서든');
+  await expect(page.locator('#shortcuts-chrome-keys tr th')).toHaveText(['갤러리 열기', '이 페이지 북마크']);
+  await expect(page.locator('#shortcuts-chrome-keys tr[data-command="_execute_action"] .shortcut-key')).toHaveText(/B$/);
+  await expect(page.locator('#shortcuts-chrome-keys tr[data-command="quick-add"] .shortcut-key')).toHaveText(/S$/);
+  await expect(page.locator('#shortcuts-open-state')).toHaveText('키는 크롬 단축키 설정에서 바꿉니다.');
   await expect(page.locator('#shortcuts-open-steps')).toBeHidden();
   // The page's own keys follow; the keys that cannot change are folded away.
   await expect(page.locator('.shortcuts-more')).not.toHaveAttribute('open', /.*/);
@@ -179,8 +184,12 @@ test('without a key, the window shows the three steps, and the key set in Chrome
   await expect(page.locator('#status')).toContainText('단축키 하나로 어느 탭에서든 갤러리를 열 수 있습니다.');
   await page.locator('#status').getByRole('button', { name: '설정하기' }).click();
   await expect(page.locator('#shortcuts-dialog')).toBeVisible();
-  await expect(page.locator('#shortcuts-open-state')).toHaveText('아직 키가 없습니다. 세 단계면 됩니다:');
+  await expect(page.locator('#shortcuts-open-state')).toHaveText('갤러리를 여는 키가 아직 없습니다. 세 단계면 됩니다:');
   await expect(page.locator('#shortcuts-open-steps li')).toHaveCount(3);
+  // Neither key is set (078): each says so.
+  await expect(page.locator('#shortcuts-chrome-keys .shortcut-key')).toHaveCount(0);
+  await expect(page.locator('#shortcuts-chrome-keys tr[data-command="_execute_action"] td')).toHaveText('정해지지 않음');
+  await expect(page.locator('#shortcuts-chrome-keys tr[data-command="quick-add"] td')).toHaveText('정해지지 않음');
   // The row as Chrome names it (it does not show the command's description), under the extension's
   // name in either language Chrome may show it in (075).
   await expect(page.locator('#shortcuts-open-steps li').nth(1)).toContainText('확장 프로그램 활성화');
@@ -190,7 +199,8 @@ test('without a key, the window shows the three steps, and the key set in Chrome
     (globalThis as unknown as { openKey: string }).openKey = 'Ctrl+Shift+Y';
     window.dispatchEvent(new Event('focus'));
   });
-  await expect(page.locator('#shortcuts-open-state .shortcut-key')).toHaveText('Ctrl+Shift+Y');
+  await expect(page.locator('#shortcuts-chrome-keys tr[data-command="_execute_action"] .shortcut-key')).toHaveText('Ctrl+Shift+Y');
+  await expect(page.locator('#shortcuts-chrome-keys tr[data-command="quick-add"] td')).toHaveText('정해지지 않음');
   await expect(page.locator('#shortcuts-open-steps')).toBeHidden();
   // Not offered again.
   await page.reload();

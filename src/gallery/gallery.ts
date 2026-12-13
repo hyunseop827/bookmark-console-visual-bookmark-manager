@@ -113,7 +113,7 @@ import { BOTTOM_EDGE, GUIDE_ROOM } from './folder-window';
 import { startFolderWindows, type FolderWin } from './folder-windows';
 import { VIEWS, alongTile, isView, readFolderViews, readView, saveFolderViews, saveView, type View } from './view';
 import { isTagQuery, matchesSearch, parseSearch, searchScore, type Searchable } from './search';
-import { RECENT_FOLDERS_KEY, filterChoices, folderChoices, readRecent, withRecent, type FolderChoice } from './move-picker';
+import { RECENT_FOLDERS_KEY, folderChoices, readRecent, startFolderPicker, withRecent, type FolderChoice } from './move-picker';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
 import { parseYouTubeUrl, playlistOnlyId, youtubeThumbnailUrl } from './youtube';
 import { applyI18n, locale, num, t } from './i18n';
@@ -3265,90 +3265,34 @@ async function restoreDeleted(node: BookmarkNode): Promise<void> {
 
 /**
  * Asks which folder to move `title` to (047): a field narrowing `choices` by name or path, ↑↓ to mark
- * one (the first at first), Enter or a press to take it. Resolves the folder's id, or undefined on
- * cancel or Escape.
+ * one (the first at first), Enter or a press to take it (move-picker.ts, as the quick add's window
+ * does, 078). Resolves the folder's id, or undefined on cancel or Escape.
  */
 function askMoveTarget(title: string, choices: readonly FolderChoice[]): Promise<string | undefined> {
   const dialog = document.getElementById('move-dialog') as HTMLDialogElement;
   const filter = document.getElementById('move-filter') as HTMLInputElement;
   const list = document.getElementById('move-list')!;
   document.getElementById('move-title')!.textContent = t('move.title', { name: title });
-  let shown: FolderChoice[] = [];
-  let active = 0;
-  const mark = (index: number) => {
-    active = index;
-    list.querySelectorAll<HTMLElement>('.move-option').forEach((option, i) => {
-      option.setAttribute('aria-selected', String(i === index));
-      if (i === index) option.scrollIntoView({ block: 'nearest' });
-    });
-    if (shown[index]) filter.setAttribute('aria-activedescendant', `move-option-${index}`);
-    else filter.removeAttribute('aria-activedescendant');
-  };
-  const draw = () => {
-    shown = filterChoices(choices, filter.value);
-    list.replaceChildren(
-      ...shown.map((choice, index) => {
-        const option = document.createElement('li');
-        option.className = 'move-option';
-        option.id = `move-option-${index}`;
-        option.setAttribute('role', 'option');
-        option.dataset.folderId = choice.id;
-        const name = document.createElement('span');
-        name.className = 'move-option-name';
-        name.textContent = choice.name;
-        option.append(name);
-        if (choice.path !== '') {
-          const path = document.createElement('span');
-          path.className = 'move-option-path';
-          path.textContent = choice.path;
-          option.append(path);
-        }
-        return option;
-      }),
-    );
-    if (shown.length === 0) {
-      const empty = document.createElement('li');
-      empty.className = 'move-empty';
-      empty.textContent = t('move.none');
-      list.append(empty);
-    }
-    mark(0);
-  };
+  let picked: string | undefined;
+  const picker = startFolderPicker({
+    filter,
+    list,
+    idPrefix: 'move-option',
+    pick: (id) => {
+      picked = id;
+      dialog.close('move');
+    },
+  });
   filter.value = '';
-  draw();
+  picker.show(choices);
   dialog.returnValue = '';
   dialog.showModal();
   filter.focus();
   return new Promise((resolve) => {
-    let picked: string | undefined;
-    const onInput = () => draw();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.isComposing) return;
-      if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && shown.length > 0) {
-        event.preventDefault();
-        mark((active + (event.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length);
-      } else if (event.key === 'Enter') {
-        event.preventDefault();
-        if (!shown[active]) return;
-        picked = shown[active]!.id;
-        dialog.close('move');
-      }
-    };
-    const onClick = (event: MouseEvent) => {
-      const id = (event.target as Element | null)?.closest<HTMLElement>('.move-option')?.dataset.folderId;
-      if (id === undefined) return;
-      picked = id;
-      dialog.close('move');
-    };
-    filter.addEventListener('input', onInput);
-    filter.addEventListener('keydown', onKey);
-    list.addEventListener('click', onClick);
     dialog.addEventListener(
       'close',
       () => {
-        filter.removeEventListener('input', onInput);
-        filter.removeEventListener('keydown', onKey);
-        list.removeEventListener('click', onClick);
+        picker.stop();
         resolve(dialog.returnValue === 'move' ? picked : undefined);
       },
       { once: true },

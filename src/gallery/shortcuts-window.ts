@@ -1,7 +1,8 @@
-// The shortcuts window: first the key that opens the gallery from anywhere (Chrome's own setting,
-// 049: what it is now, or how to set one, and a button to Chrome's settings), then each action's key
-// on this page, which the user can press anew (or take away, or go back to the first keys), and,
-// folded, the keys that cannot change. It also runs the shortcuts on the page.
+// The shortcuts window: first Chrome's own keys, for any tab (049: the one that opens the gallery, and
+// 078's that bookmarks the page): what they are now, or 정해지지 않음, how to set the gallery's, and a
+// button to Chrome's settings; then each action's key on this page, which the user can press anew (or
+// take away, or go back to the first keys), and, folded, the keys that cannot change. It also runs the
+// shortcuts on the page.
 import {
   FIXED_KEYS,
   SHORTCUTS_KEY,
@@ -30,14 +31,28 @@ function typingIn(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]') !== null;
 }
 
-/** The key Chrome opens the gallery with (the toolbar button's command), '' when there is none. */
-export async function openGalleryKey(): Promise<string> {
+/**
+ * Chrome's keys for any tab (manifest commands), as the window lists them: the toolbar button's opens
+ * the gallery, `quick-add` bookmarks the page (078, background/quick-add.ts).
+ */
+const CHROME_COMMANDS = [
+  { name: '_execute_action', label: () => t('shortcuts.openGallery') },
+  { name: 'quick-add', label: () => t('shortcuts.quickAdd') },
+] as const;
+
+/** The key Chrome runs command `name` with (manifest commands), '' when there is none. */
+export async function commandKey(name: string): Promise<string> {
   try {
     const commands = await chrome.commands.getAll();
-    return commands.find((command) => command.name === '_execute_action')?.shortcut ?? '';
+    return commands.find((command) => command.name === name)?.shortcut ?? '';
   } catch {
     return '';
   }
+}
+
+/** The key Chrome opens the gallery with (the toolbar button's command), '' when there is none. */
+export function openGalleryKey(): Promise<string> {
+  return commandKey('_execute_action');
 }
 
 export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
@@ -228,21 +243,33 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
   document.getElementById('shortcuts-chrome')!.addEventListener('click', () => {
     void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
   });
-  // The key that opens the gallery from anywhere: shown, or the steps to set one (049).
+  // Chrome's keys for any tab, each shown or 정해지지 않음 (078), and the steps to set the one that
+  // opens the gallery while it has none (049).
+  const chromeKeys = document.getElementById('shortcuts-chrome-keys')!;
   const openState = document.getElementById('shortcuts-open-state')!;
   const openSteps = document.getElementById('shortcuts-open-steps')!;
   const showOpenKey = async () => {
-    const key = await openGalleryKey();
-    openState.replaceChildren();
-    if (key !== '') {
-      const kbd = document.createElement('kbd');
-      kbd.className = 'shortcut-key';
-      kbd.textContent = key;
-      openState.append(t('shortcuts.keyNow'), kbd, t('shortcuts.keyNowAfter'));
-    } else {
-      openState.textContent = t('shortcuts.noKey');
-    }
-    openSteps.hidden = key !== '';
+    const keys = await Promise.all(CHROME_COMMANDS.map(({ name }) => commandKey(name)));
+    chromeKeys.replaceChildren(
+      ...CHROME_COMMANDS.map(({ name, label }, index) => {
+        const row = document.createElement('tr');
+        row.dataset.command = name;
+        const head = document.createElement('th');
+        head.scope = 'row';
+        head.textContent = label();
+        const cell = document.createElement('td');
+        const key = keys[index]!;
+        const shown = document.createElement(key === '' ? 'span' : 'kbd');
+        shown.className = key === '' ? 'shortcut-unset' : 'shortcut-key';
+        shown.textContent = key === '' ? t('shortcuts.unset') : key;
+        cell.append(shown);
+        row.append(head, cell);
+        return row;
+      }),
+    );
+    const galleryKey = keys[0]!;
+    openState.textContent = t(galleryKey === '' ? 'shortcuts.noKey' : 'shortcuts.keysNote');
+    openSteps.hidden = galleryKey !== '';
   };
   // Back from Chrome's settings tab: show the key just set.
   window.addEventListener('focus', () => {

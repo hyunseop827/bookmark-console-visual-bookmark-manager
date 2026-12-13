@@ -35,6 +35,22 @@ describe('i18n', () => {
     for (const key of keys) expect(MESSAGES, key).toHaveProperty([key]);
   });
 
+  it('knows every key the quick add’s window marks in quick-add.html (078), in both languages', () => {
+    const html = readFileSync('src/gallery/quick-add.html', 'utf8');
+    const keys = [
+      ...[...html.matchAll(/data-i18n(?:-html)?="([^"]+)"/g)].map((match) => match[1]!),
+      ...[...html.matchAll(/data-i18n-attr="([^"]+)"/g)].flatMap((match) => match[1]!.split(';').map((pair) => pair.split(':')[1]!.trim())),
+    ];
+    expect(keys).toEqual(expect.arrayContaining(['quickAdd.name', 'quickAdd.tags', 'quickAdd.folder', 'quickAdd.remove', 'quickAdd.done', 'move.filter']));
+    for (const key of keys) expect(MESSAGES, key).toHaveProperty([key]);
+    expect(t('quickAdd.added')).toBe('북마크했습니다');
+    expect(t('menu.quickAdd')).toBe('북마크 추가…');
+    setLang('en');
+    expect(t('quickAdd.added')).toBe('Bookmarked');
+    expect(t('menu.quickAdd')).toBe('Add bookmark…');
+    expect(t('shortcuts.unset')).toBe('Not set');
+  });
+
   it('follows the browser at first: Korean for Korean, English for any other language', () => {
     expect(languageFor('auto', 'ko')).toBe('ko');
     expect(languageFor('auto', 'ko-KR')).toBe('ko');

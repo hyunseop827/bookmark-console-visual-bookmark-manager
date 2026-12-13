@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko" class="quick-add-page">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>북마크 추가</title>
+    <link rel="stylesheet" href="gallery.css" />
+    <link rel="icon" href="../icons/icon-16.png" sizes="16x16" type="image/png" />
+    <link rel="icon" href="../icons/icon-32.png" sizes="32x32" type="image/png" />
+    <script src="theme-boot.js"></script>
+  </head>
+  <body class="quick-add">
+    <main class="quick-add-main" aria-labelledby="quick-add-title">
+      <header class="quick-add-head">
+        <span class="quick-add-mark" aria-hidden="true"></span>
+        <div class="quick-add-heading">
+          <h1 id="quick-add-title" class="quick-add-title"></h1>
+          <p id="quick-add-host" class="quick-add-host"></p>
+        </div>
+      </header>
+      <label class="quick-add-label" for="quick-add-name" data-i18n="quickAdd.name">이름</label>
+      <input id="quick-add-name" class="quick-add-input" type="text" autocomplete="off" spellcheck="false" disabled />
+      <p id="quick-add-tags-label" class="quick-add-label" data-i18n="quickAdd.tags">태그</p>
+      <div id="quick-add-tags" class="quick-add-tags" role="group" aria-labelledby="quick-add-tags-label">
+        <input
+          class="quick-add-input quick-add-tags-locked"
+          type="text"
+          placeholder="태그 입력"
+          aria-label="태그"
+          data-i18n-attr="placeholder:tags.placeholder;aria-label:quickAdd.tags"
+          disabled
+        />
+      </div>
+      <p id="quick-add-tags-note" class="quick-add-note" hidden></p>
+      <label class="quick-add-label" for="quick-add-folder-filter" data-i18n="quickAdd.folder">폴더</label>
+      <input
+        id="quick-add-folder-filter"
+        class="quick-add-input"
+        type="text"
+        placeholder="폴더 이름으로 찾기"
+        data-i18n-attr="placeholder:move.filter"
+        autocomplete="off"
+        spellcheck="false"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="quick-add-folders"
+        aria-autocomplete="list"
+        disabled
+      />
+      <ul id="quick-add-folders" class="move-list quick-add-folders" role="listbox" aria-label="옮길 폴더" data-i18n-attr="aria-label:move.list"></ul>
+      <p id="quick-add-status" class="quick-add-status" role="status" aria-live="polite"></p>
+      <div class="confirm-actions quick-add-actions">
+        <button id="quick-add-remove" type="button" class="quick-add-remove" data-i18n="quickAdd.remove" hidden>북마크 취소</button>
+        <button id="quick-add-done" type="button" class="confirm-create quick-add-done" data-i18n="quickAdd.done" aria-keyshortcuts="Control+Enter Meta+Enter Escape">완료</button>
+      </div>
+    </main>
+    <script type="module" src="quick-add.js"></script>
+  </body>
+</html>

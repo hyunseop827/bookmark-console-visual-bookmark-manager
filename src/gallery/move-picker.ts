@@ -1,5 +1,6 @@
 // Moving a bookmark or folder to another folder from the dock (047): the folders it can go to, the
-// ones used last first, narrowed by what is typed. The gallery shows them in a small dialog.
+// ones used last first, narrowed by what is typed. The gallery shows them in a small dialog, and the
+// quick add's small window (078) under its folder field, with the folder it is in now first.
 import { folderName } from './folder-name';
 import { t } from './i18n';
 import { fold } from './tags';
@@ -9,46 +10,54 @@ type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
 /**
  * A folder to move to: its id, its name, and the folders above it from the top (음악 › 재즈). The
  * bookmark bar is the gallery's outer view (054): it is named 맨 위, and left out of the paths below it.
+ * `current`: the folder it is in now (078, the quick add's window shows it first, marked).
  */
 export interface FolderChoice {
   id: string;
   name: string;
   path: string;
+  current?: true;
 }
 
 /** Where this PC keeps the folders moved to last (localStorage of the gallery page). */
 export const RECENT_FOLDERS_KEY = 'gallery.recentFolders';
 /** How many of them are kept, and shown first. */
 export const RECENT_FOLDERS = 5;
+/** Where this PC keeps the folder quick add puts new bookmarks in (078, storage.local: the service worker reads it). */
+export const QUICK_ADD_FOLDER_KEY = 'quickAddFolder';
 
 /**
  * The folders `movingId` can be moved to, in the order of the tree (each folder before what is in
  * it), with the ids in `recent` first in that order: every folder but the root, the one it is in now,
- * and (moving a folder) itself and the folders inside it.
+ * and (moving a folder) itself and the folders inside it. `withCurrent` (078): the one it is in now
+ * too, first of all, marked `current`.
  */
 export function folderChoices(
   nodesById: ReadonlyMap<string, BookmarkNode>,
   rootId: string | undefined,
   movingId: string,
   recent: readonly string[] = [],
+  { withCurrent = false }: { withCurrent?: boolean } = {},
 ): FolderChoice[] {
   const moving = nodesById.get(movingId);
   const root = rootId === undefined ? undefined : nodesById.get(rootId);
   if (!moving || !root) return [];
   const barId = root.children?.[0]?.id; // the bookmark bar, as topLevel (bookmarks.ts) finds it
   const all: FolderChoice[] = [];
+  let current: FolderChoice | undefined;
   const walk = (node: BookmarkNode, above: string[]) => {
     for (const child of node.children ?? []) {
       if (child.url !== undefined || child.id === movingId) continue;
       const isBar = child.id === barId;
       const name = isBar ? t('move.top') : folderName(child.title);
       if (child.id !== moving.parentId) all.push({ id: child.id, name, path: above.join(' › ') });
+      else if (withCurrent) current = { id: child.id, name, path: above.join(' › '), current: true };
       walk(child, isBar ? above : [...above, name]);
     }
   };
   walk(root, []);
   const first = recent.map((id) => all.find((choice) => choice.id === id)).filter((choice): choice is FolderChoice => choice !== undefined);
-  return [...first, ...all.filter((choice) => !first.includes(choice))];
+  return [...(current ? [current] : []), ...first, ...all.filter((choice) => !first.includes(choice))];
 }
 
 /** The choices whose name (first) or path holds every typed word, case-insensitively; all of them for nothing typed. */
@@ -73,4 +82,115 @@ export function readRecent(text: string | null): string[] {
 /** `recent` with `id` in front (once), RECENT_FOLDERS at most. */
 export function withRecent(recent: readonly string[], id: string): string[] {
   return [id, ...recent.filter((other) => other !== id)].slice(0, RECENT_FOLDERS);
+}
+
+/** The parts of a folder list (startFolderPicker) and what it does with the folder chosen. */
+export interface FolderPickerParts {
+  /** The field narrowing the folders by what is typed: a combobox controlling `list`. */
+  filter: HTMLInputElement;
+  /** The folders: a listbox. */
+  list: HTMLElement;
+  /** Start of its options' ids (for the field's aria-activedescendant). */
+  idPrefix: string;
+  /** Called with the folder chosen: Enter on the one marked, or a press on one. */
+  pick(id: string): void;
+}
+
+export interface FolderPicker {
+  /** Shows `choices` narrowed by what the field holds, the first of them marked. */
+  show(choices: readonly FolderChoice[]): void;
+  /** Takes its listeners away. */
+  stop(): void;
+}
+
+/**
+ * A folder list narrowed by a field (047's move dialog, and the quick add's window, 078): what is typed
+ * narrows the folders by name or path (filterChoices), ↑↓ mark one (the first at first), Enter or a press
+ * takes it. The folder a bookmark is in now (`current`) shows as such.
+ */
+export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPickerParts): FolderPicker {
+  const doc = list.ownerDocument;
+  let choices: readonly FolderChoice[] = [];
+  let shown: FolderChoice[] = [];
+  let active = 0;
+  const mark = (index: number) => {
+    active = index;
+    list.querySelectorAll<HTMLElement>('.move-option').forEach((option, i) => {
+      option.setAttribute('aria-selected', String(i === index));
+      if (i === index) option.scrollIntoView({ block: 'nearest' });
+    });
+    if (shown[index]) filter.setAttribute('aria-activedescendant', `${idPrefix}-${index}`);
+    else filter.removeAttribute('aria-activedescendant');
+  };
+  const draw = () => {
+    shown = filterChoices(choices, filter.value);
+    list.replaceChildren(
+      ...shown.map((choice, index) => {
+        const option = doc.createElement('li');
+        option.className = 'move-option';
+        option.id = `${idPrefix}-${index}`;
+        option.setAttribute('role', 'option');
+        option.dataset.folderId = choice.id;
+        const name = doc.createElement('span');
+        name.className = 'move-option-name';
+        name.textContent = choice.name;
+        option.append(name);
+        if (choice.current) {
+          const now = doc.createElement('span');
+          now.className = 'move-option-current';
+          now.textContent = t('move.current');
+          option.append(now);
+        }
+        if (choice.path !== '') {
+          const path = doc.createElement('span');
+          path.className = 'move-option-path';
+          path.textContent = choice.path;
+          option.append(path);
+        }
+        return option;
+      }),
+    );
+    if (shown.length === 0) {
+      const empty = doc.createElement('li');
+      empty.className = 'move-empty';
+      empty.textContent = t('move.none');
+      list.append(empty);
+    }
+    mark(0);
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.isComposing) return;
+    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && shown.length > 0) {
+      event.preventDefault();
+      mark((active + (event.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const choice = shown[active];
+      if (choice) pick(choice.id);
+    }
+  };
+  const onClick = (event: MouseEvent) => {
+    const id = (event.target as Element | null)?.closest<HTMLElement>('.move-option')?.dataset.folderId;
+    if (id !== undefined) pick(id);
+  };
+  // A press on a folder leaves focus in the field (the quick add's window stays open).
+  const keepFocus = (event: MouseEvent) => {
+    if ((event.target as Element | null)?.closest('.move-option')) event.preventDefault();
+  };
+  filter.addEventListener('input', draw);
+  filter.addEventListener('keydown', onKey);
+  list.addEventListener('click', onClick);
+  list.addEventListener('mousedown', keepFocus);
+  return {
+    show(next) {
+      choices = next;
+      draw();
+    },
+    stop() {
+      filter.removeEventListener('input', draw);
+      filter.removeEventListener('keydown', onKey);
+      list.removeEventListener('click', onClick);
+      list.removeEventListener('mousedown', keepFocus);
+    },
+  };
 }

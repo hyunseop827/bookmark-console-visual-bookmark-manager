@@ -350,6 +350,8 @@ export const MESSAGES = m({
   // The bookmark bar, as a folder to move to (054): the gallery's outer view, the top.
   'move.top': { ko: '맨 위', en: 'Top level' },
   'move.doneTop': { ko: '‘{name}’을(를) 맨 위로 옮겼습니다.', en: 'Moved “{name}” to the top level.' },
+  // The folder a bookmark is in now, first in the quick add's window (078).
+  'move.current': { ko: '지금 폴더', en: 'Current' },
   // Folder colors (057, folder-colors.ts), chosen in the thumbnail editor since 064.
   'color.none': { ko: '기본 (이름에 따라)', en: 'Default (by name)' },
   'color.red': { ko: '빨강', en: 'Red' },
@@ -457,6 +459,21 @@ export const MESSAGES = m({
   'capture.notWeb': { ko: '웹 페이지만 썸네일로 쓸 수 있습니다.', en: 'Only web pages can be used as thumbnails.' },
   'capture.notBookmarked': { ko: '북마크한 페이지가 아닙니다. 먼저 북마크해 주세요.', en: 'This page is not bookmarked. Bookmark it first.' },
   'capture.failed': { ko: '썸네일을 만들지 못했습니다: {error}', en: 'Could not make the thumbnail: {error}' },
+  // Quick add (078): the page's menu (under the app's name, app.title) and the toolbar button's, the
+  // button's tooltip after it, and the small window (quick-add.html).
+  'menu.quickAdd': { ko: '북마크 추가…', en: 'Add bookmark…' },
+  'menu.quickAddAction': { ko: '이 페이지 북마크 추가…', en: 'Bookmark this page…' },
+  'quickAdd.added': { ko: '북마크했습니다', en: 'Bookmarked' },
+  'quickAdd.already': { ko: '이미 북마크한 페이지입니다', en: 'Already bookmarked' },
+  'quickAdd.notWeb': { ko: '웹 페이지만 북마크할 수 있습니다.', en: 'Only web pages can be bookmarked.' },
+  'quickAdd.failed': { ko: '북마크하지 못했습니다: {error}', en: 'Could not bookmark the page: {error}' },
+  'quickAdd.title': { ko: '북마크 추가', en: 'Add bookmark' },
+  'quickAdd.name': { ko: '이름', en: 'Name' },
+  'quickAdd.tags': { ko: '태그', en: 'Tags' },
+  'quickAdd.folder': { ko: '폴더', en: 'Folder' },
+  'quickAdd.remove': { ko: '북마크 취소', en: 'Remove bookmark' },
+  'quickAdd.done': { ko: '완료', en: 'Done' },
+  'quickAdd.gone': { ko: '이 북마크를 찾을 수 없습니다. 다른 곳에서 지웠을 수 있습니다.', en: 'This bookmark is gone. It may have been removed elsewhere.' },
   // Storage
   'storage.nearLimit': {
     ko: '태그 저장 공간을 {percent}% 쓰고 있습니다. 가득 차면 태그를 더 저장할 수 없습니다.',
@@ -508,7 +525,11 @@ export const MESSAGES = m({
   'legend.move': { ko: '이동', en: 'Move' },
   'legend.close': { ko: '닫기', en: 'Close' },
   'shortcuts.title': { ko: '단축키', en: 'Shortcuts' },
-  'shortcuts.openTitle': { ko: '어디서든 갤러리 열기', en: 'Open the gallery from anywhere' },
+  'shortcuts.openTitle': { ko: '어느 탭에서든', en: 'From any tab' },
+  // Chrome's keys (manifest commands): the gallery's, and quick add's (078).
+  'shortcuts.openGallery': { ko: '갤러리 열기', en: 'Open the gallery' },
+  'shortcuts.quickAdd': { ko: '이 페이지 북마크', en: 'Bookmark this page' },
+  'shortcuts.unset': { ko: '정해지지 않음', en: 'Not set' },
   'shortcuts.step1': { ko: '아래 <strong>크롬 단축키 설정 열기</strong>를 누릅니다.', en: 'Press <strong>Open Chrome shortcut settings</strong> below.' },
   'shortcuts.step2': {
     ko: '‘북마크 콘솔’(영어 화면은 Bookmark Console) 아래 <strong>확장 프로그램 활성화</strong>(영어 화면은 Activate the extension) 줄에서 연필(✎)을 누르고, 쓸 키를 누릅니다(예: Alt+Shift+B).',
@@ -519,12 +540,8 @@ export const MESSAGES = m({
   'shortcuts.page': { ko: '이 페이지에서', en: 'On this page' },
   'shortcuts.fixed': { ko: '바꿀 수 없는 키', en: 'Keys that cannot change' },
   'shortcuts.reset': { ko: '처음 키로', en: 'Reset keys' },
-  'shortcuts.keyNow': { ko: '지금 키 ', en: 'Keys now: ' },
-  'shortcuts.keyNowAfter': {
-    ko: ' — 어느 탭에서든 누르면 갤러리가 열립니다. 바꾸려면 크롬 설정에서 바꿉니다.',
-    en: ' — press them in any tab to open the gallery. Change them in Chrome’s settings.',
-  },
-  'shortcuts.noKey': { ko: '아직 키가 없습니다. 세 단계면 됩니다:', en: 'No keys yet. It takes three steps:' },
+  'shortcuts.keysNote': { ko: '키는 크롬 단축키 설정에서 바꿉니다.', en: 'Change these keys in Chrome’s shortcut settings.' },
+  'shortcuts.noKey': { ko: '갤러리를 여는 키가 아직 없습니다. 세 단계면 됩니다:', en: 'No key opens the gallery yet. It takes three steps:' },
   'shortcuts.waiting': { ko: '키를 누르세요…', en: 'Press keys…' },
   'shortcuts.change': { ko: '바꾸기', en: 'Change' },
   'shortcuts.changeLabel': { ko: '{action} 키 바꾸기', en: 'Change the key for {action}' },
