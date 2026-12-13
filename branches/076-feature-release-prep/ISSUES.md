@@ -2,7 +2,7 @@
 
 ## ISSUE-001 (차단) '모두 초기화' 뒤에도 미리보기 캐시가 storage.local에 다시 써짐
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R3, 기존 066 동작, R13 문서
 - 위치: `src/gallery/cache-writer.ts:21-24`, `:27-39`, `src/gallery/gallery.ts:3403-3406`(pagehide 때 `webPreviews.flush()`·`playlistThumbnails.flush()`), `src/gallery/gallery.ts:2330-2363`(reset: 2348의 `storage.local.clear()` 앞에서 요청을 멈추지도, 쓰지 않은 결과를 버리지도 않음), `src/gallery/playlist-thumbnails.ts:53`, `:139`(같은 CacheWriter라 `ytpl:`도 같은 경로. 코드로만 확인)
 - 기대·실제:
@@ -12,7 +12,7 @@
 
 ## ISSUE-002 (차단) 미리보기를 끈 뒤 권한을 돌려주는 동안 새 요청이 나감
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R1
 - 위치: `src/gallery/gallery.ts:1783-1798`(`togglePreviews`: `stopPreviewRequests()` 다음 `permissions.remove`. `setPreviewsOn(false)`는 then에서야 부름), `:1729-1730`(`requestPreviewsOf`는 `previewsOn`만 봄), `:3392-3395`(onRemoved: `syncPreviewPermission()`(`:1809-1811`, permissions.contains)이 끝날 때까지 `previewsOn`이 참)
 - 기대·실제:
@@ -22,7 +22,7 @@
 
 ## ISSUE-003 (차단) R5 문장의 storage.local 실패에 안내가 없음
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R5(기록 문서가 실제와 다름)
 - 위치: `branches/076-feature-release-prep/DESIGN.md:45`, `src/gallery/gallery.ts:241-252`(재생목록·웹 미리보기 캐시 load를 try/catch로 감쌈), `src/gallery/gallery.ts:296-307`(`keptFolders` try/catch). `opening()`으로 감싼 것은 `:240`, `:269-276`의 동기화 저장소와 사진 저장소뿐이다.
 - 기대·실제:
@@ -32,7 +32,7 @@
 
 ## ISSUE-004 (권고) head 안 스크립트 문자열의 `</head>`에서도 읽기를 멈춤
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R4
 - 위치: `src/gallery/web-previews.ts:234`(`HEAD_END`), `:258-262`
 - 기대·실제:
@@ -42,7 +42,7 @@
 
 ## ISSUE-005 (권고) HANDOFF의 시험 수가 낡음
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: 없음(문서)
 - 위치: `docs/HANDOFF.md:48`("단위 419개 + 브라우저 253개")
 - 기대·실제:
@@ -52,7 +52,7 @@
 
 ## ISSUE-006 (권고) DECISIONS의 시작 실패 안내 목록에 '사진 저장소'가 있음
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R6
 - 위치: `docs/DECISIONS.md:538`
 - 기대·실제:
@@ -62,7 +62,7 @@
 
 ## ISSUE-007 (권고) README의 Node 버전 문구
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R8
 - 위치: `README.md:61`, `:151`("Node.js 22.12 이상")
 - 기대·실제:
