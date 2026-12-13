@@ -32,6 +32,7 @@ import { startPalette } from './palette';
 import { openGalleryKey, startShortcuts } from './shortcuts-window';
 import { startWelcome } from './welcome';
 import { PhotoStore, importedPhoto, preparePhoto } from './photo-store';
+import { opening, showStartFailure } from './start-failure';
 import {
   FOLDER_PHOTO_PREFIX,
   IMPORT_DONE_KEY,
@@ -234,7 +235,8 @@ let loadSeq = 0;
 /** Persistent storage problems shown above the tag bar, by kind. */
 const storageProblems = new Map<'unreadable' | 'quota' | 'nearLimit', string>();
 
-const store = await MetadataStore.open();
+// Each store opened below that cannot be read says why in place of a blank page (076, start-failure.ts).
+const store = await opening(MetadataStore.open());
 const playlistThumbnails = new PlaylistThumbnails(chrome.storage.local);
 try {
   await playlistThumbnails.load();
@@ -263,14 +265,14 @@ setWebPreview((url) => {
   const key = keysByUrl.get(url);
   return !previewsOn || key === undefined ? undefined : (webPreviews.get(key) ?? undefined);
 });
-const thumbnailStore = await ThumbnailStore.open();
-const photos = await PhotoStore.open();
+const thumbnailStore = await opening(ThumbnailStore.open());
+const photos = await opening(PhotoStore.open());
 /** Folder colors (057), synced; and the key of each folder's color by its id, from the last load. */
-const folderColors = await FolderColorStore.open();
+const folderColors = await opening(FolderColorStore.open());
 /** Folder looks (064): the text or image address typed for a folder, synced, under the same keys. */
-const folderLooks = await FolderLookStore.open();
+const folderLooks = await opening(FolderLookStore.open());
 /** Folder shapes of their own (067), synced, under the same keys; the others take the settings'. */
-const folderShapes = await FolderShapeStore.open();
+const folderShapes = await opening(FolderShapeStore.open());
 const folderKeys = new Map<string, string>();
 /**
  * Carrying a folder's color (057) or look (064) over when it is renamed or moved (folder-colors.ts
@@ -3317,5 +3319,15 @@ if (!store.isReady()) {
   storageProblems.set('unreadable', t('storage.unreadable'));
   showStorageWarnings();
 }
-void load();
+// The first drawing (076): failing before the tiles show, it says why in place of a blank page (the
+// error still reaches the console); drawn, it says once that this PC's photos could not be read.
+void load().then(
+  () => {
+    if (photos.readFailed()) showStatus(t('photo.readFailed'), 'error');
+  },
+  (error: unknown) => {
+    if (document.body.dataset.ready !== 'true') showStartFailure(error);
+    throw error;
+  },
+);
 void checkUsage();

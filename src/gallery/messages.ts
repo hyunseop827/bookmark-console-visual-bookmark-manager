@@ -427,6 +427,10 @@ export const MESSAGES = m({
     ko: '다른 기기에서 저장한 태그를 읽는 중이거나 읽을 수 없어, 지금은 태그를 저장하지 않습니다.',
     en: 'Tags saved on another device are still loading or cannot be read, so tags are not saved for now.',
   },
+  // The gallery could not open (076, start-failure.ts), and this PC's photos could not be read.
+  'start.failed': { ko: '갤러리를 열지 못했습니다', en: 'Couldn’t open the gallery' },
+  'start.reopen': { ko: '다시 열기', en: 'Open again' },
+  'photo.readFailed': { ko: '이 PC의 사진을 읽지 못해 사진 없이 열었습니다.', en: 'Couldn’t read the photos on this computer, so the gallery opened without them.' },
   // Previews (021; YouTube thumbnails too since 061)
   'previews.failed': { ko: '미리보기를 바꾸지 못했습니다: {error}', en: 'Could not change previews: {error}' },
   'previews.notReleased': { ko: '미리보기 권한을 돌려주지 못했습니다.', en: 'Could not give back the preview permission.' },

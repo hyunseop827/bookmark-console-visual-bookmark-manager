@@ -112,10 +112,16 @@ export async function storePhoto(key: string, blob: Blob): Promise<void> {
 /** This PC's thumbnail photos, by URL key, each also shown through an object URL. */
 export class PhotoStore {
   private readonly urls = new Map<string, string>();
+  /** Whether the photos could not be read when the store opened (076). */
+  private unread = false;
 
   private constructor(private readonly db: IDBDatabase | undefined) {}
 
-  /** Opens the database and reads every photo; without IndexedDB, a store that cannot keep photos. */
+  /**
+   * Opens the database and reads every photo; without IndexedDB, a store that cannot keep photos.
+   * Photos that cannot be read (076) leave it without any, still keeping new ones (readFailed): they
+   * only dress this PC's tiles, so the gallery opens without them rather than not at all.
+   */
   static async open(): Promise<PhotoStore> {
     let db: IDBDatabase | undefined;
     try {
@@ -124,16 +130,27 @@ export class PhotoStore {
       return new PhotoStore(undefined);
     }
     const store = new PhotoStore(db);
-    const transaction = db.transaction(STORE, 'readonly');
-    const [keys, blobs] = await Promise.all([
-      requestResult(transaction.objectStore(STORE).getAllKeys()),
-      requestResult(transaction.objectStore(STORE).getAll()),
-    ]);
-    keys.forEach((key, index) => {
-      const blob = blobs[index];
-      if (typeof key === 'string' && blob instanceof Blob) store.urls.set(key, URL.createObjectURL(blob));
-    });
+    try {
+      const transaction = db.transaction(STORE, 'readonly');
+      const [keys, blobs] = await Promise.all([
+        requestResult(transaction.objectStore(STORE).getAllKeys()),
+        requestResult(transaction.objectStore(STORE).getAll()),
+      ]);
+      keys.forEach((key, index) => {
+        const blob = blobs[index];
+        if (typeof key === 'string' && blob instanceof Blob) store.urls.set(key, URL.createObjectURL(blob));
+      });
+    } catch {
+      // None rather than some: the object URLs made before the failure are let go.
+      for (const key of store.keys()) store.release(key);
+      store.unread = true;
+    }
     return store;
+  }
+
+  /** True when this PC's photos could not be read as the store opened (076): it shows none of them. */
+  readFailed(): boolean {
+    return this.unread;
   }
 
   /** The object URL of the photo of `key`, if this PC has one. */
