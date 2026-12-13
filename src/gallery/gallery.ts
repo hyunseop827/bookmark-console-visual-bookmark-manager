@@ -1485,7 +1485,8 @@ function announceResult(text: string): void {
 
 /**
  * The heading over the tiles: what they are (the scope, the tag or the search words, and in a scope
- * other than 전체 both, 059) and how many. It says it alone (054): no line above it names the kind.
+ * other than 전체 both, 059) and how many: the number found while searching, else scopeCount(). It
+ * says it alone (054): no line above it names the kind.
  */
 function showSection(terms: ReturnType<typeof parseSearch>, shown: number): void {
   const pressedTag = [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.getAttribute('aria-pressed') === 'true')?.dataset.tag;
@@ -1494,9 +1495,18 @@ function showSection(terms: ReturnType<typeof parseSearch>, shown: number): void
   // A tag chip's words alone as the tag (in 전체), else the words as typed in quotes.
   const words = pressedTag !== undefined && scope === 'all' ? `#${pressedTag}` : `‘${query}’`;
   sectionName.textContent = terms.length === 0 ? current.title : scope === 'all' ? words : `${current.label} · ${words}`;
-  const tiles = terms.length > 0 ? shown : cards.querySelectorAll('.card, .folder-card').length;
-  sectionCount.textContent = num(tiles);
+  sectionCount.textContent = num(terms.length > 0 ? shown : scopeCount());
   keepHeadingRoom(current.title);
+}
+
+/**
+ * The heading's number with no search words. In 전체 it is every bookmark, however deep in folders
+ * (077): its tiles are the bookmark bar's folders and bookmarks, which `전체 북마크` does not count,
+ * and the hidden count and a search's "N개 중" say the same number. Elsewhere it is the scope's
+ * tiles, all of one kind (a page's header in 중복 is not one, 062).
+ */
+function scopeCount(): number {
+  return scope === 'all' ? items.length : cards.querySelectorAll('.card, .folder-card').length;
 }
 
 /**
@@ -1511,7 +1521,7 @@ function keepHeadingRoom(title: string): void {
   }
   const [name, count] = [sectionName.textContent, sectionCount.textContent];
   sectionName.textContent = title;
-  sectionCount.textContent = num(cards.querySelectorAll('.card, .folder-card').length);
+  sectionCount.textContent = num(scopeCount());
   // The words' own width, however wide the heading is now (cut or not).
   const room = sectionCount.getBoundingClientRect().right - sectionName.getBoundingClientRect().left;
   sectionName.textContent = name;

@@ -1279,6 +1279,9 @@ body {
 }
 
 .section-count {
+  /* One piece (077): when the heading is cut (052), the ellipsis takes the whole number, never a part
+     of it (1,2… would read as another number). */
+  display: inline-block;
   margin-left: 10px;
   color: var(--text-dim);
   font-size: 16px;
