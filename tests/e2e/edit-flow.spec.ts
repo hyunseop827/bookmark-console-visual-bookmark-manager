@@ -1,7 +1,7 @@
 // The editing flow (046): messages as a toast that can undo a delete, focus kept on the tiles after
 // an edit or a delete, and keys for the chosen tile (F2, Delete, Shift+F10 to the dock).
 import type { Page, Worker } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { chooseShow, expect, test } from './fixtures';
 
 async function seed(worker: Worker) {
   return worker.evaluate(async () => {
@@ -156,7 +156,7 @@ test('in 태그 없음, a tile tagged leaves the list and focus goes to the next
   await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  await page.locator('#scope').selectOption('untagged');
+  await chooseShow(page, 'untagged');
   const first = page.locator('#cards .card').first();
   const second = await page.locator('#cards .card').nth(1).locator('.card-title').textContent();
   await first.locator('.card-link').focus();
@@ -176,7 +176,7 @@ test('a folder renamed in the folder window keeps focus there, even once redrawn
   const page = await context.newPage();
   await openGallery(page, extensionId);
   // 폴더 shows every folder: 재즈 is in the gallery and in the window of 음악.
-  await page.locator('#scope').selectOption('folders');
+  await chooseShow(page, 'folders');
   await tile(page, '음악').locator('.folder-open').dblclick();
   const inWindow = page.locator('#folder-cards .folder-card').filter({ has: page.locator('.card-title', { hasText: /^재즈$/ }) });
   await inWindow.locator('.folder-open').focus();
@@ -200,7 +200,7 @@ test('in 태그 없음 with the folder window open, a tile tagged leaves focus i
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await tile(page, '음악').locator('.folder-open').dblclick();
-  await page.locator('#scope').selectOption('untagged');
+  await chooseShow(page, 'untagged');
   // M1 is in 태그 없음 and in the window of 음악.
   const outside = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^M1$/ }) });
   const list = page.locator('#cards .card .card-title');

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { LANGUAGE_CHOICES, isLanguageChoice, lang, languageFor, locale, num, setLang, t } from '../../src/gallery/i18n';
 import { MESSAGES, type MessageKey } from '../../src/gallery/messages';
 import { VIEWS } from '../../src/gallery/view';
-import { CATEGORIES } from '../../src/gallery/rail';
+import { BOOKMARK_FILTERS, CATEGORIES } from '../../src/gallery/rail';
 import { BACKDROPS } from '../../src/gallery/backdrop';
 import { SHORTCUT_ACTIONS, assignKey, defaultShortcuts } from '../../src/gallery/shortcuts';
 import { folderSummary } from '../../src/gallery/render';
@@ -70,7 +70,8 @@ describe('i18n', () => {
     expect(BACKDROPS.find((backdrop) => backdrop.id === 'solid-navy')).toMatchObject({ label: '단색 · 남색', name: '남색' });
     setLang('en');
     expect(VIEWS.map((view) => view.label)).toEqual(['Small tiles', 'Medium tiles', 'Large tiles', 'List']);
-    expect(CATEGORIES.map((category) => category.label)).toEqual(['All', 'Folders', 'Untagged', 'Duplicates']);
+    expect(CATEGORIES.map((category) => category.label)).toEqual(['All', 'Bookmarks', 'Folders', 'Tags', 'Untagged', 'Duplicates']);
+    expect(BOOKMARK_FILTERS.map((filter) => filter.label)).toEqual(['All', 'Untagged', 'Duplicates']);
     expect(BACKDROPS.find((backdrop) => backdrop.id === 'solid-navy')).toMatchObject({ label: 'Solid · Navy', name: 'Navy' });
     expect(SHORTCUT_ACTIONS[0]!.label).toBe('Go to search');
     expect(folderSummary({ bookmarks: 1, folders: 2 })).toBe('1 bookmark · 2 folders');

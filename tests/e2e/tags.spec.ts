@@ -1,5 +1,5 @@
 import type { Page, Worker } from '@playwright/test';
-import { expect, grantPreviews, installModule, test } from './fixtures';
+import { chooseShow, expect, grantPreviews, installModule, shownChoice, test } from './fixtures';
 import { solidPng } from './png';
 
 async function seed(worker: Worker, items: { title: string; url: string }[]) {
@@ -244,25 +244,37 @@ test('filters cards by tag from the search box and the tag bar', async ({ contex
   await expect(chip).toHaveAttribute('aria-pressed', 'false');
   expect(await visibleTitles()).toEqual(['A', 'B', 'C']);
 
-  // The rail is the tags only (059): 전체 and the other scopes are in the search pill. A chip pressed in
-  // another scope looks in 전체 (태그 없음 has nothing with tags); pressed again it clears the words only.
+  // The rail is the tags only (059): 전체 and the other views are in 보여 줄 것 (078). A chip pressed in
+  // 태그 없음 (nothing there has tags) looks in 전체; pressed again it clears the words only.
   await expect(page.locator('#tag-bar .rail-category, #tag-bar .tag-all')).toHaveCount(0);
-  await page.locator('#scope').selectOption('untagged');
+  await chooseShow(page, 'untagged');
   await chip.click();
-  await expect(page.locator('#scope')).toHaveValue('all');
+  await expect(shownChoice(page)).toHaveAttribute('data-scope', 'all');
+  await expect(page.locator('#bookmark-filter')).toBeHidden();
   await expect(search).toHaveValue('#공부');
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#section-name')).toHaveText('#공부');
   expect(await visibleTitles()).toEqual(['A']);
-  await page.locator('#scope').selectOption('duplicates');
-  // In another scope the heading reads the words as typed, as for any search there.
+  await chooseShow(page, 'duplicates');
+  // In another view the heading reads the words as typed, as for any search there.
   await expect(page.locator('#section-name')).toHaveText('중복 · ‘#공부’');
   await chip.click();
   await expect(search).toHaveValue('');
-  await expect(page.locator('#scope')).toHaveValue('duplicates');
+  await expect(page.locator('#bookmark-filter [aria-checked="true"]')).toHaveAttribute('data-scope', 'duplicates');
   await expect(chip).toHaveAttribute('aria-pressed', 'false');
+  // In 북마크 (078) a chip narrows 북마크 itself, the tag as the heading's words; × clears them there.
+  await chooseShow(page, 'bookmarks');
+  await chip.click();
+  await expect(shownChoice(page)).toHaveAttribute('data-scope', 'bookmarks');
+  await expect(page.locator('#bookmark-filter [aria-checked="true"]')).toHaveAttribute('data-scope', 'bookmarks');
+  await expect(page.locator('#section-name')).toHaveText('북마크 · #공부');
+  expect(await visibleTitles()).toEqual(['A']);
   await page.locator('#search-clear').click();
-  await expect(page.locator('#scope')).toHaveValue('all');
+  await expect(search).toHaveValue('');
+  await expect(shownChoice(page)).toHaveAttribute('data-scope', 'bookmarks');
+  await expect(page.locator('#section-name')).toHaveText('북마크');
+  expect(await visibleTitles()).toEqual(['A', 'B', 'C']);
+  await chooseShow(page, 'all');
   expect(await visibleTitles()).toEqual(['A', 'B', 'C']);
 
   // The filter stays applied when tags change while searching.
@@ -931,10 +943,13 @@ test('one search finds titles, addresses, folders and tags; "#" looks in tags on
   await search.fill('#서울');
   expect(await visibleTitles()).toEqual(['날씨']);
 
-  // Tab goes from the field to × while results show (059), then to the next control (the settings).
+  // Tab goes from the field to × while there are words (059), then to 보여 줄 것's choice shown (078,
+  // its one Tab stop), then to the next control (the settings).
   await search.focus();
   await page.keyboard.press('Tab');
   await expect(page.locator('#search-clear')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#show-switch [data-scope="all"]')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#palette-button')).toBeFocused();
 

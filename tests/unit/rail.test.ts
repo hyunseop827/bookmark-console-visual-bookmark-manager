@@ -1,14 +1,40 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLang } from '../../src/gallery/i18n';
-import { CATEGORIES, duplicateGroups, duplicatesOf, isCategory, keepOne, pageLabel, startShowing, turnWheel, wheelWindow } from '../../src/gallery/rail';
+import {
+  BOOKMARK_FILTERS,
+  CATEGORIES,
+  SHOW_CHOICES,
+  duplicateGroups,
+  duplicatesOf,
+  isCategory,
+  keepOne,
+  pageLabel,
+  shownChoice,
+  startShowing,
+  turnWheel,
+  wheelWindow,
+} from '../../src/gallery/rail';
 
 describe('categories', () => {
-  it('are 전체, 폴더, 태그 없음, 중복 in that order (최근 추가 went in 050)', () => {
-    expect(CATEGORIES.map((entry) => entry.label)).toEqual(['전체', '폴더', '태그 없음', '중복']);
-    for (const value of ['all', 'folders', 'untagged', 'duplicates']) expect(isCategory(value)).toBe(true);
+  it('are 전체, 북마크, 폴더, 태그, 태그 없음, 중복 (최근 추가 went in 050; 북마크 and 태그 came in 078)', () => {
+    expect(CATEGORIES.map((entry) => entry.label)).toEqual(['전체', '북마크', '폴더', '태그', '태그 없음', '중복']);
+    expect(CATEGORIES.map((entry) => entry.title)).toEqual(['전체 북마크', '북마크', '폴더', '태그', '태그 없는 북마크', '중복된 북마크']);
+    for (const value of ['all', 'bookmarks', 'folders', 'tags', 'untagged', 'duplicates']) expect(isCategory(value)).toBe(true);
     expect(isCategory('recent')).toBe(false);
     // 040's 유튜브 is gone.
-    for (const value of ['', 'tags', 'All', 'youtube', null, undefined]) expect(isCategory(value)).toBe(false);
+    for (const value of ['', 'All', 'bookmark', 'youtube', null, undefined]) expect(isCategory(value)).toBe(false);
+  });
+
+  it('show 전체, 북마크, 폴더 and 태그 in 보여 줄 것, and 북마크’s filter 모두, 태그 없음 and 중복 (078)', () => {
+    expect(SHOW_CHOICES).toEqual(['all', 'bookmarks', 'folders', 'tags']);
+    expect(BOOKMARK_FILTERS.map((filter) => [filter.value, filter.label])).toEqual([
+      ['bookmarks', '모두'],
+      ['untagged', '태그 없음'],
+      ['duplicates', '중복'],
+    ]);
+    // Every view is a scope, and 보여 줄 것 shows 북마크 for its filter's.
+    for (const value of [...SHOW_CHOICES, ...BOOKMARK_FILTERS.map((filter) => filter.value)]) expect(isCategory(value)).toBe(true);
+    expect(CATEGORIES.map((entry) => shownChoice(entry.value))).toEqual(['all', 'bookmarks', 'folders', 'tags', 'bookmarks', 'bookmarks']);
   });
 });
 

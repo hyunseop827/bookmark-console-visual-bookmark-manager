@@ -26,9 +26,23 @@ import { enableDrag, gapPlacement, placementAt, type Placement } from './drag';
 import { folderName } from './folder-name';
 import { startInlineEdit, type FocusReturn } from './inline-edit';
 import { categoryTarget, tileTarget } from './keyboard-nav';
-import { CATEGORIES, WHEEL_SIZE, duplicateGroups, isCategory, keepOne, pageLabel, startShowing, turnWheel, wheelWindow, type Category } from './rail';
+import {
+  BOOKMARK_FILTERS,
+  CATEGORIES,
+  SHOW_CHOICES,
+  WHEEL_SIZE,
+  duplicateGroups,
+  isCategory,
+  keepOne,
+  pageLabel,
+  shownChoice,
+  startShowing,
+  turnWheel,
+  wheelWindow,
+  type Category,
+} from './rail';
 import { startDock } from './dock';
-import { startPalette } from './palette';
+import { check, moveInGroup, startPalette } from './palette';
 import { openGalleryKey, startShortcuts } from './shortcuts-window';
 import { startWelcome } from './welcome';
 import { PhotoStore, importedPhoto, preparePhoto } from './photo-store';
@@ -148,10 +162,12 @@ const nameLabel = document.getElementById('folder-name-label')!;
 const count = document.getElementById('count')!;
 const status = document.getElementById('status')!;
 const search = document.getElementById('search') as HTMLInputElement;
-/** The search pill (059): the scope menu, the field and ×. */
+/** The search pill (059): the field, and × while there are words (078). */
 const searchBox = document.getElementById('search-box')!;
-const scopeSelect = document.getElementById('scope') as HTMLSelectElement;
 const searchClear = document.getElementById('search-clear')!;
+/** 보여 줄 것 (078): 전체, 북마크, 폴더 and 태그, right of the search pill; and 북마크's filter over its tiles. */
+const showSwitch = document.getElementById('show-switch')!;
+const bookmarkFilter = document.getElementById('bookmark-filter')!;
 const dragHint = document.getElementById('drag-hint')!;
 const tagBar = document.getElementById('tag-bar')!;
 const noResults = document.getElementById('no-results')!;
@@ -220,9 +236,9 @@ const folderViews = readFolderViews();
 /** True while there are search words: the outer list shows the tiles of the scope that match them. */
 let searching = false;
 /**
- * What the outer list shows (rail.ts), chosen in the search pill (059; the rail's categories until
- * then): 전체 is the bookmark bar, or every bookmark while searching; the others list tiles from all
- * over, searched within. Not kept: the gallery opens on 전체.
+ * What the outer list shows (rail.ts), chosen in 보여 줄 것 and 북마크's filter (078; the search pill's
+ * menu from 059, the rail's categories before): 전체 is the bookmark bar, or every bookmark while
+ * searching; the others list tiles from all over, searched within. Not kept: the gallery opens on 전체.
  */
 let scope: Category = 'all';
 /** The first tag the tag wheel shows. */
@@ -807,9 +823,8 @@ function allFolders(): BookmarkNode[] {
   return folders;
 }
 
-/** Shows scope `value` (059: the search pill's menu), searched by the words there are. */
+/** Shows scope `value` (078: chosen in 보여 줄 것 or 북마크's filter), searched by the words there are. */
 function setScope(value: Category): void {
-  scopeSelect.value = value;
   if (value === scope) return;
   scope = value;
   render();
@@ -990,7 +1005,8 @@ async function dropTile(id: string, target: HTMLElement, placement: Placement): 
 function render(): void {
   const restoreFocus = rememberFocus();
   searching = parseSearch(search.value).length > 0;
-  cards.classList.toggle('cards--instant', searching);
+  // Every bookmark at once (a search's, or 북마크's, 078) comes in without the tiles' entrance.
+  cards.classList.toggle('cards--instant', searching || scope === 'bookmarks');
   const pages = scope === 'duplicates' ? duplicatePages() : [];
   // The outer list takes drops into the bookmark bar only while it shows the bookmark bar (drag.ts).
   if (barId === undefined || !atHome()) delete cards.dataset.folderId;
@@ -1000,8 +1016,14 @@ function render(): void {
   else if (scope === 'untagged') renderTiles(cards, bookmarkTiles(sorted(items.filter((item) => tagsOf(item).length === 0), itemKey)), tagsOf, emptyText());
   // Each page's bookmarks together under its header (062), so the copies sit side by side.
   else if (scope === 'duplicates') renderTiles(cards, duplicateTiles(pages), tagsOf, emptyText());
-  // A search in 전체 looks through every bookmark (not folders).
-  else if (searching) renderCards(cards, sorted(items, itemKey), tagsOf);
+  // 태그 (078) lists no tiles of its own: with no tags at all it says so.
+  else if (scope === 'tags') {
+    if (currentTagGroups().length === 0) renderTiles(cards, [], tagsOf, emptyText());
+    else cards.replaceChildren();
+  }
+  // 북마크 (078) is every bookmark on its own, however deep in folders, and not the folders; a search
+  // in 전체 looks through the same.
+  else if (searching || scope === 'bookmarks') renderCards(cards, sorted(items, itemKey), tagsOf);
   else renderTiles(cards, [...sorted(barTiles, tileKey), ...otherTiles], tagsOf, t('empty.none'));
   // The chosen sort, which equal matches keep (applyFilter orders by how well they match, 047).
   if (searching) cards.querySelectorAll<HTMLElement>('.card, .folder-card').forEach((tile, at) => (tile.dataset.searchOrder = String(at)));
@@ -1013,25 +1035,26 @@ function render(): void {
 }
 
 /**
- * The search pill shows the scope and, while the tiles are results (059), an accent edge and ×. In
- * 중복 (062) the rule of what counts as the same page shows under the heading, and 모두 정리 while a
- * page has copies to delete (`pages`: duplicatePages() there, whatever the search shows).
+ * 보여 줄 것 shows the scope (078: 북마크 for its filter's views, whose filter shows under the heading),
+ * and the search pill an accent edge and × while there are search words: they are what × clears, and
+ * the view chosen beside it is always in sight. In 중복 (062) the rule of what counts as the same page
+ * shows under the heading, and 모두 정리 while a page has copies to delete (`pages`: duplicatePages()
+ * there, whatever the search shows).
  */
 function showScope(pages: readonly DuplicatePage[]): void {
-  searchBox.dataset.scope = scope;
-  scopeSelect.value = scope;
-  const results = !atHome();
-  searchBox.toggleAttribute('data-results', results);
-  searchClear.hidden = !results;
+  check(showSwitch, (choice) => choice.dataset.scope === shownChoice(scope));
+  check(bookmarkFilter, (choice) => choice.dataset.scope === scope);
+  bookmarkFilter.hidden = shownChoice(scope) !== 'bookmarks';
+  searchBox.toggleAttribute('data-results', searching);
+  searchClear.hidden = !searching;
   duplicateRule.hidden = scope !== 'duplicates';
   cleanAllButton.hidden = !pages.some((page) => page.remove.length > 0);
 }
 
-/** Back to the bookmark bar (059): no words, scope 전체. */
+/** × (078): clears the words only; the view chosen in 보여 줄 것 stays. */
 function clearSearch(): void {
   search.value = '';
-  scope = 'all';
-  render();
+  applyFilter();
 }
 
 /** The tile of bookmark or folder `id` in `list`, if it shows there. */
@@ -1290,8 +1313,9 @@ function windowClosed(win: FolderWin, next: FolderWin | undefined): void {
  * changed are replaced (thumbnails stay loaded), then the tag bar and the search result.
  */
 function refreshTags(): void {
-  // 태그 없음 lists bookmarks by their tags: draw it again (tiles kept as they are come back as they were).
-  if (scope === 'untagged') {
+  // 태그 없음 lists bookmarks by their tags, and 태그 (078) the tags: draw it again (tiles kept as they
+  // are come back as they were).
+  if (scope === 'untagged' || scope === 'tags') {
     render();
     return;
   }
@@ -1327,7 +1351,7 @@ function isChipActive(tag: string, terms: ReturnType<typeof parseSearch>): boole
 /**
  * The rail under the header (rail.ts): the tags as a wheel that shows WHEEL_SIZE of them, each with
  * its number of uses; ‹ and › (or the mouse wheel over it) turn it. The categories went into the
- * search pill in 059: with no tags there is no rail.
+ * search pill in 059 (and beside it, 보여 줄 것, in 078): with no tags there is no rail.
  */
 function renderTagBar(): void {
   // The tag with focus (a press, or a move by the keyboard) keeps it in the new row.
@@ -1491,8 +1515,9 @@ function showSection(terms: ReturnType<typeof parseSearch>, shown: number): void
   const pressedTag = [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.getAttribute('aria-pressed') === 'true')?.dataset.tag;
   const current = CATEGORIES.find((entry) => entry.value === scope)!;
   const query = search.value.trim();
-  // A tag chip's words alone as the tag (in 전체), else the words as typed in quotes.
-  const words = pressedTag !== undefined && scope === 'all' ? `#${pressedTag}` : `‘${query}’`;
+  // A tag chip's words alone as the tag (in 전체 and 북마크, where a chip narrows the view, 078), else
+  // the words as typed in quotes.
+  const words = pressedTag !== undefined && (scope === 'all' || scope === 'bookmarks') ? `#${pressedTag}` : `‘${query}’`;
   sectionName.textContent = terms.length === 0 ? current.title : scope === 'all' ? words : `${current.label} · ${words}`;
   sectionCount.textContent = num(terms.length > 0 ? shown : scopeCount());
   keepHeadingRoom(current.title);
@@ -1501,11 +1526,13 @@ function showSection(terms: ReturnType<typeof parseSearch>, shown: number): void
 /**
  * The heading's number with no search words. In 전체 it is every bookmark, however deep in folders
  * (077): its tiles are the bookmark bar's folders and bookmarks, which `전체 북마크` does not count,
- * and the hidden count and a search's "N개 중" say the same number. Elsewhere it is the scope's
- * tiles, all of one kind (a page's header in 중복 is not one, 062).
+ * and the hidden count and a search's "N개 중" say the same number. In 태그 (078) it is the tags.
+ * Elsewhere it is the scope's tiles, all of one kind (a page's header in 중복 is not one, 062).
  */
 function scopeCount(): number {
-  return scope === 'all' ? items.length : cards.querySelectorAll('.card, .folder-card').length;
+  if (scope === 'all') return items.length;
+  if (scope === 'tags') return currentTagGroups().length;
+  return cards.querySelectorAll('.card, .folder-card').length;
 }
 
 /**
@@ -2329,8 +2356,10 @@ function filterByChip(event: MouseEvent): void {
   const pressed = chip?.getAttribute('aria-pressed') === 'true';
   const words = tag.split(TERM_SEPARATORS).filter((word) => word !== '');
   search.value = pressed ? '' : words.map((word) => `#${word}`).join(' ');
-  // A tag's bookmarks are in 전체 (059): 폴더 and 태그 없음 have none with tags.
-  if (!pressed && scope !== 'all') setScope('all');
+  // A tag's bookmarks are found among every bookmark (059), as 전체 and 북마크 (078) search: there the
+  // chip narrows the view shown; from the other views (폴더 and 태그 없음 have none with tags) it goes
+  // to 전체.
+  if (!pressed && scope !== 'all' && scope !== 'bookmarks') setScope('all');
   else applyFilter();
 }
 
@@ -3126,8 +3155,9 @@ function moveAlongRail(event: KeyboardEvent): void {
 }
 
 /**
- * Escape in the search field (059): clears the words, or with none (spaces alone are none) the scope
- * too; with neither it does nothing (a folder window does not close from the field, closePanelOnEscape).
+ * Escape in the search field (059): clears the words, or with none (spaces alone are none) goes back to
+ * 전체 too (078: whatever 보여 줄 것 shows); with neither it does nothing (a folder window does not close
+ * from the field, closePanelOnEscape).
  */
 function clearSearchOnEscape(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || event.isComposing) return;
@@ -3344,18 +3374,43 @@ document.addEventListener('keydown', closePanelOnEscape);
 search.addEventListener('input', applyFilter);
 search.addEventListener('keydown', searchToTiles);
 search.addEventListener('keydown', clearSearchOnEscape);
-scopeSelect.replaceChildren(
-  ...CATEGORIES.map(({ value, label }) => {
-    const option = document.createElement('option');
-    option.value = value;
-    option.textContent = label;
-    return option;
-  }),
-);
-scopeSelect.value = scope;
-scopeSelect.addEventListener('change', () => {
-  if (isCategory(scopeSelect.value)) setScope(scopeSelect.value);
-});
+/**
+ * A choice of 보여 줄 것 or of 북마크's filter (078): a radio for scope `value` with its name, the name
+ * also its label and title (`named`: in 보여 줄 것, where a narrow window shows only its icon).
+ */
+function scopeChoice(className: string, value: Category, label: string, named: boolean): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.dataset.scope = value;
+  button.setAttribute('role', 'radio');
+  if (named) {
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+  const name = document.createElement('span');
+  name.className = `${className}-name`;
+  name.textContent = label;
+  button.append(name);
+  return button;
+}
+/** Wires a group of scope choices (078): a press or the arrow keys choose (palette.ts, as a radio group). */
+function wireScopeChoices(group: HTMLElement): void {
+  group.addEventListener('click', (event) => {
+    const value = (event.target as Element | null)?.closest<HTMLElement>('[role="radio"]')?.dataset.scope;
+    if (isCategory(value)) setScope(value);
+  });
+  moveInGroup(group, (choice) => {
+    if (isCategory(choice.dataset.scope)) setScope(choice.dataset.scope);
+  });
+}
+showSwitch.replaceChildren(...SHOW_CHOICES.map((value) => scopeChoice('show-choice', value, CATEGORIES.find((entry) => entry.value === value)!.label, true)));
+bookmarkFilter.replaceChildren(...BOOKMARK_FILTERS.map(({ value, label }) => scopeChoice('filter-choice', value, label, false)));
+wireScopeChoices(showSwitch);
+wireScopeChoices(bookmarkFilter);
+// Until the first drawing: 전체, the switch's one Tab stop.
+check(showSwitch, (choice) => choice.dataset.scope === shownChoice(scope));
+check(bookmarkFilter, (choice) => choice.dataset.scope === scope);
 searchClear.addEventListener('click', () => {
   clearSearch();
   search.focus();

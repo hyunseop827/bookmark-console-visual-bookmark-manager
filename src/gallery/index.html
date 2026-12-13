@@ -16,19 +16,21 @@
       <h1 class="visually-hidden" data-i18n="app.title">북마크 콘솔</h1>
       <div class="gallery-bar">
         <img class="gallery-brand" src="../icons/icon.svg" alt="" width="34" height="34" />
-        <div id="search-box" class="gallery-search-box" data-scope="all">
-          <span class="select-box search-scope-box"><select id="scope" class="search-scope" aria-label="검색 범위" data-i18n-attr="aria-label:search.scope"></select></span>
-          <input
-            id="search"
-            class="gallery-search"
-            type="search"
-            placeholder="제목·주소·#태그 검색"
-            aria-label="검색"
-            data-i18n-attr="placeholder:search.placeholder;aria-label:search.label"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <button id="search-clear" class="search-clear" type="button" aria-label="검색 지우기" title="검색 지우기" data-i18n-attr="aria-label:search.clear;title:search.clear" hidden></button>
+        <div class="gallery-find">
+          <div id="search-box" class="gallery-search-box">
+            <input
+              id="search"
+              class="gallery-search"
+              type="search"
+              placeholder="제목·주소·#태그 검색"
+              aria-label="검색"
+              data-i18n-attr="placeholder:search.placeholder;aria-label:search.label"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button id="search-clear" class="search-clear" type="button" aria-label="검색 지우기" title="검색 지우기" data-i18n-attr="aria-label:search.clear;title:search.clear" hidden></button>
+          </div>
+          <div id="show-switch" class="show-switch" role="radiogroup" aria-label="보여 줄 것" data-i18n-attr="aria-label:show.label"></div>
         </div>
         <div class="gallery-tools">
           <div class="home-status">
@@ -113,6 +115,7 @@
           </div>
           <p id="drag-hint" class="drag-hint" aria-hidden="true" hidden></p>
         </div>
+        <div id="bookmark-filter" class="bookmark-filter" role="radiogroup" aria-label="북마크 거르기" data-i18n-attr="aria-label:filter.label" hidden></div>
         <p id="duplicate-rule" class="duplicate-rule" data-i18n="dup.rule" hidden>
           같은 페이지로 보는 기준: www.·# 뒤·추적 변수(utm_ 등)·변수 순서·빈 경로의 /는 무시하고, 유튜브는 영상 ID로 비교합니다. http와 https, 경로의 대소문자, 변수 값은 구분합니다.
         </p>

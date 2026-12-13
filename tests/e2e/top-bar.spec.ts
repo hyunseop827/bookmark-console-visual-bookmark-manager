@@ -133,6 +133,76 @@ test('the header is a bar of its own across the whole window that stays at the t
   expect(await page.evaluate(() => window.scrollY)).toBe(1500);
 });
 
+test('보여 줄 것 (078) is beside the search field, never narrower than 200px from 721px; narrow, only its icons, the names their labels; from 720px in the field’s row', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, 3);
+  const page = await context.newPage();
+  // A Wednesday in September: one of the longest dates in English.
+  await page.clock.setFixedTime(new Date(2026, 8, 30, 12, 59));
+  await openGallery(page, extensionId, { width: 1440, height: 900 });
+  const layout = async () => ({
+    field: await rectOf(page, '#search-box'),
+    choices: await rectOf(page, '#show-switch'),
+    tools: await rectOf(page, '.gallery-tools'),
+    clock: await rectOf(page, '.home-clock'),
+    scroll: await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  });
+  const names = page.locator('#show-switch .show-choice-name');
+  for (const language of ['ko', 'en']) {
+    await page.evaluate((language) => localStorage.setItem('gallery.language', language), language);
+    await page.reload();
+    await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+    // With the sync warning too (shown only when saving has a problem, 051), which widens the status.
+    for (const warning of [false, true]) {
+      await page.evaluate((warning) => {
+        document.querySelector<HTMLElement>('.home-sync')!.hidden = !warning;
+        document.getElementById('sync-state')!.textContent = warning ? (document.documentElement.lang === 'en' ? 'Check saving' : '저장 확인 필요') : '';
+      }, warning);
+      for (const width of [1440, 1200, 1100, 1000, 900, 860, 800, 760, 721]) {
+        await page.setViewportSize({ width, height: 900 });
+        const { field, choices, tools, scroll } = await layout();
+        const at = `${language}${warning ? ' warning' : ''} ${width}`;
+        expect(field.width, at).toBeGreaterThanOrEqual(200);
+        // Right of the field in the middle of its height, or under it where even the icons have no
+        // room beside it; never over the clock and 설정.
+        const beside = choices.x >= field.right && Math.abs(choices.y + choices.height / 2 - (field.y + field.height / 2)) <= 1;
+        const under = choices.y >= field.bottom && choices.x >= field.x - 1;
+        expect(beside || under, at).toBe(true);
+        expect(Math.max(field.right, choices.right), at).toBeLessThanOrEqual(tools.x);
+        expect(scroll, at).toBe(0);
+        // Beside it wherever there is room for the icons: always without the warning in Korean.
+        if (language === 'ko' && !warning) expect(beside, at).toBe(true);
+      }
+    }
+  }
+  // Wide, each choice shows its icon and name; narrow, only the icons, the names kept as their labels
+  // and titles (a screen reader reads the same).
+  await page.evaluate(() => localStorage.setItem('gallery.language', 'ko'));
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const name of await names.all()) await expect(name).toBeVisible();
+  await page.setViewportSize({ width: 860, height: 900 });
+  for (const name of await names.all()) await expect(name).toBeHidden();
+  const bookmarks = page.getByRole('radiogroup', { name: '보여 줄 것' }).getByRole('radio', { name: '북마크' });
+  await expect(bookmarks).toBeVisible();
+  await expect(bookmarks).toHaveAttribute('title', '북마크');
+  expect(await bookmarks.evaluate((choice) => getComputedStyle(choice, '::before').width)).toBe('16px');
+  // 720px and less: the search field's row, under the clock and 설정, all of it in the window.
+  for (const width of [720, 600, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    const { field, choices, clock, scroll } = await layout();
+    expect(Math.abs(choices.y + choices.height / 2 - (field.y + field.height / 2)), `${width}`).toBeLessThanOrEqual(1);
+    expect(choices.x, `${width}`).toBeGreaterThanOrEqual(field.right);
+    expect(field.y, `${width}`).toBeGreaterThanOrEqual(clock.bottom - 1);
+    expect(choices.right, `${width}`).toBeLessThanOrEqual(width);
+    expect(scroll, `${width}`).toBe(0);
+  }
+});
+
 test('folder windows stay below the bar, first opened, moved up and made large, and the settings come over them', async ({
   context,
   extensionId,

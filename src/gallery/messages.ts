@@ -9,8 +9,11 @@ export const MESSAGES = m({
   'app.title': { ko: '북마크 콘솔', en: 'Bookmark Console' },
   'search.label': { ko: '검색', en: 'Search' },
   'search.placeholder': { ko: '제목·주소·#태그 검색', en: 'Search titles, addresses, #tags' },
-  'search.scope': { ko: '검색 범위', en: 'Search in' },
   'search.clear': { ko: '검색 지우기', en: 'Clear search' },
+  // 보여 줄 것 (078): the switch right of the search pill, and 북마크's filter.
+  'show.label': { ko: '보여 줄 것', en: 'Show' },
+  'filter.label': { ko: '북마크 거르기', en: 'Filter bookmarks' },
+  'filter.all': { ko: '모두', en: 'All' },
   'sync.ok': { ko: '동기화됨', en: 'Synced' },
   'sync.problem': { ko: '저장 확인 필요', en: 'Check saving' },
   'settings.button': { ko: '설정', en: 'Settings' },
@@ -53,11 +56,14 @@ export const MESSAGES = m({
   'empty.folder': { ko: '빈 폴더입니다.', en: 'This folder is empty.' },
   'empty.noMatch': { ko: '‘{query}’에 맞는 북마크가 없습니다.', en: 'No bookmarks match “{query}”.' },
   'empty.noMatchFolders': { ko: '‘{query}’에 맞는 폴더가 없습니다.', en: 'No folders match “{query}”.' },
-  // Scopes (rail.ts; the search pill's menu since 059)
+  // Scopes (rail.ts; 보여 줄 것 and 북마크's filter since 078)
   'category.all': { ko: '전체', en: 'All' },
   'category.allTitle': { ko: '전체 북마크', en: 'All bookmarks' },
+  'category.bookmarks': { ko: '북마크', en: 'Bookmarks' },
   'category.folders': { ko: '폴더', en: 'Folders' },
   'category.foldersEmpty': { ko: '폴더가 없습니다.', en: 'No folders.' },
+  'category.tags': { ko: '태그', en: 'Tags' },
+  'category.tagsEmpty': { ko: '태그가 없습니다.', en: 'No tags.' },
   'category.untagged': { ko: '태그 없음', en: 'Untagged' },
   'category.untaggedTitle': { ko: '태그 없는 북마크', en: 'Bookmarks without tags' },
   'category.untaggedEmpty': { ko: '모든 북마크에 태그가 있습니다.', en: 'Every bookmark has tags.' },

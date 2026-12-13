@@ -571,6 +571,7 @@ body {
 .folder-close::before,
 .gallery-search-box::before,
 .search-clear::before,
+.show-choice::before,
 .select-box::after {
   content: '';
   flex: none;
@@ -716,8 +717,20 @@ body {
   gap: 4px 14px;
 }
 
-/* The search pill (059): the scope menu (전체, 폴더, 태그 없음, 중복; rail.ts) at its left, so what the
-   tiles show is always in view, then the field, and × while it shows results. */
+/* The find row (078): the search pill, then 보여 줄 것 right beside it, so what the tiles show is always
+   in view. At the left now that the clock is small at the right (048), in the middle of the bar's
+   height (061); it takes the bar's room left over (a container: 보여 줄 것 shows its names only when
+   that room has them), the pill growing up to its own width. */
+.gallery-find {
+  container: find / inline-size;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+/* The search pill (059): the field, and × while there are words (078). */
 .gallery-search-box {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M20 20l-4.2-4.2'/%3E%3C/svg%3E");
   position: relative;
@@ -729,8 +742,6 @@ body {
   max-width: 520px;
   height: 44px;
   box-sizing: border-box;
-  /* At the left now that the clock is small at the right (048), in the middle of the bar's height (061). */
-  margin: 0 auto 0 0;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
@@ -742,8 +753,6 @@ body {
 .gallery-search-box::before {
   position: absolute;
   left: 16px;
-  /* Over the menu, whose box comes after it. */
-  z-index: 1;
   pointer-events: none;
 }
 
@@ -753,44 +762,9 @@ body {
   box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
-/* Showing results (a scope other than 전체, or a search): an accent edge, and the scope in the accent
-   color when it is not 전체. */
+/* While there are search words (078): an accent edge, with × to clear them. */
 .gallery-search-box[data-results] {
   border-color: var(--accent);
-}
-
-.gallery-search-box:not([data-scope='all']) .search-scope {
-  color: var(--accent);
-}
-
-.search-scope-box {
-  flex: none;
-  align-self: stretch;
-  border-right: 1px solid var(--line);
-}
-
-.search-scope {
-  appearance: none;
-  height: 100%;
-  padding: 0 32px 0 42px;
-  border: none;
-  border-radius: 999px 0 0 999px;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 0.88rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.search-scope option {
-  background: var(--surface-strong);
-  color: var(--text);
-}
-
-.search-scope:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -5px;
 }
 
 .gallery-search {
@@ -798,7 +772,8 @@ body {
   width: 0;
   min-width: 0;
   height: 100%;
-  padding: 0 12px 0 14px;
+  /* Room for the magnifier at the left. */
+  padding: 0 12px 0 42px;
   border: none;
   background: none;
   color: var(--text);
@@ -811,7 +786,7 @@ body {
   color: var(--text-faint);
 }
 
-/* The field's own × clears only the words: the pill's × clears the scope too. */
+/* One × only: the pill's, which shows whenever there are words. */
 .gallery-search::-webkit-search-cancel-button {
   display: none;
   appearance: none;
@@ -852,6 +827,95 @@ body {
   display: none;
 }
 
+/* 보여 줄 것 (078): 전체, 북마크, 폴더 and 태그 as one row of radios beside the search pill, as tall as
+   it; the one shown is filled with the accent. A narrow window shows only their icons (their names
+   stay their labels and titles). */
+.show-switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+}
+
+.show-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 100%;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.show-choice:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.show-choice[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.show-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 전체: the tiles; 북마크: a bookmark's ribbon; 폴더 and 태그 as their buttons elsewhere draw them. */
+.show-choice[data-scope='all'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='4' y='13' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='13' width='7' height='7' rx='1.5'/%3E%3C/svg%3E");
+}
+
+.show-choice[data-scope='bookmarks'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3.5h10A1.5 1.5 0 0 1 18.5 5v15.5L12 16l-6.5 4.5V5A1.5 1.5 0 0 1 7 3.5z'/%3E%3C/svg%3E");
+}
+
+.show-choice[data-scope='folders'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z'/%3E%3C/svg%3E");
+}
+
+.show-choice[data-scope='tags'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12V4.5A1.5 1.5 0 0 1 4.5 3H12l9 9-9 9z'/%3E%3Ccircle cx='7.5' cy='7.5' r='1.5'/%3E%3C/svg%3E");
+}
+
+/* Only the icons when the find row has no room for the names beside a search field of 200px and
+   more (measured: in a window under about 890px, or 1110px in English, a little wider with the sync
+   warning): the names stay the choices' labels and titles. The English names are longer. */
+@container find (max-width: 559px) {
+  .show-choice {
+    padding: 0 11px;
+  }
+
+  .show-choice-name {
+    display: none;
+  }
+}
+
+@container find (max-width: 619px) {
+  .show-choice:lang(en) {
+    padding: 0 11px;
+  }
+
+  .show-choice-name:lang(en) {
+    display: none;
+  }
+}
+
 .gallery-tools {
   display: flex;
   flex-wrap: nowrap;
@@ -876,14 +940,22 @@ body {
   text-overflow: ellipsis;
 }
 
-/* In a wide window the header is one row (055): the search field gives up width first (to 160px),
-   so the clock and 설정 stay to its right whatever the date. */
+/* In a wide window the header is one row (055): the search field gives up width first (to 200px),
+   so the clock and 설정 stay to its right whatever the date. 보여 줄 것 (078) goes under the field
+   when even its icons have no room beside it (measured: with a long English date or the sync warning
+   in a window under about 820px, with both under about 950px). */
 @media (min-width: 721px) {
   .gallery-bar {
     flex-wrap: nowrap;
   }
 
+  .gallery-find {
+    flex-wrap: wrap;
+    min-width: 200px;
+  }
+
   .gallery-search-box {
+    flex-basis: 200px;
     min-width: 200px;
   }
 
@@ -1050,8 +1122,9 @@ body {
   font-size: 0.85rem;
 }
 
-/* The rail (rail.ts): the tag wheel (the categories went into the search pill in 059); the pressed
-   tag is bright, underlined with a glow, the others dim, like a console menu. */
+/* The rail (rail.ts): the tag wheel (the categories went into the search pill in 059, and beside it,
+   보여 줄 것, in 078); the pressed tag is bright, underlined with a glow, the others dim, like a
+   console menu. */
 .tag-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1327,6 +1400,51 @@ body {
 
 .section-head:has(> .drag-hint:not([hidden])) .section-tools {
   visibility: hidden;
+}
+
+/* 북마크's filter (078): 모두, 태그 없음 and 중복 as a row of small radios under the heading, in 북마크
+   only; on boxes like the tiles', so they read on any backdrop. The one shown has the accent edge. */
+.bookmark-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -4px 0 14px;
+}
+
+.bookmark-filter[hidden] {
+  display: none;
+}
+
+.filter-choice {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--tile-bg);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.filter-choice:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.filter-choice[aria-checked='true'] {
+  border-color: var(--accent);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--tile-bg);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.filter-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* 중복's rule of what counts as the same page (062), small under the heading, in 중복 only: on a box
@@ -4286,7 +4404,8 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
     left: 104px;
   }
 
-  /* Two rows in the top bar (061): the clock and 설정, then the search pill under them. */
+  /* Two rows in the top bar (061): the clock and 설정, then the search pill (and 보여 줄 것, 078) under
+     them. */
   .gallery-header {
     padding: 10px 16px;
   }
@@ -4310,9 +4429,13 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
     padding: 12px 4px 48px;
   }
 
-  .gallery-search-box {
+  /* The search pill and 보여 줄 것 beside it (078) on the second row. */
+  .gallery-find {
     order: 3;
     flex-basis: 100%;
+  }
+
+  .gallery-search-box {
     max-width: none;
   }
 }
