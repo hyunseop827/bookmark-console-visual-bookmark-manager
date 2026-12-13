@@ -138,6 +138,63 @@ test('bookmarks of the same page share tags (same URL, other YouTube link forms)
   await expect(page.locator('.tag-chip')).toHaveText(['#명곡 3']);
 });
 
+test('tags that differ only in letter case are one tag on the rail and in the suggestions, its bookmarks counted together, each kept as saved (078)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const ids = await seed(serviceWorker, [
+    { title: 'A', url: 'https://a.example/' },
+    { title: 'B', url: 'https://b.example/' },
+    { title: 'C', url: 'https://c.example/' },
+    { title: 'D', url: 'https://d.example/' },
+  ]);
+  await installStore(serviceWorker);
+  await remoteSet(serviceWorker, 'https://a.example/', ['AI', '재즈']);
+  await remoteSet(serviceWorker, 'https://b.example/', ['ai']);
+  await remoteSet(serviceWorker, 'https://c.example/', ['AI']);
+  const revision = () => serviceWorker.evaluate(async () => ((await chrome.storage.sync.get('m')).m as { r: string }).r);
+  const saved = await revision();
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+
+  // One chip, named by the spelling more bookmarks have, counting the bookmarks of both.
+  const chips = page.locator('#tag-bar .tag-chip');
+  await expect(chips).toHaveText(['#AI 3', '#재즈 1']);
+  await expect(chips.first()).toHaveAttribute('data-tag-key', 'ai');
+  await expect(chips.first()).toHaveAttribute('data-tag', 'AI');
+  // Each bookmark keeps its own spelling: opening the gallery saved nothing.
+  expect(await chipTexts(page, 1)).toEqual(['#ai']);
+  await page.waitForTimeout(1500);
+  expect(await revision()).toBe(saved);
+  expect(await storedTags(serviceWorker, 'https://b.example/')).toEqual(['ai']);
+
+  // Offered once in the tag editor.
+  const input = await openTags(page, 3);
+  await expect(page.locator('.card').nth(3).locator('.card-tags-suggestion')).toHaveText(['#AI', '#재즈']);
+  await input.press('Escape');
+
+  // Pressed, it shows the bookmarks of both spellings; the arrows move along the tags.
+  const visibleTitles = () => page.locator('.card:not([hidden]) .card-title').allTextContents();
+  await chips.first().click();
+  await expect(page.locator('#search')).toHaveValue('#AI');
+  await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
+  expect(await visibleTitles()).toEqual(['A', 'B', 'C']);
+  await chips.first().click();
+  await expect(page.locator('#search')).toHaveValue('');
+  await chips.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(chips.nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(chips.first()).toBeFocused();
+
+  // Counted again when tags change (here: on another PC) and when bookmarks do.
+  await remoteSet(serviceWorker, 'https://d.example/', ['AI']);
+  await expect(chips).toHaveText(['#AI 4', '#재즈 1']);
+  await serviceWorker.evaluate((id) => chrome.bookmarks.remove(id), ids[2]!);
+  await expect(chips).toHaveText(['#AI 3', '#재즈 1']);
+});
+
 test('filters cards by tag from the search box and the tag bar', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker, [
     { title: 'A', url: 'https://a.example/' },

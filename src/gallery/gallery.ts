@@ -81,7 +81,8 @@ import {
 import { SORT_KEY, SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { RESET_DONE_KEY, isResetPart, resetSettings, type ResetPart } from './reset';
 import { startTagEdit } from './tag-editor';
-import { TERM_SEPARATORS, fold } from './tags';
+import { TERM_SEPARATORS } from './tags';
+import { sortGroups, tagGroups, type TagGroup } from './tag-index';
 import { startThumbnailEditor, type ThumbnailEditor } from './thumbnail-editor';
 import { BOTTOM_EDGE, GUIDE_ROOM } from './folder-window';
 import { startFolderWindows, type FolderWin } from './folder-windows';
@@ -107,8 +108,6 @@ const USAGE_CHECK_DELAY_MS = 2500;
 /** Where this PC keeps the chosen sort order (localStorage of the gallery page). */
 /** Shown when a tile is dropped before or after another of its folder while the view is sorted. */
 const SORTED_REORDER_MESSAGE = t('sort.reorderSorted');
-/** Tags used as often are listed by name, Latin first, whatever the page's or browser's language (053). */
-const TAG_TIE_LOCALE = 'en';
 
 /** `folder`: renaming a folder, `thumb`: a bookmark's thumbnail, `folderThumb`: a folder's look (064). */
 type EditKind = 'rename' | 'tags' | 'folder' | 'thumb' | 'folderThumb';
@@ -228,6 +227,12 @@ let searching = false;
 let scope: Category = 'all';
 /** The first tag the tag wheel shows. */
 let wheelStart = 0;
+/**
+ * The tags of the current bookmarks (tagGroups, 078), most used first, as the rail, the tag editor's
+ * suggestions and moving along the rail list them: worked out when one of them asks, then kept until
+ * the tags or the bookmarks change (onTagsChanged, loadAndDraw).
+ */
+let tagGroupCache: TagGroup[] | undefined;
 /** Metadata key of each bookmark URL (see url-key.ts), computed once per URL. */
 const keysByUrl = new Map<string, string>();
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -514,6 +519,7 @@ async function loadAndDraw(): Promise<void> {
   await keyUrls(loaded);
   if (seq !== loadSeq) return;
   items = loaded;
+  tagGroupCache = undefined;
   itemsById.clear();
   for (const item of items) itemsById.set(item.id, item);
   nodesById.clear();
@@ -1299,32 +1305,18 @@ function refreshTags(): void {
 
 /**
  * Tags of the current bookmarks with the number of bookmarks carrying each, most used first, then
- * by name. Bookmarks of the same page share tags, so each of them counts; tags left over from
- * deleted bookmarks are not listed.
+ * by name (tagGroupCache). Spellings that differ only in letter case are one tag, named by its most
+ * used spelling (078). Bookmarks of the same page share tags, so each of them counts; tags left over
+ * from deleted bookmarks are not listed.
  */
-function tagCounts(): { tag: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const item of items) {
-    for (const tag of tagsOf(item)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-  }
-  return [...counts]
-    .map(([tag, uses]) => ({ tag, count: uses }))
-    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, TAG_TIE_LOCALE));
+function currentTagGroups(): readonly TagGroup[] {
+  tagGroupCache ??= sortGroups(tagGroups(items, tagsOf), 'count');
+  return tagGroupCache;
 }
 
-/**
- * Tags to offer in the tag editor (047): as tagCounts, but spellings that differ only in case are one
- * tag (they are the same tag, metadata-store), counted together, shown as its most used spelling.
- */
+/** Tags to offer in the tag editor (047): every tag, one name for all its spellings, as the rail lists them. */
 function suggestedTags(): string[] {
-  const merged = new Map<string, { tag: string; count: number }>();
-  for (const { tag, count } of tagCounts()) {
-    const key = fold(tag);
-    const known = merged.get(key);
-    if (known) known.count += count;
-    else merged.set(key, { tag, count });
-  }
-  return [...merged.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, TAG_TIE_LOCALE)).map((entry) => entry.tag);
+  return currentTagGroups().map((group) => group.name);
 }
 
 /** A tag chip shows as pressed when the search is exactly that tag (its words, in order), in tags. */
@@ -1340,18 +1332,20 @@ function isChipActive(tag: string, terms: ReturnType<typeof parseSearch>): boole
 function renderTagBar(): void {
   // The tag with focus (a press, or a move by the keyboard) keeps it in the new row.
   const active = document.activeElement;
-  const focused = active instanceof HTMLElement && tagBar.contains(active) ? { tag: active.dataset.tag, turn: active.dataset.turn } : undefined;
+  const focused = active instanceof HTMLElement && tagBar.contains(active) ? { key: active.dataset.tagKey, turn: active.dataset.turn } : undefined;
   const terms = parseSearch(search.value);
-  const all = tagCounts();
+  const all = currentTagGroups();
   tagBar.hidden = all.length === 0;
   const parts: HTMLElement[] = [];
   if (all.length > 0) {
     wheelStart = turnWheel(all.length, wheelStart, 0);
     const shown = wheelWindow(all.length, wheelStart);
-    const chips = all.map(({ tag, count: uses }) => {
+    const chips = all.map(({ key, name: tag, count: uses }) => {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'tag-chip';
+      // The tag (all its spellings, 078) is found by its key; its name is what a press looks for.
+      chip.dataset.tagKey = key;
       chip.dataset.tag = tag;
       chip.setAttribute('aria-pressed', String(isChipActive(tag, terms)));
       const name = document.createElement('span');
@@ -1392,7 +1386,7 @@ function renderTagBar(): void {
   const again =
     focused.turn !== undefined
       ? tagBar.querySelector<HTMLElement>(`.tag-wheel-turn[data-turn="${focused.turn}"]:not([hidden])`)
-      : [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tag === focused.tag && !chip.hidden);
+      : [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tagKey === focused.key && !chip.hidden);
   // A tag no longer listed (or turned out of the wheel) hands focus to the first tag shown, else the search field.
   (again ?? tagBar.querySelector<HTMLElement>('.tag-chip:not([hidden])') ?? search).focus({ preventScroll: true });
 }
@@ -1568,6 +1562,8 @@ async function changeTogether(change: () => Promise<void>): Promise<void> {
 
 /** Tags changed (here or on another PC): show them now, or after the current edit. */
 function onTagsChanged(): void {
+  // Whatever lists the tags meanwhile (an editor's suggestions) works them out again (078).
+  tagGroupCache = undefined;
   if (editing) tagsPending = true;
   else refreshTags();
   clearTimeout(usageTimer);
@@ -3108,9 +3104,9 @@ function moveAlongRail(event: KeyboardEvent): void {
   if (!isPlainKey(event) || !MOVE_KEYS.has(event.key)) return;
   const target = event.target as HTMLElement | null;
   if (!target?.matches('.tag-chip')) return;
-  // Every tag in its order (the wheel turns to show the one moved to).
-  const tags = tagCounts().map(({ tag }) => tag);
-  const to = categoryTarget(tags.length, tags.indexOf(target.dataset.tag ?? ''), event.key);
+  // Every tag in its order (the wheel turns to show the one moved to), by key (078).
+  const keys = currentTagGroups().map((group) => group.key);
+  const to = categoryTarget(keys.length, keys.indexOf(target.dataset.tagKey ?? ''), event.key);
   if (to === undefined) {
     if (event.key !== 'ArrowUp') event.preventDefault();
     return;
@@ -3120,13 +3116,13 @@ function moveAlongRail(event: KeyboardEvent): void {
     focusTile(focusableTiles(cards)[0]);
     return;
   }
-  const tag = tags[to]!;
-  const next = startShowing(tags.length, wheelStart, to);
+  const key = keys[to]!;
+  const next = startShowing(keys.length, wheelStart, to);
   if (next !== wheelStart) {
     wheelStart = next;
     renderTagBar();
   }
-  [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tag === tag)?.focus();
+  [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tagKey === key)?.focus();
 }
 
 /**

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { QUOTA_BYTES, toItems } from '../../src/storage/codec';
+import { QUOTA_BYTES, assemble, decodeMetadata, encodeMetadata, toItems } from '../../src/storage/codec';
 import {
   MAX_TAG_LENGTH,
   MAX_TAGS,
@@ -7,17 +7,54 @@ import {
   MetadataStore,
   SAVE_DELAY_MS,
   normalizeTags,
+  tagKey,
   type StoreError,
+  type TagChange,
+  type TagEdit,
 } from '../../src/storage/metadata-store';
 import { FakeSyncArea } from './helpers/fake-sync-area';
 
 const A = 'AAAAAAAA';
 const B = 'BBBBBBBB';
+const C = 'CCCCCCCC';
+const D = 'DDDDDDDD';
+const E = 'EEEEEEEE';
 
 /** A key for item `i`: 8 base64url characters. */
 function key(i: number): string {
   return i.toString(36).padStart(8, '0');
 }
+
+/** Storage holding `tags` by key, as a save from another PC left it before the store opens (no set, no onChanged). */
+function areaWith(tags: Record<string, string[]>): FakeSyncArea {
+  const area = new FakeSyncArea();
+  for (const [name, value] of Object.entries(toItems(encodeMetadata({ tags: new Map(Object.entries(tags)) }), 'seed'))) area.items.set(name, value);
+  return area;
+}
+
+/** The tags by key in the document saved in `area`. */
+async function savedTags(area: FakeSyncArea): Promise<Map<string, string[]>> {
+  const assembled = assemble(await area.get(null));
+  if (assembled.state !== 'ready') throw new Error(`no saved document: ${assembled.state}`);
+  return decodeMetadata(assembled.text).tags;
+}
+
+/** The changes of an edit that went through, by key. */
+function changesOf(edit: TagEdit): Map<string, Omit<TagChange, 'key'>> {
+  if (!edit.ok) throw new Error(edit.reason);
+  return new Map(edit.changes.map(({ key: changed, before, after }) => [changed, { before, after }]));
+}
+
+describe('tagKey', () => {
+  it('is the same for spellings that differ only in letter case, cleaned, without the locale (078)', () => {
+    expect(tagKey('AI')).toBe(tagKey('ai'));
+    expect(tagKey('Lo-Fi')).toBe('lo-fi');
+    expect(tagKey('  Lo   Fi​')).toBe('lo fi');
+    expect(tagKey('é')).toBe(tagKey('É'));
+    expect(tagKey('İstanbul')).toBe(tagKey('i̇stanbul'));
+    expect(tagKey('AI')).not.toBe(tagKey('A1'));
+  });
+});
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -385,5 +422,218 @@ describe('MetadataStore', () => {
     await vi.advanceTimersByTimeAsync(250);
     expect(area.setCalls).toHaveLength(1);
     expect(store.isSaved()).toBe(true);
+  });
+
+  it('keeps spellings that differ only in letter case as they are saved: loading writes nothing (078)', async () => {
+    const area = areaWith({ [A]: ['AI', 'x'], [B]: ['ai'], [C]: ['Ai'] });
+    const store = await MetadataStore.open(area);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
+    expect(area.setCalls).toHaveLength(0);
+    expect(store.isSaved()).toBe(true);
+    expect([store.getTags(A), store.getTags(B), store.getTags(C)]).toEqual([['AI', 'x'], ['ai'], ['Ai']]);
+  });
+});
+
+describe('MetadataStore tag edits (078)', () => {
+  it('renames every spelling of a tag on every key, each in its place, and saves it for every PC', async () => {
+    // The store does not know which pages this PC has bookmarks of: every key is renamed.
+    const area = areaWith({ [A]: ['x', 'AI', 'y'], [B]: ['ai'], [C]: ['Ai', 'z'], [D]: ['other'] });
+    const store = await MetadataStore.open(area);
+    let told = 0;
+    store.onChange(() => (told += 1));
+    const result = store.renameTag('aI', '  ML ');
+    expect(changesOf(result)).toEqual(
+      new Map([
+        [A, { before: ['x', 'AI', 'y'], after: ['x', 'ML', 'y'] }],
+        [B, { before: ['ai'], after: ['ML'] }],
+        [C, { before: ['Ai', 'z'], after: ['ML', 'z'] }],
+      ]),
+    );
+    expect(told).toBe(1);
+    expect([store.getTags(A), store.getTags(B), store.getTags(C), store.getTags(D)]).toEqual([['x', 'ML', 'y'], ['ML'], ['ML', 'z'], ['other']]);
+    expect(store.isSaved()).toBe(false);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    expect(area.setCalls).toHaveLength(1);
+    const reopened = await MetadataStore.open(area);
+    expect([reopened.getTags(A), reopened.getTags(B), reopened.getTags(C), reopened.getTags(D)]).toEqual([['x', 'ML', 'y'], ['ML'], ['ML', 'z'], ['other']]);
+  });
+
+  it('renames a tag to another spelling of itself on every key that spells it otherwise', async () => {
+    const store = await MetadataStore.open(areaWith({ [A]: ['AI'], [B]: ['ai', 'x'], [C]: ['Ai'] }));
+    expect([...changesOf(store.renameTag('ai', 'AI')).keys()].sort()).toEqual([B, C]);
+    expect([store.getTags(A), store.getTags(B), store.getTags(C)]).toEqual([['AI'], ['AI', 'x'], ['AI']]);
+  });
+
+  it('renaming a tag to another tag joins them: a key with both keeps one, in the first place, and none gets more tags', async () => {
+    const eight = Array.from({ length: MAX_TAGS - 2 }, (_, i) => `t${i}`);
+    const area = areaWith({
+      [A]: ['AI', 'ML'],
+      [B]: ['ml', 'x', 'ai'],
+      [C]: ['ai'],
+      [D]: ['ML'],
+      [E]: [...eight, 'AI', 'ML'],
+    });
+    const store = await MetadataStore.open(area);
+    const changes = changesOf(store.renameTag('AI', 'ML'));
+    expect(changes).toEqual(
+      new Map([
+        [A, { before: ['AI', 'ML'], after: ['ML'] }],
+        [B, { before: ['ml', 'x', 'ai'], after: ['ml', 'x'] }],
+        [C, { before: ['ai'], after: ['ML'] }],
+        [E, { before: [...eight, 'AI', 'ML'], after: [...eight, 'ML'] }],
+      ]),
+    );
+    for (const { before, after } of changes.values()) expect(after.length).toBeLessThanOrEqual(before.length);
+    expect(store.getTags(D)).toEqual(['ML']);
+    await store.flush();
+    const saved = await savedTags(area);
+    expect([saved.get(A), saved.get(B), saved.get(C), saved.get(D), saved.get(E)]).toEqual([['ML'], ['ml', 'x'], ['ML'], ['ML'], [...eight, 'ML']]);
+  });
+
+  it('deletes every spelling of a tag from every key; a key left without tags goes', async () => {
+    const area = areaWith({ [A]: ['AI', 'x'], [B]: ['ai'], [C]: ['y'] });
+    const store = await MetadataStore.open(area);
+    let told = 0;
+    store.onChange(() => (told += 1));
+    expect(changesOf(store.deleteTag('Ai'))).toEqual(
+      new Map([
+        [A, { before: ['AI', 'x'], after: ['x'] }],
+        [B, { before: ['ai'], after: [] }],
+      ]),
+    );
+    expect(told).toBe(1);
+    expect(store.allTags()).toEqual([
+      { tag: 'x', count: 1 },
+      { tag: 'y', count: 1 },
+    ]);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    expect(area.setCalls).toHaveLength(1);
+    const saved = await savedTags(area);
+    expect([...saved.keys()].sort()).toEqual([A, C]);
+    expect(saved.get(A)).toEqual(['x']);
+  });
+
+  it('saves a rename, a join, a delete and an undo with one storage.sync write each, however many keys and chunks', async () => {
+    const tags: Record<string, string[]> = {};
+    for (let i = 0; i < 2000; i += 1) tags[key(i)] = [i % 2 === 0 ? 'ai' : 'AI', 'x', `n${i % 50}`];
+    const area = areaWith(tags);
+    expect([...area.items.keys()].filter((name) => /^c\d+$/.test(name)).length).toBeGreaterThan(1);
+    const store = await MetadataStore.open(area);
+    const step = async (edit: () => TagEdit): Promise<TagEdit> => {
+      const writes = area.setCalls.length;
+      const result = edit();
+      await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
+      expect(area.setCalls).toHaveLength(writes + 1);
+      // The one write holds every chunk of the document.
+      expect(Object.keys(area.setCalls.at(-1)!).filter((name) => /^c\d+$/.test(name)).length).toBeGreaterThan(1);
+      return result;
+    };
+    const renamed = await step(() => store.renameTag('AI', 'ML'));
+    expect(changesOf(renamed).size).toBe(2000);
+    const joined = await step(() => store.renameTag('x', 'ml'));
+    expect(changesOf(joined).size).toBe(2000);
+    const deleted = await step(() => store.deleteTag('N1'));
+    expect(changesOf(deleted).size).toBe(40);
+    const undone = await step(() => store.revertTagEdit(deleted.ok ? deleted.changes : []));
+    expect(changesOf(undone).size).toBe(40);
+    const reopened = await MetadataStore.open(area);
+    expect(reopened.getTags(key(0))).toEqual(['ML', 'n0']);
+    expect(reopened.getTags(key(1))).toEqual(['ML', 'n1']);
+  });
+
+  it('undoes only the keys not changed again since, here or on another PC', async () => {
+    const area = areaWith({ [A]: ['AI', 'x'], [B]: ['ai'], [C]: ['AI'], [D]: ['ai', 'y'], [E]: ['ai'] });
+    const store = await MetadataStore.open(area);
+    const renamed = store.renameTag('ai', 'ML');
+    if (!renamed.ok) throw new Error(renamed.reason);
+    await store.flush();
+    // Changed again here, then on another PC.
+    store.setTags(B, ['ML', 'new']);
+    await store.flush();
+    const other = await MetadataStore.open(area);
+    other.setTags(C, ['ML', 'remote']);
+    other.setTags(E, []);
+    await other.flush();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getTags(C)).toEqual(['ML', 'remote']);
+
+    const writes = area.setCalls.length;
+    let told = 0;
+    store.onChange(() => (told += 1));
+    expect(changesOf(store.revertTagEdit(renamed.changes))).toEqual(
+      new Map([
+        [A, { before: ['ML', 'x'], after: ['AI', 'x'] }],
+        [D, { before: ['ML', 'y'], after: ['ai', 'y'] }],
+      ]),
+    );
+    expect(told).toBe(1);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
+    expect(area.setCalls).toHaveLength(writes + 1);
+    const reopened = await MetadataStore.open(area);
+    expect([A, B, C, D, E].map((entry) => reopened.getTags(entry))).toEqual([['AI', 'x'], ['ML', 'new'], ['ML', 'remote'], ['ai', 'y'], []]);
+  });
+
+  it('undoing a delete gives back the keys it emptied, unless they got tags again', async () => {
+    const store = await MetadataStore.open(areaWith({ [A]: ['old'], [B]: ['old'], [C]: ['old', 'x'] }));
+    const deleted = store.deleteTag('OLD');
+    if (!deleted.ok) throw new Error(deleted.reason);
+    store.setTags(B, ['new']);
+    expect([...changesOf(store.revertTagEdit(deleted.changes)).keys()].sort()).toEqual([A, C]);
+    expect([store.getTags(A), store.getTags(B), store.getTags(C)]).toEqual([['old'], ['new'], ['old', 'x']]);
+  });
+
+  it('changes and writes nothing for a tag no key has', async () => {
+    const area = areaWith({ [A]: ['x'] });
+    const store = await MetadataStore.open(area);
+    let told = 0;
+    store.onChange(() => (told += 1));
+    expect(store.renameTag('none', 'y')).toEqual({ ok: true, changes: [] });
+    expect(store.deleteTag('none')).toEqual({ ok: true, changes: [] });
+    expect(store.revertTagEdit([])).toEqual({ ok: true, changes: [] });
+    expect(told).toBe(0);
+    expect(store.isSaved()).toBe(true);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS * 3);
+    expect(area.setCalls).toHaveLength(0);
+  });
+
+  it('refuses to rename a tag to a name the store would drop, changing nothing', async () => {
+    const store = await MetadataStore.open(areaWith({ [A]: ['AI'] }));
+    expect(() => store.renameTag('AI', ' ​ ')).toThrow(RangeError);
+    expect(() => store.renameTag('AI', 'x'.repeat(MAX_TAG_LENGTH + 1))).toThrow(RangeError);
+    expect(store.getTags(A)).toEqual(['AI']);
+    expect(store.isSaved()).toBe(true);
+  });
+
+  it.each([
+    ['cannot be read', toItems('{"v":2,"tags":[],"items":""}', 'future')],
+    ['has not all arrived', { m: toItems(encodeMetadata({ tags: new Map([[B, ['ai']]]) }), 'r').m }],
+  ])('changes nothing and says notReady while what is saved %s', async (_, items) => {
+    const area = new FakeSyncArea();
+    area.remoteWrite(items);
+    const store = await MetadataStore.open(area);
+    expect(store.isReady()).toBe(false);
+    let told = 0;
+    store.onChange(() => (told += 1));
+    const notReady = { ok: false, reason: 'notReady' };
+    expect(store.renameTag('ai', 'ML')).toEqual(notReady);
+    expect(store.deleteTag('ai')).toEqual(notReady);
+    expect(store.revertTagEdit([{ key: B, before: ['x'], after: ['ai'] }])).toEqual(notReady);
+    expect(told).toBe(0);
+    expect(store.isSaved()).toBe(true);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS * 3);
+    expect(area.setCalls).toHaveLength(0);
+  });
+
+  it('a rename refused while the snapshot had not all arrived is not done once it has', async () => {
+    const items = toItems(encodeMetadata({ tags: new Map([[B, ['ai']]]) }), 'r');
+    const area = new FakeSyncArea();
+    area.remoteWrite({ m: items.m });
+    const store = await MetadataStore.open(area);
+    expect(store.renameTag('ai', 'ML')).toEqual({ ok: false, reason: 'notReady' });
+    area.remoteWrite({ c0: items.c0 });
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS * 3);
+    expect(store.isReady()).toBe(true);
+    expect(store.getTags(B)).toEqual(['ai']);
+    expect(area.setCalls).toHaveLength(0);
   });
 });
