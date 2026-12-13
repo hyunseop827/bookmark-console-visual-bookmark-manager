@@ -150,7 +150,7 @@ async function fakeOpenKey(page: Page, key: string) {
   await page.addInitScript((key) => {
     (globalThis as unknown as { openKey: string }).openKey = key;
     chrome.commands.getAll = (async () => [
-      { name: '_execute_action', description: '북마크 갤러리 열기', shortcut: (globalThis as unknown as { openKey: string }).openKey },
+      { name: '_execute_action', description: '북마크 콘솔 열기', shortcut: (globalThis as unknown as { openKey: string }).openKey },
     ]) as unknown as typeof chrome.commands.getAll;
   }, key);
 }

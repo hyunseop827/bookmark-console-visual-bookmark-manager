@@ -41,7 +41,7 @@
 > • In English and Korean.
 > • Previews (optional): YouTube videos and playlists show their thumbnails, and other sites show the image they name for themselves. Access to websites is asked only when you turn previews on.
 >
-> Privacy: no developer server, and no analytics or tracking code. Tags, thumbnails and folder styles move between your computers only through your Google account's Chrome sync.
+> Privacy: no developer server, and no analytics or tracking code. Tags, thumbnails set by address or text, and folder styles move between your computers only through your Google account's Chrome sync. Photos, page captures included, stay on this computer unless you carry them to another with a backup file.
 
 ### 상세 설명 — 한국어
 
@@ -58,7 +58,7 @@
 > • 한국어와 영어를 지원합니다.
 > • 미리보기(선택): 켜면 유튜브 영상·재생목록은 썸네일을, 그 밖의 사이트는 각 사이트가 정한 대표 이미지를 보여 줍니다. 켤 때만 사이트 접근 권한을 묻습니다.
 >
-> 개인정보: 개발자 서버가 없고, 분석·추적 코드가 없습니다. 태그·썸네일·폴더 꾸미기는 내 구글 계정의 크롬 동기화로만 PC 간에 옮겨집니다.
+> 개인정보: 개발자 서버가 없고, 분석·추적 코드가 없습니다. 태그, 주소나 글자로 정한 썸네일, 폴더 꾸미기는 내 구글 계정의 크롬 동기화로만 PC 간에 옮겨집니다. 사진(캡처한 화면 포함)은 백업 파일로 옮기지 않는 한 이 PC에만 있습니다.
 
 ## 개인정보 보호 탭
 
@@ -102,8 +102,8 @@
   - "웹 기록"(Web history): 북마크 주소·제목을 다룹니다.
   - "웹사이트 콘텐츠"(Website content): 미리보기를 켜면 웹 미리보기가 페이지를 읽습니다.
   - 데이터는 사용자 기기와 사용자의 크롬 동기화에만 있고 개발자에게 오지 않습니다. 그래도 대시보드는 확장이 다루는 데이터를 표시하라고 정하므로 표시합니다.
-- 세 가지 확인 항목을 모두 체크합니다.
-  - 제3자에게 판매하지 않음
-  - 단일 목적과 무관한 용도로 쓰거나 전송하지 않음
-  - 신용도 판단·대출 목적으로 쓰지 않음
+- 세 가지 확인 항목을 모두 체크합니다(대시보드의 영어 문장, 뜻).
+  - I do not sell or transfer user data to third parties, outside of the approved use cases (제3자에게 판매하지 않음)
+  - I do not use or transfer user data for purposes that are unrelated to my item's single purpose (단일 목적과 무관한 용도로 쓰거나 전송하지 않음)
+  - I do not use or transfer user data to determine creditworthiness or for lending purposes (신용도 판단·대출 목적으로 쓰지 않음)
 - 개인정보처리방침 URL: 제출 순서 2에서 올린 주소.

@@ -208,13 +208,11 @@ export function startPalette(): void {
     if (option?.dataset.backdrop) saveBackdrop(option.dataset.backdrop);
   });
   moveInGroup(themes, (option) => saveTheme(option.dataset.choice as ThemeChoice));
-  // The about block (071): the extension's name and version from its manifest, the name as Chrome
-  // shows it (from _locales). Not chrome.i18n.getMessage: when the extension's first page (the welcome
-  // the install opens) is closed while it loads, it can answer '' in the pages after it. Only the part
-  // before " – " (075): the store title goes on with what it is ("Bookmark Console – Visual Bookmark
-  // Manager"), too long beside the version; a name without it shows whole.
+  // The about block (071): the extension's name and its manifest's version. The name is the page's
+  // own (app.title in index.html, as the tab's title, 075), in the page's language like every word on
+  // it (053): the name Chrome shows follows Chrome's language and goes on with what the extension is
+  // (" – Visual Bookmark Manager"), too long beside the version.
   const manifest = chrome.runtime.getManifest();
-  document.getElementById('palette-app-name')!.textContent = manifest.name.split(' – ')[0]!;
   document.getElementById('palette-version')!.textContent = t('settings.version', { version: manifest.version });
   // The language (053): kept on this PC, then the page opens again in it (every word is drawn anew).
   const language = document.getElementById('palette-language') as HTMLSelectElement;

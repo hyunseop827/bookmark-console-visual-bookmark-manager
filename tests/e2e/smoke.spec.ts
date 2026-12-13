@@ -5,6 +5,6 @@ test('extension loads and serves the gallery page', async ({ context, extensionI
 
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
-  await expect(page).toHaveTitle('북마크 갤러리');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('북마크 갤러리');
+  await expect(page).toHaveTitle('북마크 콘솔');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('북마크 콘솔');
 });

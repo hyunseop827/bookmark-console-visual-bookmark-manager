@@ -135,5 +135,5 @@ test('a second capture within the badge time shows its own result for the full t
   await page.waitForTimeout(1500);
   expect(await badge(serviceWorker, tabId)).toEqual(['!', '북마크한 페이지가 아닙니다. 먼저 북마크해 주세요.']);
   await page.waitForTimeout(3000);
-  expect(await badge(serviceWorker, tabId)).toEqual(['', '북마크 갤러리 열기']);
+  expect(await badge(serviceWorker, tabId)).toEqual(['', '북마크 콘솔 열기']);
 });

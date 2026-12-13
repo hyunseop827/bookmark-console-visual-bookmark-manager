@@ -27,13 +27,13 @@
 
 - R1 확장 이름
   - `src/_locales/en/messages.json`의 `appName`이 `Bookmark Console – Visual Bookmark Manager`, `src/_locales/ko/messages.json`이 `북마크 콘솔 – 비주얼 북마크 매니저`이고 둘 다 75자 이하다.
-  - `actionTitle`은 `Open Bookmark Console`·`북마크 콘솔 열기`다.
+  - `actionTitle`은 `Open Bookmark Console`·`북마크 콘솔 열기`다. 캡처 결과를 보인 뒤 돌아가는 툴바 툴팁(`messages.ts`의 `action.title`)도 같다.
   - `npm run build`로 만든 `dist/_locales`도 같다.
 - R2 갤러리 안의 이름
   - 환영 제목이 `북마크 콘솔에 오신 것을 환영합니다`·`Welcome to Bookmark Console`이다.
   - 단축키 창 2단계는 한국어가 `‘북마크 콘솔’(영어 화면은 Bookmark Console) 아래`로, 영어가 `Under “Bookmark Console”,`로 시작한다(`index.html`의 처음 글도 한국어와 같다).
-  - 설정 패널의 이름 칸은 크롬이 보이는 확장 이름에서 ` – ` 앞만 보인다(영어 크롬에서 `Bookmark Console`, 한국어 크롬에서 `북마크 콘솔`. 갤러리 언어를 바꿔도 같다).
-  - `src/`·`tests/`·`scripts/`에 `Bookmark Tile Gallery`가 남지 않는다.
+  - 갤러리 탭 제목·숨은 h1·설정 패널의 이름 칸은 갤러리 언어의 이름 부분이다(`북마크 콘솔`·`Bookmark Console`). 영어 갤러리에는 언어 이름 말고 한글이 없다(053).
+  - `src/`·`tests/`·`scripts/`에 `Bookmark Tile Gallery`·`북마크 갤러리`·`Bookmark Gallery`가 남지 않는다.
 - R3 홍보 타일
   - `npm run screenshots`가 스크린샷 뒤에 `release/promo-small.png`를 440×280, 알파 없는 PNG(색 형식 2)로 만든다.
   - 그림에 앱 아이콘과 `Bookmark Console`, `Visual Bookmark Manager`가 잘리지 않고 보인다.
@@ -64,15 +64,16 @@
 - 영어는 사용자가 쓴 글자 그대로 쓴다. 엔 대시(–)이고 앞뒤에 빈칸이 있으며, 42자다.
 - 한국어는 앞서 사용자에게 보인 제목 `북마크 콘솔 – 비주얼 북마크 매니저`이고, '비주얼'은 표준 표기다. 크롬과 스토어는 크롬 언어에 맞는 `_locales`의 이름을 보인다.
 - 툴바 글(`actionTitle`, 단축키 명령 설명에도 쓰임)은 이름에 맞춰 `Open Bookmark Console`·`북마크 콘솔 열기`로 바꾼다.
+  - 캡처 결과를 보인 뒤 툴팁을 되돌리는 글(`messages.ts`의 `action.title`)은 053부터 같은 글을 따로 들고 있다. 함께 바꾸고, 둘이 같은지 단위 시험으로 지킨다.
 
 **환영 제목**
 - 이름 부분만 넣는다(`북마크 콘솔`·`Bookmark Console`). 인사 문장에 설명(– Visual Bookmark Manager)까지 들어가면 너무 길다.
 - 환영 창은 갤러리 언어를 따른다(053).
 
-**설정 패널 이름 칸(071)**
-- 지금까지는 크롬이 보이는 이름(`chrome.runtime.getManifest().name`) 전체를 보였다.
-- 이제 이름이 길어 버전과 한 줄에 들어가지 않으므로 ` – ` 앞만 보인다. ` – `가 없으면 전체를 보인다.
-- 071처럼 크롬 언어를 따른다(한국어 크롬이면 `북마크 콘솔`).
+**탭 제목과 설정 패널 이름 칸(071)**
+- 탭 제목·숨은 h1(`app.title`)은 이름을 정하기 전의 `북마크 갤러리`·`Bookmark Gallery`였다. `Bookmark Gallery`는 같은 이름의 확장이 있어 뺀 이름이기도 하므로 `북마크 콘솔`·`Bookmark Console`로 바꾼다.
+- 설정 패널 이름 칸은 071부터 크롬이 보이는 이름(`chrome.runtime.getManifest().name`, 크롬 언어)을 보였다. 그때는 두 언어 이름이 같아 어느 언어를 따르든 같았다.
+- 이제 한국어 이름이 한글이라, 크롬 언어를 따르면 영어 갤러리에 한글이 생겨 053의 규칙(영어 화면에는 언어 이름 말고 한글이 없음)을 어긴다. 그래서 탭 제목과 같은 `app.title`을 보인다(갤러리 언어). 크롬이 보이는 이름은 설명(– Visual Bookmark Manager)까지 있어 버전 옆에 너무 길기도 하다.
 
 **단축키 2단계**
 - 크롬 단축키 화면은 크롬 언어의 이름을 보인다.
@@ -114,18 +115,19 @@
 - 확장 이름: `src/_locales/ko|en/messages.json`
 - 갤러리 글: `src/gallery/messages.ts`, `src/gallery/index.html`, `src/gallery/palette.ts`
 - 스크립트: `scripts/screenshots.mjs`, `scripts/package.mjs`
-- 시험: `tests/unit/manifest.test.ts`, `tests/e2e/welcome.spec.ts`, `tests/e2e/top-bar.spec.ts`, `tests/e2e/shortcuts.spec.ts`
+- 시험: `tests/unit/manifest.test.ts`, `tests/e2e/welcome.spec.ts`, `tests/e2e/top-bar.spec.ts`, `tests/e2e/shortcuts.spec.ts`, `tests/e2e/language.spec.ts`, `tests/e2e/capture.spec.ts`, `tests/e2e/entry.spec.ts`, `tests/e2e/smoke.spec.ts`
 - 문서: `docs/STORE.md`, `docs/PRIVACY.md`, `docs/PUBLISH_GUIDE.md`, `docs/DECISIONS.md`, `docs/HANDOFF.md`, `.workflow/PROJECT_CONTEXT.md`
 - 저장 데이터·권한·동작은 바뀌지 않는다.
 
 ## R별 검증 방법
 
 - R1
-  - `npx vitest run tests/unit/manifest.test.ts`: 두 언어의 이름·툴바 글 값, 75자 이하를 확인한다.
+  - `npx vitest run tests/unit/manifest.test.ts`: 두 언어의 이름·툴바 글 값, 75자 이하, `action.title`이 `actionTitle`과 같은지를 확인한다.
+  - `npx playwright test tests/e2e/capture.spec.ts`: 캡처 결과를 보인 뒤 툴팁이 `북마크 콘솔 열기`로 돌아오는지 확인한다.
   - `npm run build` 뒤 `dist/_locales/*/messages.json`을 확인한다.
 - R2
-  - `npx playwright test tests/e2e/welcome.spec.ts tests/e2e/top-bar.spec.ts tests/e2e/shortcuts.spec.ts`: 환영 제목, 이름 칸 `북마크 콘솔`(시험 크롬은 한국어, 영어 갤러리에서도 같음), 2단계 글을 확인한다.
-  - `grep -rn "Bookmark Tile Gallery" src tests scripts`의 결과가 없어야 한다.
+  - `npx playwright test tests/e2e/welcome.spec.ts tests/e2e/top-bar.spec.ts tests/e2e/shortcuts.spec.ts tests/e2e/language.spec.ts tests/e2e/entry.spec.ts tests/e2e/smoke.spec.ts`: 환영 제목, 탭 제목·h1 `북마크 콘솔`(영어 갤러리 탭 제목 `Bookmark Console`), 이름 칸(한국어 `북마크 콘솔`, 영어 `Bookmark Console`), 영어 갤러리에 언어 이름 말고 한글이 없음, 2단계 글을 확인한다.
+  - `grep -rn "Bookmark Tile Gallery\|북마크 갤러리\|Bookmark Gallery" src tests scripts`의 결과가 없어야 한다.
 - R3·R4: `npm run screenshots` 뒤 세 PNG의 크기·색 형식을 헤더로 확인하고, 그림을 열어 눈으로 확인한다.
 - R5: `npx vitest run tests/unit/manifest.test.ts`로 두 언어의 `appDescription` 값과 132자 이하를 확인한다.
 - R5·R6·R8: 문서를 읽고 `grep -n "<연락처 이메일>\|<contact email>\|Bookmark Tile Gallery" docs/*.md`로 남은 자리표시와 옛 이름을 확인한다. DECISIONS의 001 표 줄은 과거 기록이라 예외다.

@@ -6,7 +6,7 @@ const m = <T extends Record<string, { ko: string; en: string; enOne?: string }>>
 
 export const MESSAGES = m({
   // The page
-  'app.title': { ko: '북마크 갤러리', en: 'Bookmark Gallery' },
+  'app.title': { ko: '북마크 콘솔', en: 'Bookmark Console' },
   'search.label': { ko: '검색', en: 'Search' },
   'search.placeholder': { ko: '제목·주소·#태그 검색', en: 'Search titles, addresses, #tags' },
   'search.scope': { ko: '검색 범위', en: 'Search in' },
@@ -403,7 +403,7 @@ export const MESSAGES = m({
   'photo.unreadable': { ko: '이미지를 읽을 수 없습니다.', en: 'The image cannot be read.' },
   'photo.noDatabase': { ko: 'IndexedDB를 쓸 수 없습니다.', en: 'IndexedDB is not available.' },
   // The toolbar button and the page's right-click menu (background)
-  'action.title': { ko: '북마크 갤러리 열기', en: 'Open Bookmark Gallery' },
+  'action.title': { ko: '북마크 콘솔 열기', en: 'Open Bookmark Console' },
   'capture.menu': { ko: '이 화면을 북마크 썸네일로 쓰기', en: 'Use this view as the bookmark thumbnail' },
   'capture.saved': { ko: '북마크 썸네일로 저장했습니다.', en: 'Saved as the bookmark thumbnail.' },
   'capture.notWeb': { ko: '웹 페이지만 썸네일로 쓸 수 있습니다.', en: 'Only web pages can be used as thumbnails.' },
