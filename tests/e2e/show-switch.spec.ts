@@ -310,13 +310,16 @@ test('3,000 bookmarks in folders show in 북마크 in the time thousands may tak
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await expect(page.locator('#count')).toHaveText('북마크 3,000개');
-  // 전체: the bookmark bar's 30 folders.
+  // 전체: the bookmark bar's 30 folders, its heading counting every bookmark already (077): what says
+  // 북마크 is drawn is its heading and its 3,000 tiles, both within the time.
   await expect(page.locator('#cards .folder-card')).toHaveCount(30);
+  await expect(page.locator('#section-count')).toHaveText('3,000');
   const started = Date.now();
   await page.locator('#show-switch [data-scope="bookmarks"]').click();
-  await expect(page.locator('#section-count')).toHaveText('3,000');
-  expect(Date.now() - started).toBeLessThan(5000);
+  await expect(page.locator('#section-name')).toHaveText('북마크');
   await expect(page.locator('#cards .card')).toHaveCount(3000);
+  expect(Date.now() - started).toBeLessThan(5000);
+  await expect(page.locator('#section-count')).toHaveText('3,000');
   await expect(page.locator('#cards .folder-card')).toHaveCount(0);
 });
 
