@@ -88,7 +88,7 @@
   - 음악 안에 '새 곡'을 더하면(타일 수 그대로) `5`다.
   - 음악을 지우면 `2`(A·O1)다.
 - R3
-  - 숫자를 보는 기존 시험이 기대값을 바꾸지 않고 통과한다: `home.spec.ts`:174·185·273·515, `tags.spec.ts`:162·612·615, `folders.spec.ts`:352, `duplicates.spec.ts`:120·244·261.
+  - 숫자를 보는 기존 시험이 기대값을 바꾸지 않고 통과한다: `home.spec.ts`:174·185·273·515, `tags.spec.ts`:162·612·615, `folders.spec.ts`:356, `duplicates.spec.ts`:120·244·261.
   - `folders.spec.ts`의 'searching shows every matching bookmark…'에서 검색 중에는 `1`, 검색어를 지우면 `4`다.
 - R4
   - `folders.spec.ts`에서 `#section-count`의 계산된 `display`가 `inline-block`이다.
