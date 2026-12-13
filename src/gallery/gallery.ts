@@ -54,6 +54,7 @@ import {
 } from './backup';
 import { startBackupWindow } from './backup-window';
 import { PlaylistThumbnails } from './playlist-thumbnails';
+import { watchPreviews } from './preview-watch';
 import {
   createCard,
   createFolderCard,
@@ -515,44 +516,21 @@ async function load(): Promise<void> {
   // The welcome after the first install (068), which shows the shortcut in its second step; else,
   // right after a reset (066) or an import (073), that is said (the shortcut is offered the next time).
   if (!welcome.openIfAsked() && !sayResetDone() && !sayImportDone()) offerShortcut();
-  requestPlaylistThumbnails();
-  requestWebPreviews();
-}
-
-/**
- * While previews are on (061), asks for the thumbnails of the playlists not cached yet, and shows each
- * one found on the tiles of that playlist (wherever they are shown) unless previews went off since.
- * Not for a playlist whose bookmarks all have a look typed (063), which shows no picture fetched.
- */
-function requestPlaylistThumbnails(): void {
-  if (!previewsOn) return;
-  const hasLook = (item: BookmarkItem) => {
-    const key = keysByUrl.get(item.url);
-    return key !== undefined && thumbnailStore.getLook(key) !== undefined;
-  };
-  const ids = new Set(items.filter((item) => !hasLook(item)).map((item) => playlistOnlyId(item.url)).filter((id) => id !== undefined));
-  for (const id of ids) {
-    if (playlistThumbnails.get(id) !== undefined) continue;
-    void playlistThumbnails.request(id).then((url) => {
-      if (!url || !previewsOn) return;
-      showFetched((shown) => playlistOnlyId(shown) === id, url, true);
-    });
-  }
+  // The tiles drawn anew are asked for as they come near the screen (076); these are the ones kept.
+  requestPreviewsNear();
 }
 
 /**
  * Shows `src`, just fetched (a playlist's thumbnail, a web preview), on the bookmarks shown already
- * whose URL `shows` picks, unless they have an image: their cards and (061) their papers on folder
- * tiles, in the gallery, in the folder windows and in the dock's picture of a window's folder. The
- * dock's copy of the chosen tile's picture is copied again once the image shows (render.ts).
+ * found by `name` (076: by their URL key or their playlist, not by going through every tile), unless
+ * they have an image: their cards and (061) their papers on folder tiles, in the gallery, in the folder
+ * windows and in the dock's picture of a window's folder. The dock's copy of the chosen tile's picture
+ * is copied again once the image shows (render.ts).
  */
-function showFetched(shows: (url: string) => boolean, src: string, youtube: boolean): void {
-  for (const card of document.querySelectorAll<HTMLElement>('.card')) {
-    const item = itemsById.get(card.dataset.id ?? '');
-    if (item && shows(item.url)) setCardThumbnail(card, src, youtube);
-  }
-  for (const paper of document.querySelectorAll<HTMLElement>('.folder-paper[data-url]')) {
-    if (shows(paper.dataset.url!)) setPaperThumbnail(paper, src, youtube);
+function showFetched(name: string, src: string, youtube: boolean): void {
+  for (const shown of previewWatch.named(name)) {
+    if (shown.classList.contains('folder-paper')) setPaperThumbnail(shown, src, youtube);
+    else setCardThumbnail(shown, src, youtube);
   }
 }
 
@@ -1650,42 +1628,120 @@ function showPreviewState(): void {
  * YouTube links (they have their own thumbnails, shown while previews are on too) and have no
  * thumbnail chosen on this PC (a photo, an address, or 063 a look typed).
  */
-function wantsPreview(item: BookmarkItem): boolean {
-  const key = keysByUrl.get(item.url);
-  if (!isPublicWebUrl(item.url) || parseYouTubeUrl(item.url) || key === undefined) return false;
+function wantsPreview(url: string): boolean {
+  const key = keysByUrl.get(url);
+  if (!isPublicWebUrl(url) || parseYouTubeUrl(url) || key === undefined) return false;
   return photos.get(key) === undefined && thumbnailStore.get(key) === undefined && thumbnailStore.getLook(key) === undefined;
 }
 
-/** While previews are on and the browser is online, fetches the ones not cached and shows each one found. */
-function requestWebPreviews(): void {
-  if (!previewsOn || !navigator.onLine) return;
-  const asked = new Set<string>();
-  for (const item of items) {
-    const key = keysByUrl.get(item.url);
-    if (key === undefined || asked.has(key) || !wantsPreview(item) || webPreviews.get(key) !== undefined) continue;
-    asked.add(key);
-    void webPreviews.request(key, item.url).then((src) => {
-      if (!src || !previewsOn) return;
-      showFetched((shown) => keysByUrl.get(shown) === key, src, false);
-    });
+/** The name the cards and papers of the bookmarks with URL key `key` are found by (076: a web preview's). */
+function keyName(key: string): string {
+  return `k:${key}`;
+}
+
+/** The name the cards and papers of the bookmarks of YouTube playlist `id` are found by (076). */
+function playlistName(id: string): string {
+  return `p:${id}`;
+}
+
+/** The address of the bookmark a card or a folder's paper shows. */
+function shownUrl(element: HTMLElement): string | undefined {
+  return element.classList.contains('folder-paper') ? element.dataset.url : itemsById.get(element.dataset.id ?? '')?.url;
+}
+
+/**
+ * The tiles on the screen or near it (076, preview-watch.ts), which alone are asked for: bookmark cards,
+ * folder tiles (for their papers) and papers not on a tile (the dock's picture of a window's folder, the
+ * folder editor's), in the gallery and in the folder windows (each its own list, scrolled apart). And
+ * the cards and papers a picture fetched goes on, by name (showFetched).
+ */
+const previewWatch = watchPreviews(document.body, {
+  watch: '.card[data-id], .folder-card, .folder-paper[data-url]:not(.folder-card *)',
+  shows: '.card[data-id], .folder-paper[data-url]',
+  names: (element) => {
+    const url = shownUrl(element);
+    if (url === undefined) return [];
+    const key = keysByUrl.get(url);
+    const playlist = playlistOnlyId(url);
+    return [...(key === undefined ? [] : [keyName(key)]), ...(playlist === undefined ? [] : [playlistName(playlist)])];
+  },
+  scroller: (element) => element.closest<HTMLElement>('.folder-window-cards'),
+  cameNear: requestPreviewsOf,
+});
+
+/** The requests whose answer is shown when it comes: one asked for again while under way (a tile come near again) adds nothing. */
+const awaited = new WeakSet<Promise<string | null | undefined>>();
+
+/** Shows the picture `fetched` brings (none: nothing) on the cards and papers found by `name`, unless previews went off since. */
+function showWhenFetched(fetched: Promise<string | null | undefined>, name: string, youtube: boolean): void {
+  if (awaited.has(fetched)) return;
+  awaited.add(fetched);
+  void fetched.then((src) => {
+    if (src && previewsOn) showFetched(name, src, youtube);
+  });
+}
+
+/**
+ * While previews are on (061), asks for the picture fetched for the bookmark at `url` unless it is
+ * cached: its playlist's thumbnail, not for a bookmark with a look typed (063, which shows no picture
+ * fetched); else its web preview (wantsPreview), while the browser is online. Shown on the bookmark's
+ * cards and papers wherever they are shown when it comes.
+ */
+function requestPreview(url: string): void {
+  const key = keysByUrl.get(url);
+  const playlist = playlistOnlyId(url);
+  if (playlist !== undefined) {
+    if ((key !== undefined && thumbnailStore.getLook(key) !== undefined) || playlistThumbnails.get(playlist) !== undefined) return;
+    showWhenFetched(playlistThumbnails.request(playlist), playlistName(playlist), true);
+  } else if (key !== undefined && navigator.onLine && wantsPreview(url) && webPreviews.get(key) === undefined) {
+    showWhenFetched(webPreviews.request(key, url), keyName(key), false);
   }
+}
+
+/**
+ * Asks for the pictures of what `element`, come on or near the screen (076), shows: a card's bookmark,
+ * a folder tile's papers shown (not under the folder's own text or image, 064), a paper's bookmark.
+ */
+function requestPreviewsOf(element: HTMLElement): void {
+  if (!previewsOn || !element.isConnected) return;
+  const shown = element.classList.contains('folder-card')
+    ? [...element.querySelectorAll<HTMLElement>('.folder-paper[data-url]')].filter((paper) => paper.checkVisibility())
+    : [element];
+  for (const one of shown) {
+    const url = shownUrl(one);
+    if (url !== undefined) requestPreview(url);
+  }
+}
+
+/**
+ * Asks for the pictures of the tiles on or near the screen now (076), as when they came near: after a
+ * load, previews turned on, a thumbnail chosen no more. Tiles drawn anew are asked for as they come near.
+ */
+function requestPreviewsNear(): void {
+  if (!previewsOn) return;
+  for (const element of previewWatch.near()) requestPreviewsOf(element);
 }
 
 /**
  * Turns previews on or off as the permission now is: tiles are rebuilt with or without YouTube
  * thumbnails and web previews (061: the cards, the folder tiles' papers, in the gallery and in every
- * open folder window, and the dock's picture), and those not cached are asked for when turned on.
+ * open folder window, and the dock's picture), and those not cached are asked for when turned on, for
+ * the tiles on or near the screen (076). Turned off, the requests waiting or under way stop, none of
+ * them cached: they are asked for again once previews are on.
  */
 function setPreviewsOn(on: boolean): void {
   if (previewsOn === on) return;
   previewsOn = on;
+  if (!on) {
+    webPreviews.cancelAll();
+    playlistThumbnails.cancelAll();
+  }
   showPreviewState();
   // The thumbnail editor's 자동 says so (063: it may have turned them on itself), and the welcome (068).
   thumbEditor?.previewsChanged(on);
   welcome.previewsChanged(on);
   onThumbnailsChanged([...new Set(items.map((item) => keysByUrl.get(item.url)).filter((key) => key !== undefined))]);
-  requestPlaylistThumbnails();
-  requestWebPreviews();
+  requestPreviewsNear();
 }
 
 /**
@@ -1752,9 +1808,9 @@ function refreshThumbnails(keys: Iterable<string>): void {
   dock.refresh();
   restoreFocus();
   // A thumbnail chosen no more (063: a look, which asks for none) leaves the automatic one: asked for
-  // now when it was not yet.
-  requestPlaylistThumbnails();
-  requestWebPreviews();
+  // now when it was not yet, on or near the screen (076: the tiles rebuilt as they come near, the card
+  // edited apart, kept, now).
+  requestPreviewsNear();
 }
 
 /**
@@ -3297,6 +3353,11 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') void store.flush();
 });
 window.addEventListener('pagehide', () => void store.flush());
+// The previews fetched and not written to their cache yet (076: written together), as the tab goes away.
+window.addEventListener('pagehide', () => {
+  void webPreviews.flush();
+  void playlistThumbnails.flush();
+});
 
 for (const event of [
   chrome.bookmarks.onCreated,

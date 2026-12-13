@@ -2,8 +2,9 @@
 // gallery straight from the bookmarked site once the user grants access to websites (optional host
 // permissions), without cookies. Results are cached per PC in chrome.storage.local by URL key:
 // an image for 30 days, none for 7 days, a failed request (offline, timeout) for a day so dead
-// sites are not asked on every visit.
-import { RequestLimiter } from './request-limiter';
+// sites are not asked on every visit. Requests stopped when previews go off (076) are not cached.
+import { CacheWriter } from './cache-writer';
+import { RequestCancelled, RequestLimiter } from './request-limiter';
 
 export const FOUND_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const MISSING_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -229,7 +230,16 @@ export function findPreviewImage(html: string, pageUrl: string): string | undefi
   return undefined;
 }
 
-/** Reads at most `limit` bytes of `response`'s body as text, in the charset its type names (else UTF-8). */
+/** The end tag of a page's head (any letter case), after which the image is not named (076). */
+const HEAD_END = /<\/head[\t\n\f\r />]/gi;
+/** How far back a search for HEAD_END starts in the text read before: an end tag split between two parts. */
+const HEAD_END_BACK = '</head'.length;
+
+/**
+ * Reads at most `limit` bytes of `response`'s body as text, in the charset its type names (else
+ * UTF-8), and no more once the part read holds the end of the page's head (076: its end tag, even
+ * split between two parts), as the image is named in the head: the rest of the page is not downloaded.
+ */
 async function readStart(response: Response, limit: number): Promise<string> {
   const charset = /charset\s*=\s*"?([^";\s]+)/i.exec(response.headers.get('content-type') ?? '')?.[1];
   let decoder: TextDecoder;
@@ -240,24 +250,19 @@ async function readStart(response: Response, limit: number): Promise<string> {
   }
   const reader = response.body?.getReader();
   if (!reader) return '';
-  const chunks: Uint8Array[] = [];
+  let text = '';
   let size = 0;
   while (size < limit) {
     const { done, value } = await reader.read();
     if (done) break;
-    chunks.push(value);
-    size += value.length;
+    const part = value.subarray(0, limit - size);
+    size += part.length;
+    HEAD_END.lastIndex = Math.max(0, text.length - HEAD_END_BACK);
+    text += decoder.decode(part, { stream: true });
+    if (HEAD_END.test(text)) break;
   }
   void reader.cancel().catch(() => {});
-  const bytes = new Uint8Array(Math.min(size, limit));
-  let offset = 0;
-  for (const chunk of chunks) {
-    const part = chunk.subarray(0, bytes.length - offset);
-    bytes.set(part, offset);
-    offset += part.length;
-    if (offset >= bytes.length) break;
-  }
-  return decoder.decode(bytes);
+  return text + decoder.decode();
 }
 
 function isEntry(value: unknown): value is Entry {
@@ -270,12 +275,16 @@ export class WebPreviews {
   private readonly entries = new Map<string, Entry>();
   private readonly pending = new Map<string, Promise<string | null>>();
   private readonly limiter = new RequestLimiter(MAX_REQUESTS);
+  /** Answers go to storage together (076). */
+  private readonly writer: CacheWriter;
 
   constructor(
     private readonly area: LocalArea,
     private readonly fetcher: (url: string, init: RequestInit) => Promise<Response> = (url, init) => fetch(url, init),
     private readonly now: () => number = Date.now,
-  ) {}
+  ) {
+    this.writer = new CacheWriter(area);
+  }
 
   /** Reads the cache from storage (entries that are not well formed are ignored). */
   async load(): Promise<void> {
@@ -297,40 +306,64 @@ export class WebPreviews {
     return age >= 0 && age < ttl ? entry.u : undefined;
   }
 
-  /** The preview of `pageUrl` (URL key `key`), fetched when not cached. Requests for the same key share one. */
+  /**
+   * The preview of `pageUrl` (URL key `key`), fetched when not cached. Requests for the same key share
+   * one. A request stopped by cancelAll() ends with null.
+   */
   request(key: string, pageUrl: string): Promise<string | null> {
     const cached = this.get(key);
     if (cached !== undefined) return Promise.resolve(cached);
     let pending = this.pending.get(key);
     if (!pending) {
-      pending = this.fetchPreview(key, pageUrl).finally(() => this.pending.delete(key));
-      this.pending.set(key, pending);
+      const fetched: Promise<string | null> = this.fetchPreview(key, pageUrl).finally(() => {
+        // Not one asked for after a cancelAll() meanwhile.
+        if (this.pending.get(key) === fetched) this.pending.delete(key);
+      });
+      pending = fetched;
+      this.pending.set(key, fetched);
     }
     return pending;
+  }
+
+  /**
+   * Stops every request (076: previews turned off): the waiting ones are not sent, the ones under way
+   * are cut off. Each ends with null and none is cached, so it is fetched when asked for again.
+   */
+  cancelAll(): void {
+    this.pending.clear();
+    this.limiter.cancel();
+  }
+
+  /** Writes the answers not written to storage yet, now (when the page goes away). */
+  flush(): Promise<void> {
+    return this.writer.flush();
   }
 
   private async fetchPreview(key: string, pageUrl: string): Promise<string | null> {
     let entry: Entry;
     try {
-      const found = await this.limiter.run(() => this.lookUp(pageUrl));
+      const found = await this.limiter.run((signal) => this.lookUp(pageUrl, signal));
       entry = { u: found, t: this.now() };
-    } catch {
+    } catch (error) {
+      // Stopped, not failed: nothing is kept (a failure would keep it from being asked for a day).
+      if (error instanceof RequestCancelled) return null;
       entry = { u: null, t: this.now(), e: 1 };
     }
     this.entries.set(key, entry);
-    try {
-      await this.area.set({ [KEY_PREFIX + key]: entry });
-    } catch {
-      // Kept in memory for this page.
-    }
+    this.writer.write(KEY_PREFIX + key, entry);
     return entry.u;
   }
 
-  /** The image of the page, or null when it has none; throws when the page could not be fetched. */
-  private async lookUp(pageUrl: string): Promise<string | null> {
+  /**
+   * The image of the page, or null when it has none; throws when the page could not be fetched, or
+   * when `cancel` aborts (fetching or reading the page cut off).
+   */
+  private async lookUp(pageUrl: string, cancel: AbortSignal): Promise<string | null> {
     const controller = new AbortController();
     if (!isPublicWebUrl(pageUrl)) return null;
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const stop = () => controller.abort();
+    const timer = setTimeout(stop, TIMEOUT_MS);
+    cancel.addEventListener('abort', stop);
     try {
       const response = await this.fetcher(pageUrl, {
         credentials: 'omit',
@@ -349,6 +382,7 @@ export class WebPreviews {
       return findPreviewImage(html, finalUrl) ?? null;
     } finally {
       clearTimeout(timer);
+      cancel.removeEventListener('abort', stop);
     }
   }
 }

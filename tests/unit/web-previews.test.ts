@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { SAVE_DELAY_MS } from '../../src/gallery/cache-writer';
 import {
   FAILED_TTL_MS,
   FOUND_TTL_MS,
@@ -170,6 +171,34 @@ function page(html: string, init: ResponseInit & { url?: string } = {}): Respons
   return response;
 }
 
+/**
+ * A page whose body comes in `parts`, each given only when the page asks to read on (no part read
+ * ahead), and how many parts were asked for (the one after the last closes it).
+ */
+function pagedPage(parts: readonly (string | Uint8Array)[]): { response: Response; pulled: () => number } {
+  let pulled = 0;
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        const part = parts[pulled];
+        pulled += 1;
+        if (part === undefined) controller.close();
+        else controller.enqueue(typeof part === 'string' ? new TextEncoder().encode(part) : part);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return { response: new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8' } }), pulled: () => pulled };
+}
+
+/** A fetch that answers only once it is cut off (its signal aborted), with the error fetch gives then. */
+function untilAborted(_url: string, init: RequestInit): Promise<Response> {
+  return new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+}
+
+/** Lets everything waiting on promises settled so far run on. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 describe('WebPreviews', () => {
   it('fetches the page without cookies, finds its image against the final address, and caches it', async () => {
     const area = fakeArea();
@@ -186,6 +215,7 @@ describe('WebPreviews', () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]![0]).toBe(PAGE);
     expect(asked[0]![1]).toMatchObject({ credentials: 'omit', redirect: 'follow', referrerPolicy: 'no-referrer' });
+    await previews.flush();
     expect(area.data).toEqual({ 'og:KEY00001': { u: 'https://moved.example/dir/img.png', t: 1000 } });
 
     const again = new WebPreviews(area, async () => {
@@ -209,6 +239,7 @@ describe('WebPreviews', () => {
     expect(await previews.request('K-error0', 'https://s.example/error')).toBeNull();
     expect(await previews.request('K-plain0', 'https://s.example/plain')).toBeNull();
     expect(await previews.request('K-xhtml0', 'https://s.example/xhtml')).toBe('https://s.example/x.png');
+    await previews.flush();
     expect(area.data['og:K-json00']).toEqual({ u: null, t: 0 });
     now = MISSING_TTL_MS - 1;
     expect(previews.get('K-error0')).toBeNull();
@@ -224,6 +255,7 @@ describe('WebPreviews', () => {
     const area = fakeArea();
     const previews = new WebPreviews(area, async () => Promise.reject(new TypeError('Failed to fetch')), () => now);
     expect(await previews.request('KEY00001', PAGE)).toBeNull();
+    await previews.flush();
     expect(area.data['og:KEY00001']).toEqual({ u: null, t: 0, e: 1 });
     now = FAILED_TTL_MS - 1;
     expect(previews.get('KEY00001')).toBeNull();
@@ -266,6 +298,40 @@ describe('WebPreviews', () => {
     expect(await previews.request('KEY00001', PAGE)).toBe('https://site.example/caf%C3%A9.png');
   });
 
+  it('reads a page no further than the part holding the end of its head, in any letter case, split between two parts or not (076)', async () => {
+    const head = '<html><head><meta property="og:image" content="/a.png">';
+    // Named first, it would be taken if it were read.
+    const late = '<meta property="og:image:secure_url" content="/late.png">';
+    const pages: [string[], number][] = [
+      [[`${head}</head><body>`, late], 1],
+      [[`${head}</HEAD >`, late], 1],
+      [[`${head}</he`, 'aD>', late], 2],
+      [[`${head}</head`, '\n><body>', late], 2],
+      [[head, '</head>', late], 2],
+    ];
+    for (const [parts, read] of pages) {
+      const { response, pulled } = pagedPage(parts);
+      const previews = new WebPreviews(fakeArea(), async () => response);
+      expect(await previews.request('KEY00001', PAGE)).toBe('https://site.example/a.png');
+      expect(pulled()).toBe(read);
+    }
+  });
+
+  it('reads on past an end tag that only starts like the head\'s, to the end of the page', async () => {
+    const { response, pulled } = pagedPage(['<html><head><header></header>', '<meta property="og:image" content="/a.png">']);
+    const previews = new WebPreviews(fakeArea(), async () => response);
+    expect(await previews.request('KEY00001', PAGE)).toBe('https://site.example/a.png');
+    expect(pulled()).toBe(3);
+  });
+
+  it('decodes a character split between two parts of the page', async () => {
+    const start = new TextEncoder().encode('<meta property="og:image" content="/caf');
+    const end = new TextEncoder().encode('.png"></head>');
+    const { response } = pagedPage([new Uint8Array([...start, 0xc3]), new Uint8Array([0xa9, ...end])]);
+    const previews = new WebPreviews(fakeArea(), async () => response);
+    expect(await previews.request('KEY00001', PAGE)).toBe('https://site.example/caf%C3%A9.png');
+  });
+
   it('shares one request per key and runs at most four at once', async () => {
     let running = 0;
     let most = 0;
@@ -295,6 +361,7 @@ describe('WebPreviews', () => {
     expect(await previews.request('KEY00001', 'http://192.168.0.1/admin')).toBeNull();
     expect(await previews.request('KEY00002', 'http://localhost:8080/')).toBeNull();
     expect(calls).toBe(0);
+    await previews.flush();
     expect(area.data['og:KEY00001']).toEqual({ u: null, t: 0 });
   });
 
@@ -306,6 +373,7 @@ describe('WebPreviews', () => {
       () => 0,
     );
     expect(await previews.request('KEY00001', PAGE)).toBeNull();
+    await previews.flush();
     expect(area.data['og:KEY00001']).toEqual({ u: null, t: 0 });
   });
 
@@ -332,5 +400,115 @@ describe('WebPreviews', () => {
     await previews.load();
     for (const key of ['BAD00001', 'BAD00002', 'BAD00003', 'FUTURE01', 'LOCAL001']) expect(previews.get(key)).toBeUndefined();
     expect(previews.get('GOOD0001')).toBe('https://a.example/a.png');
+  });
+
+  it('stops every request at cancelAll: the waiting ones are not sent, the ones under way are cut off, and none is cached (076)', async () => {
+    const area = fakeArea();
+    const signals: AbortSignal[] = [];
+    const previews = new WebPreviews(
+      area,
+      (url, init) => {
+        signals.push(init.signal!);
+        return untilAborted(url, init);
+      },
+      () => 0,
+    );
+    const keys = Array.from({ length: MAX_REQUESTS + 2 }, (_, i) => `KEY0000${i}`);
+    const asked = keys.map((key, i) => previews.request(key, `https://s.example/${i}`));
+    await settle();
+    expect(signals).toHaveLength(MAX_REQUESTS);
+    previews.cancelAll();
+    expect(await Promise.all(asked)).toEqual(keys.map(() => null));
+    expect(signals).toHaveLength(MAX_REQUESTS);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    await previews.flush();
+    expect(area.data).toEqual({});
+    for (const key of keys) expect(previews.get(key)).toBeUndefined();
+  });
+
+  it('cuts off a page being read at cancelAll, and does not cache it (076)', async () => {
+    const area = fakeArea();
+    let reading!: () => void;
+    const read = new Promise<void>((resolve) => (reading = resolve));
+    const previews = new WebPreviews(
+      area,
+      async (_url, init) => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('<html><head><title>x'));
+            // As fetch does: the body fails once the request is cut off.
+            init.signal!.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError')));
+          },
+          // The first part read: the page waits for the next, which does not come.
+          pull: () => reading(),
+        });
+        return new Response(body, { headers: { 'content-type': 'text/html' } });
+      },
+      () => 0,
+    );
+    const asked = previews.request('KEY00001', PAGE);
+    await read;
+    previews.cancelAll();
+    expect(await asked).toBeNull();
+    await previews.flush();
+    expect(area.data).toEqual({});
+    expect(previews.get('KEY00001')).toBeUndefined();
+  });
+
+  it('fetches a page again when asked for after cancelAll, even before the request stopped has ended (076)', async () => {
+    const area = fakeArea();
+    let calls = 0;
+    const previews = new WebPreviews(
+      area,
+      (_url, init) => {
+        calls += 1;
+        if (calls > 1) return Promise.resolve(page('<meta property="og:image" content="/a.png">'));
+        // The first ends a moment after it is cut off.
+        return new Promise((_resolve, reject) =>
+          init.signal!.addEventListener('abort', () => setTimeout(() => reject(new DOMException('aborted', 'AbortError')), 10)),
+        );
+      },
+      () => 0,
+    );
+    const stopped = previews.request('KEY00001', PAGE);
+    await settle();
+    previews.cancelAll();
+    const again = previews.request('KEY00001', PAGE);
+    expect(again).not.toBe(stopped);
+    expect(await again).toBe('https://site.example/a.png');
+    expect(await stopped).toBeNull();
+    expect(calls).toBe(2);
+    // The one stopped, ended last, took nothing away from the one asked for after it.
+    expect(previews.get('KEY00001')).toBe('https://site.example/a.png');
+    await previews.flush();
+    expect(area.data).toEqual({ 'og:KEY00001': { u: 'https://site.example/a.png', t: 0 } });
+  });
+
+  it('writes the answers that come in about the same time to storage in one write, a moment after the first (076)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const writes: Record<string, unknown>[] = [];
+      const area: LocalArea = { get: async () => ({}), set: async (items) => void writes.push(items) };
+      const previews = new WebPreviews(area, async (url) => page(`<meta property="og:image" content="${new URL(url).pathname}.png">`), () => 0);
+      const found = await Promise.all(['a', 'b', 'c'].map((name) => previews.request(`KEY0000${name}`, `https://s.example/${name}`)));
+      expect(found).toEqual(['https://s.example/a.png', 'https://s.example/b.png', 'https://s.example/c.png']);
+      expect(writes).toEqual([]);
+      await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+      expect(writes).toEqual([
+        {
+          'og:KEY0000a': { u: 'https://s.example/a.png', t: 0 },
+          'og:KEY0000b': { u: 'https://s.example/b.png', t: 0 },
+          'og:KEY0000c': { u: 'https://s.example/c.png', t: 0 },
+        },
+      ]);
+      // The next answer goes in a write of its own, a moment after it.
+      await previews.request('KEY0000d', 'https://s.example/d');
+      await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS - 1);
+      expect(writes).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(writes[1]).toEqual({ 'og:KEY0000d': { u: 'https://s.example/d.png', t: 0 } });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

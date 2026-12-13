@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { SAVE_DELAY_MS } from '../../src/gallery/cache-writer';
 import { FOUND_TTL_MS, MAX_REQUESTS, MISSING_TTL_MS, PlaylistThumbnails, type LocalArea } from '../../src/gallery/playlist-thumbnails';
 
 const IMAGE = 'https://i.ytimg.com/vi/first/hqdefault.jpg';
@@ -16,6 +17,9 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
 
+/** Lets everything waiting on promises settled so far run on. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 describe('PlaylistThumbnails', () => {
   it('asks oEmbed about the playlist, caches the thumbnail found and reads it back after load', async () => {
     const area = fakeArea();
@@ -27,6 +31,7 @@ describe('PlaylistThumbnails', () => {
     expect(thumbnails.get('PLa')).toBeUndefined();
     expect(await thumbnails.request('PLa')).toBe(IMAGE);
     expect(asked).toEqual(['https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fplaylist%3Flist%3DPLa&format=json']);
+    await thumbnails.flush();
     expect(area.data).toEqual({ 'ytpl:PLa': { u: IMAGE, t: 1000 } });
 
     const again = new PlaylistThumbnails(area, async () => {
@@ -63,6 +68,7 @@ describe('PlaylistThumbnails', () => {
     const area = fakeArea();
     const thumbnails = new PlaylistThumbnails(area, async (url) => bodies[new URL(new URL(url).searchParams.get('url')!).searchParams.get('list')!]!(), () => 5);
     for (const id of Object.keys(bodies)) expect(await thumbnails.request(id)).toBeNull();
+    await thumbnails.flush();
     expect(Object.keys(area.data)).toHaveLength(Object.keys(bodies).length);
   });
 
@@ -75,6 +81,7 @@ describe('PlaylistThumbnails', () => {
       return json({ thumbnail_url: IMAGE });
     });
     expect(await thumbnails.request('PLa')).toBeUndefined();
+    await thumbnails.flush();
     expect(area.data).toEqual({});
     expect(thumbnails.get('PLa')).toBeUndefined();
     expect(await thumbnails.request('PLa')).toBe(IMAGE);
@@ -134,6 +141,68 @@ describe('PlaylistThumbnails', () => {
     const thumbnails = new PlaylistThumbnails(area, async (url) => (url.includes('PLcut') ? cutOff : new Response('<html>')), () => 0);
     expect(await thumbnails.request('PLcut')).toBeUndefined();
     expect(await thumbnails.request('PLhtml')).toBeNull();
+    await thumbnails.flush();
     expect(Object.keys(area.data)).toEqual(['ytpl:PLhtml']);
+  });
+
+  it('stops every request at cancelAll: the waiting ones are not sent, the ones under way are cut off, and none is cached (076)', async () => {
+    const area = fakeArea();
+    const signals: AbortSignal[] = [];
+    const thumbnails = new PlaylistThumbnails(area, (_url, init) => {
+      signals.push(init.signal!);
+      return new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+    });
+    const ids = Array.from({ length: MAX_REQUESTS + 2 }, (_, i) => `PL${i}`);
+    const asked = ids.map((id) => thumbnails.request(id));
+    await settle();
+    expect(signals).toHaveLength(MAX_REQUESTS);
+    thumbnails.cancelAll();
+    expect(await Promise.all(asked)).toEqual(ids.map(() => undefined));
+    expect(signals).toHaveLength(MAX_REQUESTS);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    await thumbnails.flush();
+    expect(area.data).toEqual({});
+    for (const id of ids) expect(thumbnails.get(id)).toBeUndefined();
+  });
+
+  it('does not keep an answer that comes in after cancelAll, and asks again when asked for (076)', async () => {
+    const area = fakeArea();
+    let calls = 0;
+    let answer!: () => void;
+    const thumbnails = new PlaylistThumbnails(
+      area,
+      async () => {
+        calls += 1;
+        // The first answers only after it was stopped.
+        if (calls === 1) await new Promise<void>((resolve) => (answer = resolve));
+        return json({ thumbnail_url: IMAGE });
+      },
+      () => 0,
+    );
+    const stopped = thumbnails.request('PLa');
+    await settle();
+    thumbnails.cancelAll();
+    answer();
+    expect(await stopped).toBeUndefined();
+    expect(thumbnails.get('PLa')).toBeUndefined();
+    expect(await thumbnails.request('PLa')).toBe(IMAGE);
+    expect(calls).toBe(2);
+    await thumbnails.flush();
+    expect(area.data).toEqual({ 'ytpl:PLa': { u: IMAGE, t: 0 } });
+  });
+
+  it('writes the answers that come in about the same time to storage in one write, a moment after the first (076)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const writes: Record<string, unknown>[] = [];
+      const area: LocalArea = { get: async () => ({}), set: async (items) => void writes.push(items) };
+      const thumbnails = new PlaylistThumbnails(area, async (url) => (url.includes('PLnone') ? json({}) : json({ thumbnail_url: IMAGE })), () => 0);
+      expect(await Promise.all([thumbnails.request('PLa'), thumbnails.request('PLnone')])).toEqual([IMAGE, null]);
+      expect(writes).toEqual([]);
+      await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+      expect(writes).toEqual([{ 'ytpl:PLa': { u: IMAGE, t: 0 }, 'ytpl:PLnone': { u: null, t: 0 } }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

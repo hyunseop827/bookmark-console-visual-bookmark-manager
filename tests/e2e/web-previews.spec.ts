@@ -1,6 +1,6 @@
 // Previews (021): web previews, and since 061 YouTube thumbnails too, behind one switch that is the
 // access to websites the user grants.
-import type { BrowserContext, Locator, Page, Worker } from '@playwright/test';
+import type { BrowserContext, Locator, Page, Route, Worker } from '@playwright/test';
 import { blockInternet, expect, fakePermissions, installModule, placeFolderWindow, test } from './fixtures';
 import { solidPng } from './png';
 
@@ -73,6 +73,14 @@ async function openGallery(page: Page, extensionId: string) {
 
 function card(page: Page, title: string): Locator {
   return page.locator('.card').filter({ has: page.locator('.card-title', { hasText: new RegExp(`^${title}$`) }) });
+}
+
+/** The keys of the previews this PC keeps (web previews "og:", playlist thumbnails "ytpl:"). */
+async function cachedKeys(worker: Worker): Promise<string[]> {
+  const stored = await worker.evaluate(() => chrome.storage.local.get(null));
+  return Object.keys(stored)
+    .filter((key) => key.startsWith('og:') || key.startsWith('ytpl:'))
+    .sort();
 }
 
 test('without access to websites, the button offers to turn previews on, and no page or YouTube image is asked for', async ({
@@ -149,7 +157,9 @@ test('turning previews on asks for websites, then shows each page image and YouT
   await expect(card(page, 'P').locator('.card-thumb')).toHaveClass(/card-thumb--image/);
   expect(youtube.filter((url) => url.includes('/oembed'))).toHaveLength(1);
 
-  // Cached: shown on the next visit without fetching again.
+  // Cached: shown on the next visit without fetching again (076: written together, a moment after
+  // they came in).
+  await expect.poll(async () => (await cachedKeys(serviceWorker)).length).toBe(4);
   asked.length = 0;
   youtube.length = 0;
   await page.reload();
@@ -328,4 +338,113 @@ test('a permission call that fails, or access Chrome keeps, is said and changes 
   await expect(page.locator('#status')).toHaveText('미리보기 권한을 돌려주지 못했습니다.');
   await expect(button).toHaveText('미리보기 끄기');
   await expect(card(page, 'A').locator('img.card-image')).toHaveAttribute('src', IMAGE);
+});
+
+test('turning previews off stops the pages asked for, waiting or under way, and keeps none of them; on again asks again (076)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await blockInternet(context);
+  const asked: string[] = [];
+  /** Requests not answered (until `answering`): they stay under way. */
+  const held: Route[] = [];
+  let answering = false;
+  const answer = (route: Route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      headers: { 'access-control-allow-origin': '*' },
+      body: `<html><head><meta property="og:image" content="${IMAGE}"></head><body></body></html>`,
+    });
+  await context.route('https://site.example/**', (route) => {
+    asked.push(new URL(route.request().url()).pathname);
+    if (answering) return answer(route);
+    held.push(route);
+    return undefined;
+  });
+  await context.route('https://img.example/**', (route) => route.fulfill({ contentType: 'image/png', body: solidPng(480, 360) }));
+  // Twelve pages on the bookmark bar, all on the screen.
+  const paths = Array.from({ length: 12 }, (_, i) => `/p${i}`);
+  await serviceWorker.evaluate(async (paths) => {
+    for (const path of paths) await chrome.bookmarks.create({ parentId: '1', title: path.slice(1), url: `https://site.example${path}` });
+  }, paths);
+  const page = await context.newPage();
+  const cutOff: string[] = [];
+  page.on('requestfailed', (request) => {
+    if (request.url().startsWith('https://site.example/')) cutOff.push(new URL(request.url()).pathname);
+  });
+  await fakePermissions(page, { granted: true });
+  await openGallery(page, extensionId);
+  const button = page.locator('#web-previews');
+  await expect(button).toHaveText('미리보기 끄기');
+  // Four at once (web-previews.ts MAX_REQUESTS), under way; the others wait their turn.
+  await expect.poll(() => asked.length).toBe(4);
+  await page.waitForTimeout(300);
+  expect(asked).toHaveLength(4);
+
+  // Off: the four under way are cut off and the waiting ones never go out.
+  await button.click();
+  await expect(button).toHaveText('미리보기 켜기');
+  await expect.poll(() => [...cutOff].sort()).toEqual([...asked].sort());
+  // An answer coming now is too late (the request is gone), and none of them is cached, even once the
+  // cache has been written.
+  await Promise.all(held.map((route) => answer(route).catch(() => {})));
+  await page.waitForTimeout(1500);
+  expect(asked).toHaveLength(4);
+  expect(await cachedKeys(serviceWorker)).toEqual([]);
+  for (const path of paths) await expect(card(page, path.slice(1)).locator('img')).toHaveCount(0);
+
+  // On again: the pages on the screen are asked for again, answered now, shown and cached.
+  answering = true;
+  await button.click();
+  await expect(button).toHaveText('미리보기 끄기');
+  for (const path of paths) await expect(card(page, path.slice(1)).locator('img.card-image')).toHaveAttribute('src', IMAGE);
+  expect(asked.slice(4).sort()).toEqual([...paths].sort());
+  await expect.poll(async () => (await cachedKeys(serviceWorker)).length).toBe(paths.length);
+});
+
+test('pages are asked for only for the tiles on the screen or a screen away, and more as they come near: scrolled to or in a folder window (076)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { asked } = await serveSites(context);
+  // The folder 폴더 first, holding 40 pages (its first ones on its tile, as papers), then 150 pages:
+  // many screens of tiles.
+  await serviceWorker.evaluate(async () => {
+    const folder = await chrome.bookmarks.create({ parentId: '1', title: '폴더' });
+    for (let i = 0; i < 40; i += 1) await chrome.bookmarks.create({ parentId: folder.id, title: `F${i}`, url: `https://site.example/f${i}` });
+    for (let i = 0; i < 150; i += 1) await chrome.bookmarks.create({ parentId: '1', title: `P${i}`, url: `https://site.example/p${i}` });
+  });
+  const page = await context.newPage();
+  await fakePermissions(page, { granted: true });
+  await openGallery(page, extensionId);
+  await placeFolderWindow(page, { x: 40, y: 140, width: 480, height: 360 });
+  const askedOf = (letter: string) => asked.filter((path) => path.startsWith(`/${letter}`));
+
+  // The tiles on the screen and near it, and the papers on the folder's tile (three in the default shape).
+  await expect.poll(() => asked).toContain('/p0');
+  await expect.poll(() => askedOf('f').sort()).toEqual(['/f0', '/f1', '/f2']);
+  await page.waitForTimeout(1000);
+  expect(askedOf('p').length).toBeGreaterThan(8);
+  expect(askedOf('p').length).toBeLessThan(80);
+  expect(asked).not.toContain('/p149');
+  expect(askedOf('f')).toHaveLength(3);
+
+  // The folder's window: the tiles in its view and near it.
+  await page.locator('#cards .folder-card .folder-open').first().dblclick();
+  await expect(page.locator('#folder-cards .card')).toHaveCount(40);
+  await expect.poll(() => asked).toContain('/f3');
+  await page.waitForTimeout(1000);
+  expect(asked).not.toContain('/f39');
+  // Scrolled down its list: the ones come near.
+  await page.locator('#folder-cards').evaluate((list) => (list.scrollTop = list.scrollHeight));
+  await expect.poll(() => asked).toContain('/f39');
+
+  // The gallery scrolled to its end: its last tiles too, not the ones passed over on the way.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => asked).toContain('/p149');
+  expect(asked).not.toContain('/p75');
+  // Each page once.
+  expect(new Set(asked).size).toBe(asked.length);
 });
