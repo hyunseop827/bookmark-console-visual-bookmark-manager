@@ -39,6 +39,9 @@
 > • Each bookmark shows a color gradient and its first letter; turn on previews to see thumbnails (below).
 > • Rename bookmarks, add tags, and set your own thumbnail: an image address, a photo of yours, or text you type on a color you pick. Right-click a page to use its view as that bookmark's thumbnail.
 > • Search titles, addresses, folders and tags at once, or search by tag to gather bookmarks like a playlist.
+> • Beside the search box, choose what to show: all, every bookmark on its own (however deep in folders), folders, or tags.
+> • See every tag at a glance, the ones used most in bigger letters. Open a tag to see its bookmarks and their folders, and rename, merge or remove a tag on every bookmark at once (with undo).
+> • Bookmark the page you are on from the right-click menu or a shortcut (Alt+Shift+S is suggested), then name it, pick its folder and tag it in a small window.
 > • Folders show as folder tiles with their first items peeking out. Drag to reorder or to move into a folder, and sort. Give each folder its own thumbnail (text you type, an image address or a photo), color and shape (Classic, Cards, Grid, Capsule).
 > • Choose small, medium or large tiles or a list, a light or dark theme, and a backdrop (five hand-drawn scenes or a solid color).
 > • Move between tiles and tags with the arrow keys and open with Enter.
@@ -56,6 +59,9 @@
 > • 북마크는 사이트마다 색 그라데이션과 첫 글자로 보이고, 미리보기를 켜면 썸네일이 보입니다(아래).
 > • 카드마다 이름 바꾸기, 태그 붙이기, 썸네일 직접 지정(이미지 주소, 내 사진, 또는 직접 넣은 글자와 바탕색)을 할 수 있습니다. 보고 있는 페이지에서 우클릭 한 번으로 그 화면을 북마크 썸네일로 쓸 수도 있습니다.
 > • 제목·주소·폴더·태그로 한 번에 검색하거나, 태그로만 검색해 같은 태그의 북마크를 재생목록처럼 모아 봅니다.
+> • 검색창 옆에서 전체, 모든 북마크(폴더 안 것까지 하나씩), 폴더, 태그 가운데 볼 것을 고릅니다.
+> • 모든 태그를 한눈에, 많이 쓴 태그일수록 크게 봅니다. 태그를 누르면 그 북마크와 폴더가 보이고, 태그 이름 바꾸기·합치기·지우기를 모든 북마크에 한 번에 합니다(되돌리기 가능).
+> • 보고 있는 페이지를 우클릭 메뉴나 단축키(처음 제안 Alt+Shift+S)로 바로 북마크하고, 작은 창에서 이름·폴더·태그를 넣습니다.
 > • 폴더는 안의 항목이 삐져나온 폴더 모양 타일로 보이고, 끌어서 순서 바꾸기·폴더로 옮기기, 정렬을 지원합니다. 폴더마다 썸네일(직접 넣은 글자, 이미지 주소, 내 사진)과 색, 모양(기본·카드·격자·캡슐)을 고를 수 있습니다.
 > • 타일 크기(작은·보통·큰 타일)와 목록 보기, 테마(라이트·다크), 배경(직접 그린 그림 5장 또는 단색)을 고를 수 있습니다.
 > • 방향키로 타일과 태그 사이를 옮겨 다니고 Enter로 엽니다.
@@ -78,22 +84,22 @@
 
 | Permission | Justification |
 | --- | --- |
-| `bookmarks` | Reads the bookmarks to show them as tiles, and renames, creates folders, moves or deletes only when the user asks. |
-| `storage` | Syncs tags, thumbnail addresses, thumbnail text and colors, folder colors, folder thumbnail text and image addresses, and folder shapes between the user's computers with `storage.sync`. Keeps the preview cache, and this computer's bookmark ids of the folders given a color, a thumbnail or a shape, in `storage.local`. |
+| `bookmarks` | Reads the bookmarks to show them as tiles, and bookmarks the page being viewed, renames, creates folders, moves or deletes only when the user asks. |
+| `storage` | Syncs tags, thumbnail addresses, thumbnail text and colors, folder colors, folder thumbnail text and image addresses, and folder shapes between the user's computers with `storage.sync`. Keeps the preview cache, this computer's bookmark ids of the folders given a color, a thumbnail or a shape, and the folder that pages bookmarked from the right-click menu or the shortcut go in, in `storage.local`. |
 | `unlimitedStorage` | Keeps the thumbnail photos the user chooses (for bookmarks and folders) and the page views the user captures in this computer's IndexedDB, so they are not cleared. |
-| `contextMenus` | Adds "Use this view as the bookmark thumbnail" to the right-click menu of web pages. |
-| `activeTab` | Captures only the tab where the user pressed that menu item, at that moment, as the thumbnail of that page's bookmark. No other tab or site is accessed. |
+| `contextMenus` | Adds "Bookmark Console" to the right-click menu of web pages, with "Add bookmark…" (bookmarks the page) and "Use this view as the bookmark thumbnail" under it, and "Bookmark this page…" to the right-click menu of the toolbar button. |
+| `activeTab` | Used only on the tab where the user pressed one of those menu items or the shortcut that bookmarks the page, at that moment: "Add bookmark…", "Bookmark this page…" and the shortcut read that tab's address and title to bookmark it; the capture takes that tab's view as the thumbnail of that page's bookmark. No other tab or site is accessed. |
 | Host permissions (optional, `http://*/*`, `https://*/*`) | Asked only when the user presses "Turn on previews". Fetches the bookmarked pages to find the image they name (`og:image`). YouTube thumbnails do not need it but are turned on and off with the same button. Given back when previews are turned off. |
 
 ### 권한별 사유 — 한국어
 
 | 권한 | 사유 |
 | --- | --- |
-| `bookmarks` | 북마크를 읽어 타일로 보이고, 사용자가 요청할 때 이름 바꾸기·폴더 만들기·옮기기·지우기를 합니다. |
-| `storage` | 태그·썸네일 주소·썸네일 글자와 색·폴더 색·폴더 썸네일 글자와 이미지 주소·폴더 모양을 `storage.sync`로 PC 간 동기화하고, 미리보기 캐시와 색이나 썸네일, 모양을 고른 폴더의 이 PC 북마크 번호를 `storage.local`에 둡니다. |
+| `bookmarks` | 북마크를 읽어 타일로 보이고, 사용자가 요청할 때 보고 있는 페이지 북마크하기·이름 바꾸기·폴더 만들기·옮기기·지우기를 합니다. |
+| `storage` | 태그·썸네일 주소·썸네일 글자와 색·폴더 색·폴더 썸네일 글자와 이미지 주소·폴더 모양을 `storage.sync`로 PC 간 동기화하고, 미리보기 캐시와 색이나 썸네일, 모양을 고른 폴더의 이 PC 북마크 번호, 우클릭 메뉴나 단축키로 북마크한 페이지가 들어갈 폴더를 `storage.local`에 둡니다. |
 | `unlimitedStorage` | 사용자가 고른 썸네일 사진(북마크·폴더)과 캡처한 화면을 이 PC의 IndexedDB에 지워지지 않게 보관합니다. |
-| `contextMenus` | 웹 페이지의 우클릭 메뉴에 "이 화면을 북마크 썸네일로 쓰기"를 둡니다. |
-| `activeTab` | 사용자가 그 메뉴를 누른 탭의 화면만 그 순간 캡처해 그 페이지 북마크의 썸네일로 씁니다. 다른 탭·사이트에는 접근하지 않습니다. |
+| `contextMenus` | 웹 페이지의 우클릭 메뉴에 "북마크 콘솔"을 두고 그 아래에 "북마크 추가…"(그 페이지를 북마크)와 "이 화면을 북마크 썸네일로 쓰기"를, 툴바 아이콘의 우클릭 메뉴에 "이 페이지 북마크 추가…"를 둡니다. |
+| `activeTab` | 사용자가 그 메뉴나 바로 북마크 단축키를 누른 탭에만, 그 순간 씁니다. "북마크 추가…"·"이 페이지 북마크 추가…"와 단축키는 그 탭의 주소와 제목을 읽어 북마크하고, 캡처는 그 탭의 화면을 찍어 그 페이지 북마크의 썸네일로 씁니다. 다른 탭·사이트에는 접근하지 않습니다. |
 | 호스트 권한(선택, `http://*/*`, `https://*/*`) | 사용자가 `미리보기 켜기`를 누를 때만 요청합니다. 북마크한 페이지를 받아 대표 이미지(`og:image`)를 찾습니다. 유튜브 썸네일은 이 권한이 필요 없지만 같은 단추로 함께 켜고 끕니다. 끄면 돌려줍니다. |
 
 ### 원격 코드
