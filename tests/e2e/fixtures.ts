@@ -18,7 +18,7 @@ export async function installModule(target: Worker | Page, entry: string, name: 
     bundle: true,
     format: 'iife',
     globalName: name,
-    target: 'chrome114',
+    target: 'chrome116',
     write: false,
   });
   const code = result.outputFiles[0]?.text;

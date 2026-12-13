@@ -151,7 +151,7 @@
 - 이렇게 하면 설치 경고가 최소화된다.
 
 ### `tabs` 권한은 불필요
-- 이미 열린 갤러리 탭은 `chrome.runtime.getContexts({ contextTypes: ['TAB'] })`(Chrome 114+)로 찾는다.
+- 이미 열린 갤러리 탭은 `chrome.runtime.getContexts({ contextTypes: ['TAB'] })`(Chrome 116+)로 찾는다.
 - 찾은 뒤 `tabs.update` / `windows.update`로 포커스를 옮긴다.
 
 ## 9. 진입점
