@@ -58,7 +58,7 @@ test('the welcome: thanks and what to know, then the first settings, shown once'
   const iconBox = (await icon.boundingBox())!;
   expect([iconBox.width, iconBox.height]).toEqual([72, 72]);
   await expect(welcome.locator('.welcome-kicker')).toHaveText('설치해 주셔서 감사합니다');
-  await expect(welcome.locator('#welcome-title')).toHaveText('Bookmark Tile Gallery에 오신 것을 환영합니다');
+  await expect(welcome.locator('#welcome-title')).toHaveText('북마크 콘솔에 오신 것을 환영합니다');
   await expect(welcome.locator('.welcome-note-name')).toHaveText(['오픈소스', 'Claude와 함께 만들었습니다', '내 데이터는 내 크롬에']);
   await expect(welcome.locator('.welcome-source')).toHaveAttribute('href', 'https://github.com/hyunseop827/chrome-bookmarker');
   await expect(welcome.locator('.welcome-source')).toHaveAttribute('target', '_blank');

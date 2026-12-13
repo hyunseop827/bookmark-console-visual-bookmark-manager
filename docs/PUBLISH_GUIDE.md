@@ -4,19 +4,19 @@
 
 ## 0. 출시 전에 정할 것
 
-- [ ] 이름: 지금은 `Bookmark Tile Gallery`. 바꾸면 `src/_locales/ko|en/messages.json`의 `appName`, `docs/STORE.md`, `docs/PRIVACY.md`를 함께 바꿉니다.
+- [x] 이름: `Bookmark Console – Visual Bookmark Manager`(한국어 `북마크 콘솔 – 비주얼 북마크 매니저`, 075). 바꾸려면 `docs/STORE.md` 첫머리에 적은 곳을 함께 바꿉니다.
 - [x] 아이콘: 바다 아이콘으로 정했습니다(071, `src/icons/icon.svg`). 바꾸려면 `src/icons/icon.svg`(16·32px은 `icon-small.svg`)를 고친 뒤 `npm run icons`로 PNG를 다시 그립니다.
 - [ ] 버전: 첫 출시는 `src/manifest.json`의 `0.1.0` 그대로 써도 됩니다. 이후 올릴 때마다 숫자를 올려야 업로드됩니다.
-- [ ] 연락처 이메일: 개인 메일 대신 출시용 메일을 하나 만들어 두면 좋습니다(스토어에 공개됨).
+- [x] 연락처 이메일: `gustjq2580@gmail.com`(075, `docs/PRIVACY.md`에 채움). 스토어에 공개되는 연락처 메일은 나중에 대시보드에서 바꿀 수 있습니다.
 
 ## 1. 개발자 계정 만들기 (한 번만)
 
-1. 출시에 쓸 구글 계정에 **2단계 인증**을 켭니다(없으면 등록이 막힙니다).
+1. 출시에 쓸 구글 계정에 **2단계 인증**을 켭니다(없으면 등록이 막힙니다). 이 계정의 메일(개발자 계정 메일)은 등록한 뒤 바꿀 수 없습니다. 바꾸려면 새 개발자 계정을 만들고 항목 이전을 신청해야 합니다(확장 ID는 그대로). 함께 일할 사람은 나중에 계정에 더할 수 있습니다.
 2. <https://chrome.google.com/webstore/devconsole> 에 그 계정으로 들어갑니다.
 3. 개발자 계약과 정책에 동의합니다.
 4. 등록비(지금까지 $5, 1회)를 결제합니다. 이 값은 화면에 보이는 금액을 확인하세요.
 5. 계정 설정(Account)에서
-   - 게시자 이름(스토어에 보일 이름), 연락처 이메일을 넣고 **이메일 인증**을 마칩니다.
+   - 게시자 이름(스토어에 보일 이름), 연락처 이메일(`gustjq2580@gmail.com`)을 넣고 **이메일 인증**을 마칩니다. 연락처 이메일은 나중에 여기서 바꿀 수 있습니다.
    - **판매자(Trader) 여부**를 고릅니다. 돈을 벌지 않는 개인 프로젝트면 보통 "비판매자(non-trader)"입니다. 수익화하면 판매자로 주소·전화 등을 공개해야 합니다(EU 규정).
 
 ## 2. 올릴 파일 준비 (이 저장소에서)
@@ -28,17 +28,17 @@ npm run package
 npm run screenshots
 ```
 
-- `release/bookmark-tile-gallery-0.1.0.zip` — 업로드할 패키지
+- `release/bookmark-console-0.1.0.zip` — 업로드할 패키지
 - `release/screenshot-1.png`, `screenshot-2.png` — 1280×800 스크린샷(최소 1장, 최대 5장)
 - `src/icons/icon-128.png` — 스토어 아이콘(128×128)
-- 작은 홍보 타일 440×280 PNG — 아직 없음. 아이콘 + 이름 + 한 줄 문구로 만듭니다(필요하면 요청하세요).
-- (선택) 대형 홍보 타일 1400×560
+- `release/promo-small.png` — 작은 홍보 타일 440×280(`npm run screenshots`가 스크린샷과 함께 만듦, 075)
+- (선택) 대형 홍보 타일 1400×560 — 만들지 않았습니다(스토어 첫 화면에 뽑힐 때만 쓰임).
 
 올리기 전에 `chrome://extensions` → 개발자 모드 → "압축해제된 확장 프로그램 로드"로 `dist/`를 한 번 직접 써 봅니다.
 
 ## 3. 개인정보처리방침 주소 만들기
 
-1. `docs/PRIVACY.md`의 `<연락처 이메일>`을 채웁니다.
+1. `docs/PRIVACY.md`에는 연락처를 채워 두었습니다(075).
 2. 누구나 열 수 있는 곳에 올립니다. 가장 쉬운 것: GitHub Gist(공개) 또는 Notion 공개 페이지. 저장소를 공개하면 GitHub Pages도 됩니다.
 3. 로그인 안 한 브라우저(시크릿 창)에서 열리는지 확인하고 주소를 복사해 둡니다.
 
@@ -50,14 +50,14 @@ npm run screenshots
 ## 5. 탭별로 채우기
 
 ### 스토어 등록정보(Store listing)
-- 설명(상세): `docs/STORE.md`의 "상세 설명". 짧은 설명은 manifest의 `appDescription`이 자동으로 들어갑니다.
+- 설명(상세): `docs/STORE.md`의 "상세 설명 — 영어"(기본 언어)와 "상세 설명 — 한국어". 짧은 설명은 manifest의 `appDescription`이 자동으로 들어갑니다.
 - 카테고리: 생산성(Productivity) → 도구(Tools) 등 가까운 것.
 - 언어: 기본 언어는 English(`default_locale: en`). 한국어 등록정보도 더합니다.
-- 그래픽: 아이콘 128, 스크린샷, 작은 홍보 타일.
+- 그래픽: 아이콘 `src/icons/icon-128.png`, 스크린샷 `release/screenshot-1.png`·`release/screenshot-2.png`, 작은 홍보 타일 `release/promo-small.png`.
 - (선택) 홈페이지 주소, 지원 주소(GitHub Issues 등).
 
 ### 개인정보 보호(Privacy)
-- 단일 목적, 권한별 사유, 원격 코드 "사용 안 함", 데이터 사용 체크: 모두 `docs/STORE.md` "개인정보 보호 탭"을 그대로 붙여 넣습니다.
+- 단일 목적, 권한별 사유, 원격 코드 "사용 안 함", 데이터 사용 체크: 모두 `docs/STORE.md` "개인정보 보호 탭"을 그대로 붙여 넣습니다(검토자가 읽기 쉬운 영어 답 권장).
 - 개인정보처리방침 URL: 3에서 만든 주소.
 - 권한 사유를 비우거나 대충 쓰면 반려 사유가 됩니다. 빠짐없이 채웁니다.
 

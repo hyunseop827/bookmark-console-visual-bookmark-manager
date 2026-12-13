@@ -1,26 +1,49 @@
 # 크롬 웹스토어 등록 자료
 
-등록 화면(Chrome Web Store Developer Dashboard)에 그대로 붙여 넣을 문안과 제출 순서입니다. 확장 이름이 정해지면 이 문서, `src/_locales/ko/messages.json`·`src/_locales/en/messages.json`의 `appName`(053부터 `manifest.json`은 `__MSG_appName__`), `docs/PRIVACY.md`의 이름을 함께 바꿉니다.
+등록 화면(Chrome Web Store Developer Dashboard)에 그대로 붙여 넣을 문안과 제출 순서입니다. 처음 등록하는 순서는 `docs/PUBLISH_GUIDE.md`에 있습니다.
+
+확장 이름(075)은 영어 `Bookmark Console – Visual Bookmark Manager`, 한국어 `북마크 콘솔 – 비주얼 북마크 매니저`입니다. 이름을 바꿀 때는 아래를 함께 바꿉니다.
+- `src/_locales/ko/messages.json`·`src/_locales/en/messages.json`의 `appName`(`manifest.json`은 `__MSG_appName__`)
+- 갤러리의 환영 제목과 단축키 안내(`src/gallery/messages.ts`)
+- 이 문서와 `docs/PRIVACY.md`
 
 ## 제출 순서
 
-1. 개발자 등록(1회, $5)을 마칩니다.
-2. `docs/PRIVACY.md`의 `<연락처 이메일>`을 채우고, 누구나 열 수 있는 주소에 올립니다(저장소가 비공개이므로 예: GitHub Gist, Notion 공개 페이지, 저장소 공개 뒤 파일 링크).
-3. `npm run package` → `release/bookmark-tile-gallery-<버전>.zip`, `npm run screenshots` → `release/screenshot-1.png`(다크), `release/screenshot-2.png`(라이트), 1280×800.
-4. 대시보드에서 새 항목 → zip 업로드 → 아래 "스토어 등록정보", "개인정보 보호", "배포" 탭을 채웁니다. 스토어 아이콘은 `src/icons/icon-128.png`를 씁니다.
-5. 검토 제출. 버전을 올릴 때는 `src/manifest.json`의 `version`을 올린 뒤 3부터 다시 합니다.
+1. 개발자 등록을 마칩니다(1회, $5).
+2. `docs/PRIVACY.md`를 누구나 열 수 있는 주소에 올립니다. 저장소가 비공개이므로 GitHub Gist나 Notion 공개 페이지 같은 곳에 올립니다. 연락처는 075에서 채워 두었습니다.
+3. 올릴 파일을 만듭니다.
+   - `npm run package` → `release/bookmark-console-<버전>.zip`
+   - `npm run screenshots` → 스크린샷 `release/screenshot-1.png`(다크)·`release/screenshot-2.png`(라이트, 1280×800)와 작은 홍보 타일 `release/promo-small.png`(440×280)
+4. 대시보드에서 새 항목을 만들고 zip을 올린 뒤, 아래 "스토어 등록정보", "개인정보 보호", "배포" 탭을 채웁니다. 스토어 아이콘은 `src/icons/icon-128.png`, 작은 홍보 타일은 `release/promo-small.png`를 씁니다.
+5. 검토를 제출합니다. 버전을 올릴 때는 `src/manifest.json`의 `version`을 올린 뒤 3부터 다시 합니다.
 
 ## 스토어 등록정보
 
-- 이름: Bookmark Tile Gallery
+- 이름: manifest에서 자동으로 들어가고, 대시보드에서는 고칠 수 없습니다.
+- 짧은 설명(요약): manifest의 `appDescription`이 자동으로 들어갑니다(132자 이하).
+  - 영어: Your Chrome bookmarks as thumbnail tiles in a tab of their own, gathered with tags. No developer server: it stays in your Chrome.
+  - 한국어: 크롬 북마크를 전용 탭에서 썸네일 타일로 펼쳐 보고, 태그로 모아 봅니다. 개발자 서버 없이 내 브라우저와 크롬 동기화에만 저장합니다.
 - 카테고리: 생산성(Productivity) > 도구(Tools)
-- 언어: 한국어(확장 기본 언어 `default_locale`은 en이므로, 대시보드에서 한국어 등록정보를 더하거나 영어 등록정보를 함께 채웁니다)
+- 언어: 기본 언어는 영어입니다(`default_locale: en`). 대시보드에서 한국어 등록정보를 더하고, 아래 상세 설명을 언어별로 붙여 넣습니다. 스크린샷은 두 언어에 같은 것을 씁니다. 홍보 타일은 언어별로 바꿀 수 없어 영어로 만들었습니다.
 
-짧은 설명(132자 이하):
+### 상세 설명 — 영어
 
-> 크롬 북마크를 전용 탭에서 썸네일 타일로 펼쳐 보고, 태그를 붙여 모아 봅니다. 개발자 서버 없이 내 브라우저와 크롬 동기화에만 저장합니다.
+> See your Chrome bookmarks as thumbnail tiles instead of a text list.
+>
+> • Click the toolbar icon to open your bookmarks in a tab of their own (your New Tab page stays as it is).
+> • Each bookmark shows a color gradient and its first letter; turn on previews to see thumbnails (below).
+> • Rename bookmarks, add tags, and set your own thumbnail: an image address, a photo of yours, or text you type on a color you pick. Right-click a page to use its view as that bookmark's thumbnail.
+> • Search titles, addresses, folders and tags at once, or search by tag to gather bookmarks like a playlist.
+> • Folders show as folder tiles with their first items peeking out. Drag to reorder or to move into a folder, and sort. Give each folder its own thumbnail (text you type, an image address or a photo), color and shape (Classic, Cards, Grid, Capsule).
+> • Choose small, medium or large tiles or a list, a light or dark theme, and a backdrop (five hand-drawn scenes or a solid color).
+> • Move between tiles and tags with the arrow keys and open with Enter.
+> • Back up your tags, thumbnails, folder styles, photos and display settings to one file, and import it on another computer.
+> • In English and Korean.
+> • Previews (optional): YouTube videos and playlists show their thumbnails, and other sites show the image they name for themselves. Access to websites is asked only when you turn previews on.
+>
+> Privacy: no developer server, and no analytics or tracking code. Tags, thumbnails and folder styles move between your computers only through your Google account's Chrome sync.
 
-상세 설명:
+### 상세 설명 — 한국어
 
 > 크롬 북마크를 텍스트 목록 대신 썸네일 카드로 한눈에 보세요.
 >
@@ -28,20 +51,36 @@
 > • 북마크는 사이트마다 색 그라데이션과 첫 글자로 보이고, 미리보기를 켜면 썸네일이 보입니다(아래).
 > • 카드마다 이름 바꾸기, 태그 붙이기, 썸네일 직접 지정(이미지 주소, 내 사진, 또는 직접 넣은 글자와 바탕색)을 할 수 있습니다. 보고 있는 페이지에서 우클릭 한 번으로 그 화면을 북마크 썸네일로 쓸 수도 있습니다.
 > • 제목·주소·폴더·태그로 한 번에 검색하거나, 태그로만 검색해 같은 태그의 북마크를 재생목록처럼 모아 봅니다.
-> • 폴더는 안의 항목이 삐져나온 폴더 모양 타일로 보이고, 끌어서 순서 바꾸기·폴더로 옮기기, 정렬을 지원합니다. 폴더마다 썸네일(직접 넣은 글자, 이미지 주소, 내 사진)과 색을 바꿀 수 있고, 폴더 설정에서 폴더마다 모양(기본·카드·격자·캡슐)을 고를 수 있습니다.
-> • 타일 크기(작게·보통·크게)와 목록 보기, 테마(라이트·다크), 배경(직접 그린 그림 5장 또는 단색)을 고를 수 있습니다.
+> • 폴더는 안의 항목이 삐져나온 폴더 모양 타일로 보이고, 끌어서 순서 바꾸기·폴더로 옮기기, 정렬을 지원합니다. 폴더마다 썸네일(직접 넣은 글자, 이미지 주소, 내 사진)과 색, 모양(기본·카드·격자·캡슐)을 고를 수 있습니다.
+> • 타일 크기(작은·보통·큰 타일)와 목록 보기, 테마(라이트·다크), 배경(직접 그린 그림 5장 또는 단색)을 고를 수 있습니다.
 > • 방향키로 타일과 태그 사이를 옮겨 다니고 Enter로 엽니다.
+> • 태그·썸네일·폴더 꾸미기·사진·화면 설정을 파일 하나로 백업하고, 다른 PC에서 가져올 수 있습니다.
+> • 한국어와 영어를 지원합니다.
 > • 미리보기(선택): 켜면 유튜브 영상·재생목록은 썸네일을, 그 밖의 사이트는 각 사이트가 정한 대표 이미지를 보여 줍니다. 켤 때만 사이트 접근 권한을 묻습니다.
 >
-> 개인정보: 개발자 서버가 없고, 분석·추적 코드가 없습니다. 태그와 설정은 내 구글 계정의 크롬 동기화로만 PC 간에 옮겨집니다.
+> 개인정보: 개발자 서버가 없고, 분석·추적 코드가 없습니다. 태그·썸네일·폴더 꾸미기는 내 구글 계정의 크롬 동기화로만 PC 간에 옮겨집니다.
 
 ## 개인정보 보호 탭
 
-단일 목적:
+이 탭은 언어가 하나라서 영어 답을 붙여 넣는 것을 권합니다. 한국어는 뜻을 확인하는 용도입니다.
 
-> 사용자의 크롬 북마크를 전용 탭에서 썸네일 타일로 보여 주고, 북마크별 이름·태그·썸네일을 관리하게 합니다.
+### 단일 목적
 
-권한별 사유:
+- 영어: Shows the user's Chrome bookmarks as thumbnail tiles in a tab of its own, and lets the user manage each bookmark's name, tags and thumbnail.
+- 한국어: 사용자의 크롬 북마크를 전용 탭에서 썸네일 타일로 보여 주고, 북마크별 이름·태그·썸네일을 관리하게 합니다.
+
+### 권한별 사유 — 영어
+
+| Permission | Justification |
+| --- | --- |
+| `bookmarks` | Reads the bookmarks to show them as tiles, and renames, creates folders, moves or deletes only when the user asks. |
+| `storage` | Syncs tags, thumbnail addresses, thumbnail text and colors, folder colors, folder thumbnail text and image addresses, and folder shapes between the user's computers with `storage.sync`. Keeps the preview cache, and this computer's bookmark ids of the folders given a color, a thumbnail or a shape, in `storage.local`. |
+| `unlimitedStorage` | Keeps the thumbnail photos the user chooses (for bookmarks and folders) and the page views the user captures in this computer's IndexedDB, so they are not cleared. |
+| `contextMenus` | Adds "Use this view as the bookmark thumbnail" to the right-click menu of web pages. |
+| `activeTab` | Captures only the tab where the user pressed that menu item, at that moment, as the thumbnail of that page's bookmark. No other tab or site is accessed. |
+| Host permissions (optional, `http://*/*`, `https://*/*`) | Asked only when the user presses "Turn on previews". Fetches the bookmarked pages to find the image they name (`og:image`). YouTube thumbnails do not need it but are turned on and off with the same button. Given back when previews are turned off. |
+
+### 권한별 사유 — 한국어
 
 | 권한 | 사유 |
 | --- | --- |
@@ -52,10 +91,19 @@
 | `activeTab` | 사용자가 그 메뉴를 누른 탭의 화면만 그 순간 캡처해 그 페이지 북마크의 썸네일로 씁니다. 다른 탭·사이트에는 접근하지 않습니다. |
 | 호스트 권한(선택, `http://*/*`, `https://*/*`) | 사용자가 `미리보기 켜기`를 누를 때만 요청합니다. 북마크한 페이지를 받아 대표 이미지(`og:image`)를 찾습니다. 유튜브 썸네일은 이 권한이 필요 없지만 같은 단추로 함께 켜고 끕니다. 끄면 돌려줍니다. |
 
-원격 코드: 사용하지 않음(모든 코드는 패키지 안에 있음).
+### 원격 코드
 
-데이터 사용(권장 답, 보수적으로 표시):
+- 영어: No, I am not using remote code. All code is in the package.
+- 한국어: 사용하지 않음(모든 코드는 패키지 안에 있음).
 
-- 수집 항목: "웹 기록"(북마크 주소·제목을 다룸), "웹사이트 콘텐츠"(미리보기를 켜면 웹 미리보기가 페이지를 읽음). 데이터는 사용자 기기와 사용자의 크롬 동기화에만 있고 개발자에게 오지 않지만, 대시보드 정의상 확장이 다루는 데이터를 표시합니다.
-- 세 가지 확인 항목(제3자에게 판매하지 않음, 단일 목적과 무관한 용도로 쓰거나 전송하지 않음, 신용도 판단·대출 목적으로 쓰지 않음)을 모두 체크합니다.
+### 데이터 사용(권장 답, 보수적으로 표시)
+
+- 수집 항목
+  - "웹 기록"(Web history): 북마크 주소·제목을 다룹니다.
+  - "웹사이트 콘텐츠"(Website content): 미리보기를 켜면 웹 미리보기가 페이지를 읽습니다.
+  - 데이터는 사용자 기기와 사용자의 크롬 동기화에만 있고 개발자에게 오지 않습니다. 그래도 대시보드는 확장이 다루는 데이터를 표시하라고 정하므로 표시합니다.
+- 세 가지 확인 항목을 모두 체크합니다.
+  - 제3자에게 판매하지 않음
+  - 단일 목적과 무관한 용도로 쓰거나 전송하지 않음
+  - 신용도 판단·대출 목적으로 쓰지 않음
 - 개인정보처리방침 URL: 제출 순서 2에서 올린 주소.

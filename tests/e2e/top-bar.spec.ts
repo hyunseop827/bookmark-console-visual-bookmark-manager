@@ -261,12 +261,13 @@ test('the settings end with how it was made and the maker’s GitHub link, reach
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   // An about block (071): the app's icon at the left, the extension's name and version above the
-  // two lines, beside it.
+  // two lines, beside it. The name as Chrome shows it (Korean here, --lang=ko), without the store
+  // title's " – 비주얼 북마크 매니저" (075).
   const icon = page.locator('.palette-credit > .palette-about-icon');
   await expect(icon).toHaveAttribute('src', '../icons/icon.svg');
   await expect(icon).toHaveAttribute('alt', '');
   await expect.poll(() => icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(120);
-  await expect(page.locator('#palette-app-name')).toHaveText('Bookmark Tile Gallery');
+  await expect(page.locator('#palette-app-name')).toHaveText('북마크 콘솔');
   await expect(page.locator('#palette-version')).toHaveText(`버전 ${VERSION}`);
   const iconBox = await rectOf(page, '.palette-about-icon');
   expect([iconBox.width, iconBox.height]).toEqual([36, 36]);
@@ -328,7 +329,8 @@ test('the settings end with how it was made and the maker’s GitHub link, reach
   await expect(page.locator('.palette-credit-note')).toHaveText('Vibe-coded with Claude');
   await expect(link).toHaveText('Made by hyunseop827 on GitHub');
   await expect(link).toHaveAttribute('href', 'https://github.com/hyunseop827');
-  await expect(page.locator('#palette-app-name')).toHaveText('Bookmark Tile Gallery');
+  // The name stays as Chrome shows it, whatever the page's language (071).
+  await expect(page.locator('#palette-app-name')).toHaveText('북마크 콘솔');
   await expect(page.locator('#palette-version')).toHaveText(`Version ${VERSION}`);
 });
 
