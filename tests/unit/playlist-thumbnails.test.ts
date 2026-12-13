@@ -72,7 +72,7 @@ describe('PlaylistThumbnails', () => {
     expect(Object.keys(area.data)).toHaveLength(Object.keys(bodies).length);
   });
 
-  it('does not cache a failed request, so it is asked again', async () => {
+  it('does not cache a failed request, nor send it again before forgetFailures (076: as its tile comes near again)', async () => {
     let calls = 0;
     const area = fakeArea();
     const thumbnails = new PlaylistThumbnails(area, async () => {
@@ -84,6 +84,9 @@ describe('PlaylistThumbnails', () => {
     await thumbnails.flush();
     expect(area.data).toEqual({});
     expect(thumbnails.get('PLa')).toBeUndefined();
+    expect(await thumbnails.request('PLa')).toBeUndefined();
+    expect(calls).toBe(1);
+    thumbnails.forgetFailures();
     expect(await thumbnails.request('PLa')).toBe(IMAGE);
     expect(calls).toBe(2);
   });

@@ -1,11 +1,11 @@
 // Thumbnails of YouTube playlists, asked from YouTube's oEmbed endpoint (it allows extension pages
 // by CORS, so it needs no host permission of its own) and cached per PC in chrome.storage.local, by
 // playlist id: found thumbnails for 30 days, none found for a day. A failed request (offline, or cut
-// off while reading the answer) is not cached, so the next load asks again; nor is one stopped when
-// previews go off (076). The gallery asks, and shows what it found, only while previews are on (061:
-// the access to websites the user grants).
+// off while reading the answer) is not cached, so the next load asks again (076: not before, however
+// often its tile comes near); nor is one stopped when previews go off (076). The gallery asks, and
+// shows what it found, only while previews are on (061: the access to websites the user grants).
 import { CacheWriter } from './cache-writer';
-import { RequestLimiter } from './request-limiter';
+import { RequestCancelled, RequestLimiter } from './request-limiter';
 import { isYouTubeImageUrl, playlistOembedUrl } from './youtube';
 
 export const FOUND_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -36,6 +36,11 @@ function isEntry(value: unknown): value is Entry {
 export class PlaylistThumbnails {
   private readonly entries = new Map<string, Entry>();
   private readonly pending = new Map<string, Promise<string | null | undefined>>();
+  /**
+   * The ids whose request failed since forgetFailures() (076): not asked again until then, as each of
+   * their tiles coming near the screen again would. Kept in this page only.
+   */
+  private readonly failed = new Set<string>();
   private readonly limiter = new RequestLimiter(MAX_REQUESTS);
   /** Answers go to storage together (076). */
   private readonly writer: CacheWriter;
@@ -70,11 +75,13 @@ export class PlaylistThumbnails {
 
   /**
    * The thumbnail of `id`, asked from YouTube when not cached: its URL, null when it has none, or
-   * undefined when the request failed or was stopped by cancelAll(). Requests for the same id share one.
+   * undefined when the request failed or was stopped by cancelAll(). Requests for the same id share one;
+   * one that failed is not sent again before forgetFailures().
    */
   request(id: string): Promise<string | null | undefined> {
     const cached = this.get(id);
     if (cached !== undefined) return Promise.resolve(cached);
+    if (this.failed.has(id)) return Promise.resolve(undefined);
     let pending = this.pending.get(id);
     if (!pending) {
       const fetched: Promise<string | null | undefined> = this.fetchThumbnail(id).finally(() => {
@@ -94,6 +101,11 @@ export class PlaylistThumbnails {
   cancelAll(): void {
     this.pending.clear();
     this.limiter.cancel();
+  }
+
+  /** Lets the requests that failed be sent again (076: when the gallery loads, as before, or previews turn on). */
+  forgetFailures(): void {
+    this.failed.clear();
   }
 
   /** Writes the answers not written to storage yet, now (when the page goes away). */
@@ -117,8 +129,9 @@ export class PlaylistThumbnails {
           throw error;
         }
       });
-    } catch {
-      // Failed, or stopped (RequestCancelled): not cached.
+    } catch (error) {
+      // Failed, or stopped (RequestCancelled): not cached. Only a failure waits for forgetFailures().
+      if (!(error instanceof RequestCancelled)) this.failed.add(id);
       return undefined;
     }
     const entry = { u: found, t: this.now() };

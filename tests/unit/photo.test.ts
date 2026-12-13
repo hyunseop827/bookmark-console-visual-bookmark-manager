@@ -30,9 +30,9 @@ describe('checkPhotoFile', () => {
 
 /**
  * IndexedDB as photo-store.ts uses it, over `photos` (the photo store's contents): requests settle a
- * moment later. `fail` makes opening the database, starting a read, or reading every photo fail.
+ * moment later. `fail` makes opening the database, starting a read, reading every photo, or writing fail.
  */
-function fakeIndexedDB(photos: Map<string, Blob>, fail: { open?: boolean; transaction?: boolean; read?: boolean } = {}): IDBFactory {
+function fakeIndexedDB(photos: Map<string, Blob>, fail: { open?: boolean; transaction?: boolean; read?: boolean; write?: boolean } = {}): IDBFactory {
   const request = <T>(run: () => T) => {
     const made = { result: undefined as T | undefined, error: null as unknown, onsuccess: null as (() => void) | null, onerror: null as (() => void) | null };
     setTimeout(() => {
@@ -52,8 +52,15 @@ function fakeIndexedDB(photos: Map<string, Blob>, fail: { open?: boolean; transa
   const db = {
     transaction: () => {
       if (fail.transaction) throw new DOMException('No photo store', 'NotFoundError');
-      const transaction = { oncomplete: null as (() => void) | null, onerror: null, onabort: null, error: null };
+      const transaction = { oncomplete: null as (() => void) | null, onerror: null as (() => void) | null, onabort: null, error: null as unknown };
       const write = (change: () => void) => {
+        if (fail.write) {
+          setTimeout(() => {
+            transaction.error = new DOMException('The disk is full', 'QuotaExceededError');
+            transaction.onerror?.();
+          });
+          return request(() => undefined);
+        }
         change();
         setTimeout(() => transaction.oncomplete?.());
         return request(() => undefined);
@@ -94,13 +101,27 @@ describe('PhotoStore.open', () => {
     expect(store.readFailed()).toBe(true);
     expect(store.keys()).toEqual([]);
     expect(store.get('k1')).toBeUndefined();
-    // A photo not read is not removed by deleting it: it is not known.
+    // A photo not read is removed by deleting it all the same (a thumbnail chosen in its place): read
+    // again later, it would come back over that.
     await store.delete('k1');
-    expect(kept.has('k1')).toBe(true);
+    expect(kept.has('k1')).toBe(false);
     const next = new Blob(['next'], { type: 'image/webp' });
     await store.put('k2', next);
     expect(kept.get('k2')).toBe(next);
     expect(store.get('k2')).toMatch(/^blob:/);
+  });
+
+  it('a photo not read that the database will not remove: deleting it says nothing, as it shows nowhere (076)', async () => {
+    const kept = new Map([['k1', photo]]);
+    vi.stubGlobal('indexedDB', fakeIndexedDB(kept, { read: true, write: true }));
+    const store = await PhotoStore.open();
+    await expect(store.delete('k1')).resolves.toBeUndefined();
+    expect(kept.has('k1')).toBe(true);
+    // A photo shown is another matter: its removal failing is said.
+    vi.stubGlobal('indexedDB', fakeIndexedDB(new Map([['k2', photo]]), { write: true }));
+    const shown = await PhotoStore.open();
+    await expect(shown.delete('k2')).rejects.toThrow('The disk is full');
+    expect(shown.get('k2')).toMatch(/^blob:/);
   });
 
   it('a read that cannot even start is the same (076)', async () => {
@@ -126,8 +147,17 @@ describe('PhotoStore.open', () => {
     expect(revoke.mock.calls).toEqual([[made[0]]]);
   });
 
-  it('without a database, as before: no photos, none kept, nothing to say', async () => {
+  it('a database that cannot open (076): no photos, none kept, and that is said', async () => {
     vi.stubGlobal('indexedDB', fakeIndexedDB(new Map(), { open: true }));
+    const store = await PhotoStore.open();
+    expect(store.readFailed()).toBe(true);
+    expect(store.keys()).toEqual([]);
+    await expect(store.delete('k1')).resolves.toBeUndefined();
+    await expect(store.put('k1', photo)).rejects.toThrow('IndexedDB를 쓸 수 없습니다.');
+  });
+
+  it('without IndexedDB, as before: no photos, none kept, nothing to say', async () => {
+    vi.stubGlobal('indexedDB', undefined);
     const store = await PhotoStore.open();
     expect(store.readFailed()).toBe(false);
     expect(store.keys()).toEqual([]);

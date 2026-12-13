@@ -33,11 +33,11 @@
 
 ### 바깥 요청
 
-확장이 보내는 요청은 아래뿐이고, 모두 내 브라우저에서 그 사이트로 바로 갑니다.
+확장이 보내는 요청은 아래뿐이고, 모두 내 브라우저에서 바로 나가며 개발자의 서버를 거치지 않습니다.
 
 - **미리보기(켰을 때만):** `미리보기 켜기`로 사이트 접근을 허락한 뒤, 화면에 보이거나 곧 보일 북마크에 대해서만 요청합니다.
-  - 유튜브 썸네일: 영상은 `i.ytimg.com`, 재생목록은 `www.youtube.com/oembed`에서 받습니다. 이때 영상·재생목록 ID가 유튜브에 전달됩니다.
-  - 웹 미리보기: 북마크한 페이지를 쿠키 없이 받아 대표 이미지(`og:image` 등)를 찾아 보입니다. 내부망 주소는 요청하지 않습니다.
+  - 유튜브 썸네일: 영상은 `i.ytimg.com`에서 받고, 재생목록은 `www.youtube.com/oembed`에 썸네일 주소를 물어 유튜브 이미지 서버(`*.ytimg.com`)에서 받습니다. 이때 영상·재생목록 ID가 유튜브에 전달됩니다.
+  - 웹 미리보기: 북마크한 페이지를 쿠키 없이 받아 대표 이미지(`og:image` 등)를 찾아 보입니다. 이미지는 페이지가 가리키는 주소에서 받는데, 북마크한 사이트와 다른 호스트(이미지 서버 등)일 수 있습니다. 내부망 주소의 북마크와 이미지는 요청하지 않습니다.
   - `미리보기 끄기`를 누르거나 `chrome://extensions`에서 사이트 접근을 거두면 요청을 멈춥니다.
 - **직접 넣은 이미지 주소:** 그 주소의 이미지를 불러옵니다.
 
@@ -58,7 +58,7 @@
 
 ### 직접 빌드해 써 보기
 
-Node.js(npm 포함)와 크롬 116 이상이 필요합니다.
+Node.js 22.12 이상(npm 포함)과 크롬 116 이상이 필요합니다.
 
 ```sh
 npm ci
@@ -123,11 +123,11 @@ A backup file is made only when you export one from `Backup` in the settings, an
 
 ### Network requests
 
-The extension makes only these requests, straight from your browser to the site concerned:
+The extension makes only these requests, all sent straight from your browser and never through a server of the developer:
 
 - **Previews (only when on):** after you press `Turn on previews` and allow access to websites, requests go out only for the bookmarks on screen or about to scroll into view.
-  - YouTube thumbnails: videos from `i.ytimg.com`, playlists through `www.youtube.com/oembed`. YouTube receives the video or playlist ID.
-  - Web previews: the bookmarked page is fetched without cookies to find the image it names (`og:image` and the like), which is then shown. Addresses on the local network are not requested.
+  - YouTube thumbnails: videos from `i.ytimg.com`; for playlists, `www.youtube.com/oembed` gives the thumbnail address and the image comes from YouTube's image servers (`*.ytimg.com`). YouTube receives the video or playlist ID.
+  - Web previews: the bookmarked page is fetched without cookies to find the image it names (`og:image` and the like), which is then loaded from the address the page gives and shown. That address may be on a different host from the bookmarked site (an image server, for example). Bookmarks and images on the local network are not requested.
   - `Turn off previews`, or removing the site access in `chrome://extensions`, stops the requests.
 - **Image addresses you set:** the image at that address is loaded.
 
@@ -148,7 +148,7 @@ On install, Chrome asks only to "Read and change your bookmarks".
 
 ### Build and try it yourself
 
-You need Node.js (with npm) and Chrome 116 or later.
+You need Node.js 22.12 or later (with npm) and Chrome 116 or later.
 
 ```sh
 npm ci

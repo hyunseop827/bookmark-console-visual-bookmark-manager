@@ -15,14 +15,14 @@ Bookmark Console(북마크 콘솔, 이하 "확장")는 크롬 북마크를 썸�
 | 화면 설정(정렬 방식, 보기, 폴더마다 보기, 테마, 배경, 언어, 단축키), 폴더 창 위치와 크기, `폴더로 옮기기`에서 최근 고른 폴더(이 PC 북마크 번호, 5개까지), 단축키 안내를 한 번만 보이기 위한 표시 | 확장 페이지의 localStorage | 이 PC에만 있습니다. |
 | 백업 파일(사용자가 고른 태그, 직접 지정한 썸네일, 폴더 꾸미기, 사진, 화면 설정. 폴더 사진과 폴더마다 보기는 폴더 자리를 줄인 값으로) | 사용자가 내보낸 JSON 파일 | 설정의 `백업`에서 사용자가 내보낼 때만 만들어 브라우저의 다운로드로 저장합니다. 확장이 어디로도 보내지 않으며, 사용자가 고른 파일에서만 가져옵니다. 북마크 자체는 담지 않습니다. |
 
-설정의 `초기화`로 태그, 썸네일, 화면 설정을 골라 지우거나 이 확장이 저장한 모든 것을 지울 수 있습니다. 태그와 썸네일은 동기화된 모든 PC에서 지워집니다. 지우기 전에 `백업`으로 파일에 담아 두었다가 다시 가져올 수 있습니다. 가져온 태그·썸네일·폴더 꾸미기는 동기화된 모든 PC에 반영됩니다.
+설정의 `초기화`로 태그, 썸네일, 화면 설정(언어는 빼고 폴더 창 위치와 크기는 함께)을 골라 지우거나 이 확장이 저장한 모든 것을 지울 수 있습니다. 태그와 썸네일은 동기화된 모든 PC에서 지워집니다. 지우기 전에 `백업`으로 파일에 담아 두었다가 다시 가져올 수 있습니다. 가져온 태그·썸네일·폴더 꾸미기는 동기화된 모든 PC에 반영됩니다.
 
 ## 네트워크 요청
 
 확장이 보내는 요청은 아래 경우뿐이며, 모두 사용자의 브라우저에서 바로 나가고 개발자의 서버를 거치지 않습니다.
 
 - **미리보기(선택):** 사용자가 `미리보기 켜기`를 눌러 사이트 접근 권한을 허락했을 때만 아래 두 가지를 요청합니다. 모든 북마크를 한꺼번에 요청하지 않고, 화면에 보이거나 곧 보일 북마크의 것만 요청합니다. `미리보기 끄기`를 누르면 권한을 돌려주고 요청을 멈춥니다. 기다리던 요청은 보내지 않고, 진행 중인 요청은 끊습니다. `chrome://extensions`에서 사이트 접근을 거둬도 같습니다.
-  - **유튜브 썸네일:** 유튜브 영상 북마크의 썸네일을 `i.ytimg.com`에서, 재생목록 북마크의 썸네일 주소를 `www.youtube.com/oembed`에서 받습니다. 이때 해당 영상·재생목록 ID가 유튜브에 전달됩니다. 재생목록 썸네일 주소는 이 PC에 저장해 두고, 찾은 것은 30일, 없던 것은 1일이 지나면 다시 확인합니다. 요청이 실패하면(연결 끊김 등) 저장하지 않고 다음에 다시 요청합니다.
+  - **유튜브 썸네일:** 유튜브 영상 북마크의 썸네일을 `i.ytimg.com`에서, 재생목록 북마크의 썸네일 주소를 `www.youtube.com/oembed`에서 받아 그 이미지를 유튜브 이미지 서버(`*.ytimg.com`)에서 받습니다. 이때 해당 영상·재생목록 ID가 유튜브에 전달됩니다. 재생목록 썸네일 주소는 이 PC에 저장해 두고, 찾은 것은 30일, 없던 것은 1일이 지나면 다시 확인합니다. 요청이 실패하면(연결 끊김 등) 저장하지 않고 다음에 다시 요청합니다.
   - **웹 미리보기:** 북마크한 웹 페이지를 쿠키 없이 받아 대표 이미지(`og:image` 등) 주소를 찾고, 그 이미지를 페이지가 가리키는 주소에서 받아 보여 줍니다. 이 주소는 북마크한 사이트와 다른 호스트(이미지 서버 등)일 수 있습니다. 내부망 주소의 북마크와 대표 이미지는 요청하지 않습니다. 결과는 이 PC에 저장해 두고, 이미지를 찾은 페이지는 30일, 찾지 못한 페이지는 7일, 요청이 실패한 페이지(연결 끊김, 시간 초과 등)는 1일이 지나면 다시 확인합니다.
 - **직접 지정한 이미지 주소:** 사용자가 북마크나 폴더에 넣은 이미지 주소의 이미지를 불러옵니다.
 
@@ -51,14 +51,14 @@ Bookmark Console ("the extension") shows your Chrome bookmarks as thumbnail tile
 | Display settings (sort order, view, each folder's view, theme, backdrop, language, shortcuts), the folder window's place and size, the folders last chosen in `Move to folder` (up to five, by this computer's bookmark ids), and a mark so the shortcut tip shows only once | The extension page's localStorage | This computer only. |
 | Backup files (the tags, thumbnails you set, folder styles, photos and display settings you choose; folder photos and each folder's view by that short hash) | A JSON file you export | Made only when you export one from `Backup` in the settings, and saved through the browser's downloads. The extension sends it nowhere, and imports only from a file you choose. Your bookmarks themselves are not in it. |
 
-`Reset` in the settings deletes the tags, the thumbnails or the display settings you choose, or everything the extension keeps. Tags and thumbnails are deleted on every synced computer. Before that, `Backup` can save them to a file to import later; imported tags, thumbnails and folder styles reach every synced computer.
+`Reset` in the settings deletes the tags, the thumbnails or the display settings (all but the language, the folder window's place and size among them) you choose, or everything the extension keeps. Tags and thumbnails are deleted on every synced computer. Before that, `Backup` can save them to a file to import later; imported tags, thumbnails and folder styles reach every synced computer.
 
 ## Network requests
 
 The extension makes only these requests, all sent straight from your browser and never through a server of the developer:
 
 - **Previews (optional):** only after you press "Turn on previews" and grant access to websites, the extension makes the two kinds of requests below, and only for the bookmarks on screen or about to scroll into view, not for all of them at once. Turning previews off returns the permission and stops the requests: those waiting are not sent, and those under way are cut off. Removing the site access in `chrome://extensions` does the same.
-  - **YouTube thumbnails:** thumbnails of YouTube video bookmarks from `i.ytimg.com`, and the thumbnail address of playlist bookmarks from `www.youtube.com/oembed`. YouTube receives the video or playlist ID. A playlist's thumbnail address is kept on this computer and checked again after 30 days, or after 1 day when the playlist had none. A failed request (offline, for example) is not kept, and is made again next time.
+  - **YouTube thumbnails:** thumbnails of YouTube video bookmarks from `i.ytimg.com`, and the thumbnail address of playlist bookmarks from `www.youtube.com/oembed`, the image then from YouTube's image servers (`*.ytimg.com`). YouTube receives the video or playlist ID. A playlist's thumbnail address is kept on this computer and checked again after 30 days, or after 1 day when the playlist had none. A failed request (offline, for example) is not kept, and is made again next time.
   - **Web previews:** your bookmarked web pages are fetched without cookies to find the image they name (`og:image` and the like), and that image is loaded from the address the page gives and shown. That address may be on a different host from the bookmarked site (an image server, for example). Bookmarks and images at addresses on the local network are not requested. Results are kept on this computer, and a page is checked again 30 days after its image was found, 7 days after none was found, or 1 day after a failed request (offline, timed out and the like).
 - **Image URLs you set:** the image at an address you enter for a bookmark or a folder is loaded.
 

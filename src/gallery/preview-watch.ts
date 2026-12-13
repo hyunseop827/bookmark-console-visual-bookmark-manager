@@ -111,6 +111,10 @@ export function watchPreviews(root: HTMLElement, options: PreviewWatchOptions): 
       // Put in (and not taken out again since).
       for (const node of record.addedNodes) {
         if (!node.isConnected) continue;
+        // Moved within its list (the search's order puts every tile again): watched and indexed already,
+        // with what is under it, which changes only by changes of its own.
+        const before = node instanceof HTMLElement ? watched.get(node) : undefined;
+        if (before !== undefined && before === observers.get(options.scroller(node as HTMLElement))) continue;
         for (const element of matching(node, options.watch)) watch(element);
         for (const element of matching(node, options.shows)) index(element);
       }

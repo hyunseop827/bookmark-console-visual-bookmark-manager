@@ -1,7 +1,8 @@
 // Opening the gallery failed (076): its storage could not be read, or its first drawing failed. In
 // place of a blank page, the page says so in its language: what failed, the error's own words, and
 // 다시 열기, which opens the page again. Drawn by script over the page (index.html is left as it is),
-// whose controls are out of reach meanwhile: they would do nothing, the page not being open.
+// whose controls are out of reach meanwhile, its keys too: they would do nothing, the page not being
+// open, or open its windows over this one.
 import { t } from './i18n';
 
 const ID = 'start-failure';
@@ -40,6 +41,9 @@ export function showStartFailure(error: unknown): void {
   for (const child of document.body.children) {
     if (child instanceof HTMLElement) child.inert = true;
   }
+  // The page's keys (its shortcuts) reach no listener; the browser's own (Tab, Enter and Space on
+  // 다시 열기) still work, as they are not listeners.
+  window.addEventListener('keydown', (event) => event.stopImmediatePropagation(), true);
   document.body.append(cover);
   reopen.focus();
 }

@@ -68,6 +68,48 @@ test('a first drawing that fails says so too, in English when the page is', asyn
   await expect(guide).toHaveAccessibleDescription('Bookmarks are broken');
   await expect(guide.getByRole('button', { name: 'Open again' })).toBeFocused();
   await expect(page.locator('body')).not.toHaveAttribute('data-ready', 'true');
+
+  // The page's keys do nothing meanwhile (? would open the shortcuts over the guide); Enter on the
+  // button still opens the page again.
+  await page.keyboard.press('?');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await Promise.all([page.waitForEvent('load'), page.keyboard.press('Enter')]);
+  await expect(guide).toBeVisible();
+});
+
+test('a first drawing overtaken by a load for a change: that load failing says so too', async ({ context, extensionId, serviceWorker }) => {
+  const page = await context.newPage();
+  // The first read of the bookmarks is slow and the later ones fail.
+  await page.addInitScript(() => {
+    const api = (globalThis as { chrome?: typeof chrome }).chrome;
+    if (!api?.bookmarks) return;
+    const getTree = api.bookmarks.getTree.bind(api.bookmarks);
+    const flags = globalThis as unknown as { firstTreeAsked?: boolean; firstTreeDone?: boolean };
+    let asked = 0;
+    Object.assign(api.bookmarks, {
+      getTree: async () => {
+        asked += 1;
+        if (asked > 1) throw new Error('Bookmarks are broken');
+        flags.firstTreeAsked = true;
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const tree = await getTree();
+        flags.firstTreeDone = true;
+        return tree;
+      },
+    });
+  });
+  await page.goto(galleryUrl(extensionId));
+  await page.waitForFunction(() => (globalThis as { firstTreeAsked?: boolean }).firstTreeAsked === true);
+  // A change meanwhile loads the bookmarks again; that load is the one that would draw them first.
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: 'B', url: 'https://b.example/' }));
+
+  const guide = page.getByRole('alertdialog', { name: '갤러리를 열지 못했습니다' });
+  await expect(guide).toBeVisible();
+  await expect(guide).toHaveAccessibleDescription('Bookmarks are broken');
+  // The load overtaken draws nothing when it ends.
+  await page.waitForFunction(() => (globalThis as { firstTreeDone?: boolean }).firstTreeDone === true);
+  await expect(page.locator('body')).not.toHaveAttribute('data-ready', 'true');
+  await expect(guide).toBeVisible();
 });
 
 test('this PC’s photos that cannot be read are left out: the gallery opens without them, and says so once', async ({ context, extensionId, serviceWorker }) => {

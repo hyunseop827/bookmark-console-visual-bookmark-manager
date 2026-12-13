@@ -438,6 +438,13 @@ function offerShortcut(): void {
   });
 }
 
+/** Says that this PC's photos could not be read (076: the gallery opened without them); whether it did. */
+function sayPhotosUnread(): boolean {
+  if (!photos.readFailed()) return false;
+  showStatus(t('photo.readFailed'), 'error');
+  return true;
+}
+
 /**
  * The clock and date at the top right (048), kept to the minute: the time large, its 오전/오후 small
  * beside it where the language puts it (오후 7:18, 7:18 PM), the date on a line under it (055).
@@ -481,7 +488,21 @@ function tagsOf(item: BookmarkItem): string[] {
   return key ? store.getTags(key) : [];
 }
 
+/**
+ * Loads the bookmarks and draws them. The first drawing failing (076), whichever load makes it (one
+ * overtaken by a load for a change meanwhile draws nothing), the page says why in place of a blank
+ * page, and the error still reaches the console.
+ */
 async function load(): Promise<void> {
+  try {
+    await loadAndDraw();
+  } catch (error) {
+    if (document.body.dataset.ready !== 'true') showStartFailure(error);
+    throw error;
+  }
+}
+
+async function loadAndDraw(): Promise<void> {
   const seq = ++loadSeq;
   const tree = await chrome.bookmarks.getTree();
   const loaded = flattenBookmarks(tree);
@@ -512,10 +533,13 @@ async function load(): Promise<void> {
   render();
   // The dock's height follows where it starts, which the first drawing set (045).
   syncDockTop();
+  const first = document.body.dataset.ready !== 'true';
   document.body.dataset.ready = 'true';
   // The welcome after the first install (068), which shows the shortcut in its second step; else,
-  // right after a reset (066) or an import (073), that is said (the shortcut is offered the next time).
-  if (!welcome.openIfAsked() && !sayResetDone() && !sayImportDone()) offerShortcut();
+  // right after a reset (066) or an import (073), that is said; else, in the first drawing, that this
+  // PC's photos could not be read (076); the status line shows one at a time, and the shortcut is
+  // offered the next time.
+  if (!welcome.openIfAsked() && !sayResetDone() && !sayImportDone() && !(first && sayPhotosUnread())) offerShortcut();
   // The tiles drawn anew are asked for as they come near the screen (076); these are the ones kept.
   requestPreviewsNear();
 }
@@ -1683,15 +1707,15 @@ function showWhenFetched(fetched: Promise<string | null | undefined>, name: stri
 
 /**
  * While previews are on (061), asks for the picture fetched for the bookmark at `url` unless it is
- * cached: its playlist's thumbnail, not for a bookmark with a look typed (063, which shows no picture
- * fetched); else its web preview (wantsPreview), while the browser is online. Shown on the bookmark's
+ * cached, while the browser is online: its playlist's thumbnail, not for a bookmark with a look typed
+ * (063, which shows no picture fetched); else its web preview (wantsPreview). Shown on the bookmark's
  * cards and papers wherever they are shown when it comes.
  */
 function requestPreview(url: string): void {
   const key = keysByUrl.get(url);
   const playlist = playlistOnlyId(url);
   if (playlist !== undefined) {
-    if ((key !== undefined && thumbnailStore.getLook(key) !== undefined) || playlistThumbnails.get(playlist) !== undefined) return;
+    if (!navigator.onLine || (key !== undefined && thumbnailStore.getLook(key) !== undefined) || playlistThumbnails.get(playlist) !== undefined) return;
     showWhenFetched(playlistThumbnails.request(playlist), playlistName(playlist), true);
   } else if (key !== undefined && navigator.onLine && wantsPreview(url) && webPreviews.get(key) === undefined) {
     showWhenFetched(webPreviews.request(key, url), keyName(key), false);
@@ -1716,10 +1740,18 @@ function requestPreviewsOf(element: HTMLElement): void {
 /**
  * Asks for the pictures of the tiles on or near the screen now (076), as when they came near: after a
  * load, previews turned on, a thumbnail chosen no more. Tiles drawn anew are asked for as they come near.
+ * The playlists whose request failed are asked again from now (as each of these asked for all, before).
  */
 function requestPreviewsNear(): void {
   if (!previewsOn) return;
+  playlistThumbnails.forgetFailures();
   for (const element of previewWatch.near()) requestPreviewsOf(element);
+}
+
+/** Stops the requests waiting or under way (076), none of them cached: they are asked for again once asked for. */
+function stopPreviewRequests(): void {
+  webPreviews.cancelAll();
+  playlistThumbnails.cancelAll();
 }
 
 /**
@@ -1732,10 +1764,7 @@ function requestPreviewsNear(): void {
 function setPreviewsOn(on: boolean): void {
   if (previewsOn === on) return;
   previewsOn = on;
-  if (!on) {
-    webPreviews.cancelAll();
-    playlistThumbnails.cancelAll();
-  }
+  if (!on) stopPreviewRequests();
   showPreviewState();
   // The thumbnail editor's 자동 says so (063: it may have turned them on itself), and the welcome (068).
   thumbEditor?.previewsChanged(on);
@@ -1747,15 +1776,27 @@ function setPreviewsOn(on: boolean): void {
 /**
  * The preview button asks for access to websites (in the click itself, as Chrome requires) or
  * gives it back. A refusal, or access Chrome would not give back, is said in the status line; so is
- * an error of the call, and previews stay as they were.
+ * an error of the call, and previews stay as they were. Giving it back, the requests stop first (076):
+ * one sent meanwhile would go without access and fail, cached as failed for a day; they are asked for
+ * again if previews stay on.
  */
 function togglePreviews(): void {
   const failed = (error: unknown) => showStatus(t('previews.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
   if (previewsOn) {
-    chrome.permissions.remove({ origins: PREVIEW_ORIGINS }).then((removed) => {
-      if (removed) setPreviewsOn(false);
-      else showStatus(t('previews.notReleased'), 'error');
-    }, failed);
+    stopPreviewRequests();
+    chrome.permissions.remove({ origins: PREVIEW_ORIGINS }).then(
+      (removed) => {
+        if (removed) setPreviewsOn(false);
+        else {
+          showStatus(t('previews.notReleased'), 'error');
+          requestPreviewsNear();
+        }
+      },
+      (error: unknown) => {
+        failed(error);
+        requestPreviewsNear();
+      },
+    );
   } else {
     chrome.permissions.request({ origins: PREVIEW_ORIGINS }).then((granted) => {
       if (granted) setPreviewsOn(true);
@@ -3346,7 +3387,12 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
 showPreviewState();
 previewButton.addEventListener('click', togglePreviews);
 chrome.permissions.onAdded.addListener(() => void syncPreviewPermission());
-chrome.permissions.onRemoved.addListener(() => void syncPreviewPermission());
+// Access taken back (chrome://extensions): the requests stop at once (076), before the permission is
+// asked about; asked for again if previews are on still.
+chrome.permissions.onRemoved.addListener(() => {
+  if (previewsOn) stopPreviewRequests();
+  void syncPreviewPermission().then(requestPreviewsNear);
+});
 store.onError(onStoreError);
 // Save pending tag edits before the tab goes away or into the background.
 document.addEventListener('visibilitychange', () => {
@@ -3380,15 +3426,6 @@ if (!store.isReady()) {
   storageProblems.set('unreadable', t('storage.unreadable'));
   showStorageWarnings();
 }
-// The first drawing (076): failing before the tiles show, it says why in place of a blank page (the
-// error still reaches the console); drawn, it says once that this PC's photos could not be read.
-void load().then(
-  () => {
-    if (photos.readFailed()) showStatus(t('photo.readFailed'), 'error');
-  },
-  (error: unknown) => {
-    if (document.body.dataset.ready !== 'true') showStartFailure(error);
-    throw error;
-  },
-);
+// The first drawing (076: failing, it says why in place of a blank page).
+void load();
 void checkUsage();
