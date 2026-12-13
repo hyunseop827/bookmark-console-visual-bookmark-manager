@@ -43,8 +43,12 @@ describe('quick add helpers', () => {
 
   it('opens a window of its own at the top right of the window asked from', () => {
     expect(windowPlace({ left: 100, top: 50, width: 1200 })).toEqual({ left: 100 + 1200 - WINDOW_WIDTH - 16, top: 130 });
-    // Never off the screen's left edge.
+    // Never left of that window.
     expect(windowPlace({ left: 0, top: 0, width: 300 })).toEqual({ left: 0, top: 80 });
+    expect(windowPlace({ left: 500, top: 0, width: 300 })).toEqual({ left: 500, top: 80 });
+    // On a screen left of (or above) the main one, places are below 0: it stays on that screen, not at the main one's edge.
+    expect(windowPlace({ left: -1920, top: 0, width: 1920 })).toEqual({ left: -WINDOW_WIDTH - 16, top: 80 });
+    expect(windowPlace({ left: -1000, top: -900, width: 300 })).toEqual({ left: -1000, top: -820 });
     expect(windowPlace({})).toBeUndefined();
   });
 

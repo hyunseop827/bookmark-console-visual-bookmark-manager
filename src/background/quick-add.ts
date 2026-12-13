@@ -75,11 +75,13 @@ export function quickAddPage(id: string, created: boolean, inWindow = false): st
 
 /**
  * Where the small window opens as a window of its own: at the top right of the window it is asked from,
- * under its toolbar, as Chrome's own bookmark bubble; nothing (Chrome's choice) when that is not known.
+ * under its toolbar, as Chrome's own bookmark bubble, never left of that window (a screen left of the
+ * main one has places below 0: the window stays on its screen); nothing (Chrome's choice) when that is
+ * not known.
  */
 export function windowPlace(from: { left?: number; top?: number; width?: number }): { left: number; top: number } | undefined {
   if (from.left === undefined || from.top === undefined || from.width === undefined) return undefined;
-  return { left: Math.max(0, from.left + from.width - WINDOW_WIDTH - WINDOW_RIGHT), top: from.top + WINDOW_TOP };
+  return { left: Math.max(from.left, from.left + from.width - WINDOW_WIDTH - WINDOW_RIGHT), top: from.top + WINDOW_TOP };
 }
 
 let queue: Promise<unknown> = Promise.resolve();

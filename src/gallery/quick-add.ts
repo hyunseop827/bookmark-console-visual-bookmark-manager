@@ -8,7 +8,7 @@
 // 북마크 취소, its tags put back as they were. 완료, ⌘/Ctrl+Enter and Escape close it (not while an input
 // method is composing). It shows in the gallery's language and theme (theme-boot.ts in its head),
 // without its backdrop picture.
-import { MetadataStore } from '../storage/metadata-store';
+import { MetadataStore, type StoreError } from '../storage/metadata-store';
 import { urlKey } from '../storage/url-key';
 import { displayHost, displayTitle, flattenBookmarks, topLevel, trimBlank } from './bookmarks';
 import { folderName } from './folder-name';
@@ -21,6 +21,8 @@ type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
 
 /** How long the name waits after the last key before it is saved (each save draws open galleries again). */
 const NAME_SAVE_MS = 400;
+/** How long the folders wait after a change elsewhere before they are listed again (changes come in bursts). */
+const REFRESH_MS = 50;
 
 applyI18n();
 document.title = t('quickAdd.title');
@@ -80,6 +82,13 @@ function say(message: string, kind: 'info' | 'error' = 'info'): void {
 }
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Why tags given here are not kept (the store's errors, in the gallery's words for them). */
+function storeErrorText(error: StoreError): string {
+  if (error.type === 'quota') return t('storage.quota');
+  if (error.type === 'write') return t('storage.retry', { error: error.message });
+  return t('storage.newer');
+}
 
 /** Reads the bookmark tree again (it changed: the bookmark moved). */
 async function readTree(): Promise<BookmarkNode[]> {
@@ -178,6 +187,9 @@ async function startTags(url: string): Promise<void> {
     tagsNote.hidden = false;
     return;
   }
+  // Tags given here that cannot be kept (storage.sync full, a write refused, another PC's data of a
+  // newer version): the window says so, as the gallery does, its chips showing what was given only.
+  store.onError((error) => say(storeErrorText(error), 'error'));
   const key = pageKey;
   const begin = () => {
     if (tagField || closing || tagsStopped || !store.isReady() || !nodesById.has(id)) return;
@@ -311,16 +323,26 @@ window.addEventListener('pagehide', () => {
   void saveName();
   void opening.then((store) => store.flush()).catch(() => {});
 });
-// Taken away elsewhere (it, or a folder it was in), or a folder gone: the window says so, or lists
-// the folders left.
-chrome.bookmarks.onRemoved.addListener(() => {
+// Taken away or moved elsewhere (it, or a folder it was in: the gallery, another PC), or a folder gone
+// or moved: the window says it is gone, or lists the folders as they are now, the one it is in now
+// first (else a press on the one it was in would leave it where it went). Once a burst of changes is
+// over (a folder's bookmarks deleted one by one), not for each.
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+const refresh = () => {
   if (closing) return;
-  void readTree().then(() => {
-    if (closing) return;
-    if (nodesById.has(id)) showFolders();
-    else showGone();
-  });
-});
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    void readTree()
+      .then(() => {
+        if (closing) return;
+        if (nodesById.has(id)) showFolders();
+        else showGone();
+      })
+      .catch(() => {});
+  }, REFRESH_MS);
+};
+chrome.bookmarks.onRemoved.addListener(refresh);
+chrome.bookmarks.onMoved.addListener(refresh);
 
 void load().catch((error: unknown) => {
   say(errorText(error), 'error');

@@ -392,6 +392,42 @@ test('북마크 취소 takes back the bookmark made, and the tags given in the w
   await expect(card(page, 'New page')).toHaveCount(0);
 });
 
+test('the small window follows a move made elsewhere, and says when the tags given cannot be kept', async ({ context, extensionId, serviceWorker }) => {
+  const ids = await serviceWorker.evaluate(async () => {
+    const music = await chrome.bookmarks.create({ parentId: '1', title: '음악' });
+    const page = await chrome.bookmarks.create({ parentId: '1', title: 'Page', url: 'https://page.example/' });
+    return { music: music.id, page: page.id };
+  });
+  const small = await context.newPage();
+  // storage.sync is full (other data in it): the tags given here cannot be saved.
+  await small.addInitScript(() => {
+    const sync = chrome.storage.sync;
+    const real = sync.getBytesInUse.bind(sync);
+    sync.getBytesInUse = ((keys?: string | string[] | null) => (keys == null ? Promise.resolve(200_000) : real(keys))) as typeof sync.getBytesInUse;
+  });
+  await small.setViewportSize({ width: 380, height: 640 });
+  await small.goto(`chrome-extension://${extensionId}/gallery/quick-add.html?id=${ids.page}&new=1`);
+  const first = small.locator('#quick-add-folders .move-option').first();
+  await expect(first.locator('.move-option-name')).toHaveText('맨 위');
+  await expect(tagInput(small)).toBeFocused();
+
+  // Moved elsewhere (the gallery, another PC) while the window is open: the folder it is in now comes
+  // first, and the one it was in is a folder to move it back to.
+  await serviceWorker.evaluate(({ page, music }) => chrome.bookmarks.move(page, { parentId: music }), ids);
+  await expect(first.locator('.move-option-name')).toHaveText('음악');
+  await expect(first.locator('.move-option-current')).toHaveText('지금 폴더');
+  await small.locator('#quick-add-folders .move-option', { hasText: '맨 위' }).click();
+  await expect.poll(() => parentOf(serviceWorker, ids.page)).toBe('1');
+  await expect(small.locator('#quick-add-status')).toHaveText('‘Page’을(를) 맨 위로 옮겼습니다.');
+
+  // A tag given: the window says it could not be saved, as the gallery does.
+  await tagInput(small).focus();
+  await small.keyboard.type('later ');
+  await expect(chips(small)).toHaveText(['#later']);
+  await expect(small.locator('#quick-add-status')).toHaveText('태그 저장 공간이 가득 차 새 태그를 저장하지 못했습니다. 쓰지 않는 태그를 지워 주세요.');
+  await expect(small.locator('#quick-add-status')).toHaveAttribute('data-kind', 'error');
+});
+
 test('the small window is in the gallery’s language and theme', async ({ context, extensionId, serviceWorker }) => {
   const id = await serviceWorker.evaluate(async () => (await chrome.bookmarks.create({ parentId: '1', title: 'A', url: 'https://a.example/' })).id);
   const gallery = await context.newPage();
