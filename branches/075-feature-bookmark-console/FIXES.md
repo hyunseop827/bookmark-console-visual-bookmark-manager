@@ -33,6 +33,28 @@
   - 사진(캡처한 화면 포함)은 백업 파일로 옮기지 않는 한 이 PC에만 있다.
   - 캡처도 사진 저장소에 들어가므로(`src/background/capture.ts:3`·`:5`) 백업의 사진에 포함된다.
 
+- 다시 수정(a73da28, 2차 리뷰에서 다시 열림): `docs/STORE.md:44`(영어)·`:61`(한국어)에서 동기화 항목을 "옮겨진다"가 아니라 "동기화된다"로 썼다.
+  - 영어는 "…are synced between your computers only through your Google account's Chrome sync", 한국어는 "…크롬 동기화로만 PC 간에 동기화됩니다"다. 그래서 같은 설명의 백업 항목(다른 PC에서 가져오기)과 어긋나지 않는다.
+  - 사진은 "동기화되지 않으며, 백업 파일로 옮기지 않는 한 이 PC에만 있다"로 썼다.
+
 ## ISSUE-006
 
 - 수정(ffaf9f3): `docs/STORE.md:105-108`의 세 확인 항목에 대시보드의 영어 문장을 앞에 두고, 뜻을 괄호에 남겼다.
+
+## ISSUE-007
+
+- 수정(a73da28): `docs/STORE.md:5-` 이름을 바꿀 때 함께 바꿀 곳에 이름이 든 곳을 모두 적었다.
+  - `_locales`의 `appName`·`actionTitle`
+  - `messages.ts`의 `app.title`·`welcome.title`·`shortcuts.step2`·`action.title`
+  - `index.html`의 처음 글(`<title>`·h1·설정 이름 칸·단축키 2단계)
+  - 홍보 타일 글, zip 이름, 백업 파일 이름
+  - 이 값들을 확인하는 시험, 이 문서와 방침
+- 바꾸지 않는 이름(백업 파일 안의 표지, 사진 저장소 이름, npm 패키지 이름)과 그 이유도 적었다.
+
+## ISSUE-008
+
+- 수정(a73da28): 백업 내보내기 파일 이름을 `bookmark-console-backup-<날짜>-<시각>.json`으로 바꿨다(`src/gallery/backup.ts:228`).
+  - 시험 `tests/unit/backup.test.ts:201`·`tests/e2e/backup.spec.ts:162`을 바꿨다.
+  - 파일 안의 표지 `app: "bookmark-gallery"`(`backup.ts:52`)와 사진 저장소 이름은 옛 백업과 사진을 읽으려고 그대로 둔다. 가져오기는 파일 이름을 보지 않으므로(`index.html:219`, `.json`이면 고를 수 있음) 옛 이름의 파일도 가져온다.
+  - 이 내용을 DESIGN(R2, 설계와 이유 "백업 파일 이름"), IMPLEMENTATION, DECISIONS 075 절에 적었다.
+  - 단위 `backup.test.ts`·`manifest.test.ts` 32개, 브라우저 `backup.spec.ts` 2개가 통과했다.

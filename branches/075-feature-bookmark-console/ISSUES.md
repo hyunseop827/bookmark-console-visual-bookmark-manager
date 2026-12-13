@@ -34,7 +34,7 @@
 
 ## ISSUE-005 (권고) 스토어 개인정보 문장이 실제보다 넓게 말함
 
-- 상태: 다시 열림
+- 상태: 수정됨
 - 관련 R: R5
 - 위치: `docs/STORE.md:44`(영어), `:61`(한국어)
 - 기대·실제: 실제 문장은 "Tags, thumbnails and folder styles move between your computers only through … Chrome sync". 사진 썸네일과 캡처 화면은 동기화되지 않고, 백업 파일로도 옮겨짐.
@@ -51,7 +51,7 @@
 
 ## ISSUE-007 (권고) 이름을 바꿀 때 함께 바꿀 곳 목록이 이번 수정과 맞지 않음
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R5·R8. `PUBLISH_GUIDE.md:7`이 이 목록을 가리킴. ISSUE-002·003과 같은 갈래
 - 위치: `docs/STORE.md:5-8`
 - 기대·실제: 기대는 이름이 든 곳을 모두 적는 것. `app.title`(`src/gallery/messages.ts:9`: 탭 제목·h1·설정 이름 칸), `src/gallery/index.html:7`·`:16`·`:69`의 처음 글, 툴바 글 `actionTitle`(`_locales`)과 `action.title`(`messages.ts:406`), 1차부터 있던 홍보 타일 글(`scripts/screenshots.mjs`)과 zip 이름(`scripts/package.mjs`). 실제는 `appName`, 환영 제목과 단축키 안내, `STORE.md`와 `PRIVACY.md`만 있음.
@@ -59,7 +59,7 @@
 
 ## ISSUE-008 (권고) 백업 내보내기 파일 이름에 옛 이름이 남음
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R2(이름 바꾸기 요청), ISSUE-003
 - 위치: `src/gallery/backup.ts:228`. 시험은 `tests/unit/backup.test.ts:201`, `tests/e2e/backup.spec.ts:162`, 문서는 `docs/DECISIONS.md:462`
 - 기대·실제: 기대는 ISSUE-003을 고친 이유(같은 이름의 확장이 있어 뺀 `Bookmark Gallery`)대로라면, 사용자가 받는 파일 이름도 새 이름으로 바꾸거나 그대로 둘 이유를 DESIGN에 적는 것. 실제는 파일 이름이 `bookmark-gallery-backup-<날짜>-<시각>.json`.
