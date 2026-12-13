@@ -59,7 +59,7 @@ test('the welcome: thanks and what to know, then the first settings, shown once'
   expect([iconBox.width, iconBox.height]).toEqual([72, 72]);
   await expect(welcome.locator('.welcome-kicker')).toHaveText('설치해 주셔서 감사합니다');
   await expect(welcome.locator('#welcome-title')).toHaveText('북마크 콘솔에 오신 것을 환영합니다');
-  await expect(welcome.locator('.welcome-note-name')).toHaveText(['오픈소스', 'Claude와 함께 만들었습니다', '내 데이터는 내 크롬에']);
+  await expect(welcome.locator('.welcome-note-name')).toHaveText(['소스 공개', 'Claude와 함께 만들었습니다', '내 데이터는 내 크롬에']);
   await expect(welcome.locator('.welcome-source')).toHaveAttribute('href', 'https://github.com/hyunseop827/chrome-bookmarker');
   await expect(welcome.locator('.welcome-source')).toHaveAttribute('target', '_blank');
   await expect(welcome.locator('.welcome-next')).toBeFocused();
@@ -121,7 +121,7 @@ test('the welcome in another language opens again on its settings; Escape closes
   await expect(page.locator('#welcome .welcome-row-name')).toHaveText(['Language', 'Theme', 'Shortcut', 'Previews']);
   await expect(page.locator('#welcome .welcome-language')).toHaveValue('en');
   await page.locator('#welcome .welcome-back').click();
-  await expect(page.locator('#welcome .welcome-note-name')).toHaveText(['Open source', 'Made with Claude', 'Your data stays in your Chrome']);
+  await expect(page.locator('#welcome .welcome-note-name')).toHaveText(['Source available', 'Made with Claude', 'Your data stays in your Chrome']);
   await expect(page.locator('#welcome [data-step="1"] .welcome-actions button')).toHaveText(['Next']);
   await page.keyboard.press('Escape');
   await expect(page.locator('#welcome')).toBeHidden();
