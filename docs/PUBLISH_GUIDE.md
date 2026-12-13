@@ -29,7 +29,8 @@ npm run screenshots
 ```
 
 - `release/bookmark-console-0.1.0.zip` — 업로드할 패키지
-- `release/screenshot-1.png`, `screenshot-2.png` — 1280×800 스크린샷(최소 1장, 최대 5장)
+- `release/screenshot-1.png`, `screenshot-2.png` — 1280×800 스크린샷 영어판(다크·라이트, 최소 1장, 최대 5장)
+- `release/screenshot-ko-1.png`, `screenshot-ko-2.png` — 같은 장면의 한국어판
 - `src/icons/icon-128.png` — 스토어 아이콘(128×128)
 - `release/promo-small.png` — 작은 홍보 타일 440×280(`npm run screenshots`가 스크린샷과 함께 만듦, 075)
 - (선택) 대형 홍보 타일 1400×560 — 만들지 않았습니다(스토어 첫 화면에 뽑힐 때만 쓰임).
@@ -53,7 +54,7 @@ npm run screenshots
 - 설명(상세): `docs/STORE.md`의 "상세 설명 — 영어"(기본 언어)와 "상세 설명 — 한국어". 짧은 설명은 manifest의 `appDescription`이 자동으로 들어갑니다.
 - 카테고리: 생산성(Productivity) → 도구(Tools) 등 가까운 것.
 - 언어: 기본 언어는 English(`default_locale: en`). 한국어 등록정보도 더합니다.
-- 그래픽: 아이콘 `src/icons/icon-128.png`, 스크린샷 `release/screenshot-1.png`·`release/screenshot-2.png`, 작은 홍보 타일 `release/promo-small.png`.
+- 그래픽: 아이콘 `src/icons/icon-128.png`, 스크린샷 영어판 `release/screenshot-1.png`·`release/screenshot-2.png`, 작은 홍보 타일 `release/promo-small.png`. 한국어 등록정보에 스크린샷을 따로 올릴 수 있으면 한국어판 `release/screenshot-ko-1.png`·`release/screenshot-ko-2.png`을 올립니다.
 - (선택) 홈페이지 주소, 지원 주소(GitHub Issues 등).
 
 ### 개인정보 보호(Privacy)

@@ -256,5 +256,5 @@
 - 실제 실행: `npm run build` 뒤 크롬 `chrome://extensions`에서 개발자 모드를 켜고 "압축해제된 확장 프로그램 로드"로 `dist/`를 고른다. 자동 확인은 브라우저 시험으로 한다
 - 아이콘: `npm run icons` — `scripts/icons.mjs`가 Playwright의 Chromium으로 `src/icons/icon.svg`(48·128px)와 `icon-small.svg`(16·32px)에서 `src/icons/icon-{16,32,48,128}.png`를 다시 그린다(결과는 커밋)
 - 배포 패키지: `npm run package` — source map 없이 `dist/`를 다시 빌드하고 `release/bookmark-console-<버전>.zip`을 만든다(웹스토어 업로드용)
-- 스토어 스크린샷: `npm run screenshots` — 빌드한 뒤 headless Chromium으로 예시 북마크·태그 갤러리를 다크 `release/screenshot-1.png`, 라이트 `release/screenshot-2.png`(1280×800)로 찍고, 작은 홍보 타일 `release/promo-small.png`(440×280)를 그린다
+- 스토어 스크린샷: `npm run screenshots` — 빌드한 뒤 headless Chromium으로 예시 북마크·태그 갤러리를 영어(다크 `release/screenshot-1.png`, 라이트 `release/screenshot-2.png`)와 한국어(`release/screenshot-ko-1.png`, `release/screenshot-ko-2.png`)로 1280×800에 찍고, 작은 홍보 타일 `release/promo-small.png`(440×280)를 그린다. 예시 페이지와 썸네일 그림은 스크립트가 만들어 돌려주고(`scripts/screenshot-pictures.mjs`), 그 밖의 바깥 요청은 끊는다
 - 빌드 결과물: `dist/`, `node_modules/`, `test-results/`, `playwright-report/`, `release/`

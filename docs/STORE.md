@@ -18,7 +18,7 @@
 2. `docs/PRIVACY.md`를 누구나 열 수 있는 주소에 올립니다. 저장소가 비공개이므로 GitHub Gist나 Notion 공개 페이지 같은 곳에 올립니다. 연락처는 075에서 채워 두었습니다.
 3. 올릴 파일을 만듭니다.
    - `npm run package` → `release/bookmark-console-<버전>.zip`
-   - `npm run screenshots` → 스크린샷 `release/screenshot-1.png`(다크)·`release/screenshot-2.png`(라이트, 1280×800)와 작은 홍보 타일 `release/promo-small.png`(440×280)
+   - `npm run screenshots` → 스크린샷 영어판 `release/screenshot-1.png`(다크)·`release/screenshot-2.png`(라이트)와 한국어판 `release/screenshot-ko-1.png`·`release/screenshot-ko-2.png`(1280×800), 작은 홍보 타일 `release/promo-small.png`(440×280)
 4. 대시보드에서 새 항목을 만들고 zip을 올린 뒤, 아래 "스토어 등록정보", "개인정보 보호", "배포" 탭을 채웁니다. 스토어 아이콘은 `src/icons/icon-128.png`, 작은 홍보 타일은 `release/promo-small.png`를 씁니다.
 5. 검토를 제출합니다. 버전을 올릴 때는 `src/manifest.json`의 `version`을 올린 뒤 3부터 다시 합니다.
 
@@ -29,7 +29,7 @@
   - 영어: Your Chrome bookmarks as thumbnail tiles in a tab of their own, gathered with tags. No developer server: it stays in your Chrome.
   - 한국어: 크롬 북마크를 전용 탭에서 썸네일 타일로 펼쳐 보고, 태그로 모아 봅니다. 개발자 서버 없이 내 브라우저와 크롬 동기화에만 저장합니다.
 - 카테고리: 생산성(Productivity) > 도구(Tools)
-- 언어: 기본 언어는 영어입니다(`default_locale: en`). 대시보드에서 한국어 등록정보를 더하고, 아래 상세 설명을 언어별로 붙여 넣습니다. 스크린샷은 두 언어에 같은 것을 씁니다. 홍보 타일은 언어별로 바꿀 수 없어 영어로 만들었습니다.
+- 언어: 기본 언어는 영어입니다(`default_locale: en`). 대시보드에서 한국어 등록정보를 더하고, 아래 상세 설명을 언어별로 붙여 넣습니다. 스크린샷은 영어판을 기본 등록정보에 올리고, 한국어 등록정보에 따로 올릴 수 있으면 한국어판(`release/screenshot-ko-*.png`)을 올립니다. 홍보 타일은 언어별로 바꿀 수 없어 영어로 만들었습니다.
 
 ### 상세 설명 — 영어
 
