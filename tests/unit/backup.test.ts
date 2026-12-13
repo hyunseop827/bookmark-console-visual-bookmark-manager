@@ -198,7 +198,7 @@ describe('the file', () => {
   });
 
   it('is named after the day and time it was made', () => {
-    expect(backupFileName(new Date(2026, 11, 10, 9, 5))).toBe('bookmark-gallery-backup-20261210-0905.json');
+    expect(backupFileName(new Date(2026, 11, 10, 9, 5))).toBe('bookmark-console-backup-20261210-0905.json');
   });
 });
 

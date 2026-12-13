@@ -3,9 +3,14 @@
 등록 화면(Chrome Web Store Developer Dashboard)에 그대로 붙여 넣을 문안과 제출 순서입니다. 처음 등록하는 순서는 `docs/PUBLISH_GUIDE.md`에 있습니다.
 
 확장 이름(075)은 영어 `Bookmark Console – Visual Bookmark Manager`, 한국어 `북마크 콘솔 – 비주얼 북마크 매니저`입니다. 이름을 바꿀 때는 아래를 함께 바꿉니다.
-- `src/_locales/ko/messages.json`·`src/_locales/en/messages.json`의 `appName`(`manifest.json`은 `__MSG_appName__`)
-- 갤러리의 환영 제목과 단축키 안내(`src/gallery/messages.ts`)
+- 확장 이름과 툴바 글: `src/_locales/ko/messages.json`·`src/_locales/en/messages.json`의 `appName`·`actionTitle`(`manifest.json`은 `__MSG_appName__`·`__MSG_actionTitle__`)
+- 갤러리 글(`src/gallery/messages.ts`): 탭 제목·숨은 h1·설정 이름 칸(`app.title`), 환영 제목(`welcome.title`), 단축키 안내 2단계(`shortcuts.step2`), 캡처 뒤 툴바 툴팁(`action.title`, `actionTitle`과 같게)
+- `src/gallery/index.html`의 처음 글: `<title>`, h1, 설정 이름 칸, 단축키 안내 2단계
+- 홍보 타일 글(`scripts/screenshots.mjs`), zip 이름(`scripts/package.mjs`), 백업 파일 이름(`src/gallery/backup.ts`의 `backupFileName`)
+- 이 값들을 확인하는 시험: `tests/unit/manifest.test.ts`·`backup.test.ts`, `tests/e2e/`의 welcome·top-bar·shortcuts·language·capture·entry·smoke·backup
 - 이 문서와 `docs/PRIVACY.md`
+
+백업 파일 안의 표지(`app: "bookmark-gallery"`)와 사진 저장소(IndexedDB) 이름, npm 패키지 이름은 바꾸지 않습니다. 앞의 둘은 바꾸면 옛 백업 파일과 이 PC의 사진을 읽지 못하고, 셋 다 사용자에게 보이지 않습니다.
 
 ## 제출 순서
 
@@ -41,7 +46,7 @@
 > • In English and Korean.
 > • Previews (optional): YouTube videos and playlists show their thumbnails, and other sites show the image they name for themselves. Access to websites is asked only when you turn previews on.
 >
-> Privacy: no developer server, and no analytics or tracking code. Tags, thumbnails set by address or text, and folder styles move between your computers only through your Google account's Chrome sync. Photos, page captures included, stay on this computer unless you carry them to another with a backup file.
+> Privacy: no developer server, and no analytics or tracking code. Tags, thumbnails set by address or text, and folder styles are synced between your computers only through your Google account's Chrome sync. Photos, page captures included, are not synced: they stay on this computer unless you carry them to another with a backup file.
 
 ### 상세 설명 — 한국어
 
@@ -58,7 +63,7 @@
 > • 한국어와 영어를 지원합니다.
 > • 미리보기(선택): 켜면 유튜브 영상·재생목록은 썸네일을, 그 밖의 사이트는 각 사이트가 정한 대표 이미지를 보여 줍니다. 켤 때만 사이트 접근 권한을 묻습니다.
 >
-> 개인정보: 개발자 서버가 없고, 분석·추적 코드가 없습니다. 태그, 주소나 글자로 정한 썸네일, 폴더 꾸미기는 내 구글 계정의 크롬 동기화로만 PC 간에 옮겨집니다. 사진(캡처한 화면 포함)은 백업 파일로 옮기지 않는 한 이 PC에만 있습니다.
+> 개인정보: 개발자 서버가 없고, 분석·추적 코드가 없습니다. 태그, 주소나 글자로 정한 썸네일, 폴더 꾸미기는 내 구글 계정의 크롬 동기화로만 PC 간에 동기화됩니다. 사진(캡처한 화면 포함)은 동기화되지 않으며, 백업 파일로 옮기지 않는 한 이 PC에만 있습니다.
 
 ## 개인정보 보호 탭
 

@@ -221,11 +221,14 @@ export function backupText(data: BackupData, parts: ReadonlySet<BackupPart>, met
   return JSON.stringify(file);
 }
 
-/** The file's name, with the day and time it was made (on this PC's clock). */
+/**
+ * The file's name, with the day and time it was made (on this PC's clock). The extension's name in it
+ * (075); the `app` mark inside stays, as files made before read by it.
+ */
 export function backupFileName(date: Date): string {
   const two = (value: number) => String(value).padStart(2, '0');
   const day = `${date.getFullYear()}${two(date.getMonth() + 1)}${two(date.getDate())}`;
-  return `bookmark-gallery-backup-${day}-${two(date.getHours())}${two(date.getMinutes())}.json`;
+  return `bookmark-console-backup-${day}-${two(date.getHours())}${two(date.getMinutes())}.json`;
 }
 
 /** A backup read from a file. */

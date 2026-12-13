@@ -33,6 +33,7 @@
   - 환영 제목이 `북마크 콘솔에 오신 것을 환영합니다`·`Welcome to Bookmark Console`이다.
   - 단축키 창 2단계는 한국어가 `‘북마크 콘솔’(영어 화면은 Bookmark Console) 아래`로, 영어가 `Under “Bookmark Console”,`로 시작한다(`index.html`의 처음 글도 한국어와 같다).
   - 갤러리 탭 제목·숨은 h1·설정 패널의 이름 칸은 갤러리 언어의 이름 부분이다(`북마크 콘솔`·`Bookmark Console`). 영어 갤러리에는 언어 이름 말고 한글이 없다(053).
+  - 백업 내보내기 파일 이름은 `bookmark-console-backup-<날짜>-<시각>.json`이다. 파일 안의 표지 `app: "bookmark-gallery"`는 그대로다.
   - `src/`·`tests/`·`scripts/`에 `Bookmark Tile Gallery`·`북마크 갤러리`·`Bookmark Gallery`가 남지 않는다.
 - R3 홍보 타일
   - `npm run screenshots`가 스크린샷 뒤에 `release/promo-small.png`를 440×280, 알파 없는 PNG(색 형식 2)로 만든다.
@@ -80,6 +81,11 @@
 - 그래서 한국어 글은 기존 "(영어 화면은 …)" 방식으로 두 이름을 함께 적고, 영어 글은 영어 이름만 적는다.
 - 크롬이 보이는 전체 이름 대신 이름 부분만 적는다. 목록에서 전체 이름이 그 낱말로 시작해 찾을 수 있다.
 
+**백업 파일 이름(073)**
+- 내보내는 파일 이름은 사용자가 받는 이름이라 `bookmark-console-backup-<날짜>-<시각>.json`으로 바꾼다.
+- 파일 안의 표지 `app: "bookmark-gallery"`와 사진 저장소(IndexedDB) 이름은 사용자에게 보이지 않고, 바꾸면 옛 백업 파일과 이 PC의 사진을 읽지 못하므로 그대로 둔다.
+- 가져오기는 파일 이름을 보지 않으므로(`.json` 파일이면 고를 수 있음) 옛 이름의 백업 파일도 그대로 가져온다.
+
 **홍보 타일**
 - 440×280 작은 홍보 타일만 만든다. 대형 홍보 타일(1400×560)은 스토어 첫 화면에 뽑힐 때만 쓰이므로 만들지 않는다.
 - 작은 홍보 타일은 언어마다 바꿀 수 없어 영어로 쓴다.
@@ -113,9 +119,9 @@
 ## 영향 범위
 
 - 확장 이름: `src/_locales/ko|en/messages.json`
-- 갤러리 글: `src/gallery/messages.ts`, `src/gallery/index.html`, `src/gallery/palette.ts`
+- 갤러리 글: `src/gallery/messages.ts`, `src/gallery/index.html`, `src/gallery/palette.ts`, `src/gallery/backup.ts`(백업 파일 이름)
 - 스크립트: `scripts/screenshots.mjs`, `scripts/package.mjs`
-- 시험: `tests/unit/manifest.test.ts`, `tests/e2e/welcome.spec.ts`, `tests/e2e/top-bar.spec.ts`, `tests/e2e/shortcuts.spec.ts`, `tests/e2e/language.spec.ts`, `tests/e2e/capture.spec.ts`, `tests/e2e/entry.spec.ts`, `tests/e2e/smoke.spec.ts`
+- 시험: `tests/unit/manifest.test.ts`, `tests/e2e/welcome.spec.ts`, `tests/e2e/top-bar.spec.ts`, `tests/e2e/shortcuts.spec.ts`, `tests/e2e/language.spec.ts`, `tests/e2e/capture.spec.ts`, `tests/e2e/entry.spec.ts`, `tests/e2e/smoke.spec.ts`, `tests/unit/backup.test.ts`, `tests/e2e/backup.spec.ts`
 - 문서: `docs/STORE.md`, `docs/PRIVACY.md`, `docs/PUBLISH_GUIDE.md`, `docs/DECISIONS.md`, `docs/HANDOFF.md`, `.workflow/PROJECT_CONTEXT.md`
 - 저장 데이터·권한·동작은 바뀌지 않는다.
 
@@ -127,6 +133,7 @@
   - `npm run build` 뒤 `dist/_locales/*/messages.json`을 확인한다.
 - R2
   - `npx playwright test tests/e2e/welcome.spec.ts tests/e2e/top-bar.spec.ts tests/e2e/shortcuts.spec.ts tests/e2e/language.spec.ts tests/e2e/entry.spec.ts tests/e2e/smoke.spec.ts`: 환영 제목, 탭 제목·h1 `북마크 콘솔`(영어 갤러리 탭 제목 `Bookmark Console`), 이름 칸(한국어 `북마크 콘솔`, 영어 `Bookmark Console`), 영어 갤러리에 언어 이름 말고 한글이 없음, 2단계 글을 확인한다.
+  - `npx vitest run tests/unit/backup.test.ts`, `npx playwright test tests/e2e/backup.spec.ts`: 백업 파일 이름이 `bookmark-console-backup-`으로 시작하고 표지는 `app: "bookmark-gallery"`인지 확인한다.
   - `grep -rn "Bookmark Tile Gallery\|북마크 갤러리\|Bookmark Gallery" src tests scripts`의 결과가 없어야 한다.
 - R3·R4: `npm run screenshots` 뒤 세 PNG의 크기·색 형식을 헤더로 확인하고, 그림을 열어 눈으로 확인한다.
 - R5: `npx vitest run tests/unit/manifest.test.ts`로 두 언어의 `appDescription` 값과 132자 이하를 확인한다.
