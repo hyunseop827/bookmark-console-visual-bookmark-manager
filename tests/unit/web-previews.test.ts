@@ -324,6 +324,25 @@ describe('WebPreviews', () => {
     expect(pulled()).toBe(3);
   });
 
+  it('reads on past the text "</head>" in a script, a comment or an attribute value, to the end tag of the head (076)', async () => {
+    const image = '<meta property="og:image" content="/a.png">';
+    // Named first, it would be taken if it were read.
+    const late = '<meta property="og:image:secure_url" content="/late.png">';
+    const pages: [string[], number][] = [
+      [['<html><head><script>document.write("</head>")</script>', image, '</head><body>', late], 3],
+      [['<html><head><!-- </head> -->', image, '</head><body>', late], 3],
+      [['<html><head><meta name="note" content="</head>">', image, '</head><body>', late], 3],
+      // The end tag after it in the same part.
+      [[`<html><head><script>let end = "</head>";</script>${image}</head><body>`, late], 1],
+    ];
+    for (const [parts, read] of pages) {
+      const { response, pulled } = pagedPage(parts);
+      const previews = new WebPreviews(fakeArea(), async () => response);
+      expect(await previews.request('KEY00001', PAGE)).toBe('https://site.example/a.png');
+      expect(pulled()).toBe(read);
+    }
+  });
+
   it('decodes a character split between two parts of the page', async () => {
     const start = new TextEncoder().encode('<meta property="og:image" content="/caf');
     const end = new TextEncoder().encode('.png"></head>');
@@ -507,6 +526,35 @@ describe('WebPreviews', () => {
       expect(writes).toHaveLength(1);
       await vi.advanceTimersByTimeAsync(1);
       expect(writes[1]).toEqual({ 'og:KEY0000d': { u: 'https://s.example/d.png', t: 0 } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops the answers not written yet at close, and neither fetches nor writes from then (076: 모두 초기화)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const writes: Record<string, unknown>[] = [];
+      const area: LocalArea = { get: async () => ({}), set: async (items) => void writes.push(items) };
+      const fetched: string[] = [];
+      const previews = new WebPreviews(
+        area,
+        async (url) => {
+          fetched.push(url);
+          return page(`<meta property="og:image" content="${new URL(url).pathname}.png">`);
+        },
+        () => 0,
+      );
+      expect(await previews.request('KEY0000a', 'https://s.example/a')).toBe('https://s.example/a.png');
+      previews.close();
+      await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+      await previews.flush();
+      expect(writes).toEqual([]);
+      expect(await previews.request('KEY0000b', 'https://s.example/b')).toBeNull();
+      await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+      await previews.flush();
+      expect(fetched).toEqual(['https://s.example/a']);
+      expect(writes).toEqual([]);
     } finally {
       vi.useRealTimers();
     }

@@ -99,21 +99,24 @@ function isSpace(char: string | undefined): boolean {
   return char === ' ' || char === '\t' || char === '\n' || char === '\r' || char === '\f';
 }
 
-interface StartTag {
+interface Tag {
   /** In lower case. */
   name: string;
   /** Names in lower case (the first of repeated ones kept), values with character references decoded. */
   attributes: Map<string, string>;
+  /** An end tag: only the head's is told (076, holdsHeadEnd), with no attributes. */
+  end?: true;
 }
 
 /**
- * The start tags of `html`, read in one pass the way an HTML parser splits it up (simplified):
- * comments, declarations (<!...>, <?...>), end tags and the contents of TEXT_ELEMENTS are skipped,
- * and an attribute value runs to its closing quote, or, unquoted, to a space or ">". What is
- * left open (a comment, a quote, a title...) runs to the end of the page. Each character is read a
- * bounded number of times, so long or broken pages take time in proportion to their length.
+ * The start tags of `html`, and the end tag of its head (076), read in one pass the way an HTML parser
+ * splits it up (simplified): comments, declarations (<!...>, <?...>), other end tags and the contents
+ * of TEXT_ELEMENTS are skipped, and an attribute value runs to its closing quote, or, unquoted, to a
+ * space or ">". What is left open (a comment, a quote, a title...) runs to the end of the page. Each
+ * character is read a bounded number of times, so long or broken pages take time in proportion to
+ * their length.
  */
-function* startTags(html: string): Generator<StartTag> {
+function* tags(html: string): Generator<Tag> {
   const length = html.length;
   /**
    * Where each text was found last (the end of the page when it is not there). Searches only move
@@ -144,7 +147,10 @@ function* startTags(html: string): Generator<StartTag> {
       continue;
     }
     if (next === '!' || next === '?' || next === '/') {
+      // From the "<": an end tag of the head is told once its name has ended.
+      const headEnd = next === '/' && HEAD_END_TAG.test(html.slice(i - 1, i - 1 + HEAD_END_BACK + 1));
       i = Math.min(length, find('>', i) + 1);
+      if (headEnd) yield { name: 'head', attributes: new Map(), end: true };
       continue;
     }
     if (next === undefined || !/[a-z]/i.test(next)) continue;
@@ -201,11 +207,12 @@ function* startTags(html: string): Generator<StartTag> {
 
 /**
  * The image `html` names for itself, as an absolute public http(s) address (isPublicWebUrl)
- * resolved against `pageUrl`, or undefined. Only real <meta> and <link> tags count (startTags), not text that looks like them.
+ * resolved against `pageUrl`, or undefined. Only real <meta> and <link> tags count (tags), not text that looks like them.
  */
 export function findPreviewImage(html: string, pageUrl: string): string | undefined {
   const found = new Map<string, string>();
-  for (const { name: tag, attributes } of startTags(html)) {
+  for (const { name: tag, attributes, end } of tags(html)) {
+    if (end) continue;
     if (tag === 'link') {
       const rel = (attributes.get('rel') ?? '').toLowerCase().split(/\s+/);
       const href = attributes.get('href');
@@ -230,15 +237,27 @@ export function findPreviewImage(html: string, pageUrl: string): string | undefi
   return undefined;
 }
 
-/** The end tag of a page's head (any letter case), after which the image is not named (076). */
+/** The text of the end tag of a page's head (any letter case), after which the image is not named (076). */
 const HEAD_END = /<\/head[\t\n\f\r />]/gi;
+/** HEAD_END at the start of a text (tags). */
+const HEAD_END_TAG = /^<\/head[\t\n\f\r />]/i;
 /** How far back a search for HEAD_END starts in the text read before: an end tag split between two parts. */
 const HEAD_END_BACK = '</head'.length;
 
 /**
+ * Whether `html` holds the end tag of the page's head as markup (076): not its text in a script, a
+ * comment or an attribute value, where reading on finds the image named after it.
+ */
+function holdsHeadEnd(html: string): boolean {
+  for (const tag of tags(html)) if (tag.end) return true;
+  return false;
+}
+
+/**
  * Reads at most `limit` bytes of `response`'s body as text, in the charset its type names (else
- * UTF-8), and no more once the part read holds the end of the page's head (076: its end tag, even
- * split between two parts), as the image is named in the head: the rest of the page is not downloaded.
+ * UTF-8), and no more once the part read holds the end of the page's head (076: its end tag as markup,
+ * holdsHeadEnd, even split between two parts), as the image is named in the head: the rest of the page
+ * is not downloaded.
  */
 async function readStart(response: Response, limit: number): Promise<string> {
   const charset = /charset\s*=\s*"?([^";\s]+)/i.exec(response.headers.get('content-type') ?? '')?.[1];
@@ -259,7 +278,8 @@ async function readStart(response: Response, limit: number): Promise<string> {
     size += part.length;
     HEAD_END.lastIndex = Math.max(0, text.length - HEAD_END_BACK);
     text += decoder.decode(part, { stream: true });
-    if (HEAD_END.test(text)) break;
+    // Its text first, then the page read as markup up to there.
+    if (HEAD_END.test(text) && holdsHeadEnd(text)) break;
   }
   void reader.cancel().catch(() => {});
   return text + decoder.decode();
@@ -277,6 +297,8 @@ export class WebPreviews {
   private readonly limiter = new RequestLimiter(MAX_REQUESTS);
   /** Answers go to storage together (076). */
   private readonly writer: CacheWriter;
+  /** Set by close(): no page is fetched from then. */
+  private closed = false;
 
   constructor(
     private readonly area: LocalArea,
@@ -308,11 +330,12 @@ export class WebPreviews {
 
   /**
    * The preview of `pageUrl` (URL key `key`), fetched when not cached. Requests for the same key share
-   * one. A request stopped by cancelAll() ends with null.
+   * one. A request stopped by cancelAll() ends with null, and so does one asked for after close().
    */
   request(key: string, pageUrl: string): Promise<string | null> {
     const cached = this.get(key);
     if (cached !== undefined) return Promise.resolve(cached);
+    if (this.closed) return Promise.resolve(null);
     let pending = this.pending.get(key);
     if (!pending) {
       const fetched: Promise<string | null> = this.fetchPreview(key, pageUrl).finally(() => {
@@ -337,6 +360,16 @@ export class WebPreviews {
   /** Writes the answers not written to storage yet, now (when the page goes away). */
   flush(): Promise<void> {
     return this.writer.flush();
+  }
+
+  /**
+   * Stops every request and writes no answer from now, not even one come in already (076: before
+   * 모두 초기화 clears storage.local; the page opens again after it). No page is fetched after it.
+   */
+  close(): void {
+    this.closed = true;
+    this.cancelAll();
+    this.writer.close();
   }
 
   private async fetchPreview(key: string, pageUrl: string): Promise<string | null> {

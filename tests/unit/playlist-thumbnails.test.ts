@@ -208,4 +208,33 @@ describe('PlaylistThumbnails', () => {
       vi.useRealTimers();
     }
   });
+
+  it('drops the answers not written yet at close, and neither asks nor writes from then (076: 모두 초기화)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const writes: Record<string, unknown>[] = [];
+      const area: LocalArea = { get: async () => ({}), set: async (items) => void writes.push(items) };
+      let asked = 0;
+      const thumbnails = new PlaylistThumbnails(
+        area,
+        async () => {
+          asked += 1;
+          return json({ thumbnail_url: IMAGE });
+        },
+        () => 0,
+      );
+      expect(await thumbnails.request('PLa')).toBe(IMAGE);
+      thumbnails.close();
+      await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+      await thumbnails.flush();
+      expect(writes).toEqual([]);
+      expect(await thumbnails.request('PLb')).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+      await thumbnails.flush();
+      expect(asked).toBe(1);
+      expect(writes).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

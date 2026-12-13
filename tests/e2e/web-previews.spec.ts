@@ -403,6 +403,71 @@ test('turning previews off stops the pages asked for, waiting or under way, and 
   await expect.poll(async () => (await cachedKeys(serviceWorker)).length).toBe(paths.length);
 });
 
+test('no page is asked for while access to websites is being given back, by the button or in Chrome (076)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { asked } = await serveSites(context);
+  // 150 pages: many screens of tiles.
+  await serviceWorker.evaluate(async () => {
+    for (let i = 0; i < 150; i += 1) await chrome.bookmarks.create({ parentId: '1', title: `P${i}`, url: `https://site.example/p${i}` });
+  });
+  const page = await context.newPage();
+  await fakePermissions(page, { granted: true });
+  // Giving access back, and asking about it once Chrome took it back, take a moment, as they may in
+  // Chrome. takeBack() stands in for access taken back in chrome://extensions.
+  await page.addInitScript(() => {
+    type Calls = { contains: (...args: unknown[]) => Promise<boolean>; remove: (...args: unknown[]) => Promise<boolean>; onRemoved: object };
+    const permissions = (globalThis as { chrome?: { permissions?: Calls } }).chrome?.permissions;
+    if (!permissions) return;
+    const { contains, remove } = permissions;
+    const later = (answer: () => Promise<boolean>) => new Promise<boolean>((resolve) => setTimeout(() => resolve(answer()), 1500));
+    const listeners: (() => void)[] = [];
+    let takenBack = false;
+    Object.assign(permissions, {
+      remove: (...args: unknown[]) => later(() => remove(...args)),
+      contains: (...args: unknown[]) => (takenBack ? later(() => contains(...args)) : contains(...args)),
+    });
+    Object.assign(permissions.onRemoved, { addListener: (listener: () => void) => listeners.push(listener) });
+    Object.assign(globalThis, {
+      takeBack: () => {
+        takenBack = true;
+        localStorage.removeItem('test.granted');
+        for (const listener of listeners) listener();
+      },
+    });
+  });
+  await openGallery(page, extensionId);
+  const button = page.locator('#web-previews');
+  await expect.poll(() => asked).toContain('/p0');
+  await page.waitForTimeout(1000);
+  let count = asked.length;
+
+  // Off by the button: tiles come near while access is given back, and none is asked for.
+  await button.click();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(button).toHaveText('미리보기 켜기');
+  await page.waitForTimeout(500);
+  expect(asked.slice(count)).toEqual([]);
+
+  // On again (the button is above the tiles: pressing it scrolls up to it), then down to the end: the
+  // tiles come near are asked for.
+  await button.click();
+  await expect(button).toHaveText('미리보기 끄기');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => asked).toContain('/p149');
+  await page.waitForTimeout(1000);
+  count = asked.length;
+
+  // Taken back in Chrome: tiles come near while it is asked about, and none is asked for.
+  await page.evaluate(() => (globalThis as unknown as { takeBack: () => void }).takeBack());
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+  await expect(button).toHaveText('미리보기 켜기');
+  await page.waitForTimeout(500);
+  expect(asked.slice(count)).toEqual([]);
+});
+
 test('pages are asked for only for the tiles on the screen or a screen away, and more as they come near: scrolled to or in a folder window (076)', async ({
   context,
   extensionId,

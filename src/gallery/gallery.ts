@@ -257,6 +257,11 @@ const previewButton = document.getElementById('web-previews') as HTMLButtonEleme
  * are asked for and shown only then; thumbnails the user chose show either way.
  */
 let previewsOn = await previewsGranted();
+/**
+ * How many changes that may take the access to websites away are under way (076, holdPreviews): giving
+ * it back, or asking about it once Chrome said some was taken back. No preview is asked for meanwhile.
+ */
+let previewsHeld = 0;
 setYouTubeThumbnail((url) => {
   if (!previewsOn) return undefined;
   const id = playlistOnlyId(url);
@@ -1737,7 +1742,7 @@ function requestPreview(url: string): void {
  * a folder tile's papers shown (not under the folder's own text or image, 064), a paper's bookmark.
  */
 function requestPreviewsOf(element: HTMLElement): void {
-  if (!previewsOn || !element.isConnected) return;
+  if (!previewsOn || previewsHeld > 0 || !element.isConnected) return;
   const shown = element.classList.contains('folder-card')
     ? [...element.querySelectorAll<HTMLElement>('.folder-paper[data-url]')].filter((paper) => paper.checkVisibility())
     : [element];
@@ -1765,6 +1770,21 @@ function stopPreviewRequests(): void {
 }
 
 /**
+ * Runs `change`, which may take the access to websites away, with no preview asked for until it ends
+ * (076): the requests waiting or under way stop first, and none goes out meanwhile, as one would go
+ * without access, fail and be cached as failed for a day.
+ */
+async function holdPreviews<T>(change: () => Promise<T>): Promise<T> {
+  previewsHeld += 1;
+  stopPreviewRequests();
+  try {
+    return await change();
+  } finally {
+    previewsHeld -= 1;
+  }
+}
+
+/**
  * Turns previews on or off as the permission now is: tiles are rebuilt with or without YouTube
  * thumbnails and web previews (061: the cards, the folder tiles' papers, in the gallery and in every
  * open folder window, and the dock's picture), and those not cached are asked for when turned on, for
@@ -1786,15 +1806,13 @@ function setPreviewsOn(on: boolean): void {
 /**
  * The preview button asks for access to websites (in the click itself, as Chrome requires) or
  * gives it back. A refusal, or access Chrome would not give back, is said in the status line; so is
- * an error of the call, and previews stay as they were. Giving it back, the requests stop first (076):
- * one sent meanwhile would go without access and fail, cached as failed for a day; they are asked for
- * again if previews stay on.
+ * an error of the call, and previews stay as they were. Giving it back, the requests stop first and
+ * none is asked for until it is done (076, holdPreviews); they are asked for again if previews stay on.
  */
 function togglePreviews(): void {
   const failed = (error: unknown) => showStatus(t('previews.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
   if (previewsOn) {
-    stopPreviewRequests();
-    chrome.permissions.remove({ origins: PREVIEW_ORIGINS }).then(
+    holdPreviews(() => chrome.permissions.remove({ origins: PREVIEW_ORIGINS })).then(
       (removed) => {
         if (removed) setPreviewsOn(false);
         else {
@@ -2355,6 +2373,10 @@ async function reset(parts: ReadonlySet<ResetPart>, everything: boolean): Promis
     if (everything) {
       // What is left: the caches, the folders' records, the previews' permission, the language.
       await chrome.storage.sync.clear();
+      // The previews come in and not written yet would be written after the clearing (076): dropped,
+      // and none is asked for or written from now (the page opens again).
+      webPreviews.close();
+      playlistThumbnails.close();
       await chrome.storage.local.clear();
       await chrome.permissions.remove({ origins: PREVIEW_ORIGINS }).catch(() => false);
       localStorage.clear();
@@ -3397,11 +3419,10 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
 showPreviewState();
 previewButton.addEventListener('click', togglePreviews);
 chrome.permissions.onAdded.addListener(() => void syncPreviewPermission());
-// Access taken back (chrome://extensions): the requests stop at once (076), before the permission is
-// asked about; asked for again if previews are on still.
+// Access taken back (chrome://extensions): the requests stop at once and none is asked for while the
+// permission is asked about (076, holdPreviews); asked for again if previews are on still.
 chrome.permissions.onRemoved.addListener(() => {
-  if (previewsOn) stopPreviewRequests();
-  void syncPreviewPermission().then(requestPreviewsNear);
+  void holdPreviews(syncPreviewPermission).then(requestPreviewsNear);
 });
 store.onError(onStoreError);
 // Save pending tag edits before the tab goes away or into the background.

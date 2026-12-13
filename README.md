@@ -58,7 +58,7 @@
 
 ### 직접 빌드해 써 보기
 
-Node.js 22.12 이상(npm 포함)과 크롬 116 이상이 필요합니다.
+Node.js 22(22.12 이상)·24·26 이상 중 하나(npm 포함)와 크롬 116 이상이 필요합니다.
 
 ```sh
 npm ci
@@ -148,7 +148,7 @@ On install, Chrome asks only to "Read and change your bookmarks".
 
 ### Build and try it yourself
 
-You need Node.js 22.12 or later (with npm) and Chrome 116 or later.
+You need Node.js 22 (22.12 or later), 24, or 26 and later (with npm), and Chrome 116 or later.
 
 ```sh
 npm ci

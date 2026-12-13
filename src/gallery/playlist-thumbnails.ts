@@ -44,6 +44,8 @@ export class PlaylistThumbnails {
   private readonly limiter = new RequestLimiter(MAX_REQUESTS);
   /** Answers go to storage together (076). */
   private readonly writer: CacheWriter;
+  /** Set by close(): YouTube is not asked from then. */
+  private closed = false;
 
   constructor(
     private readonly area: LocalArea,
@@ -75,13 +77,13 @@ export class PlaylistThumbnails {
 
   /**
    * The thumbnail of `id`, asked from YouTube when not cached: its URL, null when it has none, or
-   * undefined when the request failed or was stopped by cancelAll(). Requests for the same id share one;
-   * one that failed is not sent again before forgetFailures().
+   * undefined when the request failed or was stopped by cancelAll() (or asked for after close()).
+   * Requests for the same id share one; one that failed is not sent again before forgetFailures().
    */
   request(id: string): Promise<string | null | undefined> {
     const cached = this.get(id);
     if (cached !== undefined) return Promise.resolve(cached);
-    if (this.failed.has(id)) return Promise.resolve(undefined);
+    if (this.failed.has(id) || this.closed) return Promise.resolve(undefined);
     let pending = this.pending.get(id);
     if (!pending) {
       const fetched: Promise<string | null | undefined> = this.fetchThumbnail(id).finally(() => {
@@ -111,6 +113,16 @@ export class PlaylistThumbnails {
   /** Writes the answers not written to storage yet, now (when the page goes away). */
   flush(): Promise<void> {
     return this.writer.flush();
+  }
+
+  /**
+   * Stops every request and writes no answer from now, not even one come in already (076: before
+   * 모두 초기화 clears storage.local; the page opens again after it). YouTube is not asked after it.
+   */
+  close(): void {
+    this.closed = true;
+    this.cancelAll();
+    this.writer.close();
   }
 
   private async fetchThumbnail(id: string): Promise<string | null | undefined> {
