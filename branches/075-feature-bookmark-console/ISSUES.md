@@ -34,7 +34,7 @@
 
 ## ISSUE-005 (권고) 스토어 개인정보 문장이 실제보다 넓게 말함
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R5
 - 위치: `docs/STORE.md:44`(영어), `:61`(한국어)
 - 기대·실제: 실제 문장은 "Tags, thumbnails and folder styles move between your computers only through … Chrome sync". 사진 썸네일과 캡처 화면은 동기화되지 않고, 백업 파일로도 옮겨짐.
@@ -51,7 +51,7 @@
 
 ## ISSUE-007 (권고) 이름을 바꿀 때 함께 바꿀 곳 목록이 이번 수정과 맞지 않음
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R5·R8. `PUBLISH_GUIDE.md:7`이 이 목록을 가리킴. ISSUE-002·003과 같은 갈래
 - 위치: `docs/STORE.md:5-8`
 - 기대·실제: 기대는 이름이 든 곳을 모두 적는 것. `app.title`(`src/gallery/messages.ts:9`: 탭 제목·h1·설정 이름 칸), `src/gallery/index.html:7`·`:16`·`:69`의 처음 글, 툴바 글 `actionTitle`(`_locales`)과 `action.title`(`messages.ts:406`), 1차부터 있던 홍보 타일 글(`scripts/screenshots.mjs`)과 zip 이름(`scripts/package.mjs`). 실제는 `appName`, 환영 제목과 단축키 안내, `STORE.md`와 `PRIVACY.md`만 있음.
@@ -59,8 +59,24 @@
 
 ## ISSUE-008 (권고) 백업 내보내기 파일 이름에 옛 이름이 남음
 
-- 상태: 수정됨
+- 상태: 확인됨
 - 관련 R: R2(이름 바꾸기 요청), ISSUE-003
 - 위치: `src/gallery/backup.ts:228`. 시험은 `tests/unit/backup.test.ts:201`, `tests/e2e/backup.spec.ts:162`, 문서는 `docs/DECISIONS.md:462`
 - 기대·실제: 기대는 ISSUE-003을 고친 이유(같은 이름의 확장이 있어 뺀 `Bookmark Gallery`)대로라면, 사용자가 받는 파일 이름도 새 이름으로 바꾸거나 그대로 둘 이유를 DESIGN에 적는 것. 실제는 파일 이름이 `bookmark-gallery-backup-<날짜>-<시각>.json`.
 - 근거: 이번 diff 밖이고 073부터 있던 것이라 넣을지는 A가 정함. 이 이름은 R2가 찾는 글에 걸리지 않으므로 R2는 참. 파일 형식의 `app: "bookmark-gallery"`(`backup.ts:52`)와 IndexedDB 이름(`photo-store.ts:15`)은 바꾸면 옛 백업과 사진을 못 읽으므로 그대로 두는 것이 맞음.
+
+## ISSUE-009 (권고) FIXES의 ISSUE-005 다시 수정 줄 번호
+
+- 상태: 확인됨
+- 관련 R: R5(기록 정확성)
+- 위치: `branches/075-feature-bookmark-console/FIXES.md:36`
+- 기대·실제: 기대는 a73da28 기준인 `docs/STORE.md:49`·`:66`. 실제는 `:44`·`:61`이고, a73da28에서 그 줄은 방향키 항목. ISSUE-007 수정이 위에 5줄을 더해 밀림.
+- 근거: `git show a73da28:docs/STORE.md`. 같은 파일의 ISSUE-008은 b122a23에서 수정 뒤 줄 번호로 고침("231, 228에서 옮겨짐"). 바꾼 파일과 문구 설명은 diff와 맞고 줄 표시만 어긋나 권고로 분류.
+
+## ISSUE-010 (권고) 이름을 바꿀 때 함께 바꿀 곳 목록에 문서 일부가 빠짐
+
+- 상태: 철회
+- 관련 R: R5·R8(ISSUE-007 갈래)
+- 위치: `docs/STORE.md:5-11`
+- 기대·실제: 기대는 이름이 든 문서도 적는 것. 실제 목록의 문서는 "이 문서와 `docs/PRIVACY.md`"뿐이라, `docs/PUBLISH_GUIDE.md:7`(이름)·`:31`(zip 이름)과 `.workflow/PROJECT_CONTEXT.md:5`(제목)·`:213`(이름)·`:258`(실행·검증 명령의 zip 이름)이 빠짐.
+- 근거: 3차 리뷰의 새 이름 검색. PUBLISH_GUIDE.md:7은 스스로 이 목록을 가리키면서 이름을 담고 있음. 코드·시험 쪽은 빠짐없이 들어 있음.

@@ -1,5 +1,5 @@
 # 075 이름을 Bookmark Console로 바꾸고 스토어 등록 자료 준비
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -195,14 +195,97 @@
 - ISSUE-007 (권고) 이름을 바꿀 때 함께 바꿀 곳 목록이 이번 수정과 맞지 않음
 - ISSUE-008 (권고) 백업 내보내기 파일 이름에 옛 이름이 남음
 
+## A 3차
+
+대상 커밋: a73da28 (리뷰: 서브 에이전트)
+
+### R별 판정
+
+- R1 참: en 이름 `Bookmark Console – Visual Bookmark Manager`(42자, U+2013), ko `북마크 콘솔 – 비주얼 북마크 매니저`(20자). `actionTitle`은 `Open Bookmark Console`·`북마크 콘솔 열기`. manifest.test(`action.title`=`actionTitle` 포함) 통과(단위 419개 안), capture.spec 4개 모두 통과. 빌드 뒤 `dist/_locales`가 src와 바이트까지 같음(cmp).
+- R2 참: 브라우저 시험 welcome 3, top-bar 4, shortcuts 7, language 2, entry 4, smoke 1, backup 2 모두 통과, backup.test 통과. 백업 파일 이름 `bookmark-console-backup-<날짜>-<시각>.json`(`src/gallery/backup.ts:231`), 표지 `app: "bookmark-gallery"`는 그대로(`backup.ts:52`). src·tests·scripts에서 옛 이름 세 가지가 나오지 않음(대소문자를 무시해도 exit 1).
+- R3 참: `npm run screenshots`로 `release/promo-small.png`를 440×280, 8비트, 색 형식 2로 새로 만듦. 그림에 아이콘, `Bookmark`/`Console` 두 줄, `Visual Bookmark Manager`, 타일 줄이 잘리지 않고 보임.
+- R4 참: screenshot-1(다크)·screenshot-2(라이트)가 1280×800, 색 형식 2로 방금 다시 만들어졌고 지금 화면.
+- R5 참: 새 이름 `docs/STORE.md:5`. 한국어 상세 설명에 모양 넷(:59), 백업(:62), 두 언어(:63). 영어 짧은 설명(:29)과 상세 설명(:36-49). 짧은 설명이 `appDescription`과 글자까지 같음(en 129자, ko 75자, 132자 이하). 개인정보 탭 영어 답(:74, :79-86, :101, :111-113).
+- R6 참: PRIVACY.md는 ffaf9f3 이후 바뀌지 않음. 새 이름 4곳, 연락처 :33·:69, 시행일 :3·:39(2026-12-13), 자리표시 없음.
+- R7 참: `npm run package`로 `release/bookmark-console-0.1.0.zip`(19개 파일, `.map` 0개). manifest는 `__MSG_appName__`, en·ko 이름이 R1과 같음. zip 안 gallery.js에 `bookmark-console-backup-` 1번, `unzip -tq` 오류 없음.
+- R8 참: PUBLISH_GUIDE(:7 이름 [x], :31 zip 이름, :34 홍보 타일, :10·:19 연락처), PROJECT_CONTEXT(:5 제목, :8 상태 075, :213 [x], :258-259 명령), DECISIONS(:482부터 075 절, :507 백업 파일 이름), HANDOFF(:3 2026-12-13·001~075, :48 419·253으로 이번 결과와 같음, :53 076).
+- R9 참: `npm run check` EXIT=0. 타입 검사 통과, 단위 33개 파일 419개, 빌드, 브라우저 253개 통과(7.1분), 실패 0.
+- 기록 문서와 규칙: IMPLEMENTATION 변경 표 24개가 모두 `git diff --name-status main...a73da28`에 있고, 반대로 diff의 기록 폴더 밖 24개도 모두 표에 있음. 이번 차수가 바꾼, 쓰는 쪽에 보이는 동작(백업 파일 이름)은 DESIGN 설계와 이유 :84-87에 있음. 커밋 메시지는 `[feature] …`이고 서명·Co-Authored-By 없음. HEAD b122a23은 a73da28과 기록 폴더의 FIXES.md·ISSUES.md만 달라, 작업 트리에서 돌린 빌드·시험은 대상 커밋의 코드 그대로.
+- 볼 것의 ISSUE
+  - ISSUE-005 예: `STORE.md:49`(영어) "…are synced between your computers only through your Google account's Chrome sync. Photos, page captures included, are not synced…", `:66`(한국어) "…크롬 동기화로만 PC 간에 동기화됩니다. 사진(캡처한 화면 포함)은 동기화되지 않으며…". "only"가 동기화 경로만 한정해 백업 항목(:45, :62)과 어긋나지 않음. 사실도 맞음(`backup.ts:1-4`, `capture.ts:3`, `PRIVACY.md:14`·`:50`). ISSUE의 위치 :44·:61은 위에 목록이 늘어 :49·:66으로 옮겨짐.
+  - ISSUE-007 예: `STORE.md:6-10`에 `appName`·`actionTitle`, `messages.ts`의 `app.title`·`welcome.title`·`shortcuts.step2`·`action.title`, index.html의 `<title>`·h1·설정 이름 칸·단축키 2단계, 홍보 타일 글·zip 이름·`backupFileName`, 시험(단위 2개, e2e 8개), STORE·PRIVACY가 있고, :13에 바꾸지 않는 이름과 이유. src·scripts·tests에서 새 이름이 걸린 곳 전부(index.html:7·16·69·300, messages.ts:9·158·406·462-463, backup.ts:231, _locales 2곳, screenshots.mjs:128, package.mjs:1·16, 시험들)가 목록에 들어 있음(palette.ts:214는 주석). 문서 쪽에 남은 곳은 ISSUE-010.
+  - ISSUE-008 예: `backup.ts:231`이 `bookmark-console-backup-…`, 주석 :225-226, 표지 `backup.ts:52`는 그대로. 시험 `tests/unit/backup.test.ts:201`, `tests/e2e/backup.spec.ts:162`가 바뀌고 통과. 기록(DESIGN R2 :36, 설계와 이유 :84-87, 영향 범위 :122·:124, 검증 방법 :136, IMPLEMENTATION :11·:23·:24와 달라진 점, DECISIONS :507)에 있음. 가져오기는 `file.text()`의 내용만 읽고(`backup-window.ts:81-88`) `accept=".json,application/json"`(`index.html:219`). 경계 값 실행에서 옛 이름의 파일도 그대로 가져옴. DECISIONS 073 절(:461)의 옛 파일 이름은 과거 기록으로 남고 바뀐 것은 075 절에 적음(071 이름 칸을 다룬 방식과 같음).
+
+### 실행한 확인
+
+- 다시 읽기: 임시 파일 두 개를 Write로 만듦(원문 생략): `/private/tmp/claude-501/s/782379623709/scratchpad/075-r3/names-entry.ts`, `/private/tmp/claude-501/s/782379623709/scratchpad/075-r3/import-old-name.mjs`. 인라인 node 스크립트 본문은 `<…>`로 바꿈. 명령:
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git status --short && git log --oneline -12 && ls branches/075-feature-bookmark-console/` → 작업 트리 깨끗, HEAD b122a23, 기록 문서 5개
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && cat branches/075-feature-bookmark-console/DESIGN.md`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && cat branches/075-feature-bookmark-console/IMPLEMENTATION.md`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && cat branches/075-feature-bookmark-console/ISSUES.md`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && cat branches/075-feature-bookmark-console/FIXES.md`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && cat -n docs/STORE.md`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 1,60p src/gallery/backup.ts && echo "......" && sed -n 215,240p src/gallery/backup.ts && echo "--- usages ---" && grep -rn "backupFileName" src tests scripts | cut -c1-220` → `backupFileName`을 쓰는 곳은 `gallery.ts:2378`(`new Date()`)뿐
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -rn "bookmark-gallery\|gallery-backup\|console-backup" docs .workflow/PROJECT_CONTEXT.md README* 2>/dev/null | cut -c1-260; echo "--- src/scripts/tests ---"; grep -rn "bookmark-gallery\|gallery-backup\|console-backup" src scripts tests | cut -c1-220` → 옛 파일 이름은 DECISIONS:461(073 절)에만 있음. `bookmark-gallery`는 표지·IndexedDB 이름과 그 시험에만 있음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 460,466p docs/DECISIONS.md && echo "--- 075 section ---" && awk '/^## .*075|^### .*075/ {f=1} f' docs/DECISIONS.md | head -40`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 1,30p docs/DECISIONS.md | cut -c1-300; echo "--- annotations like (0NN에서 ...) ---"; grep -n "→ 0[0-9][0-9]\|(0[0-9][0-9]에서\|0[0-9][0-9]에서 바\|0[0-9][0-9]부터 바" docs/DECISIONS.md | head -30 | cut -c1-220`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "071" docs/DECISIONS.md | cut -c1-260 | head -20; echo "--- 053 action.title / 툴팁 ---"; grep -n "action.title\|북마크 갤러리 열기\|app.title" docs/DECISIONS.md | cut -c1-260`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 445,458p docs/DECISIONS.md | cut -c1-400` → DECISIONS의 073 절, 075 절, 덧붙임 관례 확인. 071 절에도 075의 이름 칸 변경은 덧붙이지 않았음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -rn -i "bookmark console\|북마크 콘솔\|bookmark-console\|visual bookmark manager\|비주얼 북마크 매니저\|bookmark_console\|BookmarkConsole" src scripts tests package.json README* 2>/dev/null | cut -c1-200`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -rn -i "bookmark console\|북마크 콘솔\|bookmark-console\|visual bookmark manager\|비주얼 북마크 매니저" docs .workflow/PROJECT_CONTEXT.md | cut -c1-220; echo "--- PUBLISH_GUIDE 1-15 ---"; sed -n 1,15p docs/PUBLISH_GUIDE.md | cut -c1-300` → 새 이름이 든 곳 전체(ISSUE-007 대조용), 결과는 ISSUE-007 근거와 ISSUE-010
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && cat package.json && sed -n '/실행·검증 명령/,/^## /p' .workflow/PROJECT_CONTEXT.md | head -30`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 215,222p src/gallery/index.html | cut -c1-260; echo "--- gallery.ts import/export handlers ---"; grep -n "backup-file\|\.files\b\|file.name\|\.name\.endsWith\|accept\|readAsText\|\.text()\|parseBackup\|backupFileName\|link.download" src/gallery/gallery.ts | cut -c1-200`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "backup-file\|backupFile\|parseBackup\|readBackup\|importBackup" src/gallery/*.ts | cut -c1-200; echo "--- around export ---"; sed -n 2360,2390p src/gallery/gallery.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 50,110p src/gallery/backup-window.ts` → `index.html:219`이 `accept=".json,application/json"`이고 가져오기는 내용만 읽음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 1,80p tests/e2e/fixtures.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 1,110p tests/e2e/backup.spec.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 110,270p tests/e2e/backup.spec.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 1,12p src/background/capture.ts; echo "--- sync keys used ---"; grep -rn "storage\.sync\.\(set\|get\)" src --include=*.ts | cut -c1-160 | head -20; echo "--- PRIVACY sync/photo lines ---"; grep -n "동기화\|sync" docs/PRIVACY.md | cut -c1-240`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "export async function openPalette" -A 10 tests/e2e/fixtures.ts; grep -n "'backup.notBackup'\|'backup.imported'\|'import.done'\|'backup.exported'\|가져왔습니다" src/gallery/messages.ts | cut -c1-200; ls node_modules/.bin | grep -i -E "^(tsx|ts-node|esbuild|vitest|playwright)$"`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 240,300p src/gallery/backup.ts`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "export function backupText" -A 6 src/gallery/backup.ts` → 시험 도구, ISSUE-005 사실 확인, 메시지와 함수 시그니처
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && cat src/_locales/en/messages.json src/_locales/ko/messages.json && grep -n "__MSG_" src/manifest.json`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && echo "--- R6 PRIVACY ---"; grep -c "Bookmark Console\|북마크 콘솔" docs/PRIVACY.md; grep -n "gustjq2580@gmail.com\|2026-12-13" docs/PRIVACY.md | cut -c1-140; grep -n "<연락처 이메일>\|<contact email>" docs/PRIVACY.md; echo "placeholder-exit=$?"; echo "--- R5/R6/R8 leftovers in docs ---"; grep -n "<연락처 이메일>\|<contact email>\|Bookmark Tile Gallery" docs/*.md | cut -c1-160; echo "--- R8 PUBLISH_GUIDE ---"; grep -n "\[x\] 이름\|bookmark-console-\|promo-small\|gustjq2580" docs/PUBLISH_GUIDE.md | cut -c1-160; echo "--- R8 PROJECT_CONTEXT ---"; grep -n "^# PROJECT_CONTEXT\|(075\|\[x\] 확장 이름\|bookmark-console-<버전>\|promo-small" .workflow/PROJECT_CONTEXT.md | cut -c1-140; echo "--- R8 HANDOFF ---"; sed -n 3p docs/HANDOFF.md | cut -c1-80; grep -n "076\|419\|253" docs/HANDOFF.md | cut -c1-200; echo "--- R8 DECISIONS ---"; grep -n "^### .*(075)" docs/DECISIONS.md; echo "--- old names in src/tests/scripts (R2) ---"; grep -rn "Bookmark Tile Gallery\|북마크 갤러리\|Bookmark Gallery" src tests scripts; echo "exit=$?"; grep -rni "bookmark gallery\|북마크 갤러리\|tile gallery" src tests scripts; echo "exit-i=$?"` → R별 근거와 같음. 자리표시 exit 1, 옛 이름 exit 1·exit-i 1, docs에 남은 옛 이름은 DECISIONS:15(과거 기록)뿐
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && node -e '<STORE.md 29·30행의 짧은 설명과 _locales appDescription 비교, 이름·요약 글자 수와 엔 대시>'` → 짧은 설명이 두 언어 모두 `appDescription`과 같음(129·75자), 이름 42·20자, 엔 대시 있음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff --stat ffaf9f3 a73da28 -- scripts src/_locales docs/PRIVACY.md docs/PUBLISH_GUIDE.md docs/HANDOFF.md .workflow/PROJECT_CONTEXT.md src/gallery/messages.ts src/gallery/index.html src/gallery/palette.ts; echo "(empty above = unchanged since ffaf9f3)"; grep -n "release/\|promo-small\|screenshot-[12]\|1280\|440\|280" scripts/screenshots.mjs | cut -c1-160 | head -20` → 나열한 파일 모두 ffaf9f3 이후 무변경
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && ls; find . -maxdepth 2 \( -iname 'README*' -o -iname 'CONTRIBUTING*' -o -iname 'CHANGELOG*' \) -not -path './node_modules/*' | head; grep -n -i "bookmark gallery\|bookmark console\|북마크 콘솔\|북마크 갤러리\|Bookmark Tile Gallery" README* 2>/dev/null | head` → 규칙 문서는 README-workflow.md(실행기 안내)뿐이고 CHANGELOG·CONTRIBUTING은 없음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git show --stat b122a23 | cat; git show b122a23 | cat | cut -c1-400` → b122a23은 FIXES의 ISSUE-008 줄 번호만 228에서 231로 고침
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git show a73da28:docs/STORE.md | awk 'NR==44||NR==49||NR==61||NR==66 {print NR": "substr($0,1,110)}'; echo "--- FIXES ISSUE-005 lines ---"; grep -n "STORE.md:44\|STORE.md:49\|:61\|:66" branches/075-feature-bookmark-console/FIXES.md | cut -c1-200` → a73da28에서 STORE.md 44·61행은 방향키 항목이고 개인정보 문장은 49·66행, FIXES.md:36은 `:44`·`:61`을 가리킴(ISSUE-009)
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && sed -n 8p .workflow/PROJECT_CONTEXT.md | grep -o "075[^,;)]*" | head -3; sed -n 6,7p .workflow/PROJECT_CONTEXT.md | cut -c1-120; git status --short; echo "status-exit=$?"; ls /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/ /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/import-run/` → PROJECT_CONTEXT:8에 075, 마지막 업데이트 2026-12-13, 작업 트리 깨끗, 임시 파일은 scratchpad에만
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && grep -n "bookmark-console-backup\|백업 파일 이름\|backup.ts\|backup.test\|backup.spec" branches/075-feature-bookmark-console/DESIGN.md branches/075-feature-bookmark-console/IMPLEMENTATION.md | cut -c1-160; grep -n "The file's name\|The extension's name in it\|export const BACKUP_APP" src/gallery/backup.ts` → DESIGN :36·:84-87·:122·:124·:136, IMPLEMENTATION :11·:23·:24·:28, backup.ts :52·:225
+- diff:
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff --stat ffaf9f3...a73da28 && git diff --name-status ffaf9f3...a73da28` → 10개 파일(기록 폴더 5, DECISIONS, STORE, backup.ts, backup.spec.ts, backup.test.ts)
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff ffaf9f3...a73da28` → 50.3KB라 `/Users/hyunseop/.claude/projects/-Users-hyunseop-Developer-Projects-chrome-bookmarker/ef50bc91-c4d6-4a3d-81d3-8e91cb1dd314/tool-results/b42ghat4k.txt`로 저장, Read 도구로 1-321행과 322-401행을 전부 읽음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff --name-status a73da28 HEAD && echo "--- merge-base ---" && git merge-base main a73da28 && git rev-parse --short main && git log --format='%h %an <%ae>%n%B---' ffaf9f3..HEAD | cat` → HEAD는 a73da28과 FIXES.md·ISSUES.md만 다름, merge-base = main = 6c87c05, 커밋 3개 모두 `[feature] …`이고 서명 없음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && git diff --name-status main...a73da28 > /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/names.txt; cat /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/names.txt; echo "--- table paths ---"; grep -o '^| `[^`]*`' branches/075-feature-bookmark-console/IMPLEMENTATION.md | sed 's/^| `//; s/`$//' | sort > /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/table.txt; wc -l < /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/table.txt; echo "--- in table but not in diff ---"; awk '{print $2}' /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/names.txt | sort > /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/diff.txt; comm -23 /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/table.txt /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/diff.txt; echo "--- in diff (outside record folder) but not in table ---"; grep -v '^branches/' /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/diff.txt | comm -23 - /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/table.txt` → diff 29개(기록 폴더 5 + 24), 표 24개, 서로 빠진 것 없음
+- 빌드·시험:
+  - `mkdir -p /private/tmp/claude-501/s/782379623709/scratchpad/075-r3 && cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && (time npm run check) > /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/check.log 2>&1; echo "EXIT=$?" >> /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/check.log`(백그라운드), 기다린 명령 `L=/private/tmp/claude-501/s/782379623709/scratchpad/075-r3/check.log; until grep -q '^EXIT=' $L 2>/dev/null; do sleep 5; done; grep -E '^EXIT=|Test Files|Tests +[0-9]|built dist|[0-9]+ (passed|failed|flaky|skipped|did not run)|error TS|^real|total$' $L | tail -14` → `Test Files 33 passed (33)`, `Tests 419 passed (419)`, `built dist/`, `253 passed (7.1m)`, `7:07.19 total`, `EXIT=0`
+  - `LOG=/private/tmp/claude-501/s/782379623709/scratchpad/075-r3/check.log; head -8 $LOG; echo "......"; grep -nE "Test Files|Tests +[0-9]|built dist|[0-9]+ (passed|failed|flaky|skipped|did not run)|error TS|EXIT=|real|total" $LOG | tail -12; echo "--- counts ---"; echo "e2e pass lines: $(grep -cE '^\s+✓ +[0-9]+ ' $LOG)"; echo "fail lines: $(grep -cE '✘' $LOG)"; for f in backup welcome top-bar shortcuts language capture entry smoke; do printf "%s: pass=%s fail=%s\n" $f "$(grep -cE "✓ .*$f\.spec\.ts" $LOG)" "$(grep -cE "✘ .*$f\.spec\.ts" $LOG)"; done; grep -E "backup.test|manifest.test" $LOG | head -4` → 통과 줄 253, ✘ 0. 파일별(통과/실패) backup 2/0, welcome 3/0, top-bar 4/0, shortcuts 7/0, language 2/0, capture 4/0, entry 4/0, smoke 1/0
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && npm run package 2>&1 | tail -3; Z=release/bookmark-console-0.1.0.zip; ls -la $Z; echo "--- entries / .map ---"; unzip -l $Z | tail -1; unzip -l $Z | grep -c '\.map$'; echo "--- manifest ---"; unzip -p $Z manifest.json | node -e '<name·default_title·version·default_locale 출력>'; echo "--- locales ---"; for l in en ko; do unzip -p $Z _locales/$l/messages.json | node -e '<appName·actionTitle 출력>' $l; done; echo "--- backup name in zip gallery.js ---"; unzip -p $Z gallery/gallery.js | grep -o 'bookmark-[a-z]*-backup-' | sort | uniq -c; unzip -tq $Z` → `packed 19 files`, `.map` 0, `__MSG_appName__ __MSG_actionTitle__ 0.1.0 en`, en·ko 이름이 R1과 같음, `1 bookmark-console-backup-`, 오류 없음
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && npm run screenshots 2>&1 | tail -6; cmp src/_locales/en/messages.json dist/_locales/en/messages.json && cmp src/_locales/ko/messages.json dist/_locales/ko/messages.json && echo "dist/_locales identical to src/_locales"; for f in release/screenshot-1.png release/screenshot-2.png release/promo-small.png; do node -e '<PNG 서명·폭·높이·비트 깊이·색 형식·수정 시각 출력>' $f; done; git status --short; echo "status-exit=$?"` → 그림 세 장 저장, dist/_locales = src, 1280×800 둘과 440×280 하나 모두 8비트 색 형식 2, 작업 트리 깨끗
+  - Read 도구로 `release/promo-small.png`, `release/screenshot-1.png`, `release/screenshot-2.png`를 열어 눈으로 확인함(R3·R4 근거)
+- 경계 값: ISSUE-008에 관련된 입력만 함. 기대값은 DESIGN R2의 `bookmark-console-backup-<날짜>-<시각>.json`과 073 형식(이 PC 시계, YYYYMMDD-HHMM)에서 정함. 명령:
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && D=/private/tmp/claude-501/s/782379623709/scratchpad/075-r3 && node_modules/.bin/esbuild $D/names-entry.ts --bundle --platform=node --format=esm --outfile=$D/names.mjs --log-level=warning && for tz in Asia/Seoul UTC America/Los_Angeles; do TZ=$tz node $D/names.mjs; done`
+  - `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker && node /private/tmp/claude-501/s/782379623709/scratchpad/075-r3/import-old-name.mjs /Users/hyunseop/Developer/Projects/chrome-bookmarker /private/tmp/claude-501/s/782379623709/scratchpad/075-r3 2>&1 | tail -30`
+  - 결과(입력 → 기대 → 결과), 단위(TZ Asia/Seoul·UTC·America/Los_Angeles 세 곳): 2026-01-01 00:00 → `bookmark-console-backup-20260101-0000.json` → 같음. 2026-12-31 23:59 → `…-20261231-2359.json` → 같음. 2027-02-28 07:03 → `…-20270228-0703.json` → 같음. 12:30:59.999(초는 버림) → `…-20261213-1230.json` → 같음. 2026-12-12T15:30Z → 로컬 시각으로 서울 `…-20261213-0030`, UTC `…-20261212-1530`, LA `…-20261212-0730` → 같음. 잘못된 Date → 요청·DESIGN 모두 정하지 않음 → `bookmark-console-backup-NaNNaNNaN-NaNNaN.json`(073부터 같은 동작이고 앞말만 바뀜, `new Date()`로만 불러 쓰는 쪽에 생기지 않아 문제로 보지 않음). 표지 `BACKUP_APP` → `bookmark-gallery` → 같음, 만든 파일을 다시 읽으면 → ok. `app: "bookmark-console"`인 파일 → 거부 → `notBackup`
+  - 결과, 실제 확장(dist, 한국어): 내보내기 → 이름이 `bookmark-console-backup-<지금 로컬 시각>.json`이고 표지가 `bookmark-gallery` → `bookmark-console-backup-20261213-1524.json`(내보낸 시각과 같음), `bookmark-gallery`. 같은 파일을 옛 이름 `bookmark-gallery-backup-20261210-0905.json`으로 두고 테마를 dark로 바꾼 뒤 가져오기 → 가져오고 테마가 light로 돌아옴 → 가져오기 창 열림, `가져왔습니다.`, `light`. 새 이름이지만 `app: "bookmark-console"`인 파일 → `이 확장의 백업 파일이 아닙니다.`, 가져오기 창은 열리지 않음 → 같음
+- 실행·검증 명령: 없음(볼 것에 들지 않음). HANDOFF:48의 419·253은 이번 결과와 같고, `npm run package`와 `npm run screenshots`는 절에 적힌 대로 동작함. 작업 밖 원인으로 막힌 확인 없음
+- A 확인: `git diff --name-only a73da28 HEAD -- . ':!branches/'` → 출력 없음(비어 있음)
+
+### 발행한 ISSUE·찾은 문제
+
+- ISSUE-005·ISSUE-007·ISSUE-008 확인됨
+- ISSUE-009 (권고) FIXES의 ISSUE-005 다시 수정 줄 번호: 기록 폴더 안 FIXES.md만 고치고 다시 읽어 확인됨
+- ISSUE-010 (권고) 이름을 바꿀 때 함께 바꿀 곳 목록에 문서 일부가 빠짐: 반박, 철회(FIXES.md)
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: a73da28
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
