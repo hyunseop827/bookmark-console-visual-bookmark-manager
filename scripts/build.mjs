@@ -52,7 +52,7 @@ await build({
   outdir: dist,
   bundle: true,
   format: 'esm',
-  target: 'chrome114',
+  target: 'chrome116',
   sourcemap: !options.release,
   logLevel: 'warning',
 });

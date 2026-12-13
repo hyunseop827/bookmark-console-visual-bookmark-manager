@@ -8,15 +8,15 @@
 
 ## 1. 출시 전
 
-- [ ] 확장 이름(Bookmark Console), 영어 등록 문안, 방침 연락처·시행일, 스크린샷 다시 찍기와 작은 홍보 타일 — 075에서 진행 중
-- [ ] 미리보기를 끄면 대기·진행 중인 요청도 멈추기 — 지금은 권한만 돌려주고 대기열은 계속 나가, PRIVACY.md의 "끄면 요청을 멈춥니다"와 어긋남 (src/gallery/gallery.ts:1694, src/gallery/web-previews.ts:315 · S) — 076에서 진행 중
-- [ ] 미리보기는 보이는 타일부터 요청하기 — 지금은 켜면 화면과 상관없이 모든 북마크를 한꺼번에 줄 세우고, 결과마다 모든 타일을 훑고 캐시를 따로 쓰며, 페이지를 `</head>`에서 멈추지 않고 1MB까지 읽음 (src/gallery/gallery.ts:1658, src/gallery/gallery.ts:547, src/gallery/web-previews.ts:245 · M) — 076에서 진행 중
-- [ ] 저장소 열기가 실패하면 빈 탭 대신 까닭과 다시 열기 — 시작 코드에 오류 처리가 없고, 사진 하나가 깨져도 갤러리가 뜨지 않음 (src/gallery/gallery.ts:237, src/gallery/gallery.ts:3320, src/gallery/photo-store.ts:127 · S) — 076에서 진행 중
-- [ ] 최소 크롬 114 → 116 — `runtime.getContexts`가 116부터라 114·115에서는 아이콘을 눌러도 열리지 않음 (src/manifest.json:7, src/background/open-gallery.ts:42 · S) — 076에서 진행 중
-- [ ] 소스 공개와 라이선스 — 비상업적 이용만 허용(PolyForm Noncommercial 1.0.0), LICENSE·소개 README, 환영 화면의 '오픈소스'를 '소스 공개'로 (src/gallery/welcome.ts:15, src/gallery/messages.ts:164 · S) — 076에서 진행 중
+- [x] 확장 이름(Bookmark Console), 영어 등록 문안, 방침 연락처·시행일, 스크린샷 다시 찍기와 작은 홍보 타일 (075)
+- [x] 미리보기를 끄면 대기·진행 중인 요청도 멈추기 — 지금은 권한만 돌려주고 대기열은 계속 나가, PRIVACY.md의 "끄면 요청을 멈춥니다"와 어긋남 (src/gallery/gallery.ts:1694, src/gallery/web-previews.ts:315 · S) (076)
+- [x] 미리보기는 보이는 타일부터 요청하기 — 지금은 켜면 화면과 상관없이 모든 북마크를 한꺼번에 줄 세우고, 결과마다 모든 타일을 훑고 캐시를 따로 쓰며, 페이지를 `</head>`에서 멈추지 않고 1MB까지 읽음 (src/gallery/gallery.ts:1658, src/gallery/gallery.ts:547, src/gallery/web-previews.ts:245 · M) (076)
+- [x] 저장소 열기가 실패하면 빈 탭 대신 까닭과 다시 열기 — 시작 코드에 오류 처리가 없고, 사진 하나가 깨져도 갤러리가 뜨지 않음 (src/gallery/gallery.ts:237, src/gallery/gallery.ts:3320, src/gallery/photo-store.ts:127 · S) (076)
+- [x] 최소 크롬 114 → 116 — `runtime.getContexts`가 116부터라 114·115에서는 아이콘을 눌러도 열리지 않음 (src/manifest.json:7, src/background/open-gallery.ts:42 · S) (076)
+- [x] 소스 공개와 라이선스 — 비상업적 이용만 허용(PolyForm Noncommercial 1.0.0), LICENSE·소개 README, 환영 화면의 '오픈소스'를 '소스 공개'로 (src/gallery/welcome.ts:15, src/gallery/messages.ts:164 · S) (076)
 - [ ] GitHub 저장소를 공개로 바꾸기 — 직접. 지금은 비공개라 환영 화면의 링크가 다른 사람에게는 404
-- [ ] 스크린샷에 썸네일이 보이게, 영어판도 — 지금은 바깥 요청을 모두 끊고 찍어 첫 글자 그림만 나옴. 가짜 og:image로 채움 (scripts/screenshots.mjs · M, 075 병합 뒤)
-- [ ] PRIVACY.md 남은 빈틈 — 빠진 저장 항목(폴더 창 위치·최근 옮긴 폴더), og:image가 다른 호스트(CDN)일 수 있음, 다시 확인하는 주기(찾음 30일·없음 7일·실패 1일) (S, 075 병합 뒤)
+- [x] 스크린샷에 썸네일이 보이게, 영어판도 — 지금은 바깥 요청을 모두 끊고 찍어 첫 글자 그림만 나옴. 가짜 og:image로 채움 (076)
+- [x] PRIVACY.md 남은 빈틈 — 빠진 저장 항목(폴더 창 위치·최근 옮긴 폴더), og:image가 다른 호스트(CDN)일 수 있음, 다시 확인하는 주기(찾음 30일·없음 7일·실패 1일) (076)
 - [ ] 직접 확인: `chrome://bookmarks`에 '이 기기에만'과 계정 북마크가 따로 보이는지 — 그렇다면 갤러리가 엉뚱한 북마크바를 홈으로 잡을 수 있음. 지금은 첫 폴더를 북마크바로 가정하고 크롬 134+의 `folderType`을 쓰지 않음 (src/gallery/bookmarks.ts:23 · 확인 S, 고치기 M)
 - [ ] 올린 뒤 손 점검 — 새 프로필에 설치, 한글 태그 입력, 두 PC 동기화('목록에 없음'으로 올리면 확장 ID가 고정돼 확인할 수 있음), VoiceOver, 200% 확대, 영어 크롬 (S)
 

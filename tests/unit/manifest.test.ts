@@ -10,9 +10,9 @@ describe('manifest', () => {
     expect(manifest.background).toEqual({ service_worker: 'background.js', type: 'module' });
   });
 
-  it('has a toolbar action and requires Chrome 114 for runtime.getContexts', () => {
+  it('has a toolbar action and requires Chrome 116 for runtime.getContexts (076)', () => {
     expect(manifest.action).toBeDefined();
-    expect(manifest.minimum_chrome_version).toBe('114');
+    expect(manifest.minimum_chrome_version).toBe('116');
   });
 
   it('suggests a key for opening the gallery, and has no capture shortcut (049)', () => {

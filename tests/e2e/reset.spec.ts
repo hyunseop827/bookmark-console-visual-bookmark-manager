@@ -1,7 +1,8 @@
 // 초기화 (066): the tags, the thumbnails and this PC's display settings put back one by one from the
 // settings, then everything this extension keeps; the bookmarks stay.
-import type { Page, Worker } from '@playwright/test';
-import { expect, installModule, openPalette, test } from './fixtures';
+import type { Page, Route, Worker } from '@playwright/test';
+import { blockInternet, expect, fakePermissions, installModule, openPalette, test } from './fixtures';
+import { solidPng } from './png';
 
 /** A bookmark A with a tag and a chosen thumbnail, a folder with a color and a text, and a cache. */
 async function seed(worker: Worker) {
@@ -101,4 +102,57 @@ test('초기화 puts back the tags, the thumbnails and the display settings one 
   expect(await serviceWorker.evaluate(async () => Object.keys(await chrome.storage.local.get(null)))).toEqual([]);
   expect(await page.evaluate(() => localStorage.getItem('gallery.language'))).toBeNull();
   await expect(page.locator('#cards .card-title')).toContainText(['A']);
+});
+
+test('모두 초기화 leaves no preview in the cache, not even one come in just before storage is cleared (076)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const image = 'https://img.example/a.png';
+  await blockInternet(context);
+  /** The requests for the page, answered when the test says. */
+  const held: Route[] = [];
+  await context.route('https://site.example/**', (route) => void held.push(route));
+  await context.route('https://img.example/**', (route) => route.fulfill({ contentType: 'image/png', body: solidPng(480, 360) }));
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: 'A', url: 'https://site.example/a' }));
+  const page = await context.newPage();
+  await fakePermissions(page);
+  // The reset waits at its clearing of storage.sync until the test lets it go on (resumeClearing).
+  await page.addInitScript(() => {
+    const sync = (globalThis as { chrome?: typeof chrome }).chrome?.storage?.sync;
+    if (!sync) return;
+    const clear = sync.clear.bind(sync);
+    const flags = globalThis as unknown as { resumeClearing?: () => void };
+    Object.assign(sync, {
+      clear: () =>
+        new Promise<void>((resolve, reject) => {
+          flags.resumeClearing = () => void clear().then(resolve, reject);
+        }),
+    });
+  });
+  await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
+  await page.evaluate(() => localStorage.setItem('test.granted', '1'));
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect.poll(() => held.length).toBe(1);
+
+  await openPalette(page);
+  await page.locator('#reset-button').click();
+  await page.locator('#reset-dialog .reset-all').click();
+  await page.locator('#confirm .confirm-delete').click();
+  await page.waitForFunction(() => (globalThis as unknown as { resumeClearing?: () => void }).resumeClearing !== undefined);
+  // The page's answer comes in now, just before storage.local is cleared: shown, not written yet.
+  await held[0]!.fulfill({
+    contentType: 'text/html; charset=utf-8',
+    headers: { 'access-control-allow-origin': '*' },
+    body: `<html><head><meta property="og:image" content="${image}"></head><body></body></html>`,
+  });
+  const cardA = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^A$/ }) });
+  await expect(cardA.locator('img.card-image')).toHaveAttribute('src', image);
+  await Promise.all([page.waitForEvent('load'), page.evaluate(() => (globalThis as unknown as { resumeClearing: () => void }).resumeClearing())]);
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect(page.locator('#status')).toHaveText('초기화했습니다.');
+  await page.waitForTimeout(300);
+  expect(await serviceWorker.evaluate(async () => Object.keys(await chrome.storage.local.get(null)))).toEqual([]);
 });

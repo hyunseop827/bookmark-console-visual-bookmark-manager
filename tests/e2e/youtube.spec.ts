@@ -130,7 +130,11 @@ test('playlist cards show the thumbnail YouTube gives for the playlist, cached f
   await expect(page.locator('#cards .card:not([hidden]) img.card-image')).toHaveAttribute('src', PLAYLIST_IMAGE);
   await page.locator('#search').fill('');
 
-  // Next visit: from the cache, without asking YouTube again.
+  // Next visit: from the cache (076: written together, a moment after the answers came in), without
+  // asking YouTube again.
+  await expect
+    .poll(async () => Object.keys(await serviceWorker.evaluate(() => chrome.storage.local.get(null))).filter((key) => key.startsWith('ytpl:')).sort())
+    .toEqual(['ytpl:PLgood', 'ytpl:PLodd']);
   oembed.length = 0;
   await page.reload();
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();

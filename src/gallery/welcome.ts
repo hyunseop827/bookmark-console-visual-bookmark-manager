@@ -1,7 +1,8 @@
 // The welcome (068): shown on the gallery tab the service worker opens when the extension is first
 // installed (background/welcome.ts, the address ending in #welcome). Two steps in a window over the
-// gallery: thanks and what to know first (open source, made with Claude, no server of its own), then
-// the first settings (the language, the theme, the shortcut that opens the gallery, previews). Each
+// gallery: thanks and what to know first (source available for non-commercial use since 076, made with
+// Claude, no server of its own), then the first settings (the language, the theme, the shortcut that
+// opens the gallery, previews). Each
 // setting takes effect at once, as in 설정, where it can be changed later; a new language opens the
 // page again, back on the second step (#welcome-settings). Escape and 시작하기 close it; the first step
 // only goes on to the settings (072 took 건너뛰기 away).
@@ -11,7 +12,7 @@ import { THEME_CHOICES, readTheme, saveTheme, type ThemeChoice } from './theme';
 /** The end of the address that asks for the welcome: its first step, or its settings. */
 export const WELCOME_HASH = '#welcome';
 export const WELCOME_SETTINGS_HASH = '#welcome-settings';
-/** Where the code is published (068: the project is open source). */
+/** Where the code is published (068; 076: source available under a non-commercial license, LICENSE). */
 export const SOURCE_URL = 'https://github.com/hyunseop827/chrome-bookmarker';
 
 export interface WelcomeHooks {

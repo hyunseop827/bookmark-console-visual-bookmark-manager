@@ -112,28 +112,48 @@ export async function storePhoto(key: string, blob: Blob): Promise<void> {
 /** This PC's thumbnail photos, by URL key, each also shown through an object URL. */
 export class PhotoStore {
   private readonly urls = new Map<string, string>();
+  /** Whether the photos could not be read when the store opened (076). */
+  private unread = false;
 
   private constructor(private readonly db: IDBDatabase | undefined) {}
 
-  /** Opens the database and reads every photo; without IndexedDB, a store that cannot keep photos. */
+  /**
+   * Opens the database and reads every photo; without IndexedDB, a store that cannot keep photos.
+   * Photos that cannot be read (076) leave it without any, still keeping new ones (readFailed): they
+   * only dress this PC's tiles, so the gallery opens without them rather than not at all. A database
+   * that cannot open (076: a broken one, IndexedDB being there) is the same, keeping none.
+   */
   static async open(): Promise<PhotoStore> {
     let db: IDBDatabase | undefined;
     try {
       db = await openDatabase();
     } catch {
-      return new PhotoStore(undefined);
+      const store = new PhotoStore(undefined);
+      store.unread = typeof indexedDB !== 'undefined';
+      return store;
     }
     const store = new PhotoStore(db);
-    const transaction = db.transaction(STORE, 'readonly');
-    const [keys, blobs] = await Promise.all([
-      requestResult(transaction.objectStore(STORE).getAllKeys()),
-      requestResult(transaction.objectStore(STORE).getAll()),
-    ]);
-    keys.forEach((key, index) => {
-      const blob = blobs[index];
-      if (typeof key === 'string' && blob instanceof Blob) store.urls.set(key, URL.createObjectURL(blob));
-    });
+    try {
+      const transaction = db.transaction(STORE, 'readonly');
+      const [keys, blobs] = await Promise.all([
+        requestResult(transaction.objectStore(STORE).getAllKeys()),
+        requestResult(transaction.objectStore(STORE).getAll()),
+      ]);
+      keys.forEach((key, index) => {
+        const blob = blobs[index];
+        if (typeof key === 'string' && blob instanceof Blob) store.urls.set(key, URL.createObjectURL(blob));
+      });
+    } catch {
+      // None rather than some: the object URLs made before the failure are let go.
+      for (const key of store.keys()) store.release(key);
+      store.unread = true;
+    }
     return store;
+  }
+
+  /** True when this PC's photos could not be read as the store opened (076): it shows none of them. */
+  readFailed(): boolean {
+    return this.unread;
   }
 
   /** The object URL of the photo of `key`, if this PC has one. */
@@ -174,9 +194,16 @@ export class PhotoStore {
     this.urls.set(key, URL.createObjectURL(blob));
   }
 
-  /** Removes the photo of `key`, if any. */
+  /**
+   * Removes the photo of `key`, if any. Photos not read (076) may be stored still: removed all the same,
+   * or one would come back over what was chosen in its place once read; failing, nothing is said (it
+   * shows nowhere now).
+   */
   async delete(key: string): Promise<void> {
-    if (!this.urls.has(key)) return;
+    if (!this.urls.has(key)) {
+      if (this.unread && this.db) await this.write((store) => store.delete(key)).catch(() => undefined);
+      return;
+    }
     await this.write((store) => store.delete(key));
     this.release(key);
   }
