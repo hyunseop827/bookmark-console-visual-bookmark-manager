@@ -454,6 +454,58 @@ test('with no tags, 태그 says what to do and shows the bookmarks without tags;
   await expect(page.locator('#cards .card')).toHaveCount(0);
 });
 
+test('focus stays in 태그 when what had it goes: a tag renamed out of the search, the open tag gone with its last bookmark', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  await setTags(serviceWorker, TAGS);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await chooseShow(page, 'tags');
+  const search = page.locator('#search');
+  const detail = page.locator('#tag-detail');
+
+  // F2 on #메모, found by '메', renamed #노트: open under its new name, which the words hide; focus to
+  // the search field (no tag shows), not lost.
+  await search.fill('메');
+  await search.press('Enter');
+  await expect(tagTile(page, '메모')).toBeFocused();
+  await page.keyboard.press('F2');
+  await page.locator('#folder-name-input').fill('노트');
+  await page.locator('#folder-name-input').press('Enter');
+  await expect(page.locator('#tag-detail-title')).toHaveText('#노트 · 북마크 2개 · 폴더 2곳');
+  await expect(tagNames(page)).toHaveCount(0);
+  await expect(search).toBeFocused();
+  await search.fill('');
+
+  // #읽기 is on C only: taken off C in its tag editor, the tag goes and its details close; focus to the
+  // tags' Tab stop (the first tag), not lost.
+  await tagTile(page, '읽기').click();
+  await expect(page.locator('#tag-detail-title')).toHaveText('#읽기 · 북마크 1개 · 폴더 1곳');
+  const card = page.locator('#cards .card').first();
+  await card.hover();
+  await card.locator('.card-tags-edit').click();
+  const editor = card.locator('.card-tags-form-input');
+  await expect(editor).toBeFocused();
+  await editor.press('Backspace');
+  await editor.press('Backspace');
+  await editor.press('Escape');
+  await expect(detail).toBeHidden();
+  await expect(page.locator('#status')).toHaveText('#읽기 태그가 없어져 닫았습니다.');
+  await expect(tagTile(page, 'ai')).toBeFocused();
+
+  // #재즈 is on J1 only: J1 deleted from the keyboard, the tag goes with it; focus to the tags again.
+  await tagTile(page, '재즈').click();
+  await page.locator('#cards .card-link').first().focus();
+  await page.keyboard.press('Delete');
+  await page.locator('#confirm .confirm-delete').click();
+  await expect(detail).toBeHidden();
+  await expect(tagTile(page, '재즈')).toHaveCount(0);
+  await expect(tagTile(page, 'ai')).toBeFocused();
+});
+
 test('a tag editor open is saved and closed before a tag is renamed', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker);
   await setTags(serviceWorker, TAGS);

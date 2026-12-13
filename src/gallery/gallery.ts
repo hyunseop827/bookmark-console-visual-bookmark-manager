@@ -1206,6 +1206,16 @@ function rememberFocus(): () => void {
     // In its own list: the same item can show in the gallery and in the folder window. Gone (deleted,
     // or out of 태그 없음 once tagged): the tile now in its place.
     const target = focusTarget(list, index, id, kind);
+    // In 태그 (078), none left in its place: the open tag went with it (its last bookmark untagged or
+    // deleted) and its details closed, so to the tags' Tab stop, not to nowhere.
+    if (!target && !inDock && list === cards && scope === 'tags') {
+      const stop = cloudTabStop();
+      if (stop) {
+        stop.focus({ preventScroll: true });
+        reveal(stop);
+      }
+      return;
+    }
     if (!target || target.hidden) return;
     const same = (target.dataset.folderId ?? target.dataset.id) === id;
     if (same && !inDock) target.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
@@ -1892,14 +1902,15 @@ async function renameTagNamed(key: string): Promise<void> {
       return;
     }
     // The tag under its new name (or the one it joined) shows open; its tile, focused (F2) or with
-    // focus lost, takes it again.
+    // focus lost, takes it again. Its new name hidden by the search words, the tags' Tab stop, else
+    // the search field, as after a delete.
     const focusTag = scope === 'tags' && focusOnTagOrLost();
     if (scope === 'tags') {
       openTagKey = to;
       cloudFocusKey = to;
     }
     refreshTags();
-    if (focusTag) tagTileOf(to)?.focus();
+    if (focusTag) (tagTileOf(to) ?? cloudTabStop() ?? search).focus();
     if (edit.changes.length === 0) return;
     const { changes } = edit;
     showStatus(t(into ? 'tagView.merged' : 'tagView.renamed', { from: from.name, to: name }), 'info', {
