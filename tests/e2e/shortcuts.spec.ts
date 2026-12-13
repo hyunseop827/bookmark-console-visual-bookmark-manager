@@ -150,7 +150,7 @@ async function fakeOpenKey(page: Page, key: string) {
   await page.addInitScript((key) => {
     (globalThis as unknown as { openKey: string }).openKey = key;
     chrome.commands.getAll = (async () => [
-      { name: '_execute_action', description: '북마크 갤러리 열기', shortcut: (globalThis as unknown as { openKey: string }).openKey },
+      { name: '_execute_action', description: '북마크 콘솔 열기', shortcut: (globalThis as unknown as { openKey: string }).openKey },
     ]) as unknown as typeof chrome.commands.getAll;
   }, key);
 }
@@ -181,8 +181,10 @@ test('without a key, the window shows the three steps, and the key set in Chrome
   await expect(page.locator('#shortcuts-dialog')).toBeVisible();
   await expect(page.locator('#shortcuts-open-state')).toHaveText('아직 키가 없습니다. 세 단계면 됩니다:');
   await expect(page.locator('#shortcuts-open-steps li')).toHaveCount(3);
-  // The row as Chrome names it (it does not show the command's description).
+  // The row as Chrome names it (it does not show the command's description), under the extension's
+  // name in either language Chrome may show it in (075).
   await expect(page.locator('#shortcuts-open-steps li').nth(1)).toContainText('확장 프로그램 활성화');
+  await expect(page.locator('#shortcuts-open-steps li').nth(1)).toContainText('‘북마크 콘솔’(영어 화면은 Bookmark Console) 아래');
   // Set in Chrome's settings tab, then back here: shown.
   await page.evaluate(() => {
     (globalThis as unknown as { openKey: string }).openKey = 'Ctrl+Shift+Y';

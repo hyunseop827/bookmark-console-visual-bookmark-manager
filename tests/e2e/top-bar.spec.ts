@@ -261,12 +261,12 @@ test('the settings end with how it was made and the maker’s GitHub link, reach
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   // An about block (071): the app's icon at the left, the extension's name and version above the
-  // two lines, beside it.
+  // two lines, beside it. The name in the page's language, as the tab's title (075).
   const icon = page.locator('.palette-credit > .palette-about-icon');
   await expect(icon).toHaveAttribute('src', '../icons/icon.svg');
   await expect(icon).toHaveAttribute('alt', '');
   await expect.poll(() => icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(120);
-  await expect(page.locator('#palette-app-name')).toHaveText('Bookmark Tile Gallery');
+  await expect(page.locator('#palette-app-name')).toHaveText('북마크 콘솔');
   await expect(page.locator('#palette-version')).toHaveText(`버전 ${VERSION}`);
   const iconBox = await rectOf(page, '.palette-about-icon');
   expect([iconBox.width, iconBox.height]).toEqual([36, 36]);
@@ -328,7 +328,8 @@ test('the settings end with how it was made and the maker’s GitHub link, reach
   await expect(page.locator('.palette-credit-note')).toHaveText('Vibe-coded with Claude');
   await expect(link).toHaveText('Made by hyunseop827 on GitHub');
   await expect(link).toHaveAttribute('href', 'https://github.com/hyunseop827');
-  await expect(page.locator('#palette-app-name')).toHaveText('Bookmark Tile Gallery');
+  // The name in the page's language too (075).
+  await expect(page.locator('#palette-app-name')).toHaveText('Bookmark Console');
   await expect(page.locator('#palette-version')).toHaveText(`Version ${VERSION}`);
 });
 
@@ -357,7 +358,7 @@ test('the app’s icon (071): in the tab, and at the left end of the bar in the 
   await expect(brand).toHaveAttribute('src', '../icons/icon.svg');
   await expect(brand).toHaveAttribute('alt', '');
   await expect.poll(() => brand.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(120);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('북마크 갤러리');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('북마크 콘솔');
   expect(await brand.evaluate((image) => image.tabIndex)).toBe(-1);
   for (const width of [1440, 1001]) {
     await page.setViewportSize({ width, height: 900 });

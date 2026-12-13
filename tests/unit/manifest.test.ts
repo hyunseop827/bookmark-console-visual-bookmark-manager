@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import manifest from '../../src/manifest.json';
+import { MESSAGES } from '../../src/gallery/messages';
 
 describe('manifest', () => {
   it('is a Manifest V3 extension with a module service worker', () => {
@@ -31,8 +32,31 @@ describe('manifest', () => {
       expect(ko[key]?.message).toBeTruthy();
       expect(en[key]?.message).toBeTruthy();
     }
-    expect(ko.actionTitle!.message).toBe('북마크 갤러리 열기');
-    expect(en.actionTitle!.message).toBe('Open Bookmark Gallery');
+    expect(ko.actionTitle!.message).toBe('북마크 콘솔 열기');
+    expect(en.actionTitle!.message).toBe('Open Bookmark Console');
+  });
+
+  it('is named Bookmark Console, with what it is after a dash, in each language (075)', () => {
+    const ko = JSON.parse(readFileSync('src/_locales/ko/messages.json', 'utf8')) as Record<string, { message: string }>;
+    const en = JSON.parse(readFileSync('src/_locales/en/messages.json', 'utf8')) as Record<string, { message: string }>;
+    expect(manifest.name).toBe('__MSG_appName__');
+    expect(en.appName!.message).toBe('Bookmark Console – Visual Bookmark Manager');
+    expect(ko.appName!.message).toBe('북마크 콘솔 – 비주얼 북마크 매니저');
+    // Chrome and the store take at most 75 characters for a name, and 132 for the description (the
+    // store's summary, as docs/STORE.md has it).
+    for (const name of [en.appName!.message, ko.appName!.message]) expect([...name].length).toBeLessThanOrEqual(75);
+    expect(en.appDescription!.message).toBe('Your Chrome bookmarks as thumbnail tiles in a tab of their own, gathered with tags. No developer server: it stays in your Chrome.');
+    expect(ko.appDescription!.message).toBe('크롬 북마크를 전용 탭에서 썸네일 타일로 펼쳐 보고, 태그로 모아 봅니다. 개발자 서버 없이 내 브라우저와 크롬 동기화에만 저장합니다.');
+    for (const description of [en.appDescription!.message, ko.appDescription!.message]) expect([...description].length).toBeLessThanOrEqual(132);
+  });
+
+  it('gives the toolbar button its own tooltip back after a capture, in the same words as actionTitle (075)', () => {
+    // The background sets it back with t('action.title') (capture.ts): the gallery's words, kept the
+    // same as the manifest's default_title in each language.
+    const ko = JSON.parse(readFileSync('src/_locales/ko/messages.json', 'utf8')) as Record<string, { message: string }>;
+    const en = JSON.parse(readFileSync('src/_locales/en/messages.json', 'utf8')) as Record<string, { message: string }>;
+    expect(MESSAGES['action.title'].ko).toBe(ko.actionTitle!.message);
+    expect(MESSAGES['action.title'].en).toBe(en.actionTitle!.message);
   });
 
   it('requests only permissions without install warnings beyond bookmarks, and no host permissions at install', () => {

@@ -1,8 +1,8 @@
-# 개인정보처리방침 — Bookmark Tile Gallery
+# 개인정보처리방침 — Bookmark Console
 
-시행일: 2026-10-29
+시행일: 2026-12-13
 
-Bookmark Tile Gallery(이하 "확장")는 크롬 북마크를 썸네일 타일로 보여 주는 크롬 확장 프로그램입니다. 확장은 개발자가 운영하는 서버가 없으며, 사용자의 데이터를 개발자나 제3자에게 보내거나 팔지 않습니다. 분석·광고·추적 코드도 없습니다.
+Bookmark Console(북마크 콘솔, 이하 "확장")는 크롬 북마크를 썸네일 타일로 보여 주는 크롬 확장 프로그램입니다. 확장은 개발자가 운영하는 서버가 없으며, 사용자의 데이터를 개발자나 제3자에게 보내거나 팔지 않습니다. 분석·광고·추적 코드도 없습니다.
 
 ## 다루는 데이터와 저장 위치
 
@@ -30,15 +30,15 @@ Bookmark Tile Gallery(이하 "확장")는 크롬 북마크를 썸네일 타일�
 
 ## 문의
 
-<연락처 이메일>
+gustjq2580@gmail.com
 
 ---
 
-# Privacy Policy — Bookmark Tile Gallery
+# Privacy Policy — Bookmark Console
 
-Effective: 2026-10-29
+Effective: 2026-12-13
 
-Bookmark Tile Gallery ("the extension") shows your Chrome bookmarks as thumbnail tiles. The developer runs no server, and the extension does not send or sell your data to the developer or any third party. It contains no analytics, advertising or tracking code.
+Bookmark Console ("the extension") shows your Chrome bookmarks as thumbnail tiles. The developer runs no server, and the extension does not send or sell your data to the developer or any third party. It contains no analytics, advertising or tracking code.
 
 ## Data handled and where it is kept
 
@@ -66,4 +66,4 @@ Image requests are sent without a referrer.
 
 ## Contact
 
-<contact email>
+gustjq2580@gmail.com

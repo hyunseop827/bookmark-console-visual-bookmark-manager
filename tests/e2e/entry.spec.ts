@@ -24,7 +24,7 @@ test('opens the gallery in a new tab when none is open', async ({ context, exten
   const [page] = galleryPages(context.pages(), extensionId);
   expect(page).toBeDefined();
   expect(page!.url()).toBe(`chrome-extension://${extensionId}/gallery/index.html`);
-  await expect(page!).toHaveTitle('북마크 갤러리');
+  await expect(page!).toHaveTitle('북마크 콘솔');
 });
 
 test('focuses the open gallery tab instead of opening another', async ({ context, extensionId, serviceWorker }) => {

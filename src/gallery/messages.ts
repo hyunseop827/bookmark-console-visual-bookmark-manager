@@ -6,7 +6,7 @@ const m = <T extends Record<string, { ko: string; en: string; enOne?: string }>>
 
 export const MESSAGES = m({
   // The page
-  'app.title': { ko: '북마크 갤러리', en: 'Bookmark Gallery' },
+  'app.title': { ko: '북마크 콘솔', en: 'Bookmark Console' },
   'search.label': { ko: '검색', en: 'Search' },
   'search.placeholder': { ko: '제목·주소·#태그 검색', en: 'Search titles, addresses, #tags' },
   'search.scope': { ko: '검색 범위', en: 'Search in' },
@@ -155,7 +155,7 @@ export const MESSAGES = m({
   'window.view': { ko: '이 폴더 보기', en: 'This folder’s view' },
   // The welcome (068)
   'welcome.thanks': { ko: '설치해 주셔서 감사합니다', en: 'Thanks for installing' },
-  'welcome.title': { ko: 'Bookmark Tile Gallery에 오신 것을 환영합니다', en: 'Welcome to Bookmark Tile Gallery' },
+  'welcome.title': { ko: '북마크 콘솔에 오신 것을 환영합니다', en: 'Welcome to Bookmark Console' },
   'welcome.lead': {
     ko: '크롬 북마크를 썸네일 타일로 펼쳐 보고, 태그로 모아 보는 갤러리입니다. 시작하기 전에 몇 가지를 알려 드릴게요.',
     en: 'Your Chrome bookmarks as thumbnail tiles, gathered by tags. A few things before you start.',
@@ -403,7 +403,7 @@ export const MESSAGES = m({
   'photo.unreadable': { ko: '이미지를 읽을 수 없습니다.', en: 'The image cannot be read.' },
   'photo.noDatabase': { ko: 'IndexedDB를 쓸 수 없습니다.', en: 'IndexedDB is not available.' },
   // The toolbar button and the page's right-click menu (background)
-  'action.title': { ko: '북마크 갤러리 열기', en: 'Open Bookmark Gallery' },
+  'action.title': { ko: '북마크 콘솔 열기', en: 'Open Bookmark Console' },
   'capture.menu': { ko: '이 화면을 북마크 썸네일로 쓰기', en: 'Use this view as the bookmark thumbnail' },
   'capture.saved': { ko: '북마크 썸네일로 저장했습니다.', en: 'Saved as the bookmark thumbnail.' },
   'capture.notWeb': { ko: '웹 페이지만 썸네일로 쓸 수 있습니다.', en: 'Only web pages can be used as thumbnails.' },
@@ -459,8 +459,8 @@ export const MESSAGES = m({
   'shortcuts.openTitle': { ko: '어디서든 갤러리 열기', en: 'Open the gallery from anywhere' },
   'shortcuts.step1': { ko: '아래 <strong>크롬 단축키 설정 열기</strong>를 누릅니다.', en: 'Press <strong>Open Chrome shortcut settings</strong> below.' },
   'shortcuts.step2': {
-    ko: '‘Bookmark Tile Gallery’ 아래 <strong>확장 프로그램 활성화</strong>(영어 화면은 Activate the extension) 줄에서 연필(✎)을 누르고, 쓸 키를 누릅니다(예: Alt+Shift+B).',
-    en: 'Under “Bookmark Tile Gallery”, press the pencil (✎) on the <strong>Activate the extension</strong> row, then press the keys to use (e.g. Alt+Shift+B).',
+    ko: '‘북마크 콘솔’(영어 화면은 Bookmark Console) 아래 <strong>확장 프로그램 활성화</strong>(영어 화면은 Activate the extension) 줄에서 연필(✎)을 누르고, 쓸 키를 누릅니다(예: Alt+Shift+B).',
+    en: 'Under “Bookmark Console”, press the pencil (✎) on the <strong>Activate the extension</strong> row, then press the keys to use (e.g. Alt+Shift+B).',
   },
   'shortcuts.step3': { ko: '이 탭으로 돌아오면 정한 키가 여기에 보입니다.', en: 'Back in this tab, the keys you set show here.' },
   'shortcuts.chrome': { ko: '크롬 단축키 설정 열기', en: 'Open Chrome shortcut settings' },

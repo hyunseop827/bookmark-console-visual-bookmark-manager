@@ -1,4 +1,4 @@
-// Packs dist/ into release/bookmark-tile-gallery-<version>.zip for the Chrome Web Store
+// Packs dist/ into release/bookmark-console-<version>.zip for the Chrome Web Store
 // (npm run package builds with --release first, so there are no source maps). A small zip writer
 // (deflate, CRC-32, central directory) keeps the project free of new dependencies; entries are
 // sorted by path and dated 1980-01-01, so the same files make the same zip. --from <dir> and
@@ -13,7 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { values: options } = parseArgs({ options: { from: { type: 'string' }, out: { type: 'string' } } });
 const from = path.resolve(root, options.from ?? 'dist');
 const { version } = JSON.parse(await readFile(path.join(from, 'manifest.json'), 'utf8'));
-const out = path.resolve(root, options.out ?? path.join('release', `bookmark-tile-gallery-${version}.zip`));
+const out = path.resolve(root, options.out ?? path.join('release', `bookmark-console-${version}.zip`));
 
 const DOS_DATE = (1 << 5) | 1; // 1980-01-01, time 00:00
 const files = [];

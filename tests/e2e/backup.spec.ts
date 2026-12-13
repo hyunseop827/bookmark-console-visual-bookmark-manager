@@ -159,7 +159,7 @@ test('백업 exports the parts chosen to a file and imports them back, all or th
 
   // Everything: one file, named for the day and time, holding each part (the window's place is not in it).
   const { download, file } = await exportParts(page);
-  expect(download.suggestedFilename()).toMatch(/^bookmark-gallery-backup-\d{8}-\d{4}\.json$/);
+  expect(download.suggestedFilename()).toMatch(/^bookmark-console-backup-\d{8}-\d{4}\.json$/);
   expect(file).toMatchObject({ app: 'bookmark-gallery', kind: 'backup', version: 1 });
   expect(file.tags).toEqual({ [key]: ['메모'] });
   expect(file.thumbnails).toEqual({ [key]: { text: '글', color: 'teal' } });

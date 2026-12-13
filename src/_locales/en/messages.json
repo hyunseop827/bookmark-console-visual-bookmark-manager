@@ -1,11 +1,11 @@
 {
   "appName": {
-    "message": "Bookmark Tile Gallery"
+    "message": "Bookmark Console – Visual Bookmark Manager"
   },
   "appDescription": {
-    "message": "Shows your Chrome bookmarks as thumbnail tiles in a tab of their own."
+    "message": "Your Chrome bookmarks as thumbnail tiles in a tab of their own, gathered with tags. No developer server: it stays in your Chrome."
   },
   "actionTitle": {
-    "message": "Open Bookmark Gallery"
+    "message": "Open Bookmark Console"
   }
 }
