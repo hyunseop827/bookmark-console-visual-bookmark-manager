@@ -137,6 +137,11 @@ export class MetadataStore {
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private lastSaveAt = -Infinity;
   private saving: Promise<void> = Promise.resolve();
+  /**
+   * Goes up with every change to the tags kept (emitChange: an edit here, a snapshot taken in), so that
+   * a save tells one made while it waited for the sizes (078).
+   */
+  private version = 0;
   private readonly changeListeners = new Set<() => void>();
   private readonly errorListeners = new Set<(error: StoreError) => void>();
 
@@ -283,6 +288,7 @@ export class MetadataStore {
   }
 
   private emitChange(): void {
+    this.version += 1;
     for (const listener of this.changeListeners) listener();
   }
 
@@ -384,12 +390,16 @@ export class MetadataStore {
 
   private async save(): Promise<void> {
     if (!this.ready || this.dirty.size === 0) return;
+    const version = this.version;
     const revision = newRevision();
     const items = toItems(encodeMetadata(this.data), revision, this.chunkSlots);
     // The quota is shared with anything else in storage.sync: count what is there besides the
     // items this save replaces.
     const ownKeys = Object.keys(items);
     const otherBytes = (await this.area.getBytesInUse(null)) - (await this.area.getBytesInUse(ownKeys));
+    // The tags changed meanwhile (an edit here, a save from another PC taken in) or can no longer be
+    // saved over: `items` is not what is kept, and the edit would pass for saved unwritten (078).
+    if (this.version !== version || !this.ready) return this.save();
     const bytes = otherBytes + ownKeys.reduce((sum, key) => sum + itemBytes(key, items[key]), 0);
     if (bytes > QUOTA_BYTES) {
       this.emitError({ type: 'quota', bytes });

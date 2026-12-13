@@ -45,6 +45,13 @@ function changesOf(edit: TagEdit): Map<string, Omit<TagChange, 'key'>> {
   return new Map(edit.changes.map(({ key: changed, before, after }) => [changed, { before, after }]));
 }
 
+/** A promise held until `open` is called: a storage call made to wait while a test does something. */
+function gate(): { held: Promise<void>; open: () => void } {
+  let open!: () => void;
+  const held = new Promise<void>((resolve) => (open = resolve));
+  return { held, open };
+}
+
 describe('tagKey', () => {
   it('is the same for spellings that differ only in letter case, cleaned, without the locale (078)', () => {
     expect(tagKey('AI')).toBe(tagKey('ai'));
@@ -635,5 +642,69 @@ describe('MetadataStore tag edits (078)', () => {
     expect(store.isReady()).toBe(true);
     expect(store.getTags(B)).toEqual(['ai']);
     expect(area.setCalls).toHaveLength(0);
+  });
+
+  it('saves an edit made while a save waits for the sizes, rather than taking it as saved', async () => {
+    const area = areaWith({ [A]: ['ai'], [B]: ['x'] });
+    const store = await MetadataStore.open(area);
+    store.setTags(B, ['y']);
+    const sizes = area.getBytesInUse.bind(area);
+    const measuring = gate();
+    vi.spyOn(area, 'getBytesInUse').mockImplementationOnce(async (keys) => {
+      await measuring.held;
+      return sizes(keys);
+    });
+    // The save of that edit starts and waits for the sizes; the tag is renamed meanwhile.
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    expect(changesOf(store.renameTag('ai', 'ML')).size).toBe(1);
+    measuring.open();
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
+    expect(area.setCalls).toHaveLength(1);
+    expect(store.isSaved()).toBe(true);
+    const saved = await savedTags(area);
+    expect([saved.get(A), saved.get(B)]).toEqual([['ML'], ['y']]);
+  });
+
+  /** Edits B, then has `items`, saved on another PC, read while this PC's save of the edit waits for the sizes. */
+  async function saveWhileLoading(items: Record<string, unknown>) {
+    const area = areaWith({ [A]: ['x'], [B]: ['y'] });
+    const store = await MetadataStore.open(area);
+    store.setTags(B, ['b']);
+    const read = area.get.bind(area);
+    const sizes = area.getBytesInUse.bind(area);
+    const loading = gate();
+    const measuring = gate();
+    vi.spyOn(area, 'get').mockImplementationOnce(async (keys) => {
+      await loading.held;
+      return read(keys);
+    });
+    vi.spyOn(area, 'getBytesInUse').mockImplementationOnce(async (keys) => {
+      await measuring.held;
+      return sizes(keys);
+    });
+    area.remoteWrite(items);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    loading.open();
+    await vi.advanceTimersByTimeAsync(0);
+    measuring.open();
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
+    return { area, store };
+  }
+
+  it('writes what another PC saved, taken in while a save waits for the sizes, with the edit', async () => {
+    const { area, store } = await saveWhileLoading(toItems(encodeMetadata({ tags: new Map([[A, ['remote']], [B, ['y']]]) }), 'other'));
+    expect(area.setCalls).toHaveLength(1);
+    expect(store.isSaved()).toBe(true);
+    const saved = await savedTags(area);
+    expect([saved.get(A), saved.get(B)]).toEqual([['remote'], ['b']]);
+  });
+
+  it('does not write over what it cannot read, found while a save waits for the sizes', async () => {
+    const newer = toItems('{"v":2,"tags":[],"items":""}', 'future');
+    const { area, store } = await saveWhileLoading(newer);
+    expect(store.isReady()).toBe(false);
+    expect(area.setCalls).toHaveLength(0);
+    expect(area.items.get('m')).toEqual(newer.m);
+    expect(store.getTags(B)).toEqual(['b']);
   });
 });
