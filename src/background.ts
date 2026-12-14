@@ -16,7 +16,8 @@ chrome.runtime.onInstalled.addListener((details) => {
   welcomeOnInstall(details);
 });
 chrome.contextMenus.onClicked.addListener(onMenuClicked);
-// Chrome's shortcut for a quick add (078), on the tab in front when Chrome does not say which.
+// Chrome's shortcut for a quick add (078), on the tab in front when Chrome does not say which (without
+// the activeTab grant then: quick-add.ts says the address could not be read).
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command !== QUICK_ADD_COMMAND) return;
   const target = tab ? Promise.resolve(tab) : chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([active]) => active);

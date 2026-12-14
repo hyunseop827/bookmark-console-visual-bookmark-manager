@@ -291,10 +291,11 @@ test('× clears the words only and the view stays; the accent edge and × only w
     await expect(box, view).not.toHaveAttribute('data-results');
     await expect(clear, view).toBeHidden();
   }
-  // Spaces alone are no words.
+  // Spaces alone are no words: the view keeps its heading.
   await search.fill('   ');
   await expect(box).not.toHaveAttribute('data-results');
   await expect(clear).toBeHidden();
+  await expect(page.locator('#section-name')).toHaveText('태그');
 });
 
 test('3,000 bookmarks in folders show in 북마크 in the time thousands may take (5 s)', async ({ context, extensionId, serviceWorker }) => {
@@ -402,11 +403,12 @@ test('dragging where the order cannot change says why until the drag ends', asyn
     await expect(hint).toBeHidden();
   });
 
-  // Results: said in the tools' place (they are hidden meanwhile), gone once the drag ends.
+  // A list of every bookmark on its own (태그 없음): said in the tools' place (they are hidden
+  // meanwhile), gone once the drag ends. Not 'search results': there are no search words (078).
   await chooseShow(page, 'untagged');
   await holdDrag(page, tile(page.locator('#cards'), a), async () => {
     await expect(hint).toBeVisible();
-    await expect(hint).toHaveText('검색 결과에서는 순서를 바꿀 수 없습니다. 폴더로는 옮길 수 있습니다.');
+    await expect(hint).toHaveText('이 보기에서는 순서를 바꿀 수 없습니다. 폴더로는 옮길 수 있습니다.');
     await expect(tools).toHaveCSS('visibility', 'hidden');
     await hint.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
     // Over the tools' place: the tiles do not move.
@@ -424,10 +426,32 @@ test('dragging where the order cannot change says why until the drag ends', asyn
     await chooseShow(page, view);
     await holdDrag(page, tile(page.locator('#cards'), id), async () => {
       await expect(hint).toBeVisible();
-      await expect(hint).toHaveText('검색 결과에서는 순서를 바꿀 수 없습니다. 폴더로는 옮길 수 있습니다.');
+      await expect(hint).toHaveText('이 보기에서는 순서를 바꿀 수 없습니다. 폴더로는 옮길 수 있습니다.');
     });
     await expect(hint).toBeHidden();
   }
+  // Search results, in any view: said so.
+  for (const view of ['all', 'bookmarks'] as const) {
+    await chooseShow(page, view);
+    await page.locator('#search').fill('A');
+    await holdDrag(page, tile(page.locator('#cards'), a), async () => {
+      await expect(hint, view).toHaveText('검색 결과에서는 순서를 바꿀 수 없습니다. 폴더로는 옮길 수 있습니다.');
+    });
+    await expect(hint).toBeHidden();
+    await page.locator('#search').fill('');
+  }
+  // An open tag's bookmarks, words finding tags or not: no search results.
+  await setTags(serviceWorker, { 'https://a.example/': ['메모'] });
+  await chooseShow(page, 'tags');
+  await page.locator('#tag-cloud .tag-tile[data-tag-key="메모"]').click();
+  for (const words of ['', '메']) {
+    await page.locator('#search').fill(words);
+    await holdDrag(page, tile(page.locator('#cards'), a), async () => {
+      await expect(hint, words).toHaveText('이 보기에서는 순서를 바꿀 수 없습니다. 폴더로는 옮길 수 있습니다.');
+    });
+    await expect(hint).toBeHidden();
+  }
+  await page.locator('#search').fill('');
 
   // The bookmark bar sorted by name: the sort says why.
   await chooseShow(page, 'all');
@@ -469,10 +493,13 @@ test('Escape in the search field clears the words, then goes back to 전체; wit
   await expect(page.locator('#folder-window')).toBeVisible();
 
   // Spaces alone are no words: the first Escape goes back to 전체 too, from any view.
+  const headings = { duplicates: '중복된 북마크', bookmarks: '북마크', folders: '폴더', tags: '태그' };
   for (const view of ['duplicates', 'bookmarks', 'folders', 'tags'] as const) {
     await chooseShow(page, view);
     await search.fill('   ');
     await expect(page.locator('#search-clear')).toBeHidden();
+    // The view's heading stays: no words to show results of.
+    await expect(page.locator('#section-name'), view).toHaveText(headings[view]);
     await search.press('Escape');
     await expect(search).toHaveValue('');
     await expect(shownChoice(page), view).toHaveAttribute('data-scope', 'all');
@@ -561,7 +588,8 @@ test('보여 줄 것, 북마크’s filter and × speak English too', async ({ c
   await chooseShow(page, 'bookmarks');
   await expect(page.locator('#section-name')).toHaveText('Bookmarks');
   await expect(page.locator('#bookmark-filter')).toHaveAttribute('aria-label', 'Filter bookmarks');
-  await expect(page.locator('#bookmark-filter [role="radio"]')).toHaveText(['All', 'Untagged', 'Duplicates']);
+  // Not 'All' twice (보여 줄 것's All shows above it).
+  await expect(page.locator('#bookmark-filter [role="radio"]')).toHaveText(['All bookmarks', 'Untagged', 'Duplicates']);
   await chooseShow(page, 'untagged');
   await expect(page.locator('#section-name')).toHaveText('Bookmarks without tags');
   await page.locator('#search').fill('a');

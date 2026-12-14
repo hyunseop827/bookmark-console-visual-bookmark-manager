@@ -183,10 +183,15 @@ test('a page that is not a web page is not bookmarked: the button shows ! and wh
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const tab = await tabOf(page);
-  for (const url of ['chrome://settings/', 'file:///Users/me/a.html', `chrome-extension://${extensionId}/gallery/index.html`, undefined]) {
+  for (const url of ['chrome://settings/', 'file:///Users/me/a.html', `chrome-extension://${extensionId}/gallery/index.html`]) {
     expect(await quickAdd(serviceWorker, { ...tab, url, title: 'X' })).toEqual({ ok: false, reason: '웹 페이지만 북마크할 수 있습니다.' });
   }
   expect(await badge(serviceWorker, tab.id)).toEqual(['!', '웹 페이지만 북마크할 수 있습니다.']);
+  // A tab given without its address (Chrome's shortcut gave no tab, and the one in front has no
+  // activeTab grant): the button says the address could not be read, not that it is no web page.
+  const noAddress = '이 탭의 주소를 읽지 못해 북마크하지 않았습니다. 페이지를 우클릭해 북마크해 주세요.';
+  expect(await quickAdd(serviceWorker, { ...tab, title: 'X' })).toEqual({ ok: false, reason: noAddress });
+  expect(await badge(serviceWorker, tab.id)).toEqual(['!', noAddress]);
   expect(await bookmarkCount(serviceWorker)).toBe(0);
   expect(await openCalls(serviceWorker)).toEqual([]);
 });
@@ -224,10 +229,14 @@ test('where the popup cannot open, a small window of its own opens; the next qui
   );
   expect(popups).toEqual([{ focused: true, tabs: 1 }]);
 
-  // Open now: the next quick add shows in it (no other window, no popup tried).
+  // Open now: the next quick add shows in it (no other window, no popup tried); a word still typed in
+  // its tag field, not made a chip, stays a tag of the bookmark it showed.
+  await expect(tagInput(small)).toBeFocused();
+  await small.keyboard.type('나중');
   const again = await quickAdd(serviceWorker, { ...tab, url: 'https://a.example/page', title: 'A' }, 'fails');
   expect(again).toEqual({ ok: true, id: existing, created: false, shown: 'window' });
   await expect(small).toHaveURL(`chrome-extension://${extensionId}/gallery/quick-add.html?id=${existing}&window=1`);
+  await expect.poll(() => storedTags(serviceWorker, 'https://new.example/x')).toEqual(['나중']);
   await expect(small.locator('#quick-add-title')).toHaveText('이미 북마크한 페이지입니다');
   await expect(small.locator('#quick-add-name')).toHaveValue('A');
   await expect(small.locator('#quick-add-remove')).toBeHidden();
@@ -369,6 +378,48 @@ test('⌘/Ctrl+Enter and Escape close the small window, keeping what was typed; 
   await expect(card(gallery, 'Read later').locator('.card-tag')).toHaveText(['#읽기', '#blog']);
 });
 
+test('the text typed in the tag field is kept when the window goes another way (its popup losing focus), not made a chip first', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const id = await serviceWorker.evaluate(async () => (await chrome.bookmarks.create({ parentId: '1', title: 'Song', url: 'https://song.example/' })).id);
+  await installAll(serviceWorker);
+  await setTags(serviceWorker, { 'https://song.example/': ['노래'] });
+  const small = await openSmall(context, extensionId, id, true);
+  await expect(chips(small)).toHaveText(['#노래']);
+  await tagInput(small).focus();
+  // No space, comma or Enter: the word is still text in the field, not a chip, as the page goes.
+  await small.keyboard.type('음악');
+  await expect(chips(small)).toHaveCount(1);
+  await small.close();
+  await expect.poll(() => storedTags(serviceWorker, 'https://song.example/')).toEqual(['노래', '음악']);
+});
+
+test('the small window shows its page’s tags changed elsewhere, and saves what is given with that change', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const id = await serviceWorker.evaluate(async () => (await chrome.bookmarks.create({ parentId: '1', title: 'Paper', url: 'https://paper.example/' })).id);
+  await installAll(serviceWorker);
+  await setTags(serviceWorker, { 'https://paper.example/': ['ai', 'read'] });
+  const small = await openSmall(context, extensionId, id, false);
+  await expect(chips(small)).toHaveText(['#ai', '#read']);
+  // Renamed elsewhere (태그's rename in a gallery, another PC) while the window is open.
+  await setTags(serviceWorker, { 'https://paper.example/': ['ML', 'read'] });
+  await expect(chips(small)).toHaveText(['#ML', '#read']);
+  await tagInput(small).focus();
+  await small.keyboard.type('paper ');
+  await expect(chips(small)).toHaveText(['#ML', '#read', '#paper']);
+  await expect.poll(() => storedTags(serviceWorker, 'https://paper.example/')).toEqual(['ML', 'read', 'paper']);
+  // Taken off elsewhere: it does not come back with the next tag given here.
+  await setTags(serviceWorker, { 'https://paper.example/': ['ML', 'paper'] });
+  await expect(chips(small)).toHaveText(['#ML', '#paper']);
+  await small.keyboard.type('later ');
+  await expect.poll(() => storedTags(serviceWorker, 'https://paper.example/')).toEqual(['ML', 'paper', 'later']);
+});
+
 test('북마크 취소 takes back the bookmark made, and the tags given in the window', async ({ context, extensionId, serviceWorker }) => {
   await installAll(serviceWorker);
   // Tags the page had kept from before (a bookmark of it taken away once).
@@ -392,7 +443,7 @@ test('북마크 취소 takes back the bookmark made, and the tags given in the w
   await expect(card(page, 'New page')).toHaveCount(0);
 });
 
-test('the small window follows a move made elsewhere, and says when the tags given cannot be kept', async ({ context, extensionId, serviceWorker }) => {
+test('the small window follows folders made or renamed and a move made elsewhere, and says when the tags given cannot be kept', async ({ context, extensionId, serviceWorker }) => {
   const ids = await serviceWorker.evaluate(async () => {
     const music = await chrome.bookmarks.create({ parentId: '1', title: '음악' });
     const page = await chrome.bookmarks.create({ parentId: '1', title: 'Page', url: 'https://page.example/' });
@@ -410,6 +461,12 @@ test('the small window follows a move made elsewhere, and says when the tags giv
   const first = small.locator('#quick-add-folders .move-option').first();
   await expect(first.locator('.move-option-name')).toHaveText('맨 위');
   await expect(tagInput(small)).toBeFocused();
+  // A folder made elsewhere shows in the list, as renamed there too.
+  const made = await serviceWorker.evaluate(async () => (await chrome.bookmarks.create({ parentId: '1', title: '여행' })).id);
+  await expect.poll(() => folderNames(small)).toContain('여행');
+  await serviceWorker.evaluate((id) => chrome.bookmarks.update(id, { title: '여행 2027' }), made);
+  await expect.poll(() => folderNames(small)).toContain('여행 2027');
+  expect(await folderNames(small)).not.toContain('여행');
 
   // Moved elsewhere (the gallery, another PC) while the window is open: the folder it is in now comes
   // first, and the one it was in is a folder to move it back to.

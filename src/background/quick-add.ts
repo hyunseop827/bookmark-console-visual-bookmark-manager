@@ -2,7 +2,9 @@
 // (북마크 콘솔 → 북마크 추가…), the toolbar button's (이 페이지 북마크 추가…) or Chrome's shortcut
 // `quick-add`, and a small window opens to put it in one of the user's folders and give it tags
 // (gallery/quick-add.html). The menu and the shortcut grant the activeTab permission for that tab,
-// which lets the extension read its address and title: no new permission.
+// which lets the extension read its address and title: no new permission. Where Chrome's shortcut
+// gives no tab (its scope set to global, a window without one), the tab in front stands in, without that
+// grant: its address is not given (unless previews' sites were allowed), and the button says so.
 // The small window is the toolbar button's popup where Chrome can open it from here (action.openPopup,
 // Chrome 127), else a small window of its own (minimum_chrome_version is 116).
 import { topLevel, trimBlank } from '../gallery/bookmarks';
@@ -100,7 +102,9 @@ export function quickAdd(tab: QuickAddTab, open: OpenPopup = openPopup): Promise
 
 async function addPage(tab: QuickAddTab, open: OpenPopup): Promise<QuickAddResult> {
   if (!isCapturable(tab.url)) {
-    const reason = t('quickAdd.notWeb');
+    // No address: the tab came without the activeTab grant (Chrome's shortcut gave no tab, its tab in
+    // front standing in, background.ts), not a page that is not a web page; the menu gives the grant.
+    const reason = t(tab.url === undefined ? 'quickAdd.noAddress' : 'quickAdd.notWeb');
     await showBadge(tab.id, false, reason);
     return { ok: false, reason };
   }

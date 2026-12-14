@@ -42,9 +42,28 @@ describe('tagGroups (078)', () => {
   it('counts each bookmark of a page whose tags it shares, as the rail does, and a bookmark once', () => {
     const shared = ['명곡'];
     const [group] = tagGroups([item('1', 'f1'), item('2', 'f2'), item('3', 'f2')], () => shared);
-    expect(group).toMatchObject({ count: 3, bookmarkIds: ['1', '2', '3'], folders: [{ id: 'f1', count: 1 }, { id: 'f2', count: 2 }] });
+    expect(group).toMatchObject({ count: 3, bookmarkIds: ['1', '2', '3'], folders: [{ id: 'f2', count: 2 }, { id: 'f1', count: 1 }] });
     // Two spellings on one bookmark (no store keeps that) count it once.
     expect(groupsOf([item('1', 'f', 'AI', 'ai')])[0]).toMatchObject({ count: 1, spellings: ['AI'] });
+  });
+
+  it('lists the folders holding most of a tag’s bookmarks first, then in the order their first bookmark comes', () => {
+    const [group] = groupsOf([
+      item('1', 'bar', 'AI'),
+      item('2', 'f1', 'AI'),
+      item('3', 'f2', 'AI'),
+      item('4', 'f2', 'AI'),
+      item('5', 'f3', 'AI'),
+      item('6', 'f3', 'AI'),
+      item('7', 'f4', 'AI'),
+    ]);
+    expect(group?.folders).toEqual([
+      { id: 'f2', count: 2 },
+      { id: 'f3', count: 2 },
+      { id: 'bar', count: 1 },
+      { id: 'f1', count: 1 },
+      { id: 'f4', count: 1 },
+    ]);
   });
 
   it('lists no tags for bookmarks without any, and leaves out blank ones', () => {

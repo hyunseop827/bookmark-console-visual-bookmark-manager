@@ -11,8 +11,9 @@
 // while it shows), and it closes with 완료, Escape or Enter in the empty field (focus going back to the
 // button that opened it) or when focus leaves it.
 // On its own (078, startTagField: the quick add's window), there is no card: its bubble is under the
-// box as in the dock, the suggestions can come once worked out, and it closes only when the page says
-// so, or with Enter in the empty field (the page's 완료); Escape and leaving it are the page's.
+// box as in the dock, the suggestions can come once worked out, the page shows tags changed elsewhere
+// in its chips, and it closes only when the page says so, or with Enter in the empty field (the page's
+// 완료); Escape and leaving it are the page's.
 import { MAX_TAG_LENGTH, MAX_TAGS, isTooLong, uniqueTags } from '../storage/metadata-store';
 import { lockCard, returnFocus, type FocusReturn } from './inline-edit';
 import { fold, splitTypedTags, tagOfWord, tagWords } from './tags';
@@ -48,6 +49,8 @@ export interface TagField {
   stop(): void;
   /** Offers `tags` (most used first) from now on: they are worked out once the page shows. */
   suggest(tags: readonly string[]): void;
+  /** Shows `tags` as its chips, saving nothing (078: they were changed elsewhere); what is typed stays. */
+  show(tags: readonly string[]): void;
   /** Puts focus in its field. */
   focus(): void;
 }
@@ -403,6 +406,13 @@ function openTagEditor(host: HTMLElement, card: HTMLElement | null, options: Tag
     stop,
     suggest(next) {
       suggestions = next;
+      if (!finished) drawSuggestions();
+    },
+    show(next) {
+      mark(false);
+      if (next.join('\n') === tags.join('\n')) return;
+      tags = [...next];
+      drawChips();
       if (!finished) drawSuggestions();
     },
     focus: () => input.focus(),

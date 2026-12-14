@@ -175,6 +175,8 @@ test('a tag opens under the tags: its bookmarks and their folders, a folder in i
   await expect(titles(page)).toHaveText(['A', 'B', 'C', 'M1']);
   await expect(page.locator('.tag-folder')).toHaveText(['맨 위 · 3', '음악 · 1']);
   await expect(page.locator('.tag-folder').nth(1)).toHaveAttribute('aria-label', '음악, 북마크 1개');
+  // 맨 위 says where it goes in the switch's own word (전체).
+  await expect(page.locator('.tag-folder').first()).toHaveAttribute('title', '북마크바에 바로 든 북마크입니다. 누르면 전체로 갑니다.');
   await expect(page.locator('#result-status')).toHaveText('#AI: 북마크 4개, 폴더 2곳');
   // Another tag: its own.
   await tagTile(page, '메모').click();
@@ -504,6 +506,184 @@ test('focus stays in 태그 when what had it goes: a tag renamed out of the sear
   await expect(detail).toBeHidden();
   await expect(tagTile(page, '재즈')).toHaveCount(0);
   await expect(tagTile(page, 'ai')).toBeFocused();
+});
+
+test('a tag gone on another PC while its dialog is open is said once, and focus stays in 태그', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  await setTags(serviceWorker, TAGS);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await chooseShow(page, 'tags');
+  // What the status line says from here on, each time it is said.
+  await page.evaluate(() => {
+    const said: string[] = [];
+    (window as unknown as { said: string[] }).said = said;
+    const status = document.getElementById('status')!;
+    new MutationObserver((records) => {
+      for (const record of records) for (const node of record.addedNodes) if (node.nodeType === Node.TEXT_NODE && node.textContent) said.push(node.textContent);
+    }).observe(status, { childList: true });
+  });
+  const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said);
+  const detail = page.locator('#tag-detail');
+
+  // 이름 바꾸기 from the details of #읽기 (on C only); taken off C on another PC meanwhile: its details
+  // close and say so; the name given then changes nothing and says nothing more.
+  await tagTile(page, '읽기').click();
+  await page.locator('#tag-rename').click();
+  await expect(page.locator('#folder-name-dialog')).toBeVisible();
+  await setTags(serviceWorker, { 'https://c.example/': ['AI'] });
+  await expect(detail).toBeHidden();
+  await expect(page.locator('#status')).toHaveText('#읽기 태그가 없어져 닫았습니다.');
+  await page.locator('#folder-name-input').fill('독서');
+  await page.locator('#folder-name-input').press('Enter');
+  await expect(page.locator('#folder-name-dialog')).toBeHidden();
+  // Focus to the tags' Tab stop (the tag focused last is gone: the first), not lost with the details.
+  await expect(tagTile(page, 'ai')).toBeFocused();
+  await expect(tagNames(page)).toHaveText(['#AI', '#메모', '#blues', '#음악', '#재즈']);
+  await page.waitForTimeout(300);
+  expect(await said()).toEqual(['#읽기 태그가 없어져 닫았습니다.']);
+
+  // 지우기 from the details of #재즈 (on J1 only), taken off on another PC while it asks: canceled,
+  // focus to the tags too.
+  await tagTile(page, '재즈').click();
+  await page.locator('#tag-delete').click();
+  await expect(page.locator('#confirm')).toBeVisible();
+  await setTags(serviceWorker, { 'https://j1.example/': ['blues'] });
+  await expect(detail).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#confirm')).toBeHidden();
+  await expect(tagTile(page, 'ai')).toBeFocused();
+
+  // F2 on a tag not open, gone on another PC while its name is asked: said once, by the rename.
+  await tagTile(page, '음악').focus();
+  await page.keyboard.press('F2');
+  await expect(page.locator('#folder-name-dialog')).toBeVisible();
+  await setTags(serviceWorker, { 'https://m1.example/': ['AI'] });
+  await expect(tagTile(page, '음악')).toHaveCount(0);
+  await page.locator('#folder-name-input').press('Enter');
+  await expect(page.locator('#folder-name-dialog')).toBeHidden();
+  await expect(page.locator('#status')).toHaveText('#음악 태그가 없어져 닫았습니다.');
+  await expect(tagTile(page, 'ai')).toBeFocused();
+  await page.waitForTimeout(300);
+  expect(await said()).toEqual(['#읽기 태그가 없어져 닫았습니다.', '#재즈 태그가 없어져 닫았습니다.', '#음악 태그가 없어져 닫았습니다.']);
+});
+
+test('N makes no folder in 태그 but in a folder window in front, where it shows', async ({ context, extensionId, serviceWorker }) => {
+  const { music } = await seed(serviceWorker);
+  await setTags(serviceWorker, TAGS);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await chooseShow(page, 'tags');
+  const folders = (id: string) => serviceWorker.evaluate(async (id) => (await chrome.bookmarks.getChildren(id)).filter((node) => !node.url).map((node) => node.title), id);
+  const before = await folders('1');
+
+  // No folder tile shows here, nor 새 폴더: nothing is made out of sight.
+  await tagTile(page, 'ai').focus();
+  await page.keyboard.press('n');
+  await page.waitForTimeout(300);
+  await expect(page.locator('#folder-name-dialog')).toBeHidden();
+  expect(await folders('1')).toEqual(before);
+
+  // A folder of the open tag's in a window in front: made there, as anywhere.
+  await tagTile(page, 'ai').click();
+  await page.locator('.tag-folder', { hasText: '음악' }).click();
+  await expect(page.locator('#folder-window-title')).toHaveText('음악');
+  await page.keyboard.press('n');
+  await expect(page.locator('#folder-name-dialog')).toBeVisible();
+  await page.locator('#folder-name-input').fill('새 음악');
+  await page.locator('#folder-name-input').press('Enter');
+  await expect.poll(() => folders(music)).toContain('새 음악');
+  await expect(page.locator('#folder-window .folder-name', { hasText: '새 음악' })).toBeVisible();
+  expect(await folders('1')).toEqual(before);
+});
+
+test('a tag in many folders shows the ones holding most of its bookmarks first, the rest behind 폴더 N곳 더 보기', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  // 폴더1 to 폴더11, folder k holding k bookmarks with #여행.
+  const urls = await serviceWorker.evaluate(async () => {
+    const made: string[] = [];
+    for (let k = 1; k <= 11; k += 1) {
+      const folder = await chrome.bookmarks.create({ parentId: '1', title: `폴더${k}` });
+      for (let j = 0; j < k; j += 1) {
+        const url = `https://f${k}-${j}.example/`;
+        await chrome.bookmarks.create({ parentId: folder.id, title: `F${k}-${j}`, url });
+        made.push(url);
+      }
+    }
+    return made;
+  });
+  await setTags(serviceWorker, Object.fromEntries(urls.map((url) => [url, ['여행']])));
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openGallery(page, extensionId);
+  await chooseShow(page, 'tags');
+  await tagTile(page, '여행').click();
+  await expect(page.locator('#tag-detail-title')).toHaveText('#여행 · 북마크 66개 · 폴더 11곳');
+  // The eight holding most, most first; the rest behind one pill; the bookmarks right under them.
+  await expect(page.locator('.tag-folder')).toHaveText(['폴더11 · 11', '폴더10 · 10', '폴더9 · 9', '폴더8 · 8', '폴더7 · 7', '폴더6 · 6', '폴더5 · 5', '폴더4 · 4']);
+  const more = page.locator('.tag-folders-more');
+  await expect(more).toHaveText('폴더 3곳 더 보기');
+  await expect(page.locator('#cards .card').first()).toBeInViewport();
+
+  // Pressed (from the keyboard here): the rest show in its place, focus on the first of them.
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.tag-folder')).toHaveCount(11);
+  await expect(page.locator('.tag-folder').nth(8)).toHaveText('폴더3 · 3');
+  await expect(page.locator('.tag-folder').nth(8)).toBeFocused();
+  await expect(more).toHaveCount(0);
+  // Kept while the tag stays open, drawn again for a change of the tags.
+  await setTags(serviceWorker, { [urls[0]!]: ['여행', '바다'] });
+  await expect(tagTile(page, '바다')).toBeVisible();
+  await expect(page.locator('.tag-folder')).toHaveCount(11);
+  // Opened again: the first eight.
+  await tagTile(page, '바다').click();
+  await tagTile(page, '여행').click();
+  await expect(page.locator('.tag-folder')).toHaveCount(8);
+  await expect(more).toHaveText('폴더 3곳 더 보기');
+});
+
+test('태그 chosen, its tiles come in one after another as the tiles do; drawn again, or with less motion, at once', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  // 14 tags: from the 13th on, they come in together.
+  const names = Array.from({ length: 14 }, (_, i) => `t${String(i + 1).padStart(2, '0')}`);
+  await setTags(serviceWorker, { 'https://a.example/': names.slice(0, 10), 'https://b.example/': names.slice(10) });
+  const page = await context.newPage();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openGallery(page, extensionId);
+  /** Each tile's animation and its turn (--i), in order. */
+  const entrance = () =>
+    page.locator('#tag-cloud .tag-tile').evaluateAll((tiles) => tiles.map((tile) => [getComputedStyle(tile).animationName, getComputedStyle(tile).getPropertyValue('--i').trim()]));
+  await chooseShow(page, 'tags');
+  await expect(tagNames(page)).toHaveCount(14);
+  const shown = await entrance();
+  expect(shown.map(([name]) => name)).toEqual(Array(14).fill('tile-in'));
+  expect(shown.map(([, turn]) => turn)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '12']);
+
+  // Drawn again (another order, a tag opened, a change of the tags): at once.
+  await page.locator('#tag-sort').selectOption('name');
+  expect((await entrance()).map(([name]) => name)).toEqual(Array(14).fill('none'));
+  await tagTile(page, 't01').click();
+  expect((await entrance()).map(([name]) => name)).toEqual(Array(14).fill('none'));
+  await setTags(serviceWorker, { 'https://c.example/': ['t15'] });
+  await expect(tagNames(page)).toHaveCount(15);
+  expect((await entrance()).map(([name]) => name)).toEqual(Array(15).fill('none'));
+
+  // Chosen again: in again. With less motion asked for: at once.
+  await chooseShow(page, 'all');
+  await chooseShow(page, 'tags');
+  expect((await entrance()).map(([name]) => name)).toEqual(Array(15).fill('tile-in'));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await chooseShow(page, 'all');
+  await chooseShow(page, 'tags');
+  expect((await entrance()).map(([name]) => name)).toEqual(Array(15).fill('none'));
 });
 
 test('a tag editor open is saved and closed before a tag is renamed', async ({ context, extensionId, serviceWorker }) => {

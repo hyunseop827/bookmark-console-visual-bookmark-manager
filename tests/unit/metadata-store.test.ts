@@ -707,4 +707,162 @@ describe('MetadataStore tag edits (078)', () => {
     expect(area.items.get('m')).toEqual(newer.m);
     expect(store.getTags(B)).toEqual(['b']);
   });
+
+  /** Edits B, then has `items` saved elsewhere (another PC, the quick add's window) while this PC's save of the edit measures storage. */
+  async function saveWhileMeasuring(items: Record<string, unknown>) {
+    const area = areaWith({ [A]: ['x'], [B]: ['y'] });
+    const store = await MetadataStore.open(area);
+    store.setTags(B, ['b']);
+    const sizes = area.getBytesInUse.bind(area);
+    const measuring = gate();
+    vi.spyOn(area, 'getBytesInUse').mockImplementationOnce(async (keys) => {
+      await measuring.held;
+      return sizes(keys);
+    });
+    // The save of the edit starts and measures; the other save is told meanwhile.
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    area.remoteWrite(items);
+    await vi.advanceTimersByTimeAsync(0);
+    measuring.open();
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
+    return { area, store };
+  }
+
+  it('reads what was saved elsewhere while a save measures storage, and writes it with the edit (078)', async () => {
+    const { area, store } = await saveWhileMeasuring(toItems(encodeMetadata({ tags: new Map([[A, ['remote']], [B, ['y']]]) }), 'other'));
+    expect(area.setCalls).toHaveLength(1);
+    expect(store.isSaved()).toBe(true);
+    const saved = await savedTags(area);
+    expect([saved.get(A), saved.get(B)]).toEqual([['remote'], ['b']]);
+    expect(store.getTags(A)).toEqual(['remote']);
+  });
+
+  it('does not write over what it cannot read, saved elsewhere while a save measures storage (078)', async () => {
+    const newer = toItems('{"v":2,"tags":[],"items":""}', 'future');
+    const { area, store } = await saveWhileMeasuring(newer);
+    expect(store.isReady()).toBe(false);
+    expect(area.setCalls).toHaveLength(0);
+    expect(area.items.get('m')).toEqual(newer.m);
+  });
+});
+
+describe('MetadataStore.saveNow (078: the quick add’s window going away)', () => {
+  it('writes in the same turn, without measuring storage first, and takes the edits as saved', async () => {
+    const area = areaWith({ [A]: ['x'] });
+    const store = await MetadataStore.open(area);
+    const sizes = vi.spyOn(area, 'getBytesInUse');
+    store.setTags(B, ['b']);
+    store.saveNow();
+    // Asked before anything is waited for: the page may be gone after this turn.
+    expect(area.setCalls).toHaveLength(1);
+    expect(sizes).not.toHaveBeenCalled();
+    expect(store.isSaved()).toBe(true);
+    const saved = await savedTags(area);
+    expect([saved.get(A), saved.get(B)]).toEqual([['x'], ['b']]);
+    // Its own write comes back as its own (nothing read again), and no other save follows.
+    let told = 0;
+    store.onChange(() => (told += 1));
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
+    expect(told).toBe(0);
+    expect(area.setCalls).toHaveLength(1);
+    // Nothing to save: nothing written.
+    store.saveNow();
+    expect(area.setCalls).toHaveLength(1);
+  });
+
+  it('leaves a save as it was: it measures storage before it writes, after this turn', async () => {
+    const area = new FakeSyncArea();
+    const store = await MetadataStore.open(area);
+    const calls: string[] = [];
+    const sizes = area.getBytesInUse.bind(area);
+    const write = area.set.bind(area);
+    vi.spyOn(area, 'getBytesInUse').mockImplementation(async (keys) => {
+      calls.push('size');
+      return sizes(keys);
+    });
+    vi.spyOn(area, 'set').mockImplementation(async (items) => {
+      calls.push('set');
+      return write(items);
+    });
+    store.setTags(A, ['a']);
+    const flushing = store.flush();
+    expect(calls).toEqual([]);
+    await flushing;
+    expect(calls).toEqual(['size', 'size', 'set']);
+  });
+
+  it('a save still measuring when it writes finds nothing left to save', async () => {
+    const area = new FakeSyncArea();
+    const store = await MetadataStore.open(area);
+    store.setTags(A, ['1']);
+    const sizes = area.getBytesInUse.bind(area);
+    const measuring = gate();
+    vi.spyOn(area, 'getBytesInUse').mockImplementationOnce(async (keys) => {
+      await measuring.held;
+      return sizes(keys);
+    });
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    store.saveNow();
+    expect(area.setCalls).toHaveLength(1);
+    measuring.open();
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
+    expect(area.setCalls).toHaveLength(1);
+    expect((await savedTags(area)).get(A)).toEqual(['1']);
+  });
+
+  it('writes nothing over a save made elsewhere not read yet: a save takes both later', async () => {
+    const area = areaWith({ [A]: ['x'] });
+    const store = await MetadataStore.open(area);
+    const read = area.get.bind(area);
+    const loading = gate();
+    vi.spyOn(area, 'get').mockImplementationOnce(async (keys) => {
+      await loading.held;
+      return read(keys);
+    });
+    area.remoteWrite(toItems(encodeMetadata({ tags: new Map([[A, ['remote']]]) }), 'other'));
+    await vi.advanceTimersByTimeAsync(0);
+    store.setTags(B, ['b']);
+    store.saveNow();
+    expect(area.setCalls).toHaveLength(0);
+    loading.open();
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
+    expect(area.setCalls).toHaveLength(1);
+    const saved = await savedTags(area);
+    expect([saved.get(A), saved.get(B)]).toEqual([['remote'], ['b']]);
+  });
+
+  it('what does not fit is refused whole: what storage.sync holds stays, the edits wait, and it says why', async () => {
+    const area = areaWith({ [A]: ['x'] });
+    // Other data in storage.sync, near its limit.
+    for (let i = 0; i < 12; i += 1) area.items.set(`other${i}`, 'o'.repeat(8000));
+    const before = structuredClone(area.items);
+    const store = await MetadataStore.open(area);
+    const errors: StoreError[] = [];
+    store.onError((error) => errors.push(error));
+    for (let i = 0; i < 300; i += 1) store.setTags(key(i), [`${'가'.repeat(MAX_TAG_LENGTH - 5)}${String(i).padStart(5, '0')}`]);
+    store.saveNow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(errors).toEqual([{ type: 'quota', bytes: expect.any(Number) }]);
+    expect(area.setCalls).toHaveLength(0);
+    expect(area.items).toEqual(before);
+    expect(store.isSaved()).toBe(false);
+    expect(store.getTags(A)).toEqual(['x']);
+  });
+
+  it('a write refused for another reason is tried again by a save', async () => {
+    const area = new FakeSyncArea();
+    const store = await MetadataStore.open(area);
+    const errors: StoreError[] = [];
+    store.onError((error) => errors.push(error));
+    area.failNextSet = new Error('MAX_WRITE_OPERATIONS_PER_MINUTE quota exceeded');
+    store.setTags(A, ['a']);
+    store.saveNow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(errors).toEqual([{ type: 'write', message: 'MAX_WRITE_OPERATIONS_PER_MINUTE quota exceeded' }]);
+    expect(store.isSaved()).toBe(false);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
+    expect(area.setCalls).toHaveLength(1);
+    expect(store.isSaved()).toBe(true);
+    expect((await savedTags(area)).get(A)).toEqual(['a']);
+  });
 });

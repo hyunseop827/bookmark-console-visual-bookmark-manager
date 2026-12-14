@@ -1,5 +1,6 @@
 // The extension's right-click menus (078). On a web page: the extension's own item, named as the app
-// (북마크 콘솔), with 북마크 추가… (quick-add.ts) and the capture of 037 under it. Chrome puts the items of
+// (북마크 콘솔), with 북마크 추가… (quick-add.ts) and the capture of 037 under it; with text chosen or on
+// a picture, a video or a sound, with 북마크 추가… only (ADD_CONTEXTS). Chrome puts the items of
 // an extension that has more than one under its full name; made here, the item is the short name, as
 // the user asked: the app's name, then 북마크 추가. On the toolbar button: 이 페이지 북마크 추가…. The
 // tab strip has no menu extensions can add to.
@@ -16,13 +17,27 @@ export const QUICK_ADD_ACTION_MENU_ID = 'quick-add-action';
 /** Web pages only: Chrome's own pages can be neither bookmarked here nor captured. */
 const WEB_PAGES = ['http://*/*', 'https://*/*'];
 
+/**
+ * Where 북마크 추가… shows on a web page: the page itself, but also with text chosen or on a picture, a
+ * video or a sound (Chrome shows `page` items only where nothing else is under the pointer). Not on a
+ * link (it would read as the link's bookmark) or in a field.
+ */
+const ADD_CONTEXTS = ['page', 'selection', 'image', 'video', 'audio'] as [chrome.contextMenus.ContextType, ...chrome.contextMenus.ContextType[]];
+
 /** Makes the items again (on install and update): what an older version made goes first. */
 export function registerMenus(): void {
   chrome.contextMenus.removeAll(() => {
-    const onPage = { contexts: ['page'] as [chrome.contextMenus.ContextType], documentUrlPatterns: WEB_PAGES };
+    const onPage = { contexts: ADD_CONTEXTS, documentUrlPatterns: WEB_PAGES };
     chrome.contextMenus.create({ id: CONSOLE_MENU_ID, title: t('app.title'), ...onPage });
     chrome.contextMenus.create({ id: QUICK_ADD_MENU_ID, parentId: CONSOLE_MENU_ID, title: t('menu.quickAdd'), ...onPage });
-    chrome.contextMenus.create({ id: CAPTURE_MENU_ID, parentId: CONSOLE_MENU_ID, title: t('capture.menu'), ...onPage });
+    // The view as the bookmark's thumbnail (037): on the page itself, as before.
+    chrome.contextMenus.create({
+      id: CAPTURE_MENU_ID,
+      parentId: CONSOLE_MENU_ID,
+      title: t('capture.menu'),
+      contexts: ['page'] as [chrome.contextMenus.ContextType],
+      documentUrlPatterns: WEB_PAGES,
+    });
     chrome.contextMenus.create({ id: QUICK_ADD_ACTION_MENU_ID, title: t('menu.quickAddAction'), contexts: ['action'] });
   });
 }

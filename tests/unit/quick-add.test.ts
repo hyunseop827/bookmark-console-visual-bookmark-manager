@@ -147,10 +147,18 @@ describe('quickAdd', () => {
   it('leaves a page that is not a web page alone, and the button says why', async () => {
     const open = popupOpened();
     expect(await quickAdd(tab('chrome://settings/'), open)).toEqual({ ok: false, reason: '웹 페이지만 북마크할 수 있습니다.' });
-    expect(await quickAdd({ id: 3, windowId: 9 }, open)).toMatchObject({ ok: false });
     expect(chromeMock.bookmarks.create).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
-    expect(log).toEqual(['badge:!', 'title:웹 페이지만 북마크할 수 있습니다.', 'badge:!', 'title:웹 페이지만 북마크할 수 있습니다.']);
+    expect(log).toEqual(['badge:!', 'title:웹 페이지만 북마크할 수 있습니다.']);
+  });
+
+  it('says the address could not be read for a tab given without it (no activeTab grant), not that it is no web page', async () => {
+    const open = popupOpened();
+    const reason = '이 탭의 주소를 읽지 못해 북마크하지 않았습니다. 페이지를 우클릭해 북마크해 주세요.';
+    expect(await quickAdd({ id: 3, windowId: 9, title: 'A page' }, open)).toEqual({ ok: false, reason });
+    expect(chromeMock.bookmarks.create).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    expect(log).toEqual(['badge:!', `title:${reason}`]);
   });
 
   it('bookmarks a new page at the end of the folder chosen last, named by its title, then opens the popup for it', async () => {
@@ -250,13 +258,15 @@ describe('quickAdd', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  it('makes the app’s menu with 북마크 추가… and the capture under it on web pages, and an item on the toolbar button', () => {
+  it('makes the app’s menu with 북마크 추가… and the capture under it on web pages (북마크 추가… with text chosen and on media too), and an item on the toolbar button', () => {
     registerMenus();
     expect(chromeMock.contextMenus.removeAll).toHaveBeenCalledTimes(1);
     const web = ['http://*/*', 'https://*/*'];
     expect(chromeMock.contextMenus.create.mock.calls.map(([item]) => item)).toEqual([
-      { id: 'console', title: '북마크 콘솔', contexts: ['page'], documentUrlPatterns: web },
-      { id: 'quick-add', parentId: 'console', title: '북마크 추가…', contexts: ['page'], documentUrlPatterns: web },
+      // Wherever the page is right-clicked but on a link or a field: with text chosen, on a picture or a video too.
+      { id: 'console', title: '북마크 콘솔', contexts: ['page', 'selection', 'image', 'video', 'audio'], documentUrlPatterns: web },
+      { id: 'quick-add', parentId: 'console', title: '북마크 추가…', contexts: ['page', 'selection', 'image', 'video', 'audio'], documentUrlPatterns: web },
+      // The view as the thumbnail: on the page itself only, as before.
       { id: 'capture-thumbnail', parentId: 'console', title: '이 화면을 북마크 썸네일로 쓰기', contexts: ['page'], documentUrlPatterns: web },
       { id: 'quick-add-action', title: '이 페이지 북마크 추가…', contexts: ['action'] },
     ]);

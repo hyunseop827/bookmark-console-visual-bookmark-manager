@@ -4,10 +4,10 @@
 
 확장 이름(075)은 영어 `Bookmark Console – Visual Bookmark Manager`, 한국어 `북마크 콘솔 – 비주얼 북마크 매니저`입니다. 이름을 바꿀 때는 아래를 함께 바꿉니다.
 - 확장 이름과 툴바 글: `src/_locales/ko/messages.json`·`src/_locales/en/messages.json`의 `appName`·`actionTitle`(`manifest.json`은 `__MSG_appName__`·`__MSG_actionTitle__`)
-- 갤러리 글(`src/gallery/messages.ts`): 탭 제목·숨은 h1·설정 이름 칸(`app.title`), 환영 제목(`welcome.title`), 단축키 안내 2단계(`shortcuts.step2`), 캡처 뒤 툴바 툴팁(`action.title`, `actionTitle`과 같게)
+- 갤러리 글(`src/gallery/messages.ts`): 탭 제목·숨은 h1·설정 이름 칸·우클릭 메뉴의 부모 항목(078)·썸네일 편집기의 캡처 안내(078)(`app.title`), 환영 제목(`welcome.title`), 단축키 안내 2단계(`shortcuts.step2`), 캡처·빠른 추가 뒤 툴바 툴팁(`action.title`, `actionTitle`과 같게)
 - `src/gallery/index.html`의 처음 글: `<title>`, h1, 설정 이름 칸, 단축키 안내 2단계
 - 홍보 타일 글(`scripts/screenshots.mjs`), zip 이름(`scripts/package.mjs`), 백업 파일 이름(`src/gallery/backup.ts`의 `backupFileName`)
-- 이 값들을 확인하는 시험: `tests/unit/manifest.test.ts`·`backup.test.ts`, `tests/e2e/`의 welcome·top-bar·shortcuts·language·capture·entry·smoke·backup
+- 이 값들을 확인하는 시험: `tests/unit/manifest.test.ts`·`backup.test.ts`·`quick-add.test.ts`, `tests/e2e/`의 welcome·top-bar·shortcuts·language·capture·entry·smoke·backup·quick-add·dock-editors
 - 이 문서와 `docs/PRIVACY.md`
 
 백업 파일 안의 표지(`app: "bookmark-gallery"`)와 사진 저장소(IndexedDB) 이름, npm 패키지 이름은 바꾸지 않습니다. 앞의 둘은 바꾸면 옛 백업 파일과 이 PC의 사진을 읽지 못하고, 셋 다 사용자에게 보이지 않습니다.

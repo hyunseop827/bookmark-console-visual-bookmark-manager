@@ -87,7 +87,8 @@ describe('i18n', () => {
     setLang('en');
     expect(VIEWS.map((view) => view.label)).toEqual(['Small tiles', 'Medium tiles', 'Large tiles', 'List']);
     expect(CATEGORIES.map((category) => category.label)).toEqual(['All', 'Bookmarks', 'Folders', 'Tags', 'Untagged', 'Duplicates']);
-    expect(BOOKMARK_FILTERS.map((filter) => filter.label)).toEqual(['All', 'Untagged', 'Duplicates']);
+    // Not 'All' twice: 보여 줄 것's All (전체) shows right above 북마크's filter (078).
+    expect(BOOKMARK_FILTERS.map((filter) => filter.label)).toEqual(['All bookmarks', 'Untagged', 'Duplicates']);
     expect(BACKDROPS.find((backdrop) => backdrop.id === 'solid-navy')).toMatchObject({ label: 'Solid · Navy', name: 'Navy' });
     expect(SHORTCUT_ACTIONS[0]!.label).toBe('Go to search');
     expect(folderSummary({ bookmarks: 1, folders: 2 })).toBe('1 bookmark · 2 folders');

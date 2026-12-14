@@ -3,7 +3,9 @@
 // Writes are batched: edits mark keys dirty and a save runs SAVE_DELAY_MS after the last edit, at
 // most once per MIN_SAVE_INTERVAL_MS (storage.sync allows 120 writes a minute and 1,800 an hour).
 // Changes saved on another PC arrive through onChanged and replace the local copy (last write
-// wins), except for keys edited here that are not saved yet.
+// wins), except for keys edited here that are not saved yet. A save reads one that came while it
+// measured storage before it writes (078); one saved elsewhere as its own write goes out (its change
+// told after the write was sent) is written over, or writes over it: storage.sync has no transaction.
 import { trimBlank } from '../gallery/bookmarks';
 import {
   CHUNK_KEY,
@@ -138,10 +140,17 @@ export class MetadataStore {
   private lastSaveAt = -Infinity;
   private saving: Promise<void> = Promise.resolve();
   /**
-   * Goes up with every change to the tags kept (emitChange: an edit here, a snapshot taken in), so that
-   * a save tells one made while it waited for the sizes (078).
+   * Goes up with every change to the tags kept (emitChange: an edit here, a snapshot taken in) and with
+   * a write made at once (saveNow), so that a save tells one made while it waited for the sizes (078).
    */
   private version = 0;
+  /**
+   * Saves made elsewhere (another PC, another page of the extension) told by onChanged, and how many of
+   * them are taken in (a reload asked after they were told has read storage): a save that finds one
+   * not taken in yet reads it first, rather than writing over it (078).
+   */
+  private seenChanges = 0;
+  private loadedChanges = 0;
   private readonly changeListeners = new Set<() => void>();
   private readonly errorListeners = new Set<(error: StoreError) => void>();
 
@@ -287,6 +296,25 @@ export class MetadataStore {
     await this.enqueueSave();
   }
 
+  /**
+   * Writes the edits not saved yet in this very turn (078: the quick add's window going away, after
+   * which nothing it waits for comes back), without measuring storage.sync first as a save does: should
+   * they not fit, storage.sync refuses the whole write and keeps what it had. Nothing is written while a
+   * save made elsewhere is still to be read (it would be written over): the edits wait for a save then.
+   */
+  saveNow(): void {
+    if (!this.ready || this.dirty.size === 0 || this.loadedChanges !== this.seenChanges) return;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = undefined;
+    // A save waiting for the sizes starts over, and finds nothing left to save.
+    this.version += 1;
+    const revision = newRevision();
+    const items = toItems(encodeMetadata(this.data), revision, this.chunkSlots);
+    const bytes = Object.keys(items).reduce((sum, key) => sum + itemBytes(key, items[key]), 0);
+    const written = this.write(items, revision, bytes);
+    this.saving = this.saving.then(() => written);
+  }
+
   private emitChange(): void {
     this.version += 1;
     for (const listener of this.changeListeners) listener();
@@ -314,7 +342,10 @@ export class MetadataStore {
   }
 
   private async reload(): Promise<void> {
+    // Every save made elsewhere told so far is in what is read now (taken in below, in this turn).
+    const seen = this.seenChanges;
     const items = await this.area.get(null);
+    this.loadedChanges = Math.max(this.loadedChanges, seen);
     const slots = chunkSlots(items);
     const assembled = assemble(items);
     if (assembled.state === 'incomplete') return; // wait for the rest of the save to arrive
@@ -369,6 +400,8 @@ export class MetadataStore {
     if (!touched) return;
     const manifest = changes[MANIFEST_KEY]?.newValue as { r?: string } | undefined;
     if (manifest?.r !== undefined && manifest.r === this.savedRevision) return; // our own save
+    // Marked now: a save already under way reads it before it writes (save), not after.
+    this.seenChanges += 1;
     await this.saving;
     await this.reload();
   }
@@ -397,15 +430,29 @@ export class MetadataStore {
     // items this save replaces.
     const ownKeys = Object.keys(items);
     const otherBytes = (await this.area.getBytesInUse(null)) - (await this.area.getBytesInUse(ownKeys));
-    // The tags changed meanwhile (an edit here, a save from another PC taken in) or can no longer be
-    // saved over: `items` is not what is kept, and the edit would pass for saved unwritten (078).
+    // A save made elsewhere came meanwhile (its reload waits for this save): read it first, so that it
+    // is written with the edits, or (newer data, damaged) not written over (078).
+    if (this.loadedChanges !== this.seenChanges) {
+      await this.reload();
+      return this.save();
+    }
+    // The tags changed meanwhile (an edit here, a snapshot taken in, a write made at once) or can no
+    // longer be saved over: `items` is not what is kept, and the edit would pass for saved unwritten (078).
     if (this.version !== version || !this.ready) return this.save();
     const bytes = otherBytes + ownKeys.reduce((sum, key) => sum + itemBytes(key, items[key]), 0);
     if (bytes > QUOTA_BYTES) {
       this.emitError({ type: 'quota', bytes });
       return;
     }
+    await this.write(items, revision, bytes);
+  }
 
+  /**
+   * Writes `items` (the edits not saved yet, as revision `revision`; `bytes`: their size with what else
+   * storage.sync holds, as far as it is known) and takes them as saved; on a refusal they wait for the
+   * next save. storage.sync is asked in this turn, before anything is waited for (saveNow).
+   */
+  private async write(items: Record<string, unknown>, revision: string, bytes: number): Promise<void> {
     const savedKeys = new Set(this.dirty);
     this.dirty.clear();
     this.lastSaveAt = Date.now();
@@ -416,7 +463,8 @@ export class MetadataStore {
       await this.area.set(items);
       this.chunkSlots = Math.max(this.chunkSlots, Object.keys(items).length - 1);
     } catch (error) {
-      this.savedRevision = previousRevision;
+      // Unless a write made meanwhile (saveNow) is the one kept now.
+      if (this.savedRevision === revision) this.savedRevision = previousRevision;
       for (const key of savedKeys) this.dirty.add(key);
       const message = (error as Error).message;
       // Chrome's own size check (e.g. other data grew meanwhile): like the check above, keep the

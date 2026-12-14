@@ -1575,6 +1575,13 @@ body {
   transform: translateY(-2px);
 }
 
+/* 태그 chosen (078): the tiles come in one after another as the bookmarks' tiles do (tile-in, 045; the
+   13th on together, gallery.ts sets --i), once: drawn again (a sort, a change, a tag opened), at once. */
+.tag-cloud[data-enter] .tag-tile {
+  animation: tile-in 440ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+
 /* The open tag: the accent edge, as the choice shown in 북마크's filter. */
 .tag-tile[aria-expanded='true'] {
   border-color: var(--accent);
@@ -1700,6 +1707,33 @@ body {
 }
 
 .tag-folder:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 폴더 N곳 더 보기 (078): after the folders shown first, a lighter pill that shows the rest. */
+.tag-folders-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.tag-folders-more:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.tag-folders-more:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -4765,6 +4799,10 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
 
   .tag-tile:hover {
     transform: none;
+  }
+
+  .tag-cloud[data-enter] .tag-tile {
+    animation: none;
   }
 
   /* As specific as the lifting rules (045 added :not(.tile--selected) to them), so they win. */

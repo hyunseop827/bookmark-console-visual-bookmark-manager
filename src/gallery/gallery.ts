@@ -130,6 +130,10 @@ const STATUS_MS = 6000;
 const UNDO_MS = 8000;
 /** Storage usage is checked this long after tags change, once the debounced save has run. */
 const USAGE_CHECK_DELAY_MS = 2500;
+/** The tag tiles coming in as 태그 is chosen (078) wait in turn up to the 13th, as the tiles do (render.ts). */
+const TAG_ENTRANCE_STEPS = 12;
+/** The open tag's folders shown at first (078): about two rows; 폴더 N곳 더 보기 shows the rest. */
+const TAG_FOLDERS_SHOWN = 8;
 /** Where this PC keeps the chosen sort order (localStorage of the gallery page). */
 /** Shown when a tile is dropped before or after another of its folder while the view is sorted. */
 const SORTED_REORDER_MESSAGE = t('sort.reorderSorted');
@@ -292,6 +296,15 @@ let changingTags = false;
 let tagEditChain: Promise<void> = Promise.resolve();
 /** True while the tags are drawn again for a change to them (refreshTags): an open tag gone then is said so. */
 let redrawingTags = false;
+/** True from 태그 chosen until its tiles are drawn (078): they come in one after another then, once. */
+let tagsEntering = false;
+/** The open tag whose folders all show (078: 폴더 N곳 더 보기 pressed), until another tag opens. */
+let tagFoldersAll: string | undefined;
+/**
+ * The open tag last closed for being gone with a change of the tags (078), said so (renderTagView): a
+ * rename or delete of it asked meanwhile in a dialog does not say it again (sayTagGone).
+ */
+let tagGoneSaid: { key: string } | undefined;
 /** Metadata key of each bookmark URL (see url-key.ts), computed once per URL. */
 const keysByUrl = new Map<string, string>();
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -869,6 +882,8 @@ function allFolders(): BookmarkNode[] {
 /** Shows scope `value` (078: chosen in 보여 줄 것 or 북마크's filter), searched by the words there are. */
 function setScope(value: Category): void {
   if (value === scope) return;
+  // 태그 chosen: its tiles come in as the tiles do, as they are first drawn (renderTagCloud).
+  tagsEntering = value === 'tags';
   scope = value;
   render();
 }
@@ -1113,7 +1128,8 @@ function showScope(pages: readonly DuplicatePage[]): void {
   searchClear.hidden = !searching;
   duplicateRule.hidden = scope !== 'duplicates';
   cleanAllButton.hidden = !pages.some((page) => page.remove.length > 0);
-  // 태그 (078) has its own order in the sort menu's place, and no new folder to make there.
+  // 태그 (078) has its own order in the sort menu's place, and no 새 폴더: no folder tile shows there
+  // (N makes one only in a folder window in front).
   sortSelect.parentElement!.hidden = scope === 'tags';
   tagSortSelect.parentElement!.hidden = scope !== 'tags';
   newFolderButton.hidden = scope === 'tags';
@@ -1541,7 +1557,10 @@ function turnTagWheel(steps: number): void {
 function renderTagView(): void {
   const groups = currentTagGroups();
   if (openTagKey !== undefined && !groups.some((group) => group.key === openTagKey)) {
-    if (redrawingTags) showStatus(t('tagView.gone', { tag: openTagName }));
+    if (redrawingTags) {
+      showStatus(t('tagView.gone', { tag: openTagName }));
+      tagGoneSaid = { key: openTagKey };
+    }
     openTagKey = undefined;
   }
   renderTagCloud(groups);
@@ -1551,14 +1570,23 @@ function renderTagView(): void {
 /** Leaving 태그 (078): its tags and details go, and its open tag closes. */
 function hideTagView(): void {
   openTagKey = undefined;
+  tagFoldersAll = undefined;
   tagCloud.hidden = true;
   tagCloud.replaceChildren();
   tagDetail.hidden = true;
   tagFolders.replaceChildren();
 }
 
-/** The tags' tiles (078), each in the size of its tier (data-tier); applyFilter hides those the words leave out. */
+/**
+ * The tags' tiles (078), each in the size of its tier (data-tier); applyFilter hides those the words
+ * leave out. As 태그 is chosen, they come in one after another as the bookmarks' tiles do (render.ts
+ * markEntrance: the 13th on together); drawn again (a sort, a change of the tags, a tag opened or
+ * closed, a search), or chosen with search words, they show at once.
+ */
 function renderTagCloud(groups: readonly TagGroup[]): void {
+  // With search words, at once: results come in so (render: cards--instant).
+  const entering = tagsEntering && !searching;
+  tagsEntering = false;
   let least = Infinity;
   let most = 0;
   for (const { count: uses } of groups) {
@@ -1568,7 +1596,14 @@ function renderTagCloud(groups: readonly TagGroup[]): void {
   tagCloud.hidden = groups.length === 0;
   // With a tag open, the tags scroll within a part of the window, its details under them (gallery.css).
   tagCloud.toggleAttribute('data-open', openTagKey !== undefined);
-  tagCloud.replaceChildren(...sortGroups(groups, tagOrder).map((group) => tagTile(group, tagTier(group.count, least, most))));
+  tagCloud.toggleAttribute('data-enter', entering);
+  tagCloud.replaceChildren(
+    ...sortGroups(groups, tagOrder).map((group, index) => {
+      const item = tagTile(group, tagTier(group.count, least, most));
+      if (entering) item.style.setProperty('--i', String(Math.min(index, TAG_ENTRANCE_STEPS)));
+      return item;
+    }),
+  );
 }
 
 /** A tag's tile (078): its name and number, in the size of `tier`; read as '#태그, 북마크 N개'. */
@@ -1610,7 +1645,13 @@ function renderTagDetail(groups: readonly TagGroup[]): void {
   }
   openTagName = group.name;
   tagDetailTitle.textContent = [`#${group.name}`, t('tagView.bookmarks', { n: num(group.count) }), t('tagView.folders', { n: num(group.folders.length) })].join(' · ');
-  tagFolders.replaceChildren(...group.folders.map(tagFolderChip));
+  // The folders holding most of its bookmarks first (tagGroups); past TAG_FOLDERS_SHOWN, the rest
+  // behind 폴더 N곳 더 보기, so that a tag in many folders leaves its bookmarks in sight.
+  const all = tagFoldersAll === group.key || group.folders.length <= TAG_FOLDERS_SHOWN;
+  tagFolders.replaceChildren(
+    ...(all ? group.folders : group.folders.slice(0, TAG_FOLDERS_SHOWN)).map(tagFolderChip),
+    ...(all ? [] : [moreTagFolders(group.folders.length - TAG_FOLDERS_SHOWN)]),
+  );
   const list = group.bookmarkIds.map((id) => itemsById.get(id)).filter((item): item is BookmarkItem => item !== undefined);
   renderCards(cards, sorted(list, itemKey), tagsOf);
 }
@@ -1641,6 +1682,15 @@ function tagFolderChip(folder: TagFolder): HTMLElement {
   uses.textContent = num(folder.count);
   chip.append(name, ' · ', uses);
   return chip;
+}
+
+/** 폴더 N곳 더 보기 (078): shows the open tag's other `hidden` folders, after the ones shown first. */
+function moreTagFolders(hidden: number): HTMLElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'tag-folders-more';
+  button.textContent = t('tagView.moreFolders', { n: num(hidden) });
+  return button;
 }
 
 /** 태그 with no tags at all (078): what to do, and the way to the bookmarks without tags (북마크's 태그 없음). */
@@ -1719,6 +1769,7 @@ function openTag(key: string, focus = false): void {
   const group = tagGroupOf(key);
   if (!group) return;
   openTagKey = key;
+  tagFoldersAll = undefined;
   cloudFocusKey = key;
   render();
   const tile = tagTileOf(key);
@@ -1800,6 +1851,11 @@ function closeTagOnEscape(event: KeyboardEvent): void {
  * 위 shows 전체 without search words, the bookmark bar's view.
  */
 function openTagFolder(event: MouseEvent): void {
+  const more = (event.target as Element | null)?.closest<HTMLElement>('.tag-folders-more');
+  if (more) {
+    showAllTagFolders(more);
+    return;
+  }
   const chip = (event.target as Element | null)?.closest<HTMLElement>('.tag-folder');
   const id = chip?.dataset.folderId;
   if (!chip || id === undefined) return;
@@ -1812,6 +1868,19 @@ function openTagFolder(event: MouseEvent): void {
   const win = openFolder(id);
   win.openerId = id;
   if (event.detail === 0 && !focusTile(focusableTiles(win.cards)[0])) win.close.focus();
+}
+
+/**
+ * 폴더 N곳 더 보기 pressed (078): the open tag's other folders show in its place, kept so while the tag
+ * stays open; focus goes to the first of them.
+ */
+function showAllTagFolders(more: HTMLElement): void {
+  const group = tagGroupOf(openTagKey);
+  if (!group) return;
+  tagFoldersAll = group.key;
+  const rest = group.folders.slice(TAG_FOLDERS_SHOWN).map(tagFolderChip);
+  more.replaceWith(...rest);
+  rest[0]?.focus();
 }
 
 /** Why `text` cannot be a tag's name (078, tags.ts parseTagName), as the name dialog says it; none when it can. */
@@ -1861,6 +1930,7 @@ async function renameTagNamed(key: string): Promise<void> {
     await editDone;
     const group = editing ? undefined : tagGroupOf(key);
     if (!group) return;
+    const said = tagGoneSaid;
     const typed = await askName({ label: t('tagView.renameLabel', { tag: group.name }), button: t('name.renameButton'), value: group.name, check: tagNameProblem });
     const parsed = typed === undefined ? undefined : parseTagName(typed);
     if (!parsed?.ok) return;
@@ -1869,7 +1939,7 @@ async function renameTagNamed(key: string): Promise<void> {
     if (editing) return;
     const from = tagGroupOf(key);
     if (!from) {
-      showStatus(t('tagView.gone', { tag: group.name }));
+      sayTagGone(key, group.name, said);
       return;
     }
     const to = tagKey(name);
@@ -1883,6 +1953,10 @@ async function renameTagNamed(key: string): Promise<void> {
       if (!(await confirmDelete(t(both > 0 ? 'tagView.mergeConfirmBoth' : 'tagView.mergeConfirm', vars), t('tagView.merge')))) return;
       await editDone;
       if (editing) return;
+      if (!tagGroupOf(key)) {
+        sayTagGone(key, from.name, said);
+        return;
+      }
     }
     let edit: TagEdit;
     try {
@@ -1918,6 +1992,7 @@ async function renameTagNamed(key: string): Promise<void> {
       run: () => void undoTagEdit(changes, from.key, to, true),
     });
   } finally {
+    keepTagFocus();
     end();
   }
 }
@@ -1933,12 +2008,13 @@ async function deleteTagNamed(key: string): Promise<void> {
     await editDone;
     const group = editing ? undefined : tagGroupOf(key);
     if (!group) return;
+    const said = tagGoneSaid;
     if (!(await confirmDelete(t('tagView.deleteConfirm', { tag: group.name, n: num(group.count) }), t('tagView.deleteButton')))) return;
     await editDone;
     if (editing) return;
     const gone = tagGroupOf(key);
     if (!gone) {
-      showStatus(t('tagView.gone', { tag: group.name }));
+      sayTagGone(key, group.name, said);
       return;
     }
     const shown = shownTagTiles();
@@ -1960,8 +2036,35 @@ async function deleteTagNamed(key: string): Promise<void> {
       run: () => void undoTagEdit(changes, key, undefined, wasOpen),
     });
   } finally {
+    keepTagFocus();
     end();
   }
+}
+
+/**
+ * Tag `key` (named `name`) went while a dialog about it was open (078): said so, unless its details
+ * closed for it and said so meanwhile (`said`: tagGoneSaid as the dialog opened).
+ */
+function sayTagGone(key: string, name: string, said: typeof tagGoneSaid): void {
+  if (tagGoneSaid !== said && tagGoneSaid?.key === key) return;
+  showStatus(t('tagView.gone', { tag: name }));
+}
+
+/**
+ * Focus lost as a rename or delete of a tag ends (078: its dialog closed, the button or tile that opened
+ * it gone meanwhile with the tag, on another PC): to the tags' Tab stop, else the search field.
+ */
+function keepTagFocus(): void {
+  if (scope === 'tags' && focusLost()) (cloudTabStop() ?? search).focus();
+}
+
+/**
+ * Whether focus is nowhere (078): on nothing, or on what no longer shows, as in a dialog just closed
+ * whose opener went meanwhile (Chrome lets go of it only a moment later).
+ */
+function focusLost(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || !active.checkVisibility();
 }
 
 /** Waits for the rename or delete of a tag before this one to end (078, tagEditChain); call what it gives when this one ends. */
@@ -1975,8 +2078,7 @@ async function tagEditTurn(): Promise<() => void> {
 
 /** Whether focus is on a tag's tile, or nowhere (078: its element gone with what was drawn, or a toast's button pressed). */
 function focusOnTagOrLost(): boolean {
-  const active = document.activeElement;
-  return active === null || active === document.body || tagCloud.contains(active);
+  return focusLost() || tagCloud.contains(document.activeElement);
 }
 
 /**
@@ -3871,11 +3973,15 @@ const dragOptions = {
 enableDrag(cards, '.card, .folder-card', dragOptions, true);
 /**
  * While a tile of the outer list is dragged where its order cannot change (059): why, in the section
- * heading's tools' place, until the drag ends. After drag.ts, which marks the drag started.
+ * heading's tools' place, until the drag ends: search results, a list of every bookmark or folder on
+ * its own (078: 북마크, 폴더, 태그 없음, 중복, an open tag's bookmarks, whatever words find tags), or
+ * the bookmark bar sorted. After drag.ts, which marks the drag started.
  */
 cards.addEventListener('dragstart', () => {
   if (!dragging) return;
-  const hint = !atHome() ? t('drag.resultsHint') : sortOrder !== 'bookmark' ? SORTED_REORDER_MESSAGE : '';
+  // In 태그 the words find tags: the open tag's bookmarks below are no search results (render).
+  const results = searching && scope !== 'tags';
+  const hint = results ? t('drag.resultsHint') : !atHome() ? t('drag.viewHint') : sortOrder !== 'bookmark' ? SORTED_REORDER_MESSAGE : '';
   dragHint.textContent = hint;
   dragHint.hidden = hint === '';
 });
@@ -3967,7 +4073,11 @@ const shortcutsWindow = startShortcuts({
       viewSelect.dispatchEvent(new Event('change'));
       showStatus(t('view.changed', { view: VIEWS.find((entry) => entry.value === viewSelect.value)!.label }));
     } else if (action === 'newFolder') {
-      void newFolder(windows.active()?.folderId ?? barId);
+      const front = windows.active();
+      // 태그 (078) shows no folder tiles and has no 새 폴더: a new folder only in a folder window in front
+      // (one of the open tag's folders), where it shows; else nothing, rather than one unseen at the top.
+      if (scope === 'tags' && !front) return;
+      void newFolder(front?.folderId ?? barId);
     } else {
       document.getElementById('shortcuts-button')!.click();
     }

@@ -13,7 +13,8 @@ export const MESSAGES = m({
   // 보여 줄 것 (078): the switch right of the search pill, and 북마크's filter.
   'show.label': { ko: '보여 줄 것', en: 'Show' },
   'filter.label': { ko: '북마크 거르기', en: 'Filter bookmarks' },
-  'filter.all': { ko: '모두', en: 'All' },
+  // Not 'All' in English: 보여 줄 것's 전체 shows above it (078).
+  'filter.all': { ko: '모두', en: 'All bookmarks' },
   'sync.ok': { ko: '동기화됨', en: 'Synced' },
   'sync.problem': { ko: '저장 확인 필요', en: 'Check saving' },
   'settings.button': { ko: '설정', en: 'Settings' },
@@ -92,7 +93,8 @@ export const MESSAGES = m({
   'tagView.bookmarks': { ko: '북마크 {n}개', en: '{n} bookmarks', enOne: '1 bookmark' },
   'tagView.folders': { ko: '폴더 {n}곳', en: '{n} folders', enOne: '1 folder' },
   'tagView.folderList': { ko: '이 태그가 붙은 북마크가 든 폴더', en: 'Folders holding bookmarks with this tag' },
-  'tagView.top': { ko: '북마크바에 바로 든 북마크입니다. 누르면 전체 보기로 갑니다.', en: 'Bookmarks right in the bookmarks bar. Opens All.' },
+  'tagView.top': { ko: '북마크바에 바로 든 북마크입니다. 누르면 전체로 갑니다.', en: 'Bookmarks right in the bookmarks bar. Opens All.' },
+  'tagView.moreFolders': { ko: '폴더 {n}곳 더 보기', en: 'Show {n} more folders', enOne: 'Show 1 more folder' },
   'tagView.rename': { ko: '이름 바꾸기', en: 'Rename' },
   'tagView.delete': { ko: '지우기', en: 'Delete' },
   'tagView.close': { ko: '태그 닫기', en: 'Close tag' },
@@ -132,6 +134,8 @@ export const MESSAGES = m({
   'sort.recent': { ko: '최근 추가', en: 'Recently added' },
   'sort.reorderSorted': { ko: '순서는 ‘북마크 순서’ 정렬에서만 바꿀 수 있습니다.', en: 'The order can be changed only when sorted by “Bookmark order”.' },
   'drag.resultsHint': { ko: '검색 결과에서는 순서를 바꿀 수 없습니다. 폴더로는 옮길 수 있습니다.', en: 'Results can’t be reordered. You can still move them into a folder.' },
+  // 북마크, 폴더, 태그 없음, 중복 and an open tag's bookmarks, without search words (078).
+  'drag.viewHint': { ko: '이 보기에서는 순서를 바꿀 수 없습니다. 폴더로는 옮길 수 있습니다.', en: 'This view can’t be reordered. You can still move them into a folder.' },
   'view.small': { ko: '작은 타일', en: 'Small tiles' },
   'view.medium': { ko: '보통 타일', en: 'Medium tiles' },
   'view.large': { ko: '큰 타일', en: 'Large tiles' },
@@ -428,8 +432,8 @@ export const MESSAGES = m({
   },
   'thumb.autoTitle': { ko: '사진, 이미지 주소, 글자, 색을 모두 지웁니다.', en: 'Removes the photo, the image address, the text and the color.' },
   'thumb.capture': {
-    ko: '웹 페이지에서 우클릭해 ‘{menu}’를 고르면 그 화면이 이 PC의 썸네일 사진이 됩니다.',
-    en: 'You can also right-click a web page and choose “{menu}”: its view becomes the photo on this computer.',
+    ko: '웹 페이지에서 우클릭해 ‘{app}’ › ‘{menu}’를 고르면 그 화면이 이 PC의 썸네일 사진이 됩니다.',
+    en: 'You can also right-click a web page and choose “{app}” › “{menu}”: its view becomes the photo on this computer.',
   },
   'thumb.text': { ko: '썸네일 글자', en: 'Thumbnail text' },
   'thumb.textPlaceholder': { ko: '글자 ({n}자까지)', en: 'Text (up to {n} characters)' },
@@ -466,6 +470,10 @@ export const MESSAGES = m({
   'quickAdd.added': { ko: '북마크했습니다', en: 'Bookmarked' },
   'quickAdd.already': { ko: '이미 북마크한 페이지입니다', en: 'Already bookmarked' },
   'quickAdd.notWeb': { ko: '웹 페이지만 북마크할 수 있습니다.', en: 'Only web pages can be bookmarked.' },
+  'quickAdd.noAddress': {
+    ko: '이 탭의 주소를 읽지 못해 북마크하지 않았습니다. 페이지를 우클릭해 북마크해 주세요.',
+    en: 'Couldn’t read this tab’s address, so it wasn’t bookmarked. Right-click the page to bookmark it.',
+  },
   'quickAdd.failed': { ko: '북마크하지 못했습니다: {error}', en: 'Could not bookmark the page: {error}' },
   'quickAdd.title': { ko: '북마크 추가', en: 'Add bookmark' },
   'quickAdd.name': { ko: '이름', en: 'Name' },

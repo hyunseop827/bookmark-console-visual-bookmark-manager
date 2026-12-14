@@ -3,12 +3,14 @@
 // toolbar button's popup or as a small window of its own (`window=1`). The bookmark's name, its folder
 // (the one it is in now, then the ones moved to last, then the rest, narrowed by what is typed: the
 // gallery's move dialog, move-picker.ts) and its tags (the tag editor on its own, with the tags in use
-// offered) are saved as soon as they change, so the window closing any way keeps them; open galleries
-// show them at once (their bookmark and tag listeners). A bookmark it made can be taken back with
+// offered) are saved as soon as they change, so the window closing any way keeps them: the text still
+// typed in the tag field too, written as the page goes (MetadataStore.saveNow). Open galleries show
+// them at once (their bookmark and tag listeners); changes made elsewhere meanwhile show here (the
+// bookmark gone or moved, folders made or renamed, its tags). A bookmark it made can be taken back with
 // 북마크 취소, its tags put back as they were. 완료, ⌘/Ctrl+Enter and Escape close it (not while an input
 // method is composing). It shows in the gallery's language and theme (theme-boot.ts in its head),
 // without its backdrop picture.
-import { MetadataStore, type StoreError } from '../storage/metadata-store';
+import { MetadataStore, normalizeTags, type StoreError } from '../storage/metadata-store';
 import { urlKey } from '../storage/url-key';
 import { displayHost, displayTitle, flattenBookmarks, topLevel, trimBlank } from './bookmarks';
 import { folderName } from './folder-name';
@@ -46,6 +48,8 @@ const doneButton = document.getElementById('quick-add-done') as HTMLButtonElemen
 
 /** The tag store, opening meanwhile: the tag field is locked until it is open and readable. */
 const opening = MetadataStore.open();
+/** The store once open (for the page going away, when nothing can be waited for). */
+let tagStore: MetadataStore | undefined;
 let tagField: TagField | undefined;
 /** The page's metadata key (url-key.ts), and its tags when the window opened (북마크 취소 puts them back). */
 let pageKey: string | undefined;
@@ -187,14 +191,18 @@ async function startTags(url: string): Promise<void> {
     tagsNote.hidden = false;
     return;
   }
+  tagStore = store;
   // Tags given here that cannot be kept (storage.sync full, a write refused, another PC's data of a
   // newer version): the window says so, as the gallery does, its chips showing what was given only.
   store.onError((error) => say(storeErrorText(error), 'error'));
   const key = pageKey;
+  /** The page's tags as its chips show them: as saved from here, or as changed elsewhere (follow). */
+  let shown: string[] = [];
   const begin = () => {
     if (tagField || closing || tagsStopped || !store.isReady() || !nodesById.has(id)) return;
     tagsNote.hidden = true;
     tagsAtStart = store.getTags(key);
+    shown = tagsAtStart;
     tagsHost.replaceChildren();
     tagField = startTagField(tagsHost, {
       tags: tagsAtStart,
@@ -202,6 +210,8 @@ async function startTags(url: string): Promise<void> {
       // Saved at once, the window may close any time (its popup when focus leaves it).
       save: (tags) => {
         if (!tagsLive) return;
+        // As the store keeps them: its change, told back at once, is this one (follow).
+        shown = normalizeTags(tags);
         store.setTags(key, tags);
         void store.flush();
       },
@@ -214,6 +224,16 @@ async function startTags(url: string): Promise<void> {
     const focused = document.activeElement;
     if (!focused || focused === document.body) tagField.focus();
   };
+  // The page's tags changed elsewhere while the window is open (a tag renamed or deleted in the
+  // gallery, another PC): its chips show them, so that what is given next is saved with that change
+  // rather than over it, the tag renamed or deleted coming back (078).
+  store.onChange(() => {
+    if (!tagField || !tagsLive || tagsStopped) return;
+    const kept = store.getTags(key);
+    if (kept.join('\n') === shown.join('\n')) return;
+    shown = kept;
+    tagField.show(kept);
+  });
   begin();
   if (!tagField) {
     tagsNote.textContent = t('storage.unreadable');
@@ -316,12 +336,14 @@ window.addEventListener(
   true,
 );
 // Going away another way (its popup losing focus, a window of its own shown another bookmark): what is
-// still typed is saved as far as it can be.
+// still typed becomes tags, and what is not saved yet is written now, in this turn. Nothing the page
+// waits for comes back once it is gone, as storage.sync's sizes a save measures first (078).
 window.addEventListener('pagehide', () => {
-  if (closing) return;
-  stopTags();
-  void saveName();
-  void opening.then((store) => store.flush()).catch(() => {});
+  if (!closing) {
+    stopTags();
+    void saveName();
+  }
+  tagStore?.saveNow();
 });
 // Taken away or moved elsewhere (it, or a folder it was in: the gallery, another PC), or a folder gone
 // or moved: the window says it is gone, or lists the folders as they are now, the one it is in now
@@ -343,6 +365,14 @@ const refresh = () => {
 };
 chrome.bookmarks.onRemoved.addListener(refresh);
 chrome.bookmarks.onMoved.addListener(refresh);
+// A folder made or renamed elsewhere: listed as it is now. Not a bookmark (this one's name is saved from here).
+chrome.bookmarks.onCreated.addListener((_created, node) => {
+  if (node.url === undefined) refresh();
+});
+chrome.bookmarks.onChanged.addListener((changed) => {
+  const node = nodesById.get(changed);
+  if (node && node.url === undefined) refresh();
+});
 
 void load().catch((error: unknown) => {
   say(errorText(error), 'error');

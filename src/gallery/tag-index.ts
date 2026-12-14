@@ -35,7 +35,10 @@ export interface TagGroup {
   count: number;
   /** Their ids, in the order of the bookmarks given. */
   bookmarkIds: string[];
-  /** The folders they are in, each with how many of them, in the order their first bookmark comes. */
+  /**
+   * The folders they are in, each with how many of them: the one holding most first (the tag view shows
+   * the first few at once), on a tie in the order their first bookmark comes.
+   */
   folders: TagFolder[];
 }
 
@@ -106,7 +109,8 @@ export function tagGroups<T extends Pick<BookmarkItem, 'id' | 'parentId'>>(items
       spellings,
       count: ids.length,
       bookmarkIds: ids,
-      folders: [...folders].map(([id, count]) => ({ id, count })),
+      // Stable: folders holding as many keep the order their first bookmark comes in.
+      folders: [...folders].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count),
     };
   });
 }
