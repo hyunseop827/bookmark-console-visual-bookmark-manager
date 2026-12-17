@@ -90,7 +90,7 @@ export class FolderLookStore {
   /**
    * Whether an item is kept for folder key `key`, read or not (a value of another shape, which shows
    * no look here, too): its folder carries it along when renamed or moved, as it is (move). For a key
-   * the write being made writes, as it was before it: what is carried over and remembered (gallery.ts)
+   * the write being made writes, as it was before it: what is carried over and remembered (folder-carry.ts)
    * never goes by a step that may yet be put back. Other keys (another PC's changes among them) as
    * they are; the keys written are said changed once the write is done.
    */

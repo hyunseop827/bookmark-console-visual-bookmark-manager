@@ -8,7 +8,8 @@ import { ThumbnailStore } from '../storage/thumbnail-store';
 import { FolderColorStore, FolderShapeStore } from '../storage/folder-color-store';
 import { DEFAULT_FOLDER_SHAPE, type FolderShape } from './folder-shape';
 import { FolderLookStore } from '../storage/folder-look-store';
-import { colorMoves, folderKey, hueOf, type FolderColor } from './folder-colors';
+import { folderKey, hueOf, type FolderColor } from './folder-colors';
+import { FolderCarrier } from './folder-carry';
 import { urlKey } from '../storage/url-key';
 import {
   countContents,
@@ -359,56 +360,11 @@ const folderLooks = await opening(FolderLookStore.open());
 /** Folder shapes of their own (067), synced, under the same keys; the others take the settings'. */
 const folderShapes = await opening(FolderShapeStore.open());
 const folderKeys = new Map<string, string>();
-/**
- * Carrying a folder's color (057) or look (064) over when it is renamed or moved (folder-colors.ts
- * colorMoves): what this PC keeps of its folders with one, by id, and the key it was under. One record
- * per store, so that each carries its own: when one fails, only it tries again at the next load (the
- * other has done its part, and doing it again would move what another folder has there now).
- */
-interface Carrier {
-  /** Where the record is kept in storage.local: for colors 057's, so what this PC kept then counts. */
-  readonly item: string;
-  /** Folder id → the key its value was under. */
-  kept: Record<string, string>;
-  /** Folders being carried now: id → the key carried from, kept until it is done, whatever comes meanwhile. */
-  readonly carrying: Map<string, string>;
-  /** Whether the store has something under a key (for looks, an item this version cannot read too). */
-  readonly has: (key: string) => boolean;
-  readonly move: (moves: readonly { from: string; to: string }[]) => Promise<void>;
-}
-/** The record kept in storage.local under `item`, or none. */
-async function keptFolders(item: string): Promise<Record<string, string>> {
-  try {
-    const kept = (await chrome.storage.local.get(item))[item] as unknown;
-    if (typeof kept === 'object' && kept !== null && !Array.isArray(kept)) {
-      return Object.fromEntries(Object.entries(kept).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
-    }
-  } catch {
-    // Without it, values of folders renamed or moved while the gallery was closed are not carried over.
-  }
-  return {};
-}
-const colorCarrier: Carrier = {
-  item: 'folderColorIds',
-  kept: await keptFolders('folderColorIds'),
-  carrying: new Map(),
-  has: (key) => folderColors.has(key),
-  move: (moves) => folderColors.move(moves),
-};
-const lookCarrier: Carrier = {
-  item: 'folderLookIds',
-  kept: await keptFolders('folderLookIds'),
-  carrying: new Map(),
-  has: (key) => folderLooks.has(key),
-  move: (moves) => folderLooks.move(moves),
-};
-const shapeCarrier: Carrier = {
-  item: 'folderShapeIds',
-  kept: await keptFolders('folderShapeIds'),
-  carrying: new Map(),
-  has: (key) => folderShapes.has(key),
-  move: (moves) => folderShapes.move(moves),
-};
+// What a folder has goes with it when it is renamed or moved (folder-carry.ts): its color, its look and its
+// shape, each by a record of its own on this PC. Colors keep 057's item, so what this PC kept then counts.
+const colorCarrier = await FolderCarrier.open('folderColorIds', folderColors, folderKeys);
+const lookCarrier = await FolderCarrier.open('folderLookIds', folderLooks, folderKeys);
+const shapeCarrier = await FolderCarrier.open('folderShapeIds', folderShapes, folderKeys);
 /** The last load's carrying, which the next waits for, so that each reckons with what the last moved. */
 let carrying: Promise<void> = Promise.resolve();
 /** URL keys whose chosen thumbnail changed elsewhere while a card was edited; shown once it ends. */
@@ -694,92 +650,11 @@ function forgetFolderPhotos(): void {
  * under it does nothing). One failing says so on the status line.
  */
 async function carryFolderLooks(): Promise<void> {
-  const [colors, looks, shapes] = await Promise.all([carryFolders(colorCarrier), carryFolders(lookCarrier), carryFolders(shapeCarrier)]);
+  const [colors, looks, shapes] = await Promise.all([colorCarrier.carry(), lookCarrier.carry(), shapeCarrier.carry()]);
   const failed = colors ?? looks ?? shapes;
   if (failed !== undefined) {
     showStatus(t('color.moveFailed', { error: failed.error instanceof Error ? failed.error.message : String(failed.error) }), 'error');
   }
-}
-
-/**
- * Carries over what `carrier`'s store has for the folders renamed or moved since it last saw them. A
- * folder carried is remembered under the key it went to (the keys may have changed again since, for the
- * next load to carry it on); one whose carrying failed stays under the key it came from, for the next
- * load to try again. The error when it failed.
- */
-async function carryFolders(carrier: Carrier): Promise<{ error: unknown } | undefined> {
-  const moves = colorMoves(carrier.kept, folderKeys, carrier.has);
-  if (moves.length === 0) {
-    rememberFolders(carrier);
-    return undefined;
-  }
-  // The folder each move is for, by the keys as they are now.
-  const going = new Map<string, string>();
-  for (const [id, from] of Object.entries(carrier.kept)) {
-    const to = folderKeys.get(id);
-    if (to !== undefined && moves.some((move) => move.from === from && move.to === to)) {
-      going.set(id, to);
-      carrier.carrying.set(id, from);
-    }
-  }
-  let failed: { error: unknown } | undefined;
-  try {
-    await carrier.move(moves);
-  } catch (error) {
-    failed = { error };
-  }
-  const carried = new Map<string, string>();
-  for (const [id, to] of going) {
-    // Not when its look was applied here meanwhile (settleFolder): that one stands.
-    if (!carrier.carrying.delete(id)) continue;
-    if (failed === undefined) carried.set(id, to);
-  }
-  rememberFolders(carrier, carried);
-  return failed;
-}
-
-/**
- * A folder's color or look applied here (064), in `carrier`'s store: it stands. What was left to carry
- * over to the folder (a carrying that failed) is not carried any more, nor is what was left under its key
- * to carry to another folder (this folder's value is there now): each is remembered under its key now.
- */
-function settleFolder(carrier: Carrier, id: string): void {
-  const key = folderKeys.get(id);
-  carrier.carrying.delete(id);
-  const at = new Map<string, string>();
-  if (key !== undefined) {
-    at.set(id, key);
-    for (const [other, was] of Object.entries(carrier.kept)) {
-      const now = folderKeys.get(other);
-      if (other === id || was !== key || now === undefined || now === key) continue;
-      carrier.carrying.delete(other);
-      at.set(other, now);
-    }
-  }
-  rememberFolders(carrier, at);
-}
-
-/**
- * Keeps on this PC which folders (by id) have something in `carrier`'s store under which key, for
- * colorMoves. `at`: folders known to be under a key now (carried there, or settled), in place of what
- * was kept. A folder being carried stays under the key it comes from; so does one whose carrying is
- * still due (it has another key now, and something is left under the key it had: a carrying that failed,
- * one held back by another folder under the same key (colorMoves), or one that the next load makes).
- */
-function rememberFolders(carrier: Carrier, at: ReadonlyMap<string, string> = new Map()): void {
-  const next: Record<string, string> = {};
-  for (const [id, key] of folderKeys) {
-    const from = carrier.carrying.get(id);
-    const was = at.get(id) ?? carrier.kept[id];
-    if (from !== undefined) next[id] = from;
-    else if (was !== undefined && was !== key && carrier.has(was)) next[id] = was;
-    else if (carrier.has(key)) next[id] = key;
-  }
-  if (JSON.stringify(next) === JSON.stringify(carrier.kept)) return;
-  carrier.kept = next;
-  chrome.storage.local.set({ [carrier.item]: next }).catch(() => {
-    // Not kept: colors and looks still show; only carrying them over after a rename elsewhere needs it.
-  });
 }
 
 /** Tiles for bookmark tree nodes, in their order. */
@@ -2964,7 +2839,7 @@ function startFolderEditor(
     // Its own shape (067), or none (기본): apart from its picture, which stays as it is.
     setShape: async (chosen) => {
       await folderShapes.set(key, chosen);
-      settleFolder(shapeCarrier, node.id);
+      shapeCarrier.settle(node.id);
     },
     // Drawn again in the shape being chosen (069: the shapes show different numbers of its items).
     drawShape: (copy, chosen) => {
@@ -2974,7 +2849,7 @@ function startFolderEditor(
     },
     setUrl: async (url) => {
       await folderLooks.set(key, { url });
-      settleFolder(lookCarrier, node.id);
+      lookCarrier.settle(node.id);
       // This PC's photo would hide the address just chosen (as for a bookmark, 020).
       await photos.delete(photoKey);
     },
@@ -2985,16 +2860,16 @@ function startFolderEditor(
     // so the folder never shows half of what was applied.
     setLook: async ({ text, color: chosen }) => {
       const textChanged = await folderLooks.setText(key, text, () => folderColors.set(key, chosen));
-      if (textChanged) settleFolder(lookCarrier, node.id);
-      settleFolder(colorCarrier, node.id);
+      if (textChanged) lookCarrier.settle(node.id);
+      colorCarrier.settle(node.id);
       if (text !== undefined) await photos.delete(photoKey);
     },
     reset: async () => {
       await photos.delete(photoKey);
       await folderLooks.set(key, undefined);
       await folderColors.set(key, undefined);
-      settleFolder(lookCarrier, node.id);
-      settleFolder(colorCarrier, node.id);
+      lookCarrier.settle(node.id);
+      colorCarrier.settle(node.id);
     },
     picture,
     drawLook: (copy, chosen) => previewFolderLook(copy, node.title, chosen),
@@ -4164,16 +4039,16 @@ store.onChange(onTagsChanged);
 // A color chosen here or on another PC: folder tiles and windows drawn again with it (057); so with a
 // folder's text or image address (064).
 folderColors.onChange(() => {
-  rememberFolders(colorCarrier);
+  colorCarrier.remember();
   showColors();
 });
 folderLooks.onChange(() => {
-  rememberFolders(lookCarrier);
+  lookCarrier.remember();
   showColors();
 });
 // So with a folder's own shape (067).
 folderShapes.onChange(() => {
-  rememberFolders(shapeCarrier);
+  shapeCarrier.remember();
   showColors();
 });
 thumbnailStore.onChange(onThumbnailsChanged);

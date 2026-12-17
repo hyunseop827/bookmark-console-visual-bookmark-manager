@@ -103,7 +103,7 @@ export class FolderValueStore<V extends string> {
   }
 
   /**
-   * Whether a color is kept for folder key `key` (064: what is carried over and remembered, gallery.ts):
+   * Whether a color is kept for folder key `key` (064: what is carried over and remembered, folder-carry.ts):
    * for a key the write being made changes, as it was before it, never by a step that may yet be put
    * back; other keys (another PC's changes among them) as they are.
    */
