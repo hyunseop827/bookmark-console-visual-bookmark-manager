@@ -28,6 +28,15 @@ export async function installModule(target: Worker | Page, entry: string, name: 
   else await target.evaluate(script);
 }
 
+/** In every page of the extension: chrome.commands says the gallery opens with Alt+Shift+B when Chrome gave it no key (079). */
+function giveOpenKey(): void {
+  const commands = (globalThis as { chrome?: { commands?: typeof chrome.commands } }).chrome?.commands;
+  if (!commands) return;
+  const getAll = commands.getAll.bind(commands) as () => Promise<chrome.commands.Command[]>;
+  commands.getAll = (async () =>
+    (await getAll()).map((command) => (command.name === '_execute_action' && !command.shortcut ? { ...command, shortcut: 'Alt+Shift+B' } : command))) as typeof commands.getAll;
+}
+
 export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker; extensionId: string; keepWelcome: boolean }>({
   // The first install opens the welcome in a tab of its own (068): closed before the test, so the
   // tests start with no gallery tab, unless the test keeps it.
@@ -49,6 +58,10 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
     const isWelcome = (page: Page) => page.url().includes('/gallery/index.html');
     for (let tries = 0; tries < 100 && !context.pages().some(isWelcome); tries++) await new Promise((done) => setTimeout(done, 50));
     if (!keepWelcome) await Promise.all(context.pages().filter(isWelcome).map((page) => page.close()));
+    // Alt+Shift+B is Chrome's own key on Linux and Windows (it focuses the bookmark bar), so Chrome gives
+    // the gallery none there, and a toast offering to set one (049) would lie over what tests press.
+    // The pages are told the key a Mac gives; a test's own stand-in (shortcuts.spec.ts) comes after this.
+    if (process.platform !== 'darwin') await context.addInitScript(giveOpenKey);
     await use(context);
     await context.close();
   },
