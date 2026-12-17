@@ -46,7 +46,7 @@ export type StoreError =
   | { type: 'unreadable'; message: string }
   /** The data no longer fits in the sync quota; the edits stay local until tags are removed. */
   | { type: 'quota'; bytes: number }
-  /** storage.sync rejected the write (e.g. rate limit); it is retried with the next save. */
+  /** storage.sync rejected the write (e.g. rate limit), or did not answer before it (079); it is retried with the next save. */
   | { type: 'write'; message: string };
 
 export interface Usage {
@@ -278,11 +278,14 @@ export class MetadataStore {
     return { bytes, quota: QUOTA_BYTES, ratio, nearLimit: ratio >= NEAR_LIMIT_RATIO };
   }
 
-  /** Saves pending edits now (e.g. when the page is hidden). */
-  async flush(): Promise<void> {
+  /**
+   * Saves pending edits now (e.g. when the page is hidden). Rejects when storage.sync did not answer, for
+   * who waits for it (a backup, a reset); the others need not catch it (079, enqueueSave).
+   */
+  flush(): Promise<void> {
     clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
-    await this.enqueueSave();
+    return this.enqueueSave();
   }
 
   /**
@@ -393,7 +396,8 @@ export class MetadataStore {
     // Marked now: a save already under way reads it before it writes (save), not after.
     this.seenChanges += 1;
     await this.saving;
-    await this.reload();
+    // Not read (storage.sync did not answer, 079): it is still marked, so the next save reads it first.
+    await this.reload().catch(() => {});
   }
 
   private scheduleSave(): void {
@@ -406,9 +410,18 @@ export class MetadataStore {
     }, wait);
   }
 
+  /**
+   * A save after the ones before it, whatever became of them (079). One that fails before it writes
+   * (storage.sync does not tell its sizes, or what another PC saved) is told and made again as a refused
+   * write is (write), its edits still marked; the promise returned rejects, with no need to be caught.
+   */
   private enqueueSave(): Promise<void> {
-    this.saving = this.saving.then(() => this.save());
-    return this.saving;
+    const save = this.saving.then(() => this.save());
+    this.saving = save.catch((error: unknown) => {
+      this.emitError({ type: 'write', message: (error as Error).message });
+      this.scheduleSave();
+    });
+    return save;
   }
 
   private async save(): Promise<void> {
