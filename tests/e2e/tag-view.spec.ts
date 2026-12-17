@@ -419,6 +419,44 @@ test('a tag is renamed (the name checked in the dialog), joined to a tag of that
   await expect(page.locator('#cards .card')).toHaveCount(3);
 });
 
+test('a tag renamed to its own name is spelled so everywhere, on pages this PC has no bookmark of too; spelled so already, nothing happens (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  // Bookmarked on another PC only.
+  const elsewhere = 'https://elsewhere.example/';
+  await setTags(serviceWorker, { ...TAGS, [elsewhere]: ['Blues'] });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await chooseShow(page, 'tags');
+  const status = page.locator('#status');
+  const detail = page.locator('#tag-detail');
+  const renameToItself = async (key: string) => {
+    await tagTile(page, key).focus();
+    await page.keyboard.press('F2');
+    await page.locator('#folder-name-input').press('Enter');
+    await expect(page.locator('#folder-name-dialog')).toBeHidden();
+  };
+
+  // #읽기 is spelled so everywhere: nothing said, its details still closed, focus back on its tile.
+  await renameToItself('읽기');
+  await expect(tagTile(page, '읽기')).toBeFocused();
+  await expect(detail).toBeHidden();
+  await expect(status).toHaveText('');
+
+  // #blues is, on this PC's bookmarks.
+  await renameToItself('blues');
+  await expect(status).toContainText('#blues의 철자를 하나로 맞췄습니다.');
+  await expect(page.locator('#tag-detail-title')).toHaveText('#blues · 북마크 1개 · 폴더 1곳');
+  await expect(tagTile(page, 'blues')).toBeFocused();
+  await expect.poll(() => storedTags(serviceWorker, [elsewhere])).toEqual({ [elsewhere]: ['blues'] });
+  await status.locator('.gallery-status-action').click();
+  await expect(status).toContainText('되돌렸습니다.');
+  await expect.poll(() => storedTags(serviceWorker, [elsewhere])).toEqual({ [elsewhere]: ['Blues'] });
+});
+
 test('with no tags, 태그 says what to do and shows the bookmarks without tags; tags from another PC come in, an open tag gone closes', async ({
   context,
   extensionId,

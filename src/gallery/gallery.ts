@@ -1922,8 +1922,9 @@ function joinTagChanges(first: readonly TagChange[], second: readonly TagChange[
  * dialog, which says why a name cannot be one (tags.ts parseTagName). A tag editor open is saved and
  * closed first (pressing here took focus from it), and nothing is done while one is open. The name of
  * another tag joins the two, after asking; the tag joined takes the name typed too, every spelling of
- * it, so the tag is named as typed. One save for all of it (metadata-store.ts); the details show the
- * tag under its new name (the one joined), and 되돌리기 is offered for a while.
+ * it, so the tag is named as typed. The name it has brings its other spellings together (079). One save
+ * for all of it (metadata-store.ts); the details show the tag under its new name (the one joined), and
+ * 되돌리기 is offered for a while.
  */
 async function renameTagNamed(key: string): Promise<void> {
   const end = await tagEditTurn();
@@ -1944,8 +1945,6 @@ async function renameTagNamed(key: string): Promise<void> {
       return;
     }
     const to = tagKey(name);
-    // The same name, spelled so everywhere: nothing to change.
-    if (to === from.key && from.name === name && from.spellings.length === 1) return;
     const into = to === from.key ? undefined : tagGroupOf(to);
     if (into) {
       const mine = new Set(from.bookmarkIds);
@@ -1976,6 +1975,9 @@ async function renameTagNamed(key: string): Promise<void> {
       showStatus(t('tagView.notReady'), 'error');
       return;
     }
+    // The same name, spelled so everywhere: nothing changed. The store tells (079): it knows the tags of
+    // pages this PC has no bookmark of too.
+    if (edit.changes.length === 0) return;
     // The tag under its new name (or the one it joined) shows open; its tile, focused (F2) or with
     // focus lost, takes it again. Its new name hidden by the search words, the tags' Tab stop, else
     // the search field, as after a delete.
@@ -1986,9 +1988,9 @@ async function renameTagNamed(key: string): Promise<void> {
     }
     refreshTags();
     if (focusTag) (tagTileOf(to) ?? cloudTabStop() ?? search).focus();
-    if (edit.changes.length === 0) return;
     const { changes } = edit;
-    showStatus(t(into ? 'tagView.merged' : 'tagView.renamed', { from: from.name, to: name }), 'info', {
+    const done = into ? 'tagView.merged' : name === from.name ? 'tagView.respelled' : 'tagView.renamed';
+    showStatus(t(done, { from: from.name, to: name }), 'info', {
       label: t('common.undo'),
       run: () => void undoTagEdit(changes, from.key, to, true),
     });

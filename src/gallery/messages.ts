@@ -118,6 +118,7 @@ export const MESSAGES = m({
     enOne: 'Remove #{tag} from 1 bookmark? The bookmark stays.',
   },
   'tagView.renamed': { ko: '#{from}을(를) #{to}(으)로 바꿨습니다.', en: 'Renamed #{from} to #{to}.' },
+  'tagView.respelled': { ko: '#{to}의 철자를 하나로 맞췄습니다.', en: 'Spelled #{to} the same everywhere.' },
   'tagView.merged': { ko: '#{from}을(를) #{to}에 합쳤습니다.', en: 'Merged #{from} into #{to}.' },
   'tagView.deleted': { ko: '#{tag}을(를) 북마크 {n}개에서 뗐습니다.', en: 'Removed #{tag} from {n} bookmarks.', enOne: 'Removed #{tag} from 1 bookmark.' },
   'tagView.gone': { ko: '#{tag} 태그가 없어져 닫았습니다.', en: '#{tag} is gone, so it was closed.' },
