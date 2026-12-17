@@ -9,7 +9,7 @@
 // The same store keeps folder shapes (067) in their own item "fs" ({ folder key: shape }), carried over
 // to renamed or moved folders the same way (FolderShapeStore): older versions do not know the item.
 import { fitsInSync } from './quota';
-import { isFolderColor, type FolderColor } from '../gallery/folder-colors';
+import { FOLDER_KEY, isFolderColor, type FolderColor } from '../gallery/folder-colors';
 import { isFolderShape, type FolderShape } from '../gallery/folder-shape';
 import { t } from '../gallery/i18n';
 
@@ -54,7 +54,7 @@ export function parseFolderValues<V extends string>(value: unknown, isValue: (va
   const values = new Map<string, V>();
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return values;
   for (const [key, kept] of Object.entries(value as Record<string, unknown>)) {
-    if (/^[0-9a-f]{8}$/.test(key) && isValue(kept)) values.set(key, kept);
+    if (FOLDER_KEY.test(key) && isValue(kept)) values.set(key, kept);
   }
   return values;
 }

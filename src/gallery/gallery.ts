@@ -43,6 +43,7 @@ import {
 } from './rail';
 import { startDock } from './dock';
 import { check, moveInGroup, startPalette } from './palette';
+import { SHORTCUT_HINT_KEY } from './shortcuts';
 import { openGalleryKey, startShortcuts } from './shortcuts-window';
 import { startWelcome } from './welcome';
 import { PhotoStore, importedPhoto, preparePhoto } from './photo-store';
@@ -488,13 +489,6 @@ const dock = startDock({
   },
 });
 
-/** Where this PC keeps that the shortcut hint was shown (049). */
-const SHORTCUT_HINT_KEY = 'gallery.shortcutHint';
-
-/**
- * Once on this PC, when no key opens the gallery from anywhere (049): a toast offering to set one,
- * whose button opens the shortcuts window with the steps.
- */
 /** Keeps on this PC that the gallery's shortcut was shown (068: by the welcome's settings), so it is not offered again. */
 function markShortcutOffered(): void {
   try {
@@ -504,6 +498,10 @@ function markShortcutOffered(): void {
   }
 }
 
+/**
+ * Once on this PC, when no key opens the gallery from anywhere (049): a toast offering to set one,
+ * whose button opens the shortcuts window with the steps.
+ */
 function offerShortcut(): void {
   try {
     if (localStorage.getItem(SHORTCUT_HINT_KEY) !== null) return;

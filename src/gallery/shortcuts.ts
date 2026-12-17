@@ -27,6 +27,8 @@ export const FIXED_KEYS: readonly { keys: string; label: string }[] = [
 
 /** Where this PC keeps the keys (localStorage of the gallery page). */
 export const SHORTCUTS_KEY = 'gallery.shortcuts';
+/** Where this PC keeps that the hint offering a key to open the gallery was shown (049). */
+export const SHORTCUT_HINT_KEY = 'gallery.shortcutHint';
 
 /** Each action's key; '' when it has none. */
 export type Shortcuts = Record<ShortcutAction, string>;

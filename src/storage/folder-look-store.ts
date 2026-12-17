@@ -6,12 +6,11 @@
 // read nor remove them (the tag document is "m" and "c<n>", thumbnails "th.<key>", colors "fc"). Values
 // this version cannot read (another shape, a damaged address) are taken as no look and left as they
 // are. Each change is one write, after checking that it fits in the sync quota, as thumbnail-store.ts.
+import { FOLDER_KEY } from '../gallery/folder-colors';
 import { fitsInSync } from './quota';
 import { ThumbnailQuotaError, normalizeThumbnailText, normalizeThumbnailUrl } from './thumbnail-store';
 
 const KEY_PREFIX = 'fl.';
-/** Folder keys are 8 hex digits (folder-colors.ts folderKey). */
-const FOLDER_KEY = /^[0-9a-f]{8}$/;
 
 /**
  * What a folder shows in place of its papers (064): text, large, or an image (its address). A folder

@@ -63,6 +63,9 @@ export function folderPlace(nodesById: ReadonlyMap<string, BookmarkNode>, id: st
   }
 }
 
+/** A folder's key (folderKey): 8 hex digits. */
+export const FOLDER_KEY = /^[0-9a-f]{8}$/;
+
 /** The key a folder's color is kept under (its place, hashed), or undefined (see folderPlace). */
 export function folderKey(nodesById: ReadonlyMap<string, BookmarkNode>, id: string): string | undefined {
   const place = folderPlace(nodesById, id);
