@@ -3,7 +3,7 @@
 // renamed (joined to a tag of that name, after asking) or deleted, each with 되돌리기. Changes from
 // another PC draw it again; a tag editor open is saved and closed before a rename or delete.
 import type { Page, Worker } from '@playwright/test';
-import { chooseShow, expect, installModule, shownChoice, test } from './fixtures';
+import { chooseShow, expect, installModule, shownChoice, test, THOUSANDS_MS } from './fixtures';
 
 /** Bookmark bar: A, B, C, 음악/[M1, 재즈/[J1]]. Other bookmarks: O1. */
 async function seed(worker: Worker) {
@@ -742,12 +742,12 @@ test('with 3,000 bookmarks, 태그 shows and a tag opens in the time thousands m
   let started = Date.now();
   await page.locator('#show-switch [data-scope="tags"]').click();
   await expect(tagNames(page)).toHaveCount(11);
-  expect(Date.now() - started).toBeLessThan(5000);
+  expect(Date.now() - started).toBeLessThan(THOUSANDS_MS);
   await expect(tagNames(page).first()).toHaveText('#모두');
 
   started = Date.now();
   await tagTile(page, '모두').click();
   await expect(page.locator('#tag-detail-title')).toHaveText('#모두 · 북마크 3,000개 · 폴더 30곳');
   await expect(page.locator('#cards .card')).toHaveCount(3000);
-  expect(Date.now() - started).toBeLessThan(5000);
+  expect(Date.now() - started).toBeLessThan(THOUSANDS_MS);
 });

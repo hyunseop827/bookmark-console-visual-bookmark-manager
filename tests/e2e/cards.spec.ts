@@ -1,5 +1,5 @@
 import type { Worker } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, THOUSANDS_MS } from './fixtures';
 
 /**
  * Adds bookmarks to the bookmark bar (the gallery's outer view) and returns their ids and the
@@ -113,6 +113,6 @@ test('renders thousands of bookmarks', async ({ context, extensionId, serviceWor
   const started = Date.now();
   await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
   await expect(page.locator('#count')).toHaveText('북마크 3,000개');
-  expect(Date.now() - started).toBeLessThan(5000);
+  expect(Date.now() - started).toBeLessThan(THOUSANDS_MS);
   await expect(page.locator('.card')).toHaveCount(3000);
 });

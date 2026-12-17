@@ -1,0 +1,80 @@
+# The whole check (`npm run check`: types, unit tests, build, browser tests) on GitHub for every push
+# that changes more than documents, so the notebook need not run all of it (079).
+name: check
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'branches/**'
+      - 'design/**'
+      - '.workflow/**'
+      - 'LICENSE'
+      - 'workflow'
+      - 'workflow.cmd'
+  # By hand too: `gh workflow run check --ref <branch>`, or the button on the Actions page.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch takes the place of the run before it.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # Chrome takes its own language from here on Linux (not from --lang): the words of the toolbar
+      # button, the menus and the service worker are checked in Korean.
+      LANGUAGE: ko
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci
+
+      - name: Chromium, the libraries it needs, and a Korean font
+        # The browser is not cached: restoring it takes as long as getting it (playwright.dev/docs/ci).
+        # Ubuntu has no Korean font; NanumGothic's lines are nearly as high as the Mac's, and it is made
+        # the system's font (system-ui, which the pages use).
+        run: |
+          npx playwright install --with-deps --no-shell chromium
+          sudo apt-get install --yes --no-install-recommends fonts-nanum
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <match target="pattern">
+              <test qual="any" name="family"><string>sans-serif</string></test>
+              <edit name="family" mode="prepend" binding="strong"><string>NanumGothic</string></edit>
+            </match>
+          </fontconfig>
+          XML
+          fc-cache
+          # Stops here when the pages would be drawn in another font.
+          fc-match sans | grep Nanum
+
+      - run: npm run check
+
+      - name: What the failed tests saw
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

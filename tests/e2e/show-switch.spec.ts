@@ -3,7 +3,7 @@
 // words and then the view. Results (a view other than 전체, or a search) can be dragged into a folder
 // but not reordered, and say so while dragged. Also the dock's picture, the same in every view.
 import type { Locator, Page, Worker } from '@playwright/test';
-import { chooseShow, expect, installModule, placeFolderWindow, shownChoice, test } from './fixtures';
+import { chooseShow, expect, installModule, placeFolderWindow, shownChoice, test, THOUSANDS_MS } from './fixtures';
 
 /** Bookmark bar: A, B, C, 음악/[M1, 재즈/[J1]], 공부 (empty). Other bookmarks: O1. */
 async function seed(worker: Worker) {
@@ -319,7 +319,7 @@ test('3,000 bookmarks in folders show in 북마크 in the time thousands may tak
   await page.locator('#show-switch [data-scope="bookmarks"]').click();
   await expect(page.locator('#section-name')).toHaveText('북마크');
   await expect(page.locator('#cards .card')).toHaveCount(3000);
-  expect(Date.now() - started).toBeLessThan(5000);
+  expect(Date.now() - started).toBeLessThan(THOUSANDS_MS);
   await expect(page.locator('#section-count')).toHaveText('3,000');
   await expect(page.locator('#cards .folder-card')).toHaveCount(0);
 });

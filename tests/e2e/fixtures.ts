@@ -62,6 +62,9 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
 
 export const expect = test.expect;
 
+/** What a gallery of thousands of bookmarks may take to show: 5 s, more on GitHub's slower machine (079). */
+export const THOUSANDS_MS = process.env.CI ? 15_000 : 5000;
+
 /**
  * Cuts off every http(s) request that no route of the test answers, so tests never reach real sites.
  * Call it before the test's own routes: Playwright tries the route added last first, so those come
