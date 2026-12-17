@@ -642,6 +642,30 @@ test('Escape and pressing outside close the editor, keeping the text still typed
   expect(await chipTexts(page, 0)).toEqual(['#하나', '#둘', '#셋']);
 });
 
+test('the gallery reloaded or closed right after a tag is given keeps it, and the word still typed as a tag (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
+  await installStore(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+
+  // Within the second a save waits for: 힙합 a chip not saved yet, 재즈 only typed.
+  const input = await openTags(page, 0);
+  await input.fill('힙합 재즈');
+  expect(await editorChips(page, 0)).toEqual(['#힙합']);
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  await expect.soft(page.locator('.card').first().locator('.card-tag')).toHaveText(['#힙합', '#재즈']);
+
+  // The editor closed, then the tab.
+  await setTags(page, 0, 'lofi');
+  await page.close();
+  await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(['lofi']);
+});
+
 test('changing tags does not redraw the cards or reload their thumbnails', async ({ context, extensionId, serviceWorker }) => {
   // The two videos show their thumbnails: previews on (061), the images served here.
   await grantPreviews(context);

@@ -43,10 +43,12 @@ export interface TagEditOptions {
   end(result: { committed: boolean }): void;
 }
 
-/** The tag field on its own (078, startTagField). */
+/** A tag editor that is open: a card's (startTagEdit), or the tag field on its own (078, startTagField). */
 export interface TagField {
   /** Closes it as leaving it does (the text still typed becomes tags, when they fit), without moving focus. */
   stop(): void;
+  /** Makes tags of the text still typed, as closing it does, but stays open (079: the page is going away). */
+  keepTyped(): void;
   /** Offers `tags` (most used first) from now on: they are worked out once the page shows. */
   suggest(tags: readonly string[]): void;
   /** Shows `tags` as its chips, saving nothing (078: they were changed elsewhere); what is typed stays. */
@@ -57,11 +59,10 @@ export interface TagField {
 
 /**
  * Edits the tags of `card` in `host`: the card itself (the editor laid over its text), or (063) the
- * dock's place for an editor. Returns a function that closes the editor as leaving it does (the
- * dock moved on to something else), without moving focus.
+ * dock's place for an editor (closed with `stop` when the dock moves on to something else).
  */
-export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagEditOptions): () => void {
-  return openTagEditor(host, card, options).stop;
+export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagEditOptions): TagField {
+  return openTagEditor(host, card, options);
 }
 
 /**
@@ -404,6 +405,9 @@ function openTagEditor(host: HTMLElement, card: HTMLElement | null, options: Tag
   const stop = () => finish(false);
   const editor: TagField = {
     stop,
+    keepTyped() {
+      input.value = addWords(tagWords(input.value), false).join(' ');
+    },
     suggest(next) {
       suggestions = next;
       if (!finished) drawSuggestions();

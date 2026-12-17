@@ -286,10 +286,11 @@ export class MetadataStore {
   }
 
   /**
-   * Writes the edits not saved yet in this very turn (078: the quick add's window going away, after
-   * which nothing it waits for comes back), without measuring storage.sync first as a save does: should
-   * they not fit, storage.sync refuses the whole write and keeps what it had. Nothing is written while a
-   * save made elsewhere is still to be read (it would be written over): the edits wait for a save then.
+   * Writes the edits not saved yet in this very turn (the quick add's window going away, 078; the
+   * gallery's tab, 079: nothing a page waits for comes back once it is gone), without measuring
+   * storage.sync first as a save does: should they not fit, storage.sync refuses the whole write and
+   * keeps what it had. Nothing is written while a save made elsewhere is still to be read (it would be
+   * written over): the edits wait for a save then.
    */
   saveNow(): void {
     if (!this.ready || this.dirty.size === 0 || this.loadedChanges !== this.seenChanges) return;

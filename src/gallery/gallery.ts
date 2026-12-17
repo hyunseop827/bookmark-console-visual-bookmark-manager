@@ -94,7 +94,7 @@ import {
 } from './render';
 import { SORT_KEY, SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { RESET_DONE_KEY, isResetPart, resetSettings, type ResetPart } from './reset';
-import { startTagEdit } from './tag-editor';
+import { startTagEdit, type TagField } from './tag-editor';
 import { TERM_SEPARATORS, parseTagName } from './tags';
 import {
   TAG_ORDERS,
@@ -243,6 +243,8 @@ let editingId: string | undefined;
 let editingApart = false;
 /** The thumbnail editor open, if one is (063): told when previews go on or off. */
 let thumbEditor: ThumbnailEditor | undefined;
+/** The tag editor open, if one is (079): what is typed in it is kept when the page goes away. */
+let tagEditor: TagField | undefined;
 /** The card action pressed last; only it opens once the previous edit ends. */
 let requested: EditAction | undefined;
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
@@ -2743,6 +2745,7 @@ async function openEditor(action: EditAction): Promise<void> {
       editingId = undefined;
       editingApart = false;
       stopApart = undefined;
+      tagEditor = undefined;
       // Focus put back on the dock's button (063), which drawing the tiles again below may take away.
       const active = document.activeElement;
       const dockBack = dockHost && active instanceof HTMLElement && dockAside.contains(active) ? active.dataset.action : undefined;
@@ -2899,7 +2902,7 @@ async function openEditor(action: EditAction): Promise<void> {
       stopApart = editor.stop;
     } else if (item && card) {
       const key = keysByUrl.get(item.url)!;
-      stopApart = startTagEdit(dockHost ?? card, card, {
+      tagEditor = startTagEdit(dockHost ?? card, card, {
         tags: store.getTags(key),
         suggestions: suggestedTags(),
         returnFocusTo: back,
@@ -2911,7 +2914,7 @@ async function openEditor(action: EditAction): Promise<void> {
         ...(dockHost && { closed: () => dock.endEdit() }),
         end,
       });
-      if (!dockHost) stopApart = undefined;
+      if (dockHost) stopApart = tagEditor.stop;
     }
   });
 }
@@ -4208,11 +4211,18 @@ chrome.permissions.onRemoved.addListener(() => {
   void holdPreviews(syncPreviewPermission).then(requestPreviewsNear);
 });
 store.onError(onStoreError);
-// Save pending tag edits before the tab goes away or into the background.
+// Save pending tag edits as the tab goes into the background.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') void store.flush();
 });
-window.addEventListener('pagehide', () => void store.flush());
+// As the tab is closed or loaded again (079): what is still typed in the tag field becomes tags, and what
+// is not saved yet is written now, in this turn, as the quick add's window does: nothing the page waits for
+// comes back once it is gone (storage.sync's sizes, which a save measures first). The field stays open, as
+// closing it draws the page again first (0.4 s with 3,000 bookmarks shown), and Chrome waits only so long.
+window.addEventListener('pagehide', () => {
+  tagEditor?.keepTyped();
+  store.saveNow();
+});
 // The previews fetched and not written to their cache yet (076: written together), as the tab goes away.
 window.addEventListener('pagehide', () => {
   void webPreviews.flush();
