@@ -6,8 +6,8 @@
 // read nor remove them (the tag document is "m" and "c<n>", thumbnails "th.<key>", colors "fc"). Values
 // this version cannot read (another shape, a damaged address) are taken as no look and left as they
 // are. Each change is one write, after checking that it fits in the sync quota, as thumbnail-store.ts.
-import { MAX_ITEMS, QUOTA_BYTES, QUOTA_BYTES_PER_ITEM, itemBytes } from './codec';
-import { TAG_ITEMS_RESERVED, ThumbnailQuotaError, normalizeThumbnailText, normalizeThumbnailUrl } from './thumbnail-store';
+import { fitsInSync } from './quota';
+import { ThumbnailQuotaError, normalizeThumbnailText, normalizeThumbnailUrl } from './thumbnail-store';
 
 const KEY_PREFIX = 'fl.';
 /** Folder keys are 8 hex digits (folder-colors.ts folderKey). */
@@ -179,15 +179,7 @@ export class FolderLookStore {
     const item = KEY_PREFIX + key;
     const previous = this.stored.get(key);
     const value = kept === undefined ? undefined : kept.url !== undefined ? { u: kept.url } : { t: kept.text };
-    if (value !== undefined) {
-      const otherBytes = (await this.area.getBytesInUse(null)) - (await this.area.getBytesInUse(item));
-      const bytes = itemBytes(item, value);
-      if (bytes > QUOTA_BYTES_PER_ITEM || otherBytes + bytes > QUOTA_BYTES) throw new ThumbnailQuotaError();
-      if (previous === undefined) {
-        const items = Object.keys(await this.area.get(null)).length;
-        if (items + 1 > MAX_ITEMS - TAG_ITEMS_RESERVED) throw new ThumbnailQuotaError();
-      }
-    }
+    if (value !== undefined && !(await fitsInSync(this.area, item, value, previous === undefined))) throw new ThumbnailQuotaError();
     // Known before the write, so its onChanged echo (which may come first) is not a change.
     this.hold(key);
     this.remember(key, value);

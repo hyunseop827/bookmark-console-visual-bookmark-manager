@@ -8,8 +8,7 @@
 // rewrite it without them.
 // The same store keeps folder shapes (067) in their own item "fs" ({ folder key: shape }), carried over
 // to renamed or moved folders the same way (FolderShapeStore): older versions do not know the item.
-import { MAX_ITEMS, QUOTA_BYTES, QUOTA_BYTES_PER_ITEM, itemBytes } from './codec';
-import { TAG_ITEMS_RESERVED } from './thumbnail-store';
+import { fitsInSync } from './quota';
 import { isFolderColor, type FolderColor } from '../gallery/folder-colors';
 import { isFolderShape, type FolderShape } from '../gallery/folder-shape';
 import { t } from '../gallery/i18n';
@@ -188,15 +187,7 @@ export class FolderValueStore<V extends string> {
 
   private async write(next: Map<string, V>): Promise<void> {
     const value = Object.fromEntries(next);
-    if (next.size > 0) {
-      const otherBytes = (await this.area.getBytesInUse(null)) - (await this.area.getBytesInUse(this.kind.item));
-      const bytes = itemBytes(this.kind.item, value);
-      if (bytes > QUOTA_BYTES_PER_ITEM || otherBytes + bytes > QUOTA_BYTES) throw this.kind.quotaError();
-      if (this.colors.size === 0) {
-        const items = Object.keys(await this.area.get(null)).length;
-        if (items + 1 > MAX_ITEMS - TAG_ITEMS_RESERVED) throw this.kind.quotaError();
-      }
-    }
+    if (next.size > 0 && !(await fitsInSync(this.area, this.kind.item, value, this.colors.size === 0))) throw this.kind.quotaError();
     const previous = this.colors;
     const held = this.turn?.held;
     if (held) {

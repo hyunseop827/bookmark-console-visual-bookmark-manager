@@ -29,7 +29,8 @@ import {
   toItems,
 } from '../storage/codec';
 import { normalizeTags } from '../storage/metadata-store';
-import { TAG_ITEMS_RESERVED, normalizeLook, normalizeThumbnailUrl, storedChoice, toStored } from '../storage/thumbnail-store';
+import { TAG_ITEMS_RESERVED } from '../storage/quota';
+import { normalizeLook, normalizeThumbnailUrl, storedChoice, toStored } from '../storage/thumbnail-store';
 import { FOLDER_COLORS_ITEM, FOLDER_SHAPES_ITEM, parseFolderValues } from '../storage/folder-color-store';
 import { storedFolderLook } from '../storage/folder-look-store';
 import { BACKDROP_KEY, isBackdropId } from './backdrop';

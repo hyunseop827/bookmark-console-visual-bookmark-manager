@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { QUOTA_BYTES } from '../../src/storage/codec';
 import { MAX_ITEMS } from '../../src/storage/codec';
+import { TAG_ITEMS_RESERVED } from '../../src/storage/quota';
 import {
   MAX_THUMBNAIL_TEXT,
   MAX_THUMBNAIL_URL_LENGTH,
-  TAG_ITEMS_RESERVED,
   ThumbnailQuotaError,
   ThumbnailStore,
   normalizeLook,
