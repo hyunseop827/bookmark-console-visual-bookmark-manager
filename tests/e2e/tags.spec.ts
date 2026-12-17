@@ -383,6 +383,9 @@ test('warns when the sync space is nearly full and when a save does not fit', as
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await expect(page.locator('#storage-warning')).toContainText('태그 저장 공간을 9');
+  // The header's line says so too (hidden while all is well, 051: home.spec.ts).
+  await expect(page.locator('.home-sync')).toBeVisible();
+  await expect(page.locator('.home-sync')).toHaveText('저장 확인 필요');
 
   await setTags(page, 0, Array.from({ length: 10 }, (_, i) => `${i}${'가'.repeat(24)}`).join(', '));
   await expect(page.locator('#storage-warning')).toContainText('태그 저장 공간이 가득 차');

@@ -15,7 +15,6 @@ export const MESSAGES = m({
   'filter.label': { ko: '북마크 거르기', en: 'Filter bookmarks' },
   // Not 'All' in English: 보여 줄 것's 전체 shows above it (078).
   'filter.all': { ko: '모두', en: 'All bookmarks' },
-  'sync.ok': { ko: '동기화됨', en: 'Synced' },
   'sync.problem': { ko: '저장 확인 필요', en: 'Check saving' },
   'settings.button': { ko: '설정', en: 'Settings' },
   'settings.title': { ko: '설정: 테마 {theme}', en: 'Settings: theme {theme}' },

@@ -33,8 +33,6 @@
   --overlay: rgba(255, 255, 255, 0.86);
   --field: #ffffff;
   --warning: #cf3159;
-  /* The sync line's dot when all is saved. */
-  --ok: #1aa86b;
   --warning-soft: rgba(207, 49, 89, 0.1);
   --backdrop: rgba(22, 29, 54, 0.32);
   /* Fallback art and folder tiles: saturation and the two lightnesses of their gradient. */
@@ -81,7 +79,6 @@
   --overlay: rgba(10, 13, 30, 0.78);
   --field: rgba(6, 9, 22, 0.92);
   --warning: #ff6f8e;
-  --ok: #3ddc97;
   --warning-soft: rgba(255, 111, 142, 0.15);
   --backdrop: rgba(2, 3, 10, 0.6);
   --art-s: 36%;
@@ -700,11 +697,6 @@ body {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--ok);
-  box-shadow: 0 0 8px var(--ok);
-}
-
-.home-sync-dot--warning {
   background: var(--warning);
   box-shadow: 0 0 8px var(--warning);
 }

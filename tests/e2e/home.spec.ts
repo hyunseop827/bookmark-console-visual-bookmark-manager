@@ -51,7 +51,6 @@ test('the header shows only the time, large, and the date under it, in the text 
   await expect(page.locator('#clock')).toHaveText(/\d{1,2}:\d{2}/);
   await expect(page.locator('#clock-date')).toHaveText(/\d+월 \d+일 .요일/);
   // The sync line shows only when something is wrong (051); the count is for screen readers only.
-  await expect(page.locator('#sync-state')).toHaveText('동기화됨');
   await expect(page.locator('.home-sync')).toBeHidden();
   await expect(page.locator('#count')).toHaveText('북마크 4개');
   await expect(page.locator('#count')).toHaveClass(/visually-hidden/);

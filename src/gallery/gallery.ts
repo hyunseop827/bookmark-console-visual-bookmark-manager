@@ -210,8 +210,7 @@ const sectionCount = document.getElementById('section-count')!;
 /** 중복's rule of what counts as the same page, and its 모두 정리 (062). */
 const duplicateRule = document.getElementById('duplicate-rule')!;
 const cleanAllButton = document.getElementById('duplicates-clean') as HTMLButtonElement;
-const syncDot = document.getElementById('sync-dot')!;
-const syncState = document.getElementById('sync-state')!;
+const syncLine = document.querySelector<HTMLElement>('.home-sync')!;
 
 /** The part of a tile that takes focus: a card's link, or a folder tile's open button. */
 const TILE_FOCUS = 'a.card-link, .folder-open';
@@ -2323,11 +2322,8 @@ function showStorageWarnings(): void {
   const messages = [...storageProblems.values()];
   storageWarning.hidden = messages.length === 0;
   storageWarning.textContent = messages.join(' ');
-  // The header's sync line: fine, or a problem the warning above explains.
-  syncState.textContent = t(messages.length === 0 ? 'sync.ok' : 'sync.problem');
-  syncDot.classList.toggle('home-sync-dot--warning', messages.length > 0);
-  // Shown only when something is wrong (051): fine, the header keeps just the time and date.
-  syncState.closest<HTMLElement>('.home-sync')!.hidden = messages.length === 0;
+  // The header's sync line shows only while something is wrong (051), which the warning above explains.
+  syncLine.hidden = messages.length === 0;
 }
 
 async function checkUsage(): Promise<void> {
