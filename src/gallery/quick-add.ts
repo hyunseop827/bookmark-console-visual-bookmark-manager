@@ -68,6 +68,19 @@ try {
 } catch {
   // Without storage, no folders are offered first.
 }
+/** How many folders were chosen here: a choice whose move fails puts nothing back once another followed it (079). */
+let choices = 0;
+/**
+ * The folder of the next quick add and the ones moved to last, as they were when the window opened, then
+ * as the last choice whose move went through left them: one whose move fails puts them back (079).
+ */
+let settled: { next: Promise<string | undefined> | string; recent: string[] } = {
+  next: chrome.storage.local.get(QUICK_ADD_FOLDER_KEY).then(
+    ({ [QUICK_ADD_FOLDER_KEY]: kept }) => (typeof kept === 'string' ? kept : undefined),
+    () => undefined,
+  ),
+  recent,
+};
 
 /** The name as last saved (trimmed). */
 let savedName = '';
@@ -115,27 +128,45 @@ function showFolders(): void {
   picker.show(folderChoices(nodesById, rootId, id, recent, { withCurrent: true }));
 }
 
+/** Keeps `next` as the folder of the next quick add (storage.local, for the service worker; none: the bookmark bar) and `folders` as the ones moved to last. */
+function keepFolders(next: string | undefined, folders: string[]): void {
+  recent = folders;
+  try {
+    localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(recent));
+  } catch {
+    // Not kept: they are offered in their place next time.
+  }
+  const { local } = chrome.storage;
+  (next === undefined ? local.remove(QUICK_ADD_FOLDER_KEY) : local.set({ [QUICK_ADD_FOLDER_KEY]: next })).catch(() => {
+    // Not kept: the next quick add uses the folder kept before.
+  });
+}
+
 /**
  * Puts the bookmark in folder `folderId` (at its end), which becomes the folder of the next quick add
- * (storage.local, for the service worker) and is offered first next time, here and in the gallery.
+ * and is offered first next time, here and in the gallery. All of it is asked for in this turn, as the
+ * window may close right after the press (079); should the move fail, the folders kept are put back.
  */
 async function moveTo(folderId: string): Promise<void> {
   const node = nodesById.get(id);
   if (!node || closing) return;
+  const choice = (choices += 1);
   try {
-    if (folderId !== node.parentId) await chrome.bookmarks.move(id, { parentId: folderId });
-    recent = withRecent(recent, folderId);
-    try {
-      localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(recent));
-    } catch {
-      // Not kept: it is offered in its place next time.
-    }
-    await chrome.storage.local.set({ [QUICK_ADD_FOLDER_KEY]: folderId });
+    const moved = folderId === node.parentId ? undefined : chrome.bookmarks.move(id, { parentId: folderId });
+    // Where it is going: what another folder pressed before the tree is read again is compared with.
+    node.parentId = folderId;
+    keepFolders(folderId, withRecent(recent, folderId));
+    await moved;
+    settled = { next: folderId, recent: withRecent(settled.recent, folderId) };
     await readTree();
     showFolders();
     const name = displayTitle({ title: nameField.value, url: node.url ?? '' });
     say(folderId === barId ? t('move.doneTop', { name }) : t('move.done', { name, folder: folderName(nodesById.get(folderId)?.title ?? '') }));
   } catch (error) {
+    const next = await settled.next;
+    if (choice === choices) keepFolders(next, settled.recent);
+    // Where it still is.
+    await readTree().catch(() => {});
     say(t('move.failed', { error: errorText(error) }), 'error');
   }
 }

@@ -329,6 +329,51 @@ test('the small window: the name, the folder (the one it is in, the last ones, t
   expect(await parentOf(serviceWorker, (third as { id: string }).id)).toBe('1');
 });
 
+test('a folder chosen just before the window closes is kept for the next page; two at once, the last; a move that fails, the one before (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const ids = await serviceWorker.evaluate(async () => {
+    const make = async (details: chrome.bookmarks.CreateDetails) => (await chrome.bookmarks.create({ parentId: '1', ...details })).id;
+    return { study: await make({ title: '공부' }), jazz: await make({ title: '재즈' }), page: await make({ title: 'Page', url: 'https://page.example/' }) };
+  });
+  /** Presses the folders one right after another, and closes the window in the same turn. */
+  const press = (small: Page, folders: string[], close = false) =>
+    small.evaluate(
+      ({ folders, close }) => {
+        for (const id of folders) document.querySelector<HTMLElement>(`#quick-add-folders .move-option[data-folder-id="${id}"]`)!.click();
+        if (close) window.close();
+      },
+      { folders, close },
+    );
+  const next = () => serviceWorker.evaluate(async () => (await chrome.storage.local.get('quickAddFolder')).quickAddFolder);
+  const last = (small: Page) => small.evaluate(() => JSON.parse(localStorage.getItem('gallery.recentFolders') ?? '[]') as string[]);
+
+  let small = await openSmall(context, extensionId, ids.page, true);
+  await Promise.all([small.waitForEvent('close'), press(small, [ids.study], true).catch(() => {})]);
+  await expect.poll(next).toBe(ids.study);
+  await expect.poll(() => parentOf(serviceWorker, ids.page)).toBe(ids.study);
+
+  // 재즈, then 공부 again, before the move to 재즈 is answered.
+  small = await openSmall(context, extensionId, ids.page, true);
+  expect(await last(small)).toEqual([ids.study]);
+  await press(small, [ids.jazz, ids.study]);
+  const status = small.locator('#quick-add-status');
+  await expect(status).toHaveText('‘Page’을(를) ‘공부’ 폴더로 옮겼습니다.');
+  expect(await next()).toBe(ids.study);
+  expect(await parentOf(serviceWorker, ids.page)).toBe(ids.study);
+  expect(await last(small)).toEqual([ids.study, ids.jazz]);
+
+  await small.evaluate(() => {
+    chrome.bookmarks.move = () => Promise.reject(new Error('refused'));
+  });
+  await press(small, [ids.jazz]);
+  await expect(status).toHaveText('옮기지 못했습니다: refused');
+  expect(await next()).toBe(ids.study);
+  expect(await last(small)).toEqual([ids.study, ids.jazz]);
+});
+
 test('⌘/Ctrl+Enter and Escape close the small window, keeping what was typed; not while an input method composes', async ({
   context,
   extensionId,
