@@ -263,7 +263,7 @@ describe('quickAdd', () => {
     expect(chromeMock.contextMenus.removeAll).toHaveBeenCalledTimes(1);
     const web = ['http://*/*', 'https://*/*'];
     expect(chromeMock.contextMenus.create.mock.calls.map(([item]) => item)).toEqual([
-      // Wherever the page is right-clicked but on a link or a field: with text chosen, on a picture or a video too.
+      // The page, and with text chosen, on a picture, a video or a sound too; no `link` or `editable`.
       { id: 'console', title: '북마크 콘솔', contexts: ['page', 'selection', 'image', 'video', 'audio'], documentUrlPatterns: web },
       { id: 'quick-add', parentId: 'console', title: '북마크 추가…', contexts: ['page', 'selection', 'image', 'video', 'audio'], documentUrlPatterns: web },
       // The view as the thumbnail: on the page itself only, as before.

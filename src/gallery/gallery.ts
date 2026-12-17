@@ -1182,16 +1182,16 @@ function rememberFocus(): () => void {
       (same ?? dockAside.querySelector<HTMLElement>('.dock-action'))?.focus();
     };
   }
-  // In 태그 (078): a tag's tile, or a folder of the open tag's, the same again once drawn; gone (or
-  // hidden by the words), the open tag's tile, else the one in its place, else the tags' Tab stop.
+  // In 태그 (078): a tag's tile, a folder of the open tag's or 폴더 N곳 더 보기 (none left: the last folder),
+  // the same again once drawn; gone (or hidden), the open tag's tile, the one in its place or the Tab stop.
   if (active instanceof HTMLElement && (tagCloud.contains(active) || tagDetail.contains(active))) {
     const key = active.closest<HTMLElement>('.tag-tile')?.dataset.tagKey;
-    const folderId = active.closest<HTMLElement>('.tag-folder')?.dataset.folderId;
+    const folderAgain = !tagFolders.contains(active) ? undefined : active.matches('.tag-folders-more') ? '.tag-folders-more, .tag-folder:last-child' : `.tag-folder[data-folder-id="${CSS.escape(active.dataset.folderId ?? '')}"]`;
     const index = key === undefined ? -1 : shownTagTiles().findIndex((tile) => tile.dataset.tagKey === key);
     return () => {
       const now = document.activeElement;
       if (now !== null && now !== document.body && now.isConnected && now.closest('[hidden]') === null) return;
-      const chip = folderId === undefined || tagDetail.hidden ? null : tagFolders.querySelector<HTMLElement>(`.tag-folder[data-folder-id="${CSS.escape(folderId)}"]`);
+      const chip = folderAgain === undefined || tagDetail.hidden ? null : tagFolders.querySelector<HTMLElement>(folderAgain);
       const shown = shownTagTiles();
       const target = tagTileOf(key) ?? chip ?? tagTileOf(openTagKey) ?? (index < 0 ? undefined : shown[Math.min(index, shown.length - 1)]) ?? cloudTabStop();
       target?.focus({ preventScroll: true });

@@ -644,6 +644,17 @@ test('a tag in many folders shows the ones holding most of its bookmarks first, 
   await tagTile(page, '여행').click();
   await expect(page.locator('.tag-folder')).toHaveCount(8);
   await expect(more).toHaveText('폴더 3곳 더 보기');
+
+  // Drawn again for a change on another PC with focus on it: kept on it; with no folder left behind it
+  // (#여행 gone from 폴더1 to 폴더3), on the last folder, in its place.
+  await more.focus();
+  await setTags(serviceWorker, { [urls[0]!]: ['바다'] });
+  await expect(more).toHaveText('폴더 2곳 더 보기');
+  await expect(more).toBeFocused();
+  await setTags(serviceWorker, Object.fromEntries(urls.slice(1, 6).map((url) => [url, ['바다']])));
+  await expect(more).toHaveCount(0);
+  await expect(page.locator('.tag-folder').last()).toHaveText('폴더4 · 4');
+  await expect(page.locator('.tag-folder').last()).toBeFocused();
 });
 
 test('태그 chosen, its tiles come in one after another as the tiles do; drawn again, or with less motion, at once', async ({

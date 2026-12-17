@@ -19,8 +19,10 @@ const WEB_PAGES = ['http://*/*', 'https://*/*'];
 
 /**
  * Where 북마크 추가… shows on a web page: the page itself, but also with text chosen or on a picture, a
- * video or a sound (Chrome shows `page` items only where nothing else is under the pointer). Not on a
- * link (it would read as the link's bookmark) or in a field.
+ * video or a sound (Chrome shows `page` items only where nothing else is under the pointer). No `link`
+ * or `editable`: on a link's words it would read as the link's bookmark. Chrome goes by the picture or
+ * the chosen text first, so on a linked picture, or with text chosen in a link or a field, it shows
+ * too, and bookmarks the page, not the link.
  */
 const ADD_CONTEXTS = ['page', 'selection', 'image', 'video', 'audio'] as [chrome.contextMenus.ContextType, ...chrome.contextMenus.ContextType[]];
 
