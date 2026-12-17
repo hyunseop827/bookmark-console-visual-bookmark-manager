@@ -1,7 +1,7 @@
 // Finding and sorting out (047): search results by how well they match and Enter to open the best,
 // moving a bookmark or folder to another folder from the dock, and tags in use offered while typing.
-import type { Page, Worker } from '@playwright/test';
-import { expect, test } from './fixtures';
+import type { Locator, Page, Worker } from '@playwright/test';
+import { chooseShow, expect, test } from './fixtures';
 
 async function openGallery(page: Page, extensionId: string, width = 1440) {
   await page.setViewportSize({ width, height: 1000 });
@@ -59,6 +59,120 @@ test('search results come by how well they match, the chosen sort among equals; 
   const opened = context.waitForEvent('page');
   await page.locator('#search').press('Enter');
   expect((await opened).url()).toBe('https://d.example/');
+});
+
+test('a name changed while searching is the one looked for at the next letter, and its result stays in its place among equals (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { mine, folder } = await serviceWorker.evaluate(async () => {
+    const add = async (title: string, url?: string, parentId = '1') => (await chrome.bookmarks.create({ parentId, title, ...(url !== undefined && { url }) })).id;
+    const mine = await add('My jazz', 'https://a.example/');
+    await add('Jazz one', 'https://b.example/');
+    await add('Jazz two', 'https://c.example/');
+    const folder = await add('Records');
+    await add('Live', undefined, folder);
+    return { mine, folder };
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId, 1000);
+  const shown = () => page.locator('#cards > :not([hidden]) .card-title').allTextContents();
+  /** The names shown once `words` are typed. */
+  const find = async (words: string) => {
+    await page.locator('#search').fill(words);
+    return shown();
+  };
+  const rename = async (tile: Locator, name: string) => {
+    await tile.hover();
+    await tile.locator('.card-edit').click();
+    await tile.locator('.card-rename-input').fill(name);
+    await page.keyboard.press('Enter');
+    await expect(tile.locator('.card-title')).toHaveText(name);
+  };
+  // Chrome's bookmarks are read again after a change only once let go: until then the gallery goes by what it knows.
+  await page.evaluate(() => {
+    const getTree = chrome.bookmarks.getTree.bind(chrome.bookmarks);
+    const held = new Promise<void>((letGo) => Object.assign(window, { letGo }));
+    Object.assign(chrome.bookmarks, { getTree: () => held.then(() => getTree()) });
+  });
+
+  expect(await find('jazz')).toEqual(['Jazz one', 'Jazz two', 'My jazz']);
+  await rename(page.locator(`#cards .card[data-id="${mine}"]`), 'Jazz zero');
+  // As good a match as the others now: first, as in Chrome's order.
+  expect(await find('jaz')).toEqual(['Jazz zero', 'Jazz one', 'Jazz two']);
+  expect(await find('zero')).toEqual(['Jazz zero']);
+  expect(await find('my')).toEqual([]);
+
+  // So with a folder's name, which the folders inside it are found by too.
+  await chooseShow(page, 'folders');
+  expect(await find('records')).toEqual(['Records', 'Live']);
+  await rename(page.locator(`#cards .folder-card[data-folder-id="${folder}"]`), 'Vinyl');
+  expect(await find('record')).toEqual([]);
+  expect(await find('vinyl')).toEqual(['Vinyl', 'Live']);
+
+  // Renamed elsewhere: gone from these results once read again.
+  await serviceWorker.evaluate((id) => chrome.bookmarks.update(id, { title: 'Tapes' }), folder);
+  await page.evaluate(() => (window as unknown as { letGo: () => void }).letGo());
+  await expect.poll(shown).toEqual([]);
+  expect(await find('tapes')).toEqual(['Tapes', 'Live']);
+});
+
+test('letters typed while scrolled down leave the page where it is, though the results change places (079)', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(async () => {
+    for (let i = 0; i < 160; i++) {
+      const title = [`music ${i}`, `the museum ${i}`, `my ${i}`, `page ${i}`][i % 4]!;
+      await chrome.bookmarks.create({ parentId: '1', title, url: `https://p${i}.example/` });
+    }
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await expect(page.locator('#cards .card')).toHaveCount(160);
+  /** Where the page stands once what changed is drawn (Chrome goes along with a tile as it draws). */
+  const standing = () =>
+    page.evaluate(async () => {
+      for (let frames = 0; frames < 3; frames++) await new Promise((drawn) => requestAnimationFrame(drawn));
+      return Math.round(window.scrollY);
+    });
+  await page.evaluate(() => window.scrollTo(0, 700));
+  expect(await standing()).toBe(700);
+  await page.locator('#search').evaluate((field: HTMLInputElement) => field.focus({ preventScroll: true }));
+  // "m" is in every address, "mu" in half of the titles.
+  for (const [key, found] of [
+    ['m', 160],
+    ['u', 80],
+    ['Backspace', 160],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(page.locator('#cards .card:not([hidden])')).toHaveCount(found);
+    expect(await standing()).toBe(700);
+  }
+  // So with one added to the results elsewhere, above, whose height Chrome knows only once it is drawn: the
+  // others, in the list's order already, do not move.
+  await page.locator('#search').fill('music');
+  await expect(page.locator('#cards .card:not([hidden])')).toHaveCount(40);
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', index: 0, title: 'music new', url: 'https://new.example/' }));
+  await expect(page.locator('#cards .card:not([hidden])')).toHaveCount(41);
+  expect(await standing()).toBe(700);
+  // Only while they change: as the page is scrolled it holds on to its tiles again (those not drawn yet get their heights then).
+  await expect(page.locator('#cards')).toHaveCSS('overflow-anchor', 'auto');
+
+  /** Types "mu", then `words` once that is drawn, sooner than the page is let go. */
+  const typeFast = (words: string) =>
+    page.locator('#search').evaluate(async (field: HTMLInputElement, words) => {
+      const type = (value: string) => {
+        field.value = value;
+        field.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      };
+      type('mu');
+      await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
+      type(words);
+    }, words);
+  await typeFast('m');
+  expect(await standing()).toBe(700);
+  // Cleared, the page goes along with a tile on the screen, as ever.
+  await typeFast('');
+  expect(await standing()).toBeGreaterThan(700);
 });
 
 test('the dock moves a bookmark to a folder chosen by typing, the last ones first; the toast puts it back', async ({

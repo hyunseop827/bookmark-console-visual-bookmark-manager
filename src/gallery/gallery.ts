@@ -114,7 +114,7 @@ import { startThumbnailEditor, type ThumbnailEditor } from './thumbnail-editor';
 import { BOTTOM_EDGE, GUIDE_ROOM } from './folder-window';
 import { startFolderWindows, type FolderWin } from './folder-windows';
 import { VIEWS, alongTile, isView, readFolderViews, readView, saveFolderViews, saveView, type View } from './view';
-import { isTagQuery, matchesSearch, parseSearch, searchScore, type Searchable } from './search';
+import { isTagQuery, parseSearch, ranked, searchText, type SearchText, type Searchable } from './search';
 import { RECENT_FOLDERS_KEY, folderChoices, readRecent, startFolderPicker, withRecent, type FolderChoice } from './move-picker';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
 import { parseYouTubeUrl, playlistOnlyId, youtubeThumbnailUrl } from './youtube';
@@ -280,6 +280,11 @@ let wheelStart = 0;
  * the tags or the bookmarks change (onTagsChanged, loadAndDraw).
  */
 let tagGroupCache: TagGroup[] | undefined;
+/**
+ * The texts each tile was searched by (079: made once, not at every letter typed), by its bookmark's or its
+ * folder's id: until the bookmarks are loaded again, a name is saved here or a tag changes.
+ */
+const searchTexts = new Map<string, SearchText>();
 /** The order 태그 lists the tags in (078), kept on this PC. */
 let tagOrder: TagOrder = readTagOrder();
 /**
@@ -547,6 +552,7 @@ async function loadAndDraw(): Promise<void> {
   if (seq !== loadSeq) return;
   items = loaded;
   tagGroupCache = undefined;
+  searchTexts.clear();
   itemsById.clear();
   for (const item of items) itemsById.set(item.id, item);
   nodesById.clear();
@@ -801,6 +807,18 @@ function searchTargetOf(tile: HTMLElement): Searchable | undefined {
   }
   const item = itemsById.get(tile.dataset.id ?? '');
   return item ? searchableOf(item) : undefined;
+}
+
+/** searchTargetOf's texts, kept for the next letter typed (searchTexts). */
+function searchTextOf(tile: HTMLElement): SearchText | undefined {
+  const id = tile.dataset.folderId ?? tile.dataset.id ?? '';
+  const known = searchTexts.get(id);
+  if (known) return known;
+  const target = searchTargetOf(tile);
+  if (!target) return undefined;
+  const text = searchText(target);
+  searchTexts.set(id, text);
+  return text;
 }
 
 /** The sort order this PC chose last (bookmark order when none, or when storage is unavailable). */
@@ -2002,27 +2020,24 @@ function applyFilter(): void {
     filterTags(terms);
     return;
   }
-  let shown = 0;
-  const scored: { card: HTMLElement; score: number; at: number }[] = [];
   const all = searching ? [...cards.querySelectorAll<HTMLElement>('.card, .folder-card')] : [];
-  all.forEach((card, at) => {
-    const target = searchTargetOf(card);
-    const visible = target !== undefined && matchesSearch(target, terms);
-    card.hidden = !visible;
-    if (visible) {
-      shown += 1;
-      scored.push({ card, score: searchScore(target, terms), at: Number(card.dataset.searchOrder ?? at) });
-    }
-  });
-  // The best matches first (047), the chosen sort among equals; hidden tiles after, as they were. 중복
-  // keeps its order, each page's copies side by side under its header (059, 062): only hidden there.
-  if (searching && scope !== 'duplicates') {
-    const ordered = [
-      ...scored.sort((a, b) => b.score - a.score || a.at - b.at).map((entry) => entry.card),
-      ...all.filter((card) => card.hidden).sort((a, b) => Number(a.dataset.searchOrder) - Number(b.dataset.searchOrder)),
-    ];
-    if (ordered.some((card, index) => all[index] !== card)) cards.append(...ordered);
+  // 중복 keeps its order, each page's copies side by side under its header (059, 062): only hidden there.
+  const ordering = searching && scope !== 'duplicates';
+  holdPage(ordering);
+  // The best matches first (047), the chosen sort among equals (each tile's place in it, from render).
+  const results = ranked(
+    all.flatMap((card, at) => {
+      const text = searchTextOf(card);
+      return text ? [{ card, text, at: Number(card.dataset.searchOrder ?? at) }] : [];
+    }),
+    terms,
+  ).map(({ card }) => card);
+  const shown = results.length;
+  const visible = new Set(results);
+  for (const card of all) {
+    if (card.hidden === visible.has(card)) card.hidden = !card.hidden;
   }
+  if (ordering) orderResults(results);
   // A page's header goes with its last card shown (062).
   if (scope === 'duplicates') {
     const pagesShown = new Set([...cards.querySelectorAll<HTMLElement>('.card:not([hidden])')].map((card) => card.dataset.group));
@@ -2050,6 +2065,38 @@ function applyFilter(): void {
   }
   showSection(terms, shown);
   dock.refresh();
+}
+
+/** The frame in which the page is let go again (holdPage). */
+let holdFrame = 0;
+
+/**
+ * Keeps the page where it is scrolled to while the results change places (079): Chrome would go along with a
+ * tile on the screen to its new place, thousands of pixels away (scroll anchoring). Only until they are drawn,
+ * the frame after the next: scrolled up into tiles not drawn yet, whose heights Chrome does not know, the page
+ * needs it.
+ */
+function holdPage(hold: boolean): void {
+  cancelAnimationFrame(holdFrame);
+  cards.style.overflowAnchor = hold ? 'none' : '';
+  if (!hold) return;
+  holdFrame = requestAnimationFrame(() => {
+    holdFrame = requestAnimationFrame(() => holdPage(false));
+  });
+}
+
+/**
+ * Puts the tiles found in the order of `results`, moving only those out of their place among the tiles shown
+ * (079: putting every tile back at each letter drew thousands again). The hidden ones stay where they are;
+ * the drawing that ends the search puts all in order.
+ */
+function orderResults(results: readonly HTMLElement[]): void {
+  let next = cards.firstElementChild as HTMLElement | null;
+  for (const card of results) {
+    while (next?.hidden) next = next.nextElementSibling as HTMLElement | null;
+    if (next === card) next = card.nextElementSibling as HTMLElement | null;
+    else cards.insertBefore(card, next);
+  }
 }
 
 let announceTimer = 0;
@@ -2156,8 +2203,9 @@ async function changeTogether(change: () => Promise<void>): Promise<void> {
 
 /** Tags changed (here or on another PC): show them now, or after the current edit. */
 function onTagsChanged(): void {
-  // Whatever lists the tags meanwhile (an editor's suggestions) works them out again (078).
+  // Whatever lists the tags meanwhile (an editor's suggestions) works them out again (078), and so does a search.
   tagGroupCache = undefined;
+  searchTexts.clear();
   clearTimeout(usageTimer);
   usageTimer = setTimeout(() => void checkUsage(), USAGE_CHECK_DELAY_MS);
   // A rename or delete of a tag made here (078) is drawn once, when it is done (changeTags).
@@ -2428,6 +2476,17 @@ async function syncPreviewPermission(): Promise<void> {
 }
 
 /**
+ * Puts `rebuilt`, the same tile drawn anew, in the place of `tile`: hidden by the search or not as that was,
+ * with its place in the search's order and the page it is listed under in 중복 (062).
+ */
+function putInPlaceOf(tile: HTMLElement, rebuilt: HTMLElement): void {
+  rebuilt.hidden = tile.hidden;
+  if (tile.dataset.searchOrder !== undefined) rebuilt.dataset.searchOrder = tile.dataset.searchOrder;
+  if (tile.dataset.group !== undefined) rebuilt.dataset.group = tile.dataset.group;
+  tile.replaceWith(rebuilt);
+}
+
+/**
  * Rebuilds the cards of the bookmarks whose URL key is in `keys`, and the folder tiles showing one of
  * them on their papers (061), so they show the thumbnail chosen now, with or without previews (tiles
  * keep their tags, whether the search hides them and their place in its order, and the focused
@@ -2444,11 +2503,7 @@ function refreshThumbnails(keys: Iterable<string>): void {
       if (rebuilt.dataset.signature !== undefined) tile.dataset.signature = rebuilt.dataset.signature;
       return;
     }
-    rebuilt.hidden = tile.hidden;
-    if (tile.dataset.searchOrder !== undefined) rebuilt.dataset.searchOrder = tile.dataset.searchOrder;
-    // The page it is listed under in 중복 (062).
-    if (tile.dataset.group !== undefined) rebuilt.dataset.group = tile.dataset.group;
-    tile.replaceWith(rebuilt);
+    putInPlaceOf(tile, rebuilt);
   };
   for (const card of document.querySelectorAll<HTMLElement>('.card')) {
     const item = itemsById.get(card.dataset.id ?? '');
@@ -2641,6 +2696,8 @@ async function openEditor(action: EditAction): Promise<void> {
         };
         showStatus(t(failed[kind], { error: error instanceof Error ? error.message : String(error) }), 'error');
       }
+      // The search looks for the name saved from now on, not the one before (079).
+      if (savedTitle !== undefined) searchTexts.clear();
       if (committed && forFolder && savedTitle !== undefined) {
         // Show the new name right away; the onChanged reload may wait for another edit.
         // The next edit, which may open before that reload, starts from the saved name too.
@@ -2657,12 +2714,7 @@ async function openEditor(action: EditAction): Promise<void> {
         const renamed = { ...item, title: savedTitle };
         itemsById.set(id, renamed);
         items = items.map((other) => (other.id === id ? renamed : other));
-        if (card?.isConnected) {
-          const rebuilt = createCard(renamed, tagsOf(renamed));
-          // Still under its page's header in 중복 (062).
-          if (card.dataset.group !== undefined) rebuilt.dataset.group = card.dataset.group;
-          card.replaceWith(rebuilt);
-        }
+        if (card?.isConnected) putInPlaceOf(card, createCard(renamed, tagsOf(renamed)));
         showStatus('');
       }
       if (tagsPending) {
