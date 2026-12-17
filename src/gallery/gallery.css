@@ -44,9 +44,7 @@
   --plate-line: rgba(255, 255, 255, 0.85);
   /* The same in both themes: light on the art, shadows under plates, text on the delete button. */
   --sheen: rgba(255, 255, 255, 0.22);
-  --sheen-soft: rgba(255, 255, 255, 0.18);
   --plate-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
-  --plate-shadow-strong: 0 10px 24px rgba(0, 0, 0, 0.22);
   --flap-shadow: 0 -2px 10px rgba(0, 0, 0, 0.12);
   --warning-text: #ffffff;
 }

@@ -507,7 +507,6 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   open.type = 'button';
   open.className = 'card-link folder-open';
   const thumb = createFolderPicture(folder, doc);
-  if (folder.color) card.dataset.color = folder.color;
   const body = doc.createElement('span');
   body.className = 'card-body';
   const title = doc.createElement('span');

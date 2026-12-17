@@ -107,7 +107,7 @@ export function startWelcome(hooks: WelcomeHooks): Welcome {
   language.setAttribute('aria-label', t('settings.language'));
   for (const { value, label } of LANGUAGE_CHOICES) language.append(new Option(label, value));
   language.value = readLanguageChoice();
-  const languageBox = element('span', 'select-box welcome-language-box');
+  const languageBox = element('span', 'select-box');
   languageBox.append(language);
   row(t('welcome.language'), languageBox);
   const themes = element('div', 'welcome-themes');

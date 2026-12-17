@@ -15,7 +15,7 @@ export function showStartFailure(error: unknown): void {
   cover.className = 'start-failure';
   // In the frame of the page's other windows (their buttons too).
   const box = document.createElement('div');
-  box.className = 'confirm-dialog start-failure-box';
+  box.className = 'confirm-dialog';
   box.setAttribute('role', 'alertdialog');
   box.setAttribute('aria-modal', 'true');
   box.setAttribute('aria-labelledby', 'start-failure-title');
@@ -32,7 +32,7 @@ export function showStartFailure(error: unknown): void {
   actions.className = 'confirm-actions';
   const reopen = document.createElement('button');
   reopen.type = 'button';
-  reopen.className = 'confirm-create start-failure-reopen';
+  reopen.className = 'confirm-create';
   reopen.textContent = t('start.reopen');
   reopen.addEventListener('click', () => location.reload());
   actions.append(reopen);

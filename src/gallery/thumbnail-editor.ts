@@ -124,7 +124,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
   title.textContent = name;
   const close = doc.createElement('button');
   close.type = 'button';
-  close.className = 'card-thumb-close editor-close';
+  close.className = 'editor-close';
   close.textContent = t('common.close');
   head.append(title, close);
 
