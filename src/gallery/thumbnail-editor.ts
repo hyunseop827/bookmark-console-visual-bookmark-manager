@@ -90,10 +90,14 @@ export interface ThumbnailEditor {
 const ALL_PARTS = ['shape', 'auto', 'image', 'look'] as const;
 type Part = (typeof ALL_PARTS)[number];
 
-/** The right-click menu's words (037) as the page's menu shows them: in Chrome's language (background). */
-function captureMenuName(): string {
+/**
+ * The right-click menu's words (037) as the page's menu shows them, in Chrome's language (background):
+ * the app's own item (078: 북마크 콘솔), and the capture under it.
+ */
+function captureMenuNames(): { app: string; menu: string } {
   const uiLanguage = (globalThis as { chrome?: { i18n?: { getUILanguage?: () => string } } }).chrome?.i18n?.getUILanguage?.();
-  return MESSAGES['capture.menu'][languageFor('auto', uiLanguage)];
+  const language = languageFor('auto', uiLanguage);
+  return { app: MESSAGES['app.title'][language], menu: MESSAGES['capture.menu'][language] };
 }
 
 /**
@@ -219,7 +223,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
   note.textContent = t('thumb.note');
   const capture = doc.createElement('p');
   capture.className = 'card-thumb-note card-thumb-capture';
-  capture.textContent = t('thumb.capture', { menu: captureMenuName() });
+  capture.textContent = t('thumb.capture', captureMenuNames());
   // A folder has no page whose view could be its picture (064).
   panelOf.image.append(form, imageActions, note, ...(folder ? [] : [capture]));
 

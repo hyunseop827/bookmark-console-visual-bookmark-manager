@@ -148,7 +148,7 @@ test('top-level folders and a card being edited cannot be dragged; results can',
   expect(await childTitles(serviceWorker, '1')).toEqual(['A', 'B', 'C', '음악', '공부']);
 
   // Results (here every bookmark that matches) are dragged too since 059, into a folder only
-  // (search-scope.spec).
+  // (show-switch.spec).
   await page.locator('#search').fill('a.example');
   expect(await dragRefused(a)).toBe(false);
   await page.locator('#search').fill('');

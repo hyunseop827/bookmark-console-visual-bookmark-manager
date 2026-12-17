@@ -270,8 +270,10 @@ test('the thumbnail editor in the dock: three parts starting on the way chosen, 
   await expect(part(page, '이미지')).toHaveAttribute('aria-selected', 'true');
   await expect(editor.locator('.card-thumb-url')).toBeVisible();
   await expect(editor.locator('.card-thumb-upload')).toHaveText('사진 올리기');
-  // The page's view as a thumbnail (037): said, as the gallery cannot take it.
+  // The page's view as a thumbnail (037): said, as the gallery cannot take it; under the app's own item
+  // of the right-click menu (078), as Chrome shows it.
   await expect(editor.locator('.card-thumb-capture')).toContainText('우클릭');
+  await expect(editor.locator('.card-thumb-capture')).toContainText('‘북마크 콘솔’ › ‘이 화면을 북마크 썸네일로 쓰기’');
   await expect(editor.locator('.card-thumb-about')).toBeHidden();
 
   // 글자·색: the dock's picture shows them as they are typed and chosen; the tile not yet.
@@ -908,6 +910,8 @@ test('the dock’s editors in English', async ({ context, extensionId, serviceWo
   await expect(editor.locator('.card-thumb-reset')).toHaveText('Reset to automatic');
   await part(page, 'Image').click();
   await expect(editor.locator('.card-thumb-capture')).toContainText('right-click a web page');
+  // The menu's words are Chrome's language (Korean here), as the menu shows them.
+  await expect(editor.locator('.card-thumb-capture')).toContainText('“북마크 콘솔” › “이 화면을 북마크 썸네일로 쓰기”');
   await part(page, 'Text & color').click();
   await expect(editor.locator('.card-thumb-text')).toHaveAttribute('placeholder', 'Text (up to 12 characters)');
   await expect(editor.locator('.card-thumb-swatch').first()).toHaveAttribute('aria-label', 'Default (by site)');

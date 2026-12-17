@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { LANGUAGE_CHOICES, isLanguageChoice, lang, languageFor, locale, num, setLang, t } from '../../src/gallery/i18n';
 import { MESSAGES, type MessageKey } from '../../src/gallery/messages';
 import { VIEWS } from '../../src/gallery/view';
-import { CATEGORIES } from '../../src/gallery/rail';
+import { BOOKMARK_FILTERS, CATEGORIES } from '../../src/gallery/rail';
 import { BACKDROPS } from '../../src/gallery/backdrop';
 import { SHORTCUT_ACTIONS, assignKey, defaultShortcuts } from '../../src/gallery/shortcuts';
 import { folderSummary } from '../../src/gallery/render';
@@ -33,6 +33,22 @@ describe('i18n', () => {
     ];
     expect(keys.length).toBeGreaterThan(40);
     for (const key of keys) expect(MESSAGES, key).toHaveProperty([key]);
+  });
+
+  it('knows every key the quick add’s window marks in quick-add.html (078), in both languages', () => {
+    const html = readFileSync('src/gallery/quick-add.html', 'utf8');
+    const keys = [
+      ...[...html.matchAll(/data-i18n(?:-html)?="([^"]+)"/g)].map((match) => match[1]!),
+      ...[...html.matchAll(/data-i18n-attr="([^"]+)"/g)].flatMap((match) => match[1]!.split(';').map((pair) => pair.split(':')[1]!.trim())),
+    ];
+    expect(keys).toEqual(expect.arrayContaining(['quickAdd.name', 'quickAdd.tags', 'quickAdd.folder', 'quickAdd.remove', 'quickAdd.done', 'move.filter']));
+    for (const key of keys) expect(MESSAGES, key).toHaveProperty([key]);
+    expect(t('quickAdd.added')).toBe('북마크했습니다');
+    expect(t('menu.quickAdd')).toBe('북마크 추가…');
+    setLang('en');
+    expect(t('quickAdd.added')).toBe('Bookmarked');
+    expect(t('menu.quickAdd')).toBe('Add bookmark…');
+    expect(t('shortcuts.unset')).toBe('Not set');
   });
 
   it('follows the browser at first: Korean for Korean, English for any other language', () => {
@@ -70,7 +86,9 @@ describe('i18n', () => {
     expect(BACKDROPS.find((backdrop) => backdrop.id === 'solid-navy')).toMatchObject({ label: '단색 · 남색', name: '남색' });
     setLang('en');
     expect(VIEWS.map((view) => view.label)).toEqual(['Small tiles', 'Medium tiles', 'Large tiles', 'List']);
-    expect(CATEGORIES.map((category) => category.label)).toEqual(['All', 'Folders', 'Untagged', 'Duplicates']);
+    expect(CATEGORIES.map((category) => category.label)).toEqual(['All', 'Bookmarks', 'Folders', 'Tags', 'Untagged', 'Duplicates']);
+    // Not 'All' twice: 보여 줄 것's All (전체) shows right above 북마크's filter (078).
+    expect(BOOKMARK_FILTERS.map((filter) => filter.label)).toEqual(['All bookmarks', 'Untagged', 'Duplicates']);
     expect(BACKDROPS.find((backdrop) => backdrop.id === 'solid-navy')).toMatchObject({ label: 'Solid · Navy', name: 'Navy' });
     expect(SHORTCUT_ACTIONS[0]!.label).toBe('Go to search');
     expect(folderSummary({ bookmarks: 1, folders: 2 })).toBe('1 bookmark · 2 folders');

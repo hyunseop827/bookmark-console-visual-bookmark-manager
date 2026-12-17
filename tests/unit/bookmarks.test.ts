@@ -37,10 +37,23 @@ describe('flattenBookmarks', () => {
       ]),
     ];
     expect(flattenBookmarks(tree)).toEqual([
-      { id: '10', title: 'A', url: 'https://a.example/', folderPath: [], editable: true },
-      { id: '12', title: 'B', url: 'https://b.example/', folderPath: ['음악'], editable: true },
-      { id: '14', title: 'C', url: 'https://c.example/', folderPath: [], editable: true },
-      { id: '20', title: 'D', url: 'https://d.example/', folderPath: ['기타 북마크'], editable: true },
+      { id: '10', title: 'A', url: 'https://a.example/', folderPath: [], parentId: '1', editable: true },
+      { id: '12', title: 'B', url: 'https://b.example/', folderPath: ['음악'], parentId: '11', editable: true },
+      { id: '14', title: 'C', url: 'https://c.example/', folderPath: [], parentId: '1', editable: true },
+      { id: '20', title: 'D', url: 'https://d.example/', folderPath: ['기타 북마크'], parentId: '2', editable: true },
+    ]);
+  });
+
+  it('gives each bookmark the folder it is in, however deep (078)', () => {
+    const tree = [
+      root([
+        folder('1', '북마크바', [folder('11', '음악', [folder('111', '재즈', [bookmark('5', 'deep', 'https://deep.example/')])])]),
+        folder('2', '기타 북마크', [bookmark('6', 'other', 'https://other.example/')]),
+      ]),
+    ];
+    expect(flattenBookmarks(tree).map(({ id, parentId }) => ({ id, parentId }))).toEqual([
+      { id: '5', parentId: '111' },
+      { id: '6', parentId: '2' },
     ]);
   });
 

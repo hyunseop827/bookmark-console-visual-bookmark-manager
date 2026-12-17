@@ -571,6 +571,8 @@ body {
 .folder-close::before,
 .gallery-search-box::before,
 .search-clear::before,
+.show-choice::before,
+.tag-folder::before,
 .select-box::after {
   content: '';
   flex: none;
@@ -716,8 +718,20 @@ body {
   gap: 4px 14px;
 }
 
-/* The search pill (059): the scope menu (전체, 폴더, 태그 없음, 중복; rail.ts) at its left, so what the
-   tiles show is always in view, then the field, and × while it shows results. */
+/* The find row (078): the search pill, then 보여 줄 것 right beside it, so what the tiles show is always
+   in view. At the left now that the clock is small at the right (048), in the middle of the bar's
+   height (061); it takes the bar's room left over (a container: 보여 줄 것 shows its names only when
+   that room has them), the pill growing up to its own width. */
+.gallery-find {
+  container: find / inline-size;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+/* The search pill (059): the field, and × while there are words (078). */
 .gallery-search-box {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M20 20l-4.2-4.2'/%3E%3C/svg%3E");
   position: relative;
@@ -729,8 +743,6 @@ body {
   max-width: 520px;
   height: 44px;
   box-sizing: border-box;
-  /* At the left now that the clock is small at the right (048), in the middle of the bar's height (061). */
-  margin: 0 auto 0 0;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
@@ -742,8 +754,6 @@ body {
 .gallery-search-box::before {
   position: absolute;
   left: 16px;
-  /* Over the menu, whose box comes after it. */
-  z-index: 1;
   pointer-events: none;
 }
 
@@ -753,44 +763,9 @@ body {
   box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
-/* Showing results (a scope other than 전체, or a search): an accent edge, and the scope in the accent
-   color when it is not 전체. */
+/* While there are search words (078): an accent edge, with × to clear them. */
 .gallery-search-box[data-results] {
   border-color: var(--accent);
-}
-
-.gallery-search-box:not([data-scope='all']) .search-scope {
-  color: var(--accent);
-}
-
-.search-scope-box {
-  flex: none;
-  align-self: stretch;
-  border-right: 1px solid var(--line);
-}
-
-.search-scope {
-  appearance: none;
-  height: 100%;
-  padding: 0 32px 0 42px;
-  border: none;
-  border-radius: 999px 0 0 999px;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 0.88rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.search-scope option {
-  background: var(--surface-strong);
-  color: var(--text);
-}
-
-.search-scope:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -5px;
 }
 
 .gallery-search {
@@ -798,7 +773,8 @@ body {
   width: 0;
   min-width: 0;
   height: 100%;
-  padding: 0 12px 0 14px;
+  /* Room for the magnifier at the left. */
+  padding: 0 12px 0 42px;
   border: none;
   background: none;
   color: var(--text);
@@ -811,7 +787,7 @@ body {
   color: var(--text-faint);
 }
 
-/* The field's own × clears only the words: the pill's × clears the scope too. */
+/* One × only: the pill's, which shows whenever there are words. */
 .gallery-search::-webkit-search-cancel-button {
   display: none;
   appearance: none;
@@ -852,6 +828,95 @@ body {
   display: none;
 }
 
+/* 보여 줄 것 (078): 전체, 북마크, 폴더 and 태그 as one row of radios beside the search pill, as tall as
+   it; the one shown is filled with the accent. A narrow window shows only their icons (their names
+   stay their labels and titles). */
+.show-switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+}
+
+.show-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 100%;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.show-choice:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.show-choice[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.show-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 전체: the tiles; 북마크: a bookmark's ribbon; 폴더 and 태그 as their buttons elsewhere draw them. */
+.show-choice[data-scope='all'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='4' y='13' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='13' width='7' height='7' rx='1.5'/%3E%3C/svg%3E");
+}
+
+.show-choice[data-scope='bookmarks'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3.5h10A1.5 1.5 0 0 1 18.5 5v15.5L12 16l-6.5 4.5V5A1.5 1.5 0 0 1 7 3.5z'/%3E%3C/svg%3E");
+}
+
+.show-choice[data-scope='folders'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z'/%3E%3C/svg%3E");
+}
+
+.show-choice[data-scope='tags'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12V4.5A1.5 1.5 0 0 1 4.5 3H12l9 9-9 9z'/%3E%3Ccircle cx='7.5' cy='7.5' r='1.5'/%3E%3C/svg%3E");
+}
+
+/* Only the icons when the find row has no room for the names beside a search field of 200px and
+   more (measured: in a window under about 890px, or 1110px in English, a little wider with the sync
+   warning): the names stay the choices' labels and titles. The English names are longer. */
+@container find (max-width: 559px) {
+  .show-choice {
+    padding: 0 11px;
+  }
+
+  .show-choice-name {
+    display: none;
+  }
+}
+
+@container find (max-width: 619px) {
+  .show-choice:lang(en) {
+    padding: 0 11px;
+  }
+
+  .show-choice-name:lang(en) {
+    display: none;
+  }
+}
+
 .gallery-tools {
   display: flex;
   flex-wrap: nowrap;
@@ -876,14 +941,22 @@ body {
   text-overflow: ellipsis;
 }
 
-/* In a wide window the header is one row (055): the search field gives up width first (to 160px),
-   so the clock and 설정 stay to its right whatever the date. */
+/* In a wide window the header is one row (055): the search field gives up width first (to 200px),
+   so the clock and 설정 stay to its right whatever the date. 보여 줄 것 (078) goes under the field
+   when even its icons have no room beside it (measured: with a long English date or the sync warning
+   in a window under about 820px, with both under about 950px). */
 @media (min-width: 721px) {
   .gallery-bar {
     flex-wrap: nowrap;
   }
 
+  .gallery-find {
+    flex-wrap: wrap;
+    min-width: 200px;
+  }
+
   .gallery-search-box {
+    flex-basis: 200px;
     min-width: 200px;
   }
 
@@ -1050,8 +1123,9 @@ body {
   font-size: 0.85rem;
 }
 
-/* The rail (rail.ts): the tag wheel (the categories went into the search pill in 059); the pressed
-   tag is bright, underlined with a glow, the others dim, like a console menu. */
+/* The rail (rail.ts): the tag wheel (the categories went into the search pill in 059, and beside it,
+   보여 줄 것, in 078); the pressed tag is bright, underlined with a glow, the others dim, like a
+   console menu. */
 .tag-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1329,6 +1403,51 @@ body {
   visibility: hidden;
 }
 
+/* 북마크's filter (078): 모두, 태그 없음 and 중복 as a row of small radios under the heading, in 북마크
+   only; on boxes like the tiles', so they read on any backdrop. The one shown has the accent edge. */
+.bookmark-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -4px 0 14px;
+}
+
+.bookmark-filter[hidden] {
+  display: none;
+}
+
+.filter-choice {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--tile-bg);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.filter-choice:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.filter-choice[aria-checked='true'] {
+  border-color: var(--accent);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--tile-bg);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.filter-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* 중복's rule of what counts as the same page (062), small under the heading, in 중복 only: on a box
    like the tiles', so the small words read on any backdrop (the light theme's grey ribbon too). */
 .duplicate-rule {
@@ -1341,6 +1460,298 @@ body {
   color: var(--text-dim);
   font-size: 0.84rem;
   line-height: 1.5;
+}
+
+/* 태그's order (078) takes the sort menu's place there: one of the two shows. */
+.select-box[hidden] {
+  display: none;
+}
+
+/* 태그 (078): every tag as a tile on the tiles' boxes, in rows that wrap; the tags used most in bigger,
+   lighter letters (data-tier 1 to 5, gallery.ts tagTier), the biggest in the accent color, so a few
+   words stand out over many small ones. Each row's items stand as high as the row (the arrow keys go
+   by rows, keyboard-nav.ts), each tile in the middle of its item. */
+.tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+  margin: -4px 0 14px;
+  /* Room for the focus ring, inside the scrolling box below. */
+  padding: 4px;
+  list-style: none;
+}
+
+.tag-cloud[hidden] {
+  display: none;
+}
+
+/* With a tag open, the tags scroll within a part of the window, so its details show under them. */
+.tag-cloud[data-open] {
+  max-height: 38vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tag-cloud-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tag-cloud-item[hidden] {
+  display: none;
+}
+
+.tag-tile {
+  --tag-size: 15px;
+  --tag-weight: 500;
+  --tag-spacing: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0.45em 0.85em;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--tile-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--tag-size);
+  font-weight: var(--tag-weight);
+  line-height: 1.2;
+  letter-spacing: var(--tag-spacing);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tag-tile[data-tier='2'] {
+  --tag-size: 18px;
+  --tag-weight: 450;
+}
+
+.tag-tile[data-tier='3'] {
+  --tag-size: 22px;
+  --tag-weight: 400;
+  --tag-spacing: -0.01em;
+}
+
+.tag-tile[data-tier='4'] {
+  --tag-size: 28px;
+  --tag-weight: 350;
+  --tag-spacing: -0.015em;
+}
+
+.tag-tile[data-tier='5'] {
+  --tag-size: 36px;
+  --tag-weight: 300;
+  --tag-spacing: -0.02em;
+}
+
+.tag-tile[data-tier='5'] .tag-tile-name {
+  color: var(--accent);
+}
+
+.tag-tile-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The number stays small whatever the tag's size: the name is what stands out. */
+.tag-tile-count {
+  flex: none;
+  color: var(--text-faint);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-tile:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow);
+  transform: translateY(-2px);
+}
+
+/* 태그 chosen (078): the tiles come in one after another as the bookmarks' tiles do (tile-in, 045; the
+   13th on together, gallery.ts sets --i), once: drawn again (a sort, a change, a tag opened), at once. */
+.tag-cloud[data-enter] .tag-tile {
+  animation: tile-in 440ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+
+/* The open tag: the accent edge, as the choice shown in 북마크's filter. */
+.tag-tile[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--tile-bg);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.tag-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The open tag's details (078): its name and numbers with 이름 바꾸기, 지우기 and 닫기, then the folders
+   its bookmarks are in; its bookmarks are the tiles under it. On a box like the tiles'. */
+.tag-detail {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--tile-bg);
+}
+
+.tag-detail[hidden] {
+  display: none;
+}
+
+.tag-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.tag-detail-title {
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.tag-detail-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag-rename {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3z'/%3E%3Cpath d='M13.5 6.5l3 3'/%3E%3C/svg%3E");
+}
+
+.tag-delete {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16'/%3E%3Cpath d='M9.5 7V4.5h5V7'/%3E%3Cpath d='M6 7l1 12.5h10L18 7'/%3E%3C/svg%3E");
+}
+
+/* As a tile's 지우기: in the warning color under the pointer. */
+.tag-delete:hover {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.tag-folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.tag-folders:empty {
+  display: none;
+}
+
+/* A folder as 북마크's filter shows its choices: a small pill, its path and how many of the tag's
+   bookmarks are in it; 맨 위 (the bookmark bar) with 전체's icon, where it goes. */
+.tag-folder {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z'/%3E%3C/svg%3E");
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 14px 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.tag-folder[data-top] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='4' y='13' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='13' width='7' height='7' rx='1.5'/%3E%3C/svg%3E");
+}
+
+.tag-folder::before {
+  color: var(--text-dim);
+}
+
+.tag-folder-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tag-folder-count {
+  flex: none;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-folder:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+
+.tag-folder:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 폴더 N곳 더 보기 (078): after the folders shown first, a lighter pill that shows the rest. */
+.tag-folders-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.tag-folders-more:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.tag-folders-more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 태그 with no tags (078): what to do, and the way to the bookmarks without tags under it. */
+.tag-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.tag-empty-text {
+  margin: 0;
+}
+
+.tag-empty-untagged {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3.5h10A1.5 1.5 0 0 1 18.5 5v15.5L12 16l-6.5 4.5V5A1.5 1.5 0 0 1 7 3.5z'/%3E%3C/svg%3E");
 }
 
 
@@ -1631,14 +2042,16 @@ body {
 }
 
 /* Its bubble is in the editor's flow under the box (tag-editor.ts), pointing up at it: over neither
-   the heading and 완료 nor the box. */
-.dock .dock-editor .card-tags-bubble {
+   the heading and 완료 nor the box. So in the quick add's window (078). */
+.dock .dock-editor .card-tags-bubble,
+.quick-add-tags .card-tags-bubble {
   position: relative;
   inset: auto;
   margin-top: 10px;
 }
 
-.dock .dock-editor .card-tags-bubble::after {
+.dock .dock-editor .card-tags-bubble::after,
+.quick-add-tags .card-tags-bubble::after {
   top: -6px;
   bottom: auto;
   border: none;
@@ -3596,6 +4009,21 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   line-height: 1.6;
 }
 
+/* Chrome's keys for any tab (078): opening the gallery and bookmarking the page, each with its key or
+   정해지지 않음. */
+.shortcuts-chrome-keys {
+  justify-self: stretch;
+}
+
+.shortcuts-chrome-keys td {
+  text-align: right;
+}
+
+.shortcut-unset {
+  color: var(--text-dim);
+  font-size: 0.84rem;
+}
+
 .shortcuts-open-steps {
   margin: 0;
   padding-left: 1.3em;
@@ -4100,6 +4528,18 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   font-weight: 600;
 }
 
+/* Why the name typed cannot be one (078: a tag's), under the field; nothing while it can. */
+.name-error {
+  margin: -10px 0 16px;
+  color: var(--warning);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.name-error:empty {
+  margin: 0;
+}
+
 .folder-name-input {
   box-sizing: border-box;
   width: 100%;
@@ -4112,6 +4552,11 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   color: var(--text);
   font: inherit;
   outline: none;
+}
+
+.folder-name-input[aria-invalid='true'] {
+  border-color: var(--warning);
+  box-shadow: 0 0 0 4px var(--warning-soft);
 }
 
 /* Views (view.ts, each list's data-view: the gallery's the home view, a folder window's its folder's, 065): tile sizes, and a list of rows. The rules for a tile's picture
@@ -4286,7 +4731,8 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
     left: 104px;
   }
 
-  /* Two rows in the top bar (061): the clock and 설정, then the search pill under them. */
+  /* Two rows in the top bar (061): the clock and 설정, then the search pill (and 보여 줄 것, 078) under
+     them. */
   .gallery-header {
     padding: 10px 16px;
   }
@@ -4310,9 +4756,22 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
     padding: 12px 4px 48px;
   }
 
-  .gallery-search-box {
+  /* The search pill and 보여 줄 것 beside it (078) on the second row. */
+  .gallery-find {
     order: 3;
     flex-basis: 100%;
+  }
+
+  /* 태그's biggest words a little smaller (078), so a long one still fits the width. */
+  .tag-tile[data-tier='4'] {
+    --tag-size: 24px;
+  }
+
+  .tag-tile[data-tier='5'] {
+    --tag-size: 30px;
+  }
+
+  .gallery-search-box {
     max-width: none;
   }
 }
@@ -4333,8 +4792,17 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   .card-thumb,
   .card-actions,
   .card-image,
-  .folder-cover {
+  .folder-cover,
+  .tag-tile {
     transition: none;
+  }
+
+  .tag-tile:hover {
+    transform: none;
+  }
+
+  .tag-cloud[data-enter] .tag-tile {
+    animation: none;
   }
 
   /* As specific as the lifting rules (045 added :not(.tile--selected) to them), so they win. */
@@ -4363,7 +4831,8 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   --text-halo: rgba(6, 9, 20, 0.75);
 }
 
-/* The move dialog (047): the folders to move to, narrowed by the field above them. */
+/* The move dialog (047): the folders to move to, narrowed by the field above them. In the quick add's
+   window too (078), where the folder the bookmark is in now comes first, marked 지금 폴더. */
 .move-list {
   max-height: min(320px, 50vh);
   margin: 10px 0 0;
@@ -4375,12 +4844,31 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
 }
 
 .move-option {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
   padding: 8px 10px;
   border-radius: 8px;
   cursor: pointer;
+}
+
+.move-option-name,
+.move-option-path {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+
+.move-option-current {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .move-option:hover,
@@ -4459,4 +4947,205 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   color: var(--text-dim);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+/* The quick add's small window (078, quick-add.html): the toolbar button's popup (360px wide, as tall
+   as it is) or a window of its own (quick-add.ts: <html data-mode="window">, its folders taking the
+   height left), on the surface of the gallery's windows in its theme, without the backdrop picture. */
+.quick-add-page {
+  background: var(--surface-strong);
+}
+
+body.quick-add {
+  display: block;
+  width: 360px;
+  max-width: 100%;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 16px 18px 14px;
+  background: var(--surface-strong);
+  font-size: 14px;
+}
+
+.quick-add-page[data-mode='window'] body.quick-add {
+  width: auto;
+  height: 100vh;
+}
+
+.quick-add-page[data-mode='window'] .quick-add-main {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.quick-add-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.quick-add-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.quick-add-mark::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3.5h10A1.5 1.5 0 0 1 18.5 5v15.5L12 16l-6.5 4.5V5A1.5 1.5 0 0 1 7 3.5z'/%3E%3C/svg%3E");
+  content: '';
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.quick-add-heading {
+  min-width: 0;
+}
+
+.quick-add-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.quick-add-host {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-add-label {
+  display: block;
+  margin: 12px 0 6px;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.quick-add-input {
+  display: block;
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.quick-add-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.quick-add-input:disabled {
+  opacity: 0.6;
+}
+
+/* The tag editor on its own (tag-editor.ts startTagField): a field like the others, its box lit while
+   focus is in it, the bubble and the tags in use under it. */
+.quick-add-tags .card-tags-form {
+  position: static;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+}
+
+.quick-add-tags .card-tags-form-field {
+  min-height: 36px;
+  padding: 4px 8px;
+  border-color: var(--line-strong);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.quick-add-tags .card-tags-form-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.quick-add-tags .card-tags-form-field.card-tags-form-field--warning {
+  border-color: var(--warning);
+  box-shadow: 0 0 0 4px var(--warning-soft);
+}
+
+.quick-add-tags .card-tags-form .card-tags-form-input {
+  font-size: 13.5px;
+}
+
+.quick-add-tags .card-tags-suggestions {
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.quick-add-tags .card-tags-suggestion {
+  max-width: 100%;
+  padding: 2px 9px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.quick-add-note {
+  margin: 6px 0 0;
+  color: var(--warning);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.quick-add-note[hidden] {
+  display: none;
+}
+
+.quick-add-folders {
+  max-height: 168px;
+  margin: 8px 0 0;
+}
+
+.quick-add-page[data-mode='window'] .quick-add-folders {
+  flex: 1 1 0;
+  min-height: 84px;
+  max-height: none;
+}
+
+.quick-add .move-option {
+  padding: 6px 10px;
+}
+
+.quick-add-status {
+  min-height: 18px;
+  margin: 10px 0 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.quick-add-status[data-kind='error'] {
+  color: var(--warning);
+}
+
+.quick-add-actions {
+  margin-top: 10px;
+}
+
+.quick-add-actions .quick-add-done {
+  margin-left: auto;
+}
+
+.quick-add-actions .quick-add-remove:hover {
+  border-color: var(--warning);
+  color: var(--warning);
 }

@@ -39,6 +39,12 @@
         "default": "Alt+Shift+B"
       },
       "description": "__MSG_actionTitle__"
+    },
+    "quick-add": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "__MSG_quickAddCommand__"
     }
   }
 }

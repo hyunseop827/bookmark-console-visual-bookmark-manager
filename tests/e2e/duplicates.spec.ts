@@ -2,7 +2,7 @@
 // (the address, how many, each bookmark's own address in its title) with 하나만 남기기, the rule under
 // the heading, and 모두 정리; tidying up asks first and can be undone, back to the same places.
 import type { Locator, Page, Worker } from '@playwright/test';
-import { expect, installModule, placeFolderWindow, test } from './fixtures';
+import { chooseShow, expect, installModule, placeFolderWindow, test } from './fixtures';
 import { solidPng } from './png';
 
 const VIDEO = 'aaaaaaaaaaa';
@@ -103,7 +103,7 @@ test('중복 shows each page’s bookmarks under a header: the address compared,
   const rule = page.locator('#duplicate-rule');
   // The rule shows in 중복 only.
   await expect(rule).toBeHidden();
-  await page.locator('#scope').selectOption('duplicates');
+  await chooseShow(page, 'duplicates');
   await expect(rule).toBeVisible();
   await expect(rule).toHaveText(
     '같은 페이지로 보는 기준: www.·# 뒤·추적 변수(utm_ 등)·변수 순서·빈 경로의 /는 무시하고, 유튜브는 영상 ID로 비교합니다. http와 https, 경로의 대소문자, 변수 값은 구분합니다.',
@@ -146,9 +146,9 @@ test('중복 shows each page’s bookmarks under a header: the address compared,
   await page.locator('#sort').selectOption('recent');
   expect(await listed(page)).toEqual(['# a.example · 4개', 'A 다른 곳', 'A 음악', 'A 사본', 'A', `# ${VIDEO_HEADER} · 2개`, '짧은 영상', '영상']);
 
-  // Not in the other scopes; 모두 정리 neither.
-  for (const scope of ['all', 'folders', 'untagged']) {
-    await page.locator('#scope').selectOption(scope);
+  // Not in the other views; 모두 정리 neither.
+  for (const scope of ['all', 'bookmarks', 'folders', 'untagged'] as const) {
+    await chooseShow(page, scope);
     await expect(rule).toBeHidden();
     await expect(page.locator('#duplicates-clean')).toBeHidden();
     await expect(page.locator('#cards .dup-group')).toHaveCount(0);
@@ -181,7 +181,7 @@ test('하나만 남기기 keeps the first in Chrome’s order, whatever the sort
   await openGallery(page, extensionId);
   // Sorted by 최근 추가: A 다른 곳 shows first, but A (first in the bookmark bar) is the one kept.
   await page.locator('#sort').selectOption('recent');
-  await page.locator('#scope').selectOption('duplicates');
+  await chooseShow(page, 'duplicates');
   await expect(card(page.locator('#cards'), 'A 다른 곳').locator('.card-tag')).toHaveText(['#메모']);
 
   const dialog = page.locator('#confirm');
@@ -216,7 +216,7 @@ test('하나만 남기기 keeps the first in Chrome’s order, whatever the sort
   await header(page, A_HEADER).locator('.dup-keep-one').click();
   await page.locator('#confirm .confirm-delete').click();
   await expect.poll(() => titlesOf(serviceWorker, 'a.example')).toEqual(['A']);
-  await page.locator('#search-clear').click();
+  await chooseShow(page, 'all');
   const kept = card(page.locator('#cards'), 'A');
   await expect(kept.locator('.card-tag')).toHaveText(['#메모']);
   await expect(kept.locator('.card-image')).toHaveAttribute('src', PICTURE);
@@ -233,7 +233,7 @@ test('모두 정리 tidies every page whatever the search shows, and a search in
   await openGallery(page, extensionId);
   const clean = page.locator('#duplicates-clean');
   await expect(clean).toBeHidden();
-  await page.locator('#scope').selectOption('duplicates');
+  await chooseShow(page, 'duplicates');
   await expect(clean).toBeVisible();
   await expect(clean).toHaveText('모두 정리');
   await expect(clean).toHaveAttribute('title', '중복마다 하나만 남기고 나머지를 지웁니다.');
@@ -301,7 +301,7 @@ test('the keyboard reaches the headers’ buttons and 모두 정리 by Tab, the 
   const page = await context.newPage();
   // With the dock (the tiles' own buttons hide): Tab goes from tile to tile.
   await openGallery(page, extensionId);
-  await page.locator('#scope').selectOption('duplicates');
+  await chooseShow(page, 'duplicates');
   const list = page.locator('#cards');
   const link = (title: string) => card(list, title).locator('.card-link');
 
@@ -371,7 +371,7 @@ test('tiles under the headers are chosen, dropped into a folder window as before
   await list.locator(`.folder-card[data-folder-id="${music}"] .folder-open`).dblclick();
   const inside = page.locator('#folder-cards');
   await expect(card(inside, 'A 음악')).toBeVisible();
-  await page.locator('#scope').selectOption('duplicates');
+  await chooseShow(page, 'duplicates');
   // The window's own tiles: no headers, no pages.
   await expect(inside.locator('.dup-group')).toHaveCount(0);
   await expect(inside.locator('.card[data-group]')).toHaveCount(0);
@@ -398,7 +398,7 @@ test('중복’s rule, headers, buttons, questions and messages in English', asy
   const page = await context.newPage();
   await page.addInitScript(() => localStorage.setItem('gallery.language', 'en'));
   await openGallery(page, extensionId);
-  await page.locator('#scope').selectOption('duplicates');
+  await chooseShow(page, 'duplicates');
   await expect(page.locator('#section-name')).toHaveText('Duplicate bookmarks');
   await expect(page.locator('#duplicate-rule')).toHaveText(
     'Counted as the same page: addresses that differ only in www., anything after #, tracking parameters (utm_ and the like), parameter order or the / of an empty path, and YouTube links to the same video. http and https, letter case in the path and parameter values count as different.',
@@ -448,7 +448,7 @@ test('tidying works on the bookmarks as they are when confirmed: a page always k
   });
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  await page.locator('#scope').selectOption('duplicates');
+  await chooseShow(page, 'duplicates');
   const status = page.locator('#status');
   const confirm = page.locator('#confirm .confirm-delete');
 

@@ -1,23 +1,42 @@
-// What the outer list shows and the rail above it. The scopes (전체, 폴더, and two for tidying up:
-// 태그 없음 and 중복) were the rail's categories until 059, when they went into the search pill's menu:
-// 전체 is the bookmark bar (every bookmark while searching), the others are results gathered from all
-// over, searched within. 중복 is the duplicate check (062): each page's bookmarks under a header that
-// names the page, with one kept and the others deleted on request. The rail is the tags, as a wheel
-// that shows a few at a time and turns to show the others. The functions here only decide; the
-// gallery draws the pill, the rail and the tiles.
+// What the outer list shows and the rail above it. The scopes are chosen in 보여 줄 것 (078), the switch
+// right of the search pill: 전체 is the bookmark bar (every bookmark while searching), 북마크 every
+// bookmark on its own however deep in folders, 폴더 every folder, 태그 the tags. 북마크 has a filter
+// with two views for tidying up: 태그 없음 and 중복 (the duplicate check, 062: each page's bookmarks
+// under a header that names the page, with one kept and the others deleted on request). They were the
+// rail's categories until 059, then the search pill's menu until 078; the views other than 전체 list
+// tiles from all over, searched within. The rail is the tags, as a wheel that shows a few at a time and
+// turns to show the others. The functions here only decide; the gallery draws the switch, the rail and
+// the tiles.
 import { normalizeUrl } from '../storage/url-key';
 import { t } from './i18n';
 import { hostToUnicode } from './punycode';
 
-export type Category = 'all' | 'folders' | 'untagged' | 'duplicates';
+export type Category = 'all' | 'bookmarks' | 'folders' | 'tags' | 'untagged' | 'duplicates';
 
-/** The scopes, in the order the search pill's menu lists them. */
+/** Every scope: its name (in the switch, and before the words searched), its heading, and what it says with nothing to show. */
 export const CATEGORIES: readonly { value: Category; label: string; title: string; empty: string }[] = [
   { value: 'all', get label() { return t('category.all'); }, get title() { return t('category.allTitle'); }, get empty() { return t('empty.none'); } },
+  { value: 'bookmarks', get label() { return t('category.bookmarks'); }, get title() { return t('category.bookmarks'); }, get empty() { return t('empty.none'); } },
   { value: 'folders', get label() { return t('category.folders'); }, get title() { return t('category.folders'); }, get empty() { return t('category.foldersEmpty'); } },
+  { value: 'tags', get label() { return t('category.tags'); }, get title() { return t('category.tags'); }, get empty() { return t('category.tagsEmpty'); } },
   { value: 'untagged', get label() { return t('category.untagged'); }, get title() { return t('category.untaggedTitle'); }, get empty() { return t('category.untaggedEmpty'); } },
   { value: 'duplicates', get label() { return t('category.duplicates'); }, get title() { return t('category.duplicatesTitle'); }, get empty() { return t('category.duplicatesEmpty'); } },
 ];
+
+/** The choices of 보여 줄 것 (078), in its order. */
+export const SHOW_CHOICES: readonly Category[] = ['all', 'bookmarks', 'folders', 'tags'];
+
+/** 북마크's filter (078): every bookmark, those without tags, the copies; each with its name there. */
+export const BOOKMARK_FILTERS: readonly { value: Category; label: string }[] = [
+  { value: 'bookmarks', get label() { return t('filter.all'); } },
+  { value: 'untagged', get label() { return t('category.untagged'); } },
+  { value: 'duplicates', get label() { return t('category.duplicates'); } },
+];
+
+/** The choice of 보여 줄 것 that shows as pressed for `scope`: 북마크 for its filter's views (078). */
+export function shownChoice(scope: Category): Category {
+  return BOOKMARK_FILTERS.some((filter) => filter.value === scope) ? 'bookmarks' : scope;
+}
 
 /** How many tags the wheel shows at once. */
 export const WHEEL_SIZE = 4;

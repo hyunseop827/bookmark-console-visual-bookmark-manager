@@ -42,6 +42,23 @@ describe('folderChoices', () => {
     expect(folderChoices(treeOf(), '0', '7', ['2', 'gone', '1', '5']).map((choice) => choice.id)).toEqual(['2', '5', '4', '6']);
   });
 
+  it('puts the folder it is in now first, marked, with the recent ones after it (078: quick add)', () => {
+    expect(folderChoices(treeOf(), '0', '7', ['2', '1', '5'], { withCurrent: true })).toEqual([
+      { id: '1', name: '맨 위', path: '', current: true },
+      { id: '2', name: '기타 북마크', path: '' },
+      { id: '5', name: '재즈', path: '음악' },
+      { id: '4', name: '음악', path: '' },
+      { id: '6', name: '이름 없는 폴더', path: '' },
+    ]);
+    // In a folder below the bar: its path as for any folder; the bar is a choice then.
+    expect(folderChoices(treeOf(), '0', '5', [], { withCurrent: true }).slice(0, 2)).toEqual([
+      { id: '4', name: '음악', path: '', current: true },
+      { id: '1', name: '맨 위', path: '' },
+    ]);
+    // Filtering keeps it first among the folders that match.
+    expect(filterChoices(folderChoices(treeOf(), '0', '7', [], { withCurrent: true }), '맨').map((choice) => choice.id)).toEqual(['1']);
+  });
+
   it('has nothing for an unknown bookmark or root', () => {
     expect(folderChoices(treeOf(), '0', 'nope')).toEqual([]);
     expect(folderChoices(treeOf(), undefined, '7')).toEqual([]);

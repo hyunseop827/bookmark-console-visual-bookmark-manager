@@ -15,9 +15,10 @@ describe('manifest', () => {
     expect(manifest.minimum_chrome_version).toBe('116');
   });
 
-  it('suggests a key for opening the gallery, and has no capture shortcut (049)', () => {
+  it('suggests a key for opening the gallery and one for quick add (078), and has no capture shortcut (049)', () => {
     expect(manifest.commands).toEqual({
       _execute_action: { suggested_key: { default: 'Alt+Shift+B' }, description: '__MSG_actionTitle__' },
+      'quick-add': { suggested_key: { default: 'Alt+Shift+S' }, description: '__MSG_quickAddCommand__' },
     });
   });
 
@@ -27,13 +28,16 @@ describe('manifest', () => {
     expect(manifest.default_locale).toBe('en');
     expect(Object.keys(ko).sort()).toEqual(Object.keys(en).sort());
     const used = [...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g)].map((match) => match[1]!);
-    expect(new Set(used)).toEqual(new Set(['appName', 'appDescription', 'actionTitle']));
+    expect(new Set(used)).toEqual(new Set(['appName', 'appDescription', 'actionTitle', 'quickAddCommand']));
     for (const key of used) {
       expect(ko[key]?.message).toBeTruthy();
       expect(en[key]?.message).toBeTruthy();
     }
     expect(ko.actionTitle!.message).toBe('북마크 콘솔 열기');
     expect(en.actionTitle!.message).toBe('Open Bookmark Console');
+    // Chrome's shortcut settings name quick add's row so (078).
+    expect(ko.quickAddCommand!.message).toBe('이 페이지 북마크 추가');
+    expect(en.quickAddCommand!.message).toBe('Bookmark this page');
   });
 
   it('is named Bookmark Console, with what it is after a dash, in each language (075)', () => {
@@ -61,7 +65,7 @@ describe('manifest', () => {
 
   it('requests only permissions without install warnings beyond bookmarks, and no host permissions at install', () => {
     // unlimitedStorage (020, thumbnail photos), activeTab and contextMenus (037, capturing the page
-    // from its menu) add no install warning.
+    // from its menu; 078, quick add from the menus and its shortcut) add no install warning.
     expect(manifest.permissions).toEqual(['activeTab', 'bookmarks', 'contextMenus', 'storage', 'unlimitedStorage']);
     expect(manifest).not.toHaveProperty('host_permissions');
   });

@@ -7,5 +7,8 @@
   },
   "actionTitle": {
     "message": "Open Bookmark Console"
+  },
+  "quickAddCommand": {
+    "message": "Bookmark this page"
   }
 }

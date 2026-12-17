@@ -9,8 +9,12 @@ export const MESSAGES = m({
   'app.title': { ko: '북마크 콘솔', en: 'Bookmark Console' },
   'search.label': { ko: '검색', en: 'Search' },
   'search.placeholder': { ko: '제목·주소·#태그 검색', en: 'Search titles, addresses, #tags' },
-  'search.scope': { ko: '검색 범위', en: 'Search in' },
   'search.clear': { ko: '검색 지우기', en: 'Clear search' },
+  // 보여 줄 것 (078): the switch right of the search pill, and 북마크's filter.
+  'show.label': { ko: '보여 줄 것', en: 'Show' },
+  'filter.label': { ko: '북마크 거르기', en: 'Filter bookmarks' },
+  // Not 'All' in English: 보여 줄 것's 전체 shows above it (078).
+  'filter.all': { ko: '모두', en: 'All bookmarks' },
   'sync.ok': { ko: '동기화됨', en: 'Synced' },
   'sync.problem': { ko: '저장 확인 필요', en: 'Check saving' },
   'settings.button': { ko: '설정', en: 'Settings' },
@@ -53,11 +57,17 @@ export const MESSAGES = m({
   'empty.folder': { ko: '빈 폴더입니다.', en: 'This folder is empty.' },
   'empty.noMatch': { ko: '‘{query}’에 맞는 북마크가 없습니다.', en: 'No bookmarks match “{query}”.' },
   'empty.noMatchFolders': { ko: '‘{query}’에 맞는 폴더가 없습니다.', en: 'No folders match “{query}”.' },
-  // Scopes (rail.ts; the search pill's menu since 059)
+  // In 태그 it is tags that are looked for (078).
+  'empty.noMatchTags': { ko: '‘{query}’ 태그가 없습니다.', en: 'No tags match “{query}”.' },
+  // Scopes (rail.ts; 보여 줄 것 and 북마크's filter since 078)
   'category.all': { ko: '전체', en: 'All' },
   'category.allTitle': { ko: '전체 북마크', en: 'All bookmarks' },
+  'category.bookmarks': { ko: '북마크', en: 'Bookmarks' },
   'category.folders': { ko: '폴더', en: 'Folders' },
   'category.foldersEmpty': { ko: '폴더가 없습니다.', en: 'No folders.' },
+  'category.tags': { ko: '태그', en: 'Tags' },
+  // 태그 with no tags at all (078): what to do, over the button to the bookmarks without tags.
+  'category.tagsEmpty': { ko: '아직 태그가 없습니다. 북마크에 태그를 붙이면 여기에 모여 보입니다.', en: 'No tags yet. Tags you add to bookmarks gather here.' },
   'category.untagged': { ko: '태그 없음', en: 'Untagged' },
   'category.untaggedTitle': { ko: '태그 없는 북마크', en: 'Bookmarks without tags' },
   'category.untaggedEmpty': { ko: '모든 북마크에 태그가 있습니다.', en: 'Every bookmark has tags.' },
@@ -78,12 +88,54 @@ export const MESSAGES = m({
   'dup.keepOneConfirm': { ko: '‘{name}’ 중복 {count}개 중 하나만 남기고 {n}개를 지울까요?', en: 'Keep one of the {count} bookmarks of “{name}” and delete {n}?' },
   'dup.cleanAllConfirm': { ko: '{pages}곳의 중복에서 하나씩만 남기고 {n}개를 지울까요?', en: 'Keep one bookmark of each of the {pages} duplicated pages and delete {n}?' },
   'dup.done': { ko: '중복 {n}개를 지웠습니다.', en: 'Deleted {n} duplicates.', enOne: 'Deleted 1 duplicate.' },
+  // 태그 as tiles (078): each tag, sized by use, and the open tag's details under them.
+  'tagView.cloud': { ko: '모든 태그', en: 'All tags' },
+  'tagView.bookmarks': { ko: '북마크 {n}개', en: '{n} bookmarks', enOne: '1 bookmark' },
+  'tagView.folders': { ko: '폴더 {n}곳', en: '{n} folders', enOne: '1 folder' },
+  'tagView.folderList': { ko: '이 태그가 붙은 북마크가 든 폴더', en: 'Folders holding bookmarks with this tag' },
+  'tagView.top': { ko: '북마크바에 바로 든 북마크입니다. 누르면 전체로 갑니다.', en: 'Bookmarks right in the bookmarks bar. Opens All.' },
+  'tagView.moreFolders': { ko: '폴더 {n}곳 더 보기', en: 'Show {n} more folders', enOne: 'Show 1 more folder' },
+  'tagView.rename': { ko: '이름 바꾸기', en: 'Rename' },
+  'tagView.delete': { ko: '지우기', en: 'Delete' },
+  'tagView.close': { ko: '태그 닫기', en: 'Close tag' },
+  'tagView.renameLabel': { ko: '#{tag}의 새 이름', en: 'New name for #{tag}' },
+  'tagView.nameEmpty': { ko: '이름을 넣어 주세요.', en: 'Enter a name.' },
+  'tagView.nameSeparator': { ko: '태그 이름에는 띄어쓰기나 쉼표를 쓸 수 없습니다.', en: 'A tag name can’t have spaces or commas.' },
+  'tagView.merge': { ko: '합치기', en: 'Merge' },
+  'tagView.mergeConfirm': {
+    ko: '#{from}을(를) #{to}에 합칠까요? 합친 태그는 북마크 {n}개에 붙습니다.',
+    en: 'Merge #{from} into #{to}? The tag will be on {n} bookmarks.',
+    enOne: 'Merge #{from} into #{to}? The tag will be on 1 bookmark.',
+  },
+  'tagView.mergeConfirmBoth': {
+    ko: '#{from}을(를) #{to}에 합칠까요? 합친 태그는 북마크 {n}개에 붙고, 둘 다 붙어 있던 {both}개에는 하나만 남습니다.',
+    en: 'Merge #{from} into #{to}? The tag will be on {n} bookmarks; bookmarks that had both ({both}) keep just one.',
+    enOne: 'Merge #{from} into #{to}? The tag will be on 1 bookmark; bookmarks that had both ({both}) keep just one.',
+  },
+  'tagView.deleteButton': { ko: '태그 떼기', en: 'Remove tag' },
+  'tagView.deleteConfirm': {
+    ko: '#{tag}을(를) 북마크 {n}개에서 뗄까요? 북마크는 지우지 않습니다.',
+    en: 'Remove #{tag} from {n} bookmarks? The bookmarks stay.',
+    enOne: 'Remove #{tag} from 1 bookmark? The bookmark stays.',
+  },
+  'tagView.renamed': { ko: '#{from}을(를) #{to}(으)로 바꿨습니다.', en: 'Renamed #{from} to #{to}.' },
+  'tagView.merged': { ko: '#{from}을(를) #{to}에 합쳤습니다.', en: 'Merged #{from} into #{to}.' },
+  'tagView.deleted': { ko: '#{tag}을(를) 북마크 {n}개에서 뗐습니다.', en: 'Removed #{tag} from {n} bookmarks.', enOne: 'Removed #{tag} from 1 bookmark.' },
+  'tagView.gone': { ko: '#{tag} 태그가 없어져 닫았습니다.', en: '#{tag} is gone, so it was closed.' },
+  'tagView.notReady': { ko: '태그를 아직 읽지 못해 바꾸지 않았습니다.', en: 'The tags couldn’t be read yet, so nothing was changed.' },
+  'tagView.showUntagged': { ko: '태그 없는 북마크 보기', en: 'Show bookmarks without tags' },
+  // The tag view's order (078), in the sort menu's place.
+  'tagSort.label': { ko: '태그 정렬', en: 'Sort tags' },
+  'tagSort.count': { ko: '많이 쓴 순', en: 'Most used' },
+  'tagSort.name': { ko: '이름순', en: 'By name' },
   // Sort and view menus
   'sort.bookmark': { ko: '북마크 순서', en: 'Bookmark order' },
   'sort.name': { ko: '이름', en: 'Name' },
   'sort.recent': { ko: '최근 추가', en: 'Recently added' },
   'sort.reorderSorted': { ko: '순서는 ‘북마크 순서’ 정렬에서만 바꿀 수 있습니다.', en: 'The order can be changed only when sorted by “Bookmark order”.' },
   'drag.resultsHint': { ko: '검색 결과에서는 순서를 바꿀 수 없습니다. 폴더로는 옮길 수 있습니다.', en: 'Results can’t be reordered. You can still move them into a folder.' },
+  // 북마크, 폴더, 태그 없음, 중복 and an open tag's bookmarks, without search words (078).
+  'drag.viewHint': { ko: '이 보기에서는 순서를 바꿀 수 없습니다. 폴더로는 옮길 수 있습니다.', en: 'This view can’t be reordered. You can still move them into a folder.' },
   'view.small': { ko: '작은 타일', en: 'Small tiles' },
   'view.medium': { ko: '보통 타일', en: 'Medium tiles' },
   'view.large': { ko: '큰 타일', en: 'Large tiles' },
@@ -201,8 +253,8 @@ export const MESSAGES = m({
   },
   'reset.settings': { ko: '화면 설정', en: 'Display settings' },
   'reset.settingsNote': {
-    ko: '보기, 폴더마다 보기, 정렬, 테마, 배경, 폴더 창 위치와 크기, 단축키. 이 PC만.',
-    en: 'View, each folder’s view, sort order, theme, backdrop, folder window place and size, shortcuts. This computer only.',
+    ko: '보기, 폴더마다 보기, 정렬, 태그 정렬, 테마, 배경, 폴더 창 위치와 크기, 단축키. 이 PC만.',
+    en: 'View, each folder’s view, sort order, tag order, theme, backdrop, folder window place and size, shortcuts. This computer only.',
   },
   'reset.warning': { ko: '되돌릴 수 없습니다. 초기화한 뒤 페이지를 다시 엽니다.', en: 'This can’t be undone. The page opens again afterwards.' },
   'reset.all': { ko: '모두 초기화', en: 'Reset everything' },
@@ -248,9 +300,9 @@ export const MESSAGES = m({
     enOne: '1 photo uploaded or captured for a bookmark or folder. Only on this computer.',
   },
   'backup.settingsCount': {
-    ko: '저장된 설정 {n}개: 테마, 배경, 보기, 폴더마다 보기, 정렬, 단축키, 언어 가운데. 이 PC만.',
-    en: '{n} saved settings among theme, backdrop, view, folder views, order, shortcuts and language. This computer only.',
-    enOne: '1 saved setting among theme, backdrop, view, folder views, order, shortcuts and language. This computer only.',
+    ko: '저장된 설정 {n}개: 테마, 배경, 보기, 폴더마다 보기, 정렬, 태그 정렬, 단축키, 언어 가운데. 이 PC만.',
+    en: '{n} saved settings among theme, backdrop, view, folder views, order, tag order, shortcuts and language. This computer only.',
+    enOne: '1 saved setting among theme, backdrop, view, folder views, order, tag order, shortcuts and language. This computer only.',
   },
   'backup.export': { ko: '내보내기', en: 'Export' },
   'backup.import': { ko: '파일에서 가져오기', en: 'Import from a file' },
@@ -302,6 +354,8 @@ export const MESSAGES = m({
   // The bookmark bar, as a folder to move to (054): the gallery's outer view, the top.
   'move.top': { ko: '맨 위', en: 'Top level' },
   'move.doneTop': { ko: '‘{name}’을(를) 맨 위로 옮겼습니다.', en: 'Moved “{name}” to the top level.' },
+  // The folder a bookmark is in now, first in the quick add's window (078).
+  'move.current': { ko: '지금 폴더', en: 'Current' },
   // Folder colors (057, folder-colors.ts), chosen in the thumbnail editor since 064.
   'color.none': { ko: '기본 (이름에 따라)', en: 'Default (by name)' },
   'color.red': { ko: '빨강', en: 'Red' },
@@ -378,8 +432,8 @@ export const MESSAGES = m({
   },
   'thumb.autoTitle': { ko: '사진, 이미지 주소, 글자, 색을 모두 지웁니다.', en: 'Removes the photo, the image address, the text and the color.' },
   'thumb.capture': {
-    ko: '웹 페이지에서 우클릭해 ‘{menu}’를 고르면 그 화면이 이 PC의 썸네일 사진이 됩니다.',
-    en: 'You can also right-click a web page and choose “{menu}”: its view becomes the photo on this computer.',
+    ko: '웹 페이지에서 우클릭해 ‘{app}’ › ‘{menu}’를 고르면 그 화면이 이 PC의 썸네일 사진이 됩니다.',
+    en: 'You can also right-click a web page and choose “{app}” › “{menu}”: its view becomes the photo on this computer.',
   },
   'thumb.text': { ko: '썸네일 글자', en: 'Thumbnail text' },
   'thumb.textPlaceholder': { ko: '글자 ({n}자까지)', en: 'Text (up to {n} characters)' },
@@ -409,6 +463,25 @@ export const MESSAGES = m({
   'capture.notWeb': { ko: '웹 페이지만 썸네일로 쓸 수 있습니다.', en: 'Only web pages can be used as thumbnails.' },
   'capture.notBookmarked': { ko: '북마크한 페이지가 아닙니다. 먼저 북마크해 주세요.', en: 'This page is not bookmarked. Bookmark it first.' },
   'capture.failed': { ko: '썸네일을 만들지 못했습니다: {error}', en: 'Could not make the thumbnail: {error}' },
+  // Quick add (078): the page's menu (under the app's name, app.title) and the toolbar button's, the
+  // button's tooltip after it, and the small window (quick-add.html).
+  'menu.quickAdd': { ko: '북마크 추가…', en: 'Add bookmark…' },
+  'menu.quickAddAction': { ko: '이 페이지 북마크 추가…', en: 'Bookmark this page…' },
+  'quickAdd.added': { ko: '북마크했습니다', en: 'Bookmarked' },
+  'quickAdd.already': { ko: '이미 북마크한 페이지입니다', en: 'Already bookmarked' },
+  'quickAdd.notWeb': { ko: '웹 페이지만 북마크할 수 있습니다.', en: 'Only web pages can be bookmarked.' },
+  'quickAdd.noAddress': {
+    ko: '이 탭의 주소를 읽지 못해 북마크하지 않았습니다. 페이지를 우클릭해 북마크해 주세요.',
+    en: 'Couldn’t read this tab’s address, so it wasn’t bookmarked. Right-click the page to bookmark it.',
+  },
+  'quickAdd.failed': { ko: '북마크하지 못했습니다: {error}', en: 'Could not bookmark the page: {error}' },
+  'quickAdd.title': { ko: '북마크 추가', en: 'Add bookmark' },
+  'quickAdd.name': { ko: '이름', en: 'Name' },
+  'quickAdd.tags': { ko: '태그', en: 'Tags' },
+  'quickAdd.folder': { ko: '폴더', en: 'Folder' },
+  'quickAdd.remove': { ko: '북마크 취소', en: 'Remove bookmark' },
+  'quickAdd.done': { ko: '완료', en: 'Done' },
+  'quickAdd.gone': { ko: '이 북마크를 찾을 수 없습니다. 다른 곳에서 지웠을 수 있습니다.', en: 'This bookmark is gone. It may have been removed elsewhere.' },
   // Storage
   'storage.nearLimit': {
     ko: '태그 저장 공간을 {percent}% 쓰고 있습니다. 가득 차면 태그를 더 저장할 수 없습니다.',
@@ -460,7 +533,11 @@ export const MESSAGES = m({
   'legend.move': { ko: '이동', en: 'Move' },
   'legend.close': { ko: '닫기', en: 'Close' },
   'shortcuts.title': { ko: '단축키', en: 'Shortcuts' },
-  'shortcuts.openTitle': { ko: '어디서든 갤러리 열기', en: 'Open the gallery from anywhere' },
+  'shortcuts.openTitle': { ko: '어느 탭에서든', en: 'From any tab' },
+  // Chrome's keys (manifest commands): the gallery's, and quick add's (078).
+  'shortcuts.openGallery': { ko: '갤러리 열기', en: 'Open the gallery' },
+  'shortcuts.quickAdd': { ko: '이 페이지 북마크', en: 'Bookmark this page' },
+  'shortcuts.unset': { ko: '정해지지 않음', en: 'Not set' },
   'shortcuts.step1': { ko: '아래 <strong>크롬 단축키 설정 열기</strong>를 누릅니다.', en: 'Press <strong>Open Chrome shortcut settings</strong> below.' },
   'shortcuts.step2': {
     ko: '‘북마크 콘솔’(영어 화면은 Bookmark Console) 아래 <strong>확장 프로그램 활성화</strong>(영어 화면은 Activate the extension) 줄에서 연필(✎)을 누르고, 쓸 키를 누릅니다(예: Alt+Shift+B).',
@@ -471,12 +548,8 @@ export const MESSAGES = m({
   'shortcuts.page': { ko: '이 페이지에서', en: 'On this page' },
   'shortcuts.fixed': { ko: '바꿀 수 없는 키', en: 'Keys that cannot change' },
   'shortcuts.reset': { ko: '처음 키로', en: 'Reset keys' },
-  'shortcuts.keyNow': { ko: '지금 키 ', en: 'Keys now: ' },
-  'shortcuts.keyNowAfter': {
-    ko: ' — 어느 탭에서든 누르면 갤러리가 열립니다. 바꾸려면 크롬 설정에서 바꿉니다.',
-    en: ' — press them in any tab to open the gallery. Change them in Chrome’s settings.',
-  },
-  'shortcuts.noKey': { ko: '아직 키가 없습니다. 세 단계면 됩니다:', en: 'No keys yet. It takes three steps:' },
+  'shortcuts.keysNote': { ko: '키는 크롬 단축키 설정에서 바꿉니다.', en: 'Change these keys in Chrome’s shortcut settings.' },
+  'shortcuts.noKey': { ko: '갤러리를 여는 키가 아직 없습니다. 세 단계면 됩니다:', en: 'No key opens the gallery yet. It takes three steps:' },
   'shortcuts.waiting': { ko: '키를 누르세요…', en: 'Press keys…' },
   'shortcuts.change': { ko: '바꾸기', en: 'Change' },
   'shortcuts.changeLabel': { ko: '{action} 키 바꾸기', en: 'Change the key for {action}' },

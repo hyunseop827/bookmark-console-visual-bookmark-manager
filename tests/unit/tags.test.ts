@@ -1,5 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { parseTagInput, splitTypedTags, tagOfWord, tagWords } from '../../src/gallery/tags';
+import { parseTagInput, parseTagName, splitTypedTags, tagOfWord, tagWords } from '../../src/gallery/tags';
+
+describe('parseTagName (078)', () => {
+  it('takes a name as the tag field takes a word: "#" in front dropped, cleaned', () => {
+    expect(parseTagName('AI')).toEqual({ ok: true, tag: 'AI' });
+    expect(parseTagName('#AI')).toEqual({ ok: true, tag: 'AI' });
+    expect(parseTagName('  ##lo-fi​ ')).toEqual({ ok: true, tag: 'lo-fi' });
+    expect(parseTagName(' # #재즈')).toEqual({ ok: true, tag: '재즈' });
+    expect(parseTagName('C#')).toEqual({ ok: true, tag: 'C#' });
+    expect(parseTagName('é')).toEqual({ ok: true, tag: 'é' });
+    expect(parseTagName('가'.repeat(25))).toEqual({ ok: true, tag: '가'.repeat(25) });
+    expect(parseTagName(`#${'🎵'.repeat(25)}`)).toEqual({ ok: true, tag: '🎵'.repeat(25) });
+  });
+
+  it('refuses an empty name', () => {
+    for (const text of ['', '   ', '#', '## ', '​', 'ㅤ']) expect(parseTagName(text)).toEqual({ ok: false, reason: 'empty' });
+  });
+
+  it('refuses a name with a space or a comma in it, which the tag field would make several tags of', () => {
+    for (const text of ['lo fi', '#lo fi', 'lo\tfi', 'lo　fi', 'a,b', 'a，b', 'a、b', 'AI,']) {
+      expect(parseTagName(text)).toEqual({ ok: false, reason: 'separator' });
+    }
+  });
+
+  it('refuses a name longer than 25 characters, counting an emoji as one', () => {
+    expect(parseTagName('가'.repeat(26))).toEqual({ ok: false, reason: 'tooLong' });
+    expect(parseTagName(`#${'🎵'.repeat(26)}`)).toEqual({ ok: false, reason: 'tooLong' });
+  });
+});
 
 describe('parseTagInput', () => {
   it('splits on whitespace and commas, drops "#", and normalizes', () => {

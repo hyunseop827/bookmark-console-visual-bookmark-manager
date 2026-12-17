@@ -9,7 +9,7 @@
 //   thumbnails: { <url key>: { url } | { text?, color? } }
 //   folders:    { <folder key>: { color?, shape?, text? | url? } }
 //   photos:     { bookmarks: { <url key>: data URL }, folders: { <folder key>: data URL } }
-//   settings:   { theme?, backdrop?, view?, folderViews?: { <folder key>: view }, sort?, shortcuts?, language? }
+//   settings:   { theme?, backdrop?, view?, folderViews?: { <folder key>: view }, sort?, tagSort?, shortcuts?, language? }
 // A part is in the file when its name is, with an object (a part that is not one is taken as not in it).
 // Folders' photos and own views are kept on this PC by folder
 // id, which differs on every PC: the file has them by folder key (folder-colors.ts, as colors), so they
@@ -38,6 +38,7 @@ import { isFolderShape, isRetiredFolderShape, type FolderShape } from './folder-
 import { LANGUAGE_KEY, isLanguageChoice, type LanguageChoice } from './i18n';
 import { SHORTCUTS_KEY, parseShortcuts, type Shortcuts } from './shortcuts';
 import { SORT_KEY, isSortOrder, type SortOrder } from './sort';
+import { TAG_SORT_KEY, isTagOrder, type TagOrder } from './tag-index';
 import { THEME_KEY, isThemeChoice, type ThemeChoice } from './theme';
 import { FOLDER_VIEWS_KEY, VIEW_KEY, isView, parseFolderViews, type View } from './view';
 
@@ -85,6 +86,8 @@ export interface SettingsEntry {
   /** The folders' own views (065), by folder key. */
   folderViews?: Record<string, View>;
   sort?: SortOrder;
+  /** The tag view's order (078). */
+  tagSort?: TagOrder;
   shortcuts?: Shortcuts;
   language?: LanguageChoice;
 }
@@ -179,6 +182,8 @@ export function readSettings(read: (item: string) => string | null, keyOf: (id: 
   if (Object.keys(views).length > 0) settings.folderViews = views;
   const sort = read(SORT_KEY);
   if (isSortOrder(sort)) settings.sort = sort;
+  const tagSort = read(TAG_SORT_KEY);
+  if (isTagOrder(tagSort)) settings.tagSort = tagSort;
   const shortcuts = read(SHORTCUTS_KEY);
   if (shortcuts !== null) settings.shortcuts = parseShortcuts(shortcuts);
   const language = read(LANGUAGE_KEY);
@@ -363,6 +368,10 @@ function parseSettings(value: Record<string, unknown>, skip: () => void): Settin
   }
   if (has('sort')) {
     if (isSortOrder(value.sort)) settings.sort = value.sort;
+    else skip();
+  }
+  if (has('tagSort')) {
+    if (isTagOrder(value.tagSort)) settings.tagSort = value.tagSort;
     else skip();
   }
   if (has('shortcuts')) {
@@ -574,6 +583,7 @@ export function settingsItems(
     if (next.size > 0) items[FOLDER_VIEWS_KEY] = JSON.stringify(Object.fromEntries(next));
   }
   if (settings.sort !== undefined) items[SORT_KEY] = settings.sort;
+  if (settings.tagSort !== undefined) items[TAG_SORT_KEY] = settings.tagSort;
   if (settings.shortcuts !== undefined) items[SHORTCUTS_KEY] = JSON.stringify(settings.shortcuts);
   if (settings.language !== undefined) items[LANGUAGE_KEY] = settings.language;
   return { items, skipped };

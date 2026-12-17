@@ -16,19 +16,21 @@
       <h1 class="visually-hidden" data-i18n="app.title">북마크 콘솔</h1>
       <div class="gallery-bar">
         <img class="gallery-brand" src="../icons/icon.svg" alt="" width="34" height="34" />
-        <div id="search-box" class="gallery-search-box" data-scope="all">
-          <span class="select-box search-scope-box"><select id="scope" class="search-scope" aria-label="검색 범위" data-i18n-attr="aria-label:search.scope"></select></span>
-          <input
-            id="search"
-            class="gallery-search"
-            type="search"
-            placeholder="제목·주소·#태그 검색"
-            aria-label="검색"
-            data-i18n-attr="placeholder:search.placeholder;aria-label:search.label"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <button id="search-clear" class="search-clear" type="button" aria-label="검색 지우기" title="검색 지우기" data-i18n-attr="aria-label:search.clear;title:search.clear" hidden></button>
+        <div class="gallery-find">
+          <div id="search-box" class="gallery-search-box">
+            <input
+              id="search"
+              class="gallery-search"
+              type="search"
+              placeholder="제목·주소·#태그 검색"
+              aria-label="검색"
+              data-i18n-attr="placeholder:search.placeholder;aria-label:search.label"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button id="search-clear" class="search-clear" type="button" aria-label="검색 지우기" title="검색 지우기" data-i18n-attr="aria-label:search.clear;title:search.clear" hidden></button>
+          </div>
+          <div id="show-switch" class="show-switch" role="radiogroup" aria-label="보여 줄 것" data-i18n-attr="aria-label:show.label"></div>
         </div>
         <div class="gallery-tools">
           <div class="home-status">
@@ -109,14 +111,28 @@
               미리보기 켜기
             </button>
             <span class="select-box"><select id="sort" class="gallery-sort" aria-label="정렬" data-i18n-attr="aria-label:tools.sort"></select></span>
+            <span class="select-box" hidden><select id="tag-sort" class="gallery-sort" aria-label="태그 정렬" data-i18n-attr="aria-label:tagSort.label"></select></span>
             <span class="select-box"><select id="view" class="gallery-sort" aria-label="보기" data-i18n-attr="aria-label:tools.view"></select></span>
           </div>
           <p id="drag-hint" class="drag-hint" aria-hidden="true" hidden></p>
         </div>
+        <div id="bookmark-filter" class="bookmark-filter" role="radiogroup" aria-label="북마크 거르기" data-i18n-attr="aria-label:filter.label" hidden></div>
         <p id="duplicate-rule" class="duplicate-rule" data-i18n="dup.rule" hidden>
           같은 페이지로 보는 기준: www.·# 뒤·추적 변수(utm_ 등)·변수 순서·빈 경로의 /는 무시하고, 유튜브는 영상 ID로 비교합니다. http와 https, 경로의 대소문자, 변수 값은 구분합니다.
         </p>
+        <ul id="tag-cloud" class="tag-cloud" aria-label="모든 태그" data-i18n-attr="aria-label:tagView.cloud" hidden></ul>
         <p id="no-results" class="search-empty" hidden></p>
+        <section id="tag-detail" class="tag-detail" aria-labelledby="tag-detail-title" hidden>
+          <div class="tag-detail-head">
+            <h3 id="tag-detail-title" class="tag-detail-title"></h3>
+            <div class="tag-detail-tools">
+              <button id="tag-rename" class="tool-button tag-rename" type="button" data-i18n="tagView.rename">이름 바꾸기</button>
+              <button id="tag-delete" class="tool-button tag-delete" type="button" data-i18n="tagView.delete">지우기</button>
+              <button id="tag-close" class="folder-close tag-close" type="button" aria-label="태그 닫기" title="닫기" data-i18n-attr="aria-label:tagView.close;title:common.close"></button>
+            </div>
+          </div>
+          <div id="tag-folders" class="tag-folders" role="group" aria-label="이 태그가 붙은 북마크가 든 폴더" data-i18n-attr="aria-label:tagView.folderList"></div>
+        </section>
         <main id="cards" class="cards"></main>
         <p id="result-status" class="visually-hidden" role="status" aria-live="polite"></p>
       </section>
@@ -178,7 +194,7 @@
           </label>
           <label class="reset-part">
             <input type="checkbox" name="part" value="settings" />
-            <span><b data-i18n="reset.settings">화면 설정</b><small data-i18n="reset.settingsNote">보기, 폴더마다 보기, 정렬, 테마, 배경, 폴더 창 위치와 크기, 단축키. 이 PC만.</small></span>
+            <span><b data-i18n="reset.settings">화면 설정</b><small data-i18n="reset.settingsNote">보기, 폴더마다 보기, 정렬, 태그 정렬, 테마, 배경, 폴더 창 위치와 크기, 단축키. 이 PC만.</small></span>
           </label>
         </fieldset>
         <p class="reset-warning" data-i18n="reset.warning">되돌릴 수 없습니다. 초기화한 뒤 페이지를 다시 엽니다.</p>
@@ -261,7 +277,8 @@
     <dialog id="folder-name-dialog" class="confirm-dialog" aria-labelledby="folder-name-label">
       <form method="dialog">
         <label id="folder-name-label" class="confirm-message" for="folder-name-input" data-i18n="name.label">새 폴더 이름</label>
-        <input id="folder-name-input" class="folder-name-input" type="text" autocomplete="off" spellcheck="false" />
+        <input id="folder-name-input" class="folder-name-input" type="text" autocomplete="off" spellcheck="false" aria-describedby="folder-name-error" />
+        <p id="folder-name-error" class="name-error" aria-live="polite"></p>
         <div class="confirm-actions">
           <button value="cancel" class="confirm-cancel" data-i18n="common.cancel">취소</button>
           <button id="folder-name-create" value="create" class="confirm-create" data-i18n="common.create">만들기</button>
@@ -293,7 +310,10 @@
     <dialog id="shortcuts-dialog" class="confirm-dialog shortcuts-dialog" aria-labelledby="shortcuts-title">
       <h2 id="shortcuts-title" class="shortcuts-title" data-i18n="shortcuts.title">단축키</h2>
       <section class="shortcuts-open" aria-labelledby="shortcuts-open-title">
-        <h3 id="shortcuts-open-title" class="shortcuts-open-title" data-i18n="shortcuts.openTitle">어디서든 갤러리 열기</h3>
+        <h3 id="shortcuts-open-title" class="shortcuts-open-title" data-i18n="shortcuts.openTitle">어느 탭에서든</h3>
+        <table class="shortcuts-table shortcuts-chrome-keys">
+          <tbody id="shortcuts-chrome-keys"></tbody>
+        </table>
         <p id="shortcuts-open-state" class="shortcuts-open-state"></p>
         <ol id="shortcuts-open-steps" class="shortcuts-open-steps" hidden>
           <li data-i18n-html="shortcuts.step1">아래 <strong>크롬 단축키 설정 열기</strong>를 누릅니다.</li>

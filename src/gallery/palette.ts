@@ -84,8 +84,11 @@ function radio(className: string, label: string): HTMLButtonElement {
   return button;
 }
 
-/** Marks the chosen radio of `group` checked, and makes it the group's one Tab stop. */
-function check(group: HTMLElement, chosen: (button: HTMLElement) => boolean): void {
+/**
+ * Marks the chosen radio of `group` checked, and makes it the group's one Tab stop. (Also the gallery's
+ * 보여 줄 것 and 북마크's filter, 078.)
+ */
+export function check(group: HTMLElement, chosen: (button: HTMLElement) => boolean): void {
   for (const button of group.querySelectorAll<HTMLElement>('[role="radio"]')) {
     const checked = chosen(button);
     button.setAttribute('aria-checked', String(checked));
@@ -93,8 +96,8 @@ function check(group: HTMLElement, chosen: (button: HTMLElement) => boolean): vo
   }
 }
 
-/** Arrow keys in a radio group move to the next choice and choose it. */
-function moveInGroup(group: HTMLElement, choose: (button: HTMLElement) => void): void {
+/** Arrow keys in a radio group move to the next choice and choose it (as check(), the gallery's too, 078). */
+export function moveInGroup(group: HTMLElement, choose: (button: HTMLElement) => void): void {
   group.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
     const buttons = [...group.querySelectorAll<HTMLElement>('[role="radio"]')];

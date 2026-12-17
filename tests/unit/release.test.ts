@@ -54,11 +54,18 @@ describe('release build and package', () => {
   it('keeps source maps in the default build and leaves them out with --release', () => {
     const dev = path.join(temp, 'dev');
     execFileSync('node', ['scripts/build.mjs', '--out', dev]);
-    expect(files(dev).filter((file) => file.endsWith('.map'))).toEqual(['background.js.map', 'gallery/gallery.js.map', 'gallery/theme-boot.js.map']);
+    expect(files(dev).filter((file) => file.endsWith('.map'))).toEqual([
+      'background.js.map',
+      'gallery/gallery.js.map',
+      'gallery/quick-add.js.map',
+      'gallery/theme-boot.js.map',
+    ]);
     const release = path.join(temp, 'release');
     execFileSync('node', ['scripts/build.mjs', '--release', '--out', release]);
     expect(files(release).some((file) => file.endsWith('.map'))).toBe(false);
-    expect(files(release)).toEqual(expect.arrayContaining(['manifest.json', 'icons/icon-128.png', 'gallery/index.html']));
+    expect(files(release)).toEqual(
+      expect.arrayContaining(['manifest.json', 'icons/icon-128.png', 'gallery/index.html', 'gallery/quick-add.html', 'gallery/quick-add.js']),
+    );
   });
 
   it('builds elsewhere only inside the system temporary folder, deleting nothing otherwise', () => {

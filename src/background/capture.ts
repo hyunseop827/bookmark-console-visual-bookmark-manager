@@ -1,18 +1,16 @@
 // Captures the page shown in a tab as the thumbnail of its bookmark (037): from the page's right-click
-// menu (its keyboard shortcut went in 049). The menu grants the activeTab permission for that tab, which lets the extension capture what it shows; no install
-// warning, no request to any site. The image is kept on this PC like an uploaded photo (photo-store.ts).
+// menu (its keyboard shortcut went in 049; under the extension's own item since 078, menus.ts). The
+// menu grants the activeTab permission for that tab, which lets the extension capture what it shows; no
+// install warning, no request to any site. The image is kept on this PC like an uploaded photo
+// (photo-store.ts).
 import { flattenBookmarks } from '../gallery/bookmarks';
 import { preparePhoto, storePhoto } from '../gallery/photo-store';
-import { urlKey } from '../storage/url-key';
+import { normalizeUrl, urlKey } from '../storage/url-key';
+import { showBadge } from './badge';
 // The words follow Chrome's language (i18n.ts: no choice is kept where the worker runs).
 import { t } from '../gallery/i18n';
 
 export const CAPTURE_MENU_ID = 'capture-thumbnail';
-
-/** What the toolbar badge shows after a capture, and for how long. */
-export const BADGE_DONE = '✓';
-export const BADGE_FAILED = '!';
-export const BADGE_MS = 4000;
 
 /** Message the gallery listens for: the photos of `keys` changed. */
 export interface PhotosChanged {
@@ -23,7 +21,10 @@ export interface PhotosChanged {
 /** Why a capture did not happen, said in the toolbar button's tooltip. */
 export type CaptureResult = { ok: true; key: string } | { ok: false; reason: string };
 
-/** Only web pages are captured (the menu shows only there, and Chrome does not capture its own pages). */
+/**
+ * Only web pages are captured (the menu shows only there, and Chrome does not capture its own pages),
+ * and bookmarked by a quick add (078).
+ */
 export function isCapturable(url: string | undefined): url is string {
   if (!url) return false;
   try {
@@ -34,13 +35,34 @@ export function isCapturable(url: string | undefined): url is string {
   }
 }
 
-/** True when some bookmark's URL shares `key` (url-key.ts), so the capture shows on its card. */
-export async function isBookmarked(key: string): Promise<boolean> {
-  const items = flattenBookmarks(await chrome.bookmarks.getTree());
-  for (const item of items) {
-    if ((await urlKey(item.url)) === key) return true;
-  }
-  return false;
+/** A bookmark found for a page (findPageBookmark). */
+export interface PageBookmark {
+  id: string;
+  title: string;
+  url: string;
+}
+
+/**
+ * The first of `bookmarks` that is the page at `url`: its address normalized (url-key.ts normalizeUrl,
+ * what tags and thumbnails are kept by) is the same; none when there is none.
+ */
+export function pageBookmark<T extends { url: string }>(bookmarks: Iterable<T>, url: string): T | undefined {
+  const page = normalizeUrl(url);
+  for (const bookmark of bookmarks) if (normalizeUrl(bookmark.url) === page) return bookmark;
+  return undefined;
+}
+
+/**
+ * The bookmark of the page at `url` (078: quick add, and the capture): one with that very address
+ * (bookmarks.search, quick), else the first that is the same page (pageBookmark), the tree read once
+ * and compared without hashing every address; none when the page is not bookmarked.
+ */
+export async function findPageBookmark(url: string): Promise<PageBookmark | undefined> {
+  const same = await chrome.bookmarks.search({ url }).catch((): chrome.bookmarks.BookmarkTreeNode[] => []);
+  const exact = same.find((node) => node.url !== undefined);
+  if (exact) return { id: exact.id, title: exact.title, url: exact.url! };
+  const found = pageBookmark(flattenBookmarks(await chrome.bookmarks.getTree()), url);
+  return found && { id: found.id, title: found.title, url: found.url };
 }
 
 /** Captures the visible part of a window as an image (Chrome's capture, by default). */
@@ -60,59 +82,20 @@ export async function captureThumbnail(
   try {
     if (!isCapturable(tab.url)) {
       result = { ok: false, reason: t('capture.notWeb') };
+    } else if (!(await findPageBookmark(tab.url))) {
+      result = { ok: false, reason: t('capture.notBookmarked') };
     } else {
       const key = await urlKey(tab.url);
-      if (!(await isBookmarked(key))) {
-        result = { ok: false, reason: t('capture.notBookmarked') };
-      } else {
-        const image = await (await fetch(await capture(tab.windowId))).blob();
-        await storePhoto(key, await preparePhoto(image));
-        const message: PhotosChanged = { type: 'photos-changed', keys: [key] };
-        // No gallery open: nobody listens, which is fine.
-        await chrome.runtime.sendMessage(message).catch(() => {});
-        result = { ok: true, key };
-      }
+      const image = await (await fetch(await capture(tab.windowId))).blob();
+      await storePhoto(key, await preparePhoto(image));
+      const message: PhotosChanged = { type: 'photos-changed', keys: [key] };
+      // No gallery open: nobody listens, which is fine.
+      await chrome.runtime.sendMessage(message).catch(() => {});
+      result = { ok: true, key };
     }
   } catch (error) {
     result = { ok: false, reason: t('capture.failed', { error: error instanceof Error ? error.message : String(error) }) };
   }
-  await showResult(tab.id, result);
+  await showBadge(tab.id, result.ok, result.ok ? t('capture.saved') : result.reason);
   return result;
-}
-
-/** The pending reset of each tab's badge: a new result replaces it, so each result shows its full time. */
-const badgeResets = new Map<number, ReturnType<typeof setTimeout>>();
-
-/** Shows the result on the toolbar button of that tab for a while: ✓, or ! with the reason as its tooltip. */
-async function showResult(tabId: number | undefined, result: CaptureResult): Promise<void> {
-  if (tabId === undefined) return;
-  clearTimeout(badgeResets.get(tabId));
-  badgeResets.delete(tabId);
-  try {
-    await chrome.action.setBadgeBackgroundColor({ tabId, color: result.ok ? '#2f6fe4' : '#cf3159' });
-    await chrome.action.setBadgeText({ tabId, text: result.ok ? BADGE_DONE : BADGE_FAILED });
-    await chrome.action.setTitle({ tabId, title: result.ok ? t('capture.saved') : result.reason });
-    const reset = setTimeout(() => {
-      badgeResets.delete(tabId);
-      // The tab may be gone by then.
-      void chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {});
-      // The toolbar button's own tooltip (manifest default_title, in Chrome's language as here).
-      void chrome.action.setTitle({ tabId, title: t('action.title') }).catch(() => {});
-    }, BADGE_MS);
-    badgeResets.set(tabId, reset);
-  } catch {
-    // The tab closed meanwhile.
-  }
-}
-
-/** Adds the page's right-click menu item (again, on install and update). */
-export function registerCaptureMenu(): void {
-  chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({
-      id: CAPTURE_MENU_ID,
-      title: t('capture.menu'),
-      contexts: ['page'],
-      documentUrlPatterns: ['http://*/*', 'https://*/*'],
-    });
-  });
 }

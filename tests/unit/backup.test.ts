@@ -135,6 +135,7 @@ describe('reading what is kept', () => {
       'gallery.view': 'list',
       'gallery.folderViews': JSON.stringify({ 10: 'small', 11: 'large', 12: 'list', 99: 'list' }),
       'gallery.sort': 'name',
+      'gallery.tagSort': 'name',
       'gallery.shortcuts': JSON.stringify({ search: 'S' }),
       'gallery.folderWindow': '{"x":1}',
       'gallery.recentFolders': '["1"]',
@@ -148,9 +149,12 @@ describe('reading what is kept', () => {
       view: 'list',
       folderViews: { [F]: 'small', [G]: 'large' },
       sort: 'name',
+      tagSort: 'name',
       shortcuts: parseShortcuts(JSON.stringify({ search: 'S' })),
     });
     expect(readSettings(() => null, () => undefined)).toEqual({});
+    // An order the tag view does not know (078) is not read.
+    expect(readSettings((item) => (item === 'gallery.tagSort' ? 'recent' : null), () => undefined)).toEqual({});
   });
 
   it('counts what each part holds', () => {
@@ -172,7 +176,7 @@ describe('the file', () => {
     ]),
     folders: new Map([[F, { color: 'red' as const, shape: 'grid' as const, text: '폴' }]]),
     photos: { bookmarks: new Map([[A, 'data:image/webp;base64,AAEC']]), folders: new Map([[F, 'data:image/png;base64,AAEC']]) },
-    settings: { theme: 'light', view: 'list', folderViews: { [F]: 'small' } },
+    settings: { theme: 'light', view: 'list', folderViews: { [F]: 'small' }, tagSort: 'name' },
   };
 
   it('holds the chosen parts only, and reads back as it was written', () => {
@@ -234,7 +238,7 @@ describe('reading a file', () => {
         // F: the image wins over the text, as the store reads them. H: a color not known leaves out its shape.
         folders: { [F]: { shape: 'grid', url: 'https://img.example/f.png', text: '무시' }, XYZ12345: { color: 'red' }, [G]: {}, [H]: { color: 'nope', shape: 'grid' } },
         photos: { bookmarks: { [A]: 'data:image/webp;base64,AAEC', [B]: 'https://img.example/b.png' }, folders: { [F]: 'data:text/plain;base64,AAEC' } },
-        settings: { theme: 'sepia', view: 'list', folderViews: { [F]: 'small', [G]: 'huge' }, shortcuts: 'S', extra: 1 },
+        settings: { theme: 'sepia', view: 'list', folderViews: { [F]: 'small', [G]: 'huge' }, tagSort: 'recent', shortcuts: 'S', extra: 1 },
         cache: { anything: 1 },
       }),
     );
@@ -249,7 +253,7 @@ describe('reading a file', () => {
           settings: { view: 'list', folderViews: { [F]: 'small' } },
         },
         exportedAt: undefined,
-        skipped: { tags: 3, thumbnails: 3, folders: 3, photos: 2, settings: 3 },
+        skipped: { tags: 3, thumbnails: 3, folders: 3, photos: 2, settings: 4 },
       },
     });
   });
@@ -503,12 +507,13 @@ describe('importing into storage.sync', () => {
 describe('importing the display settings', () => {
   it('writes the settings the file has; a folder view goes to every folder with its key, added to those kept', () => {
     const { items, skipped } = settingsItems(
-      { theme: 'light', view: 'list', folderViews: { [F]: 'small', [G]: 'large' }, shortcuts: parseShortcuts(null), language: 'en' },
+      { theme: 'light', view: 'list', folderViews: { [F]: 'small', [G]: 'large' }, tagSort: 'name', shortcuts: parseShortcuts(null), language: 'en' },
       new Map([[F, ['10', '12']]]),
       new Map([['11', 'list' as const]]),
     );
-    expect(Object.keys(items).sort()).toEqual(['gallery.folderViews', 'gallery.language', 'gallery.shortcuts', 'gallery.theme', 'gallery.view']);
+    expect(Object.keys(items).sort()).toEqual(['gallery.folderViews', 'gallery.language', 'gallery.shortcuts', 'gallery.tagSort', 'gallery.theme', 'gallery.view']);
     expect(items['gallery.theme']).toBe('light');
+    expect(items['gallery.tagSort']).toBe('name');
     expect(items['gallery.view']).toBe('list');
     expect(JSON.parse(items['gallery.folderViews']!)).toEqual({ 10: 'small', 11: 'list', 12: 'small' });
     expect(JSON.parse(items['gallery.shortcuts']!)).toEqual(parseShortcuts(null));

@@ -1,18 +1,25 @@
 // Extension service worker.
-import { CAPTURE_MENU_ID, captureThumbnail, registerCaptureMenu } from './background/capture';
+import { onMenuClicked, registerMenus } from './background/menus';
 import { openGallery } from './background/open-gallery';
+import { QUICK_ADD_COMMAND, quickAdd } from './background/quick-add';
 import { welcomeOnInstall } from './background/welcome';
 
 chrome.action.onClicked.addListener(() => {
   void openGallery();
 });
 
-// The page's right-click menu captures the page as its bookmark's thumbnail (its keyboard shortcut
-// went in 049: the shortcuts are for opening the gallery). A first install opens the welcome (068).
+// The right-click menus (menus.ts): on a web page, 북마크 추가… and the capture of the page as its
+// bookmark's thumbnail (037; its shortcut went in 049); on the toolbar button, 이 페이지 북마크 추가… (078).
+// A first install opens the welcome (068).
 chrome.runtime.onInstalled.addListener((details) => {
-  registerCaptureMenu();
+  registerMenus();
   welcomeOnInstall(details);
 });
-chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId === CAPTURE_MENU_ID && tab) void captureThumbnail(tab);
+chrome.contextMenus.onClicked.addListener(onMenuClicked);
+// Chrome's shortcut for a quick add (078), on the tab in front when Chrome does not say which (without
+// the activeTab grant then: quick-add.ts says the address could not be read).
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command !== QUICK_ADD_COMMAND) return;
+  const target = tab ? Promise.resolve(tab) : chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([active]) => active);
+  void target.then((found) => (found ? quickAdd(found) : undefined));
 });

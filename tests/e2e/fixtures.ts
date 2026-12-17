@@ -145,3 +145,22 @@ export const checkedBackdrop = (page: Page) => page.locator('.palette-backdrop[a
 export async function placeFolderWindow(page: Page, rect: { x: number; y: number; width: number; height: number }): Promise<void> {
   await page.evaluate((rect) => localStorage.setItem('gallery.folderWindow', JSON.stringify({ ...rect, maximized: false })), rect);
 }
+
+/**
+ * Shows scope `value` (078): its choice in 보여 줄 것 (전체, 북마크, 폴더, 태그), or for 태그 없음 and 중복
+ * 북마크 there (which shows 모두) and then the choice in 북마크's filter, by the arrow keys (a folder
+ * window may be over the filter).
+ */
+export async function chooseShow(page: Page, value: 'all' | 'bookmarks' | 'folders' | 'tags' | 'untagged' | 'duplicates'): Promise<void> {
+  const filtered = value === 'untagged' || value === 'duplicates';
+  await page.locator(`#show-switch [data-scope="${filtered ? 'bookmarks' : value}"]`).click();
+  if (!filtered) return;
+  const all = page.locator('#bookmark-filter [data-scope="bookmarks"]');
+  await expect(all).toHaveAttribute('aria-checked', 'true');
+  await all.focus();
+  await page.keyboard.press(value === 'untagged' ? 'ArrowRight' : 'End');
+  await expect(page.locator(`#bookmark-filter [data-scope="${value}"]`)).toHaveAttribute('aria-checked', 'true');
+}
+
+/** The checked choice of 보여 줄 것 (078; its data-scope holds the value). */
+export const shownChoice = (page: Page) => page.locator('#show-switch [aria-checked="true"]');

@@ -11,6 +11,8 @@ export interface BookmarkItem {
    * in the bar, ["기타 북마크"] in another top-level folder.
    */
   folderPath: string[];
+  /** Id of the folder the bookmark is in (078: the tag view's folder chips). */
+  parentId: string;
   /** False for bookmarks Chrome does not let extensions change (managed by an administrator). */
   editable: boolean;
 }
@@ -21,21 +23,22 @@ export function flattenBookmarks(tree: chrome.bookmarks.BookmarkTreeNode[]): Boo
   // The tree has one unnamed root whose children are the top-level folders; skip its name, and the
   // bookmark bar's (its first child, topLevel).
   const barId = tree[0]?.children?.[0]?.id;
-  const visit = (node: chrome.bookmarks.BookmarkTreeNode, path: string[]) => {
+  const visit = (node: chrome.bookmarks.BookmarkTreeNode, path: string[], parentId: string) => {
     if (node.url !== undefined) {
       items.push({
         id: node.id,
         title: node.title,
         url: node.url,
         folderPath: path,
+        parentId,
         editable: node.unmodifiable === undefined,
       });
       return;
     }
     const childPath = node.parentId === undefined || node.id === barId ? path : [...path, node.title];
-    for (const child of node.children ?? []) visit(child, childPath);
+    for (const child of node.children ?? []) visit(child, childPath, node.id);
   };
-  for (const root of tree) visit(root, []);
+  for (const root of tree) visit(root, [], root.parentId ?? '');
   return items;
 }
 

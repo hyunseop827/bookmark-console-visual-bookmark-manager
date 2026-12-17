@@ -10,6 +10,10 @@
 // showing its text: it has a heading and 완료, its bubble is under the box (the suggestions move down
 // while it shows), and it closes with 완료, Escape or Enter in the empty field (focus going back to the
 // button that opened it) or when focus leaves it.
+// On its own (078, startTagField: the quick add's window), there is no card: its bubble is under the
+// box as in the dock, the suggestions can come once worked out, the page shows tags changed elsewhere
+// in its chips, and it closes only when the page says so, or with Enter in the empty field (the page's
+// 완료); Escape and leaving it are the page's.
 import { MAX_TAG_LENGTH, MAX_TAGS, isTooLong, uniqueTags } from '../storage/metadata-store';
 import { lockCard, returnFocus, type FocusReturn } from './inline-edit';
 import { fold, splitTypedTags, tagOfWord, tagWords } from './tags';
@@ -39,14 +43,41 @@ export interface TagEditOptions {
   end(result: { committed: boolean }): void;
 }
 
+/** The tag field on its own (078, startTagField). */
+export interface TagField {
+  /** Closes it as leaving it does (the text still typed becomes tags, when they fit), without moving focus. */
+  stop(): void;
+  /** Offers `tags` (most used first) from now on: they are worked out once the page shows. */
+  suggest(tags: readonly string[]): void;
+  /** Shows `tags` as its chips, saving nothing (078: they were changed elsewhere); what is typed stays. */
+  show(tags: readonly string[]): void;
+  /** Puts focus in its field. */
+  focus(): void;
+}
+
 /**
  * Edits the tags of `card` in `host`: the card itself (the editor laid over its text), or (063) the
  * dock's place for an editor. Returns a function that closes the editor as leaving it does (the
  * dock moved on to something else), without moving focus.
  */
 export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagEditOptions): () => void {
-  const doc = card.ownerDocument;
-  const docked = host !== card;
+  return openTagEditor(host, card, options).stop;
+}
+
+/**
+ * The tag field on its own in `host` (078: the quick add's window): no card to lock, and no heading
+ * or 완료 of its own. It takes focus only when asked (TagField.focus), and closes only with `stop` or
+ * Enter in the empty field (`end`: the page's 완료); Escape and focus leaving it are the page's.
+ */
+export function startTagField(host: HTMLElement, options: TagEditOptions): TagField {
+  return openTagEditor(host, null, options);
+}
+
+function openTagEditor(host: HTMLElement, card: HTMLElement | null, options: TagEditOptions): TagField {
+  const doc = host.ownerDocument;
+  const alone = card === null;
+  const docked = !alone && host !== card;
+  let suggestions = options.suggestions ?? [];
   let tags = [...options.tags];
   let committed = false;
   /** The last chip is marked by a first Backspace; a second one removes it. */
@@ -114,6 +145,8 @@ export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagE
     form.insertBefore(bubble, offer);
     panel.append(head, form);
   }
+  // On its own (078), the bubble is in its flow as in the dock.
+  if (alone) form.insertBefore(bubble, offer);
 
   /**
    * Puts the bubble just above the box (which grows upward from the card's bottom), inside the card.
@@ -121,6 +154,8 @@ export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagE
    * the suggestions in view as they change instead (a low dock scrolls; the box grows with its chips).
    */
   const placeBubble = () => {
+    // On its own (078) the page shows it whole: nothing to place or scroll.
+    if (!card) return;
     if (panel) {
       if (!panel.isConnected) return;
       // The field typed in last: it stays in view when they do not all fit (its chips above may not).
@@ -226,7 +261,7 @@ export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagE
   const drawSuggestions = () => {
     // Tags are the same whatever their case (metadata-store): one of each, none already on the card.
     const taken = new Set(tags.map(fold));
-    const pool = (options.suggestions ?? []).filter((tag) => {
+    const pool = suggestions.filter((tag) => {
       const key = fold(tag);
       if (taken.has(key)) return false;
       taken.add(key);
@@ -274,10 +309,11 @@ export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagE
 
   drawChips();
   drawSuggestions();
-  const unlock = lockCard(card, input, { apart: docked });
+  const unlock = card ? lockCard(card, input, { apart: docked }) : () => {};
   if (panel) host.append(panel);
-  else card.append(form, bubble);
-  input.focus();
+  else if (card) card.append(form, bubble);
+  else host.append(form);
+  if (card) input.focus();
   // The suggestions too, in a low dock (063).
   if (panel) placeBubble();
 
@@ -304,9 +340,12 @@ export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagE
     finished = true;
     clearTimeout(warningTimer);
     addWords(tagWords(input.value), false);
-    form.remove();
-    bubble.remove();
-    panel?.remove();
+    // On its own (078) the page closes with it: it stays as it was meanwhile.
+    if (!alone) {
+      form.remove();
+      bubble.remove();
+      panel?.remove();
+    }
     unlock();
     options.closed?.();
     if (focusBack) returnFocus(options.returnFocusTo);
@@ -351,7 +390,7 @@ export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagE
       return;
     }
     if (!MODIFIER_KEYS.has(event.key)) mark(false);
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !alone) {
       event.preventDefault();
       finish(true);
     }
@@ -363,9 +402,25 @@ export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagE
     input.focus();
   });
   const stop = () => finish(false);
+  const editor: TagField = {
+    stop,
+    suggest(next) {
+      suggestions = next;
+      if (!finished) drawSuggestions();
+    },
+    show(next) {
+      mark(false);
+      if (next.join('\n') === tags.join('\n')) return;
+      tags = [...next];
+      drawChips();
+      if (!finished) drawSuggestions();
+    },
+    focus: () => input.focus(),
+  };
+  if (alone) return editor;
   if (!panel || !done) {
     input.addEventListener('blur', stop);
-    return stop;
+    return editor;
   }
   // In the dock (063): presses in the editor keep focus in the field (its chips' ×, the suggestions,
   // the gaps), 완료 closes it, Escape closes it from 완료 too, and it closes when focus leaves it, not
@@ -387,5 +442,5 @@ export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagE
       if (!panel.contains(doc.activeElement)) stop();
     });
   });
-  return stop;
+  return editor;
 }

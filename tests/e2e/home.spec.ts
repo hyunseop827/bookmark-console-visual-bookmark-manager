@@ -1,7 +1,8 @@
-// The console home (040): clock and status, the search pill with its scope menu (the rail's categories
-// until 059), the tag wheel, the section heading, the dock and the key guide.
+// The console home (040): clock and status, the search pill with 보여 줄 것 beside it (078; the search
+// pill's menu from 059, the rail's categories before), the tag wheel, the section heading, the dock and
+// the key guide.
 import type { Page, Worker } from '@playwright/test';
-import { expect, installModule, placeFolderWindow, test } from './fixtures';
+import { chooseShow, expect, installModule, placeFolderWindow, shownChoice, test } from './fixtures';
 
 async function seed(worker: Worker) {
   return worker.evaluate(async () => {
@@ -141,7 +142,7 @@ test('tiles keep their size: in the gallery up to 1.25 times to fill the row, in
   expect(await columns()).toBeLessThan(before);
 });
 
-test('the scope menu in the search pill shows the bookmark bar, every folder, those without tags and the copies', async ({
+test('보여 줄 것 beside the search pill shows the bookmark bar, every folder, and in 북마크 those without tags and the copies', async ({
   context,
   extensionId,
   serviceWorker,
@@ -149,35 +150,42 @@ test('the scope menu in the search pill shows the bookmark bar, every folder, th
   await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  const scope = page.locator('#scope');
-  // In the search pill since 059, where it always shows; the rail has no categories.
-  await expect(page.locator('#search-box #scope')).toHaveAttribute('aria-label', '검색 범위');
-  await expect(scope.locator('option')).toHaveText(['전체', '폴더', '태그 없음', '중복']);
+  const shown = shownChoice(page);
+  const filtered = page.locator('#bookmark-filter [aria-checked="true"]');
+  // Right of the search pill since 078 (in it, as a menu, from 059), where it always shows; the rail
+  // has no categories.
+  await expect(page.locator('#scope')).toHaveCount(0);
+  await expect(page.locator('#show-switch [role="radio"]')).toHaveText(['전체', '북마크', '폴더', '태그']);
   await expect(page.locator('#tag-bar .rail-category')).toHaveCount(0);
-  await expect(scope).toHaveValue('all');
+  await expect(shown).toHaveAttribute('data-scope', 'all');
   await expect(page.locator('#section-name')).toHaveText('전체 북마크');
   expect(await titles(page)).toEqual(['음악', 'A', '영상', 'B']);
-  // The bookmark bar is not results: no accent edge, no ×.
+  // No words: no accent edge, no ×.
   await expect(page.locator('#search-box')).not.toHaveAttribute('data-results');
   await expect(page.locator('#search-clear')).toBeHidden();
+  await expect(page.locator('#bookmark-filter')).toBeHidden();
 
-  await scope.selectOption('folders');
+  await chooseShow(page, 'folders');
   await expect(page.locator('#section-name')).toHaveText('폴더');
-  await expect(page.locator('#search-box')).toHaveAttribute('data-results', '');
-  await expect(page.locator('#search-box')).toHaveAttribute('data-scope', 'folders');
-  await expect(page.locator('#search-clear')).toBeVisible();
+  await expect(shown).toHaveAttribute('data-scope', 'folders');
+  // The view shows in 보여 줄 것 (078): the field has its accent edge and × only for words.
+  await expect(page.locator('#search-box')).not.toHaveAttribute('data-results');
+  await expect(page.locator('#search-clear')).toBeHidden();
+  await expect(page.locator('#bookmark-filter')).toBeHidden();
   // Every folder below the root: the bookmark bar's folder and the one inside it, and the others; not
   // the bookmark bar itself, which is the outer view (054).
   await expect.poll(() => titles(page)).toContain('재즈 모음');
   expect(await titles(page)).toEqual(expect.arrayContaining(['음악', '재즈 모음']));
   expect(await titles(page)).not.toContain('북마크바');
   await expect(page.locator('#section-count')).toHaveText(String(await page.locator('#cards .folder-card').count()));
-  // 최근 추가 is not a scope (050): the sort menu orders by it.
-  await expect(scope.locator('option', { hasText: '최근 추가' })).toHaveCount(0);
+  // 최근 추가 is not a view (050): the sort menu orders by it.
+  await expect(page.locator('#show-switch [role="radio"]', { hasText: '최근 추가' })).toHaveCount(0);
   await expect(page.locator('#cards')).not.toHaveAttribute('data-folder-id');
 
-  // Words search within the scope (059): folders by their name and the folders above them.
+  // Words search within the view (059): folders by their name and the folders above them.
   await page.locator('#search').fill('재즈');
+  await expect(page.locator('#search-box')).toHaveAttribute('data-results', '');
+  await expect(page.locator('#search-clear')).toBeVisible();
   // No line above the heading names the kind (054): the heading says it.
   await expect(page.locator('#section-crumb')).toHaveCount(0);
   await expect(page.locator('#section-name')).toHaveText('폴더 · ‘재즈’');
@@ -192,9 +200,11 @@ test('the scope menu in the search pill shows the bookmark bar, every folder, th
   // It was folders that were looked for.
   await expect(page.locator('#no-results')).toHaveText('‘#음악’에 맞는 폴더가 없습니다.');
 
-  // Changing the scope keeps the words.
+  // Changing the view keeps the words. 태그 없음 is in 북마크's filter (078): 보여 줄 것 shows 북마크.
   await page.locator('#search').fill('a.example');
-  await scope.selectOption('untagged');
+  await chooseShow(page, 'untagged');
+  await expect(shown).toHaveAttribute('data-scope', 'bookmarks');
+  await expect(filtered).toHaveAttribute('data-scope', 'untagged');
   await expect(page.locator('#search')).toHaveValue('a.example');
   await expect(page.locator('#section-name')).toHaveText('태그 없음 · ‘a.example’');
   await expect.poll(() => titles(page)).toEqual(['A']);
@@ -202,8 +212,10 @@ test('the scope menu in the search pill shows the bookmark bar, every folder, th
   // 태그 없음: every bookmark has none yet; in Chrome's order (the sort chosen), the folder's bookmark first.
   await expect(page.locator('.section-heading')).toHaveText('태그 없는 북마크4');
   expect(await titles(page)).toEqual(['재즈 라디오', 'A', '영상', 'B']);
-  // 중복: none share a page yet. Searching an empty scope says what it says, not that nothing matched.
-  await scope.selectOption('duplicates');
+  // 중복: none share a page yet. Searching an empty view says what it says, not that nothing matched.
+  await chooseShow(page, 'duplicates');
+  await expect(shown).toHaveAttribute('data-scope', 'bookmarks');
+  await expect(filtered).toHaveAttribute('data-scope', 'duplicates');
   await expect(page.locator('#section-name')).toHaveText('중복된 북마크');
   await expect(page.locator('#cards .cards-empty')).toHaveText('중복된 북마크가 없습니다.');
   await page.locator('#search').fill('zzz');
@@ -211,15 +223,19 @@ test('the scope menu in the search pill shows the bookmark bar, every folder, th
   await expect(page.locator('#cards .cards-empty')).toHaveText('중복된 북마크가 없습니다.');
   await expect(page.locator('#no-results')).toBeHidden();
 
-  // × comes back to the bookmark bar, which takes drops, with focus in the field.
+  // × clears the words only (078): the view stays, with focus in the field.
   await page.locator('#search-clear').click();
-  await expect(scope).toHaveValue('all');
   await expect(page.locator('#search')).toHaveValue('');
   await expect(page.locator('#search')).toBeFocused();
-  expect(await titles(page)).toEqual(['음악', 'A', '영상', 'B']);
-  await expect(page.locator('#cards')).toHaveAttribute('data-folder-id', '1');
+  await expect(filtered).toHaveAttribute('data-scope', 'duplicates');
+  await expect(page.locator('#section-name')).toHaveText('중복된 북마크');
   await expect(page.locator('#search-clear')).toBeHidden();
   await expect(page.locator('#search-box')).not.toHaveAttribute('data-results');
+  // 전체 comes back to the bookmark bar, which takes drops.
+  await chooseShow(page, 'all');
+  await expect(page.locator('#bookmark-filter')).toBeHidden();
+  expect(await titles(page)).toEqual(['음악', 'A', '영상', 'B']);
+  await expect(page.locator('#cards')).toHaveAttribute('data-folder-id', '1');
 });
 
 test('the tag wheel shows four tags and turns with its arrows, the mouse wheel and the keyboard', async ({
@@ -490,7 +506,7 @@ test('the dock gives a folder inside a folder its whole path', async ({ context,
   await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  await page.locator('#scope').selectOption('folders');
+  await chooseShow(page, 'folders');
   await page.locator('#cards .folder-card').filter({ has: page.locator('.card-title', { hasText: '재즈 모음' }) }).locator('.folder-open').click();
   await expect(page.locator('#dock-title')).toHaveText('재즈 모음');
   await expect(page.locator('#dock-path')).toHaveText('음악');
@@ -509,12 +525,12 @@ test('태그 없음 drops a bookmark once it is tagged, and 중복 lists the boo
   });
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  await page.locator('#scope').selectOption('duplicates');
+  await chooseShow(page, 'duplicates');
   // The page's bookmarks together, in Chrome's order: the bar's, then the other bookmarks'.
   expect(await titles(page)).toEqual(['A', 'A 사본', 'A 다른 곳']);
   await expect(page.locator('#section-count')).toHaveText('3');
 
-  await page.locator('#scope').selectOption('untagged');
+  await chooseShow(page, 'untagged');
   await expect.poll(() => titles(page)).toContain('B');
   await setTags(serviceWorker, { 'https://b.example/': ['메모'] });
   await expect.poll(() => titles(page)).not.toContain('B');
@@ -696,7 +712,7 @@ test('a tile of the panel that also shows in the gallery is the one chosen, and 
   await openGallery(page, extensionId);
   await placeFolderWindow(page, { x: 40, y: 720, width: 820, height: 340 });
   // 폴더 shows every folder: 재즈 모음 is both in the gallery and in the panel of 음악.
-  await page.locator('#scope').selectOption('folders');
+  await chooseShow(page, 'folders');
   await page.locator(`#cards .folder-card[data-folder-id="${music}"] .folder-open`).dblclick();
   await expect(page.locator('#folder-window')).toBeVisible();
   const inPanel = page.locator('#folder-cards .folder-card');
@@ -734,7 +750,7 @@ test('a tile chosen in the panel, the panel closed: the dock moves to the same o
   await page.locator('#folder-cards .folder-open').dblclick();
   await expect(page.locator('#folder-path .folder-path-current')).toHaveText('재즈 모음');
   // 태그 없음 shows 재즈 라디오 too (and no folder the panel was opened from).
-  await page.locator('#scope').selectOption('untagged');
+  await chooseShow(page, 'untagged');
   const inPanel = page.locator('#folder-cards .card');
   const outside = page.locator('#cards .card', { has: page.locator('.card-title', { hasText: '재즈 라디오' }) });
   await inPanel.locator('.card-link').click();
@@ -766,7 +782,7 @@ test('a tile chosen in the panel, the panel moved to another folder: the dock fo
   await expect(page.locator('#dock-kind')).toHaveText('열린 폴더');
   await expect(page.locator('#dock-title')).toHaveText('음악');
   await page.locator('#folder-cards .folder-open').dblclick();
-  await page.locator('#scope').selectOption('untagged');
+  await chooseShow(page, 'untagged');
   await page.locator('#folder-cards .card .card-link').click();
   await expect(page.locator('#folder-cards .card')).toHaveClass(/tile--selected/);
   await page.locator('#folder-path .folder-path-step', { hasText: '음악' }).click();

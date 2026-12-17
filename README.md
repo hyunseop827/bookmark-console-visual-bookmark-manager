@@ -9,10 +9,13 @@
 ### 주요 기능
 
 - **썸네일 타일:** 툴바 아이콘이나 단축키로 북마크 전용 탭을 엽니다(새 탭 페이지는 그대로 둡니다). 북마크는 사이트마다 색 그라데이션과 첫 글자로 보이고, 미리보기를 켜면 유튜브 썸네일과 웹 페이지가 정한 대표 이미지가 보입니다. 작은·보통·큰 타일과 목록 보기를 고릅니다.
+- **골라 보기:** 검색창 옆에서 전체·북마크(폴더 안까지 모든 북마크를 하나씩)·폴더·태그 가운데 볼 것을 고릅니다. 북마크 보기에서는 태그 없는 북마크와 중복만 거를 수도 있습니다.
 - **태그와 검색:** 북마크마다 태그를 붙이고, 검색창 하나로 제목·주소·폴더·태그를 찾습니다. `#힙합`처럼 `#`을 붙이면 태그에서만 찾아 같은 태그의 북마크를 모아 봅니다.
+- **태그 보기:** 모든 태그를 늘어놓고 많이 쓴 태그일수록 크게 보입니다. 태그를 누르면 그 북마크와 북마크가 든 폴더가 바로 보이고, 태그 이름 바꾸기·합치기·지우기는 모든 북마크에 한 번에 적용됩니다(되돌리기 가능). 대소문자만 다른 태그는 한 태그로 보입니다.
+- **바로 북마크:** 보고 있는 페이지에서 우클릭 `북마크 콘솔` → `북마크 추가…`, 또는 단축키(처음 제안은 Alt+Shift+S)를 누르면 바로 북마크하고, 작은 창에서 이름·폴더·태그를 넣습니다.
 - **폴더 창:** 폴더는 갤러리 위에 따로 뜨는 창으로 열리고, 여러 개를 함께 열 수 있습니다. 끌어서 순서를 바꾸거나 폴더 안팎으로 옮기면 크롬 북마크에 바로 반영됩니다.
 - **썸네일 꾸미기:** 북마크 썸네일을 이미지 주소, 이 PC의 사진, 직접 넣은 글자와 색으로 바꿉니다. 북마크한 페이지에서는 우클릭 메뉴로 그 화면을 썸네일로 쓸 수 있습니다. 폴더도 썸네일과 색, 모양(기본·카드·격자·캡슐)을 고릅니다.
-- **키보드와 단축키:** 방향키로 타일 사이를 옮기고 Enter로 엽니다. 페이지 단축키(검색 `/`, 설정 `T` 등)는 바꿀 수 있고, 크롬 단축키(처음 제안은 Alt+Shift+B)로 어디서든 갤러리를 엽니다.
+- **키보드와 단축키:** 방향키로 타일 사이를 옮기고 Enter로 엽니다. 페이지 단축키(검색 `/`, 설정 `T` 등)는 바꿀 수 있고, 크롬 단축키로 어느 탭에서든 갤러리를 열거나(처음 제안은 Alt+Shift+B) 그 페이지를 북마크합니다(Alt+Shift+S).
 - **중복 검사:** 같은 페이지를 가리키는 북마크를 모아 보이고, 하나만 남기고 지울 수 있습니다(되돌리기 가능).
 - **백업과 가져오기:** 태그·썸네일·폴더 꾸미기·사진·화면 설정을 골라 JSON 파일 하나로 내보내고, 다른 PC에서 가져옵니다.
 - **테마와 언어:** 라이트·다크 테마, 배경(그림 5장 또는 단색), 한국어·영어.
@@ -25,9 +28,9 @@
 | --- | --- | --- |
 | 북마크(제목·주소·폴더) | 크롬 북마크 | 크롬의 북마크 동기화를 따름 |
 | 태그, 직접 정한 썸네일(이미지 주소, 글자와 색), 폴더 꾸미기(색·모양·글자·이미지 주소) | `chrome.storage.sync` | 구글 계정의 크롬 동기화로 이어짐 |
-| 미리보기 캐시, 색·썸네일·모양을 고른 폴더의 이 PC 북마크 번호 | `chrome.storage.local` | 이 PC에만 |
+| 미리보기 캐시, 색·썸네일·모양을 고른 폴더의 이 PC 북마크 번호, 바로 북마크의 기본 폴더(마지막으로 고른 폴더) | `chrome.storage.local` | 이 PC에만 |
 | 고른 사진과 캡처한 페이지 화면 | 확장의 IndexedDB | 이 PC에만(백업 파일로 옮길 수 있음) |
-| 화면 설정(테마·배경·보기·언어·단축키 등) | 확장 페이지의 localStorage | 이 PC에만 |
+| 화면 설정(테마·배경·보기·태그 정렬·언어·단축키 등), 최근 고른 폴더 | 확장 페이지의 localStorage | 이 PC에만 |
 
 백업 파일은 설정의 `백업`에서 내보낼 때만 만들어지고, 확장은 그것을 어디로도 보내지 않습니다. 자세한 내용은 [개인정보처리방침](docs/PRIVACY.md)에 있습니다.
 
@@ -49,11 +52,11 @@
 
 | 권한 | 이유 |
 | --- | --- |
-| `bookmarks` | 북마크를 읽어 타일로 보이고, 사용자가 할 때만 이름 바꾸기·폴더 만들기·옮기기·지우기를 합니다. |
+| `bookmarks` | 북마크를 읽어 타일로 보이고, 사용자가 할 때만 북마크 만들기(바로 북마크)·이름 바꾸기·폴더 만들기·옮기기·지우기를 합니다. |
 | `storage` | 태그와 꾸미기를 `storage.sync`로 PC 사이에 동기화하고, 미리보기 캐시 등을 `storage.local`에 둡니다. |
 | `unlimitedStorage` | 이 PC의 사진(IndexedDB)이 지워지지 않게 보관합니다. |
-| `contextMenus` | 웹 페이지의 우클릭 메뉴에 '이 화면을 북마크 썸네일로 쓰기'를 둡니다. |
-| `activeTab` | 그 메뉴를 누른 탭의 화면만, 누른 순간 찍습니다. |
+| `contextMenus` | 웹 페이지의 우클릭 메뉴에 `북마크 콘솔`을 두고 그 아래에 '북마크 추가…'와 '이 화면을 북마크 썸네일로 쓰기'를, 툴바 아이콘의 우클릭 메뉴에 '이 페이지 북마크 추가…'를 둡니다. |
+| `activeTab` | 그 메뉴나 바로 북마크 단축키를 누른 탭에만, 누른 순간 씁니다. 바로 북마크는 그 탭의 주소와 제목을 읽고, 캡처는 그 탭의 화면을 찍습니다. |
 | `http://*/*`, `https://*/*`(선택) | `미리보기 켜기`를 누를 때만 묻습니다. 북마크한 페이지를 받아 대표 이미지를 찾습니다. 미리보기를 끄면 돌려줍니다. |
 
 ### 직접 빌드해 써 보기
@@ -99,10 +102,13 @@ npm run check                     # 위 셋을 모두
 ### Features
 
 - **Thumbnail tiles:** The toolbar icon or a shortcut opens your bookmarks in a tab of their own (your New Tab page stays as it is). Each bookmark shows a color gradient and its first letter; turn on previews to see YouTube thumbnails and the image each web page names for itself. Choose small, medium or large tiles, or a list.
+- **Show what you need:** Beside the search box, choose All, Bookmarks (every bookmark on its own, however deep in folders), Folders or Tags. In Bookmarks, you can also show only the bookmarks without tags, or the duplicates.
 - **Tags and search:** Tag your bookmarks, and search titles, addresses, folders and tags from one box. Start a word with `#`, like `#hiphop`, to search tags only and gather the bookmarks that share a tag.
+- **Tag view:** Every tag at a glance, the ones used most in bigger letters. Open a tag to see its bookmarks and the folders they are in; rename, merge or remove a tag on every bookmark at once (with undo). Tags that differ only in letter case show as one.
+- **Bookmark from the page:** On the page you are viewing, right-click `Bookmark Console` → `Add bookmark…`, or press a shortcut (Alt+Shift+S is suggested), to bookmark it at once, then name it, pick its folder and tag it in a small window.
 - **Folder windows:** Folders open in windows over the gallery, several at a time. Drag to reorder, or to move bookmarks into and out of folders; your Chrome bookmarks change at once.
 - **Your own thumbnails:** Set a bookmark's thumbnail from an image address, a photo on this computer, or text on a color you pick. On a bookmarked page, the right-click menu can use the page's view as its thumbnail. Folders get a thumbnail, a color and a shape (Classic, Cards, Grid, Capsule).
-- **Keyboard and shortcuts:** Move between tiles with the arrow keys and open with Enter. Page shortcuts (`/` to search, `T` for settings and more) can be changed, and a Chrome shortcut (Alt+Shift+B is suggested) opens the gallery from anywhere.
+- **Keyboard and shortcuts:** Move between tiles with the arrow keys and open with Enter. Page shortcuts (`/` to search, `T` for settings and more) can be changed, and Chrome shortcuts open the gallery from any tab (Alt+Shift+B is suggested) or bookmark the page (Alt+Shift+S).
 - **Duplicates:** Bookmarks that point to the same page are shown together, and you can keep just one (with undo).
 - **Backup and import:** Export the tags, thumbnails, folder styles, photos and display settings you choose to one JSON file, and import it on another computer.
 - **Themes and languages:** Light and dark themes, a backdrop (five pictures or a solid color), English and Korean.
@@ -115,9 +121,9 @@ There is no developer server, and no analytics, advertising or tracking code. Yo
 | --- | --- | --- |
 | Bookmarks (titles, addresses, folders) | Chrome bookmarks | Follow Chrome's bookmark sync |
 | Tags, thumbnails you set (image addresses, text and colors), folder styles (colors, shapes, text, image addresses) | `chrome.storage.sync` | Synced by Chrome through your Google account |
-| Preview cache, this computer's bookmark ids of the folders you gave a color, a thumbnail or a shape | `chrome.storage.local` | This computer only |
+| Preview cache, this computer's bookmark ids of the folders you gave a color, a thumbnail or a shape, the folder new bookmarks from the page go in (the one chosen last) | `chrome.storage.local` | This computer only |
 | Photos you choose and page views you capture | The extension's IndexedDB | This computer only (a backup file can carry them) |
-| Display settings (theme, backdrop, view, language, shortcuts and so on) | The extension page's localStorage | This computer only |
+| Display settings (theme, backdrop, view, tag order, language, shortcuts and so on), the folders chosen last | The extension page's localStorage | This computer only |
 
 A backup file is made only when you export one from `Backup` in the settings, and the extension sends it nowhere. More in the [privacy policy](docs/PRIVACY.md).
 
@@ -139,11 +145,11 @@ On install, Chrome asks only to "Read and change your bookmarks".
 
 | Permission | Why |
 | --- | --- |
-| `bookmarks` | Reads your bookmarks to show them as tiles; renames, creates folders, moves or deletes only when you do. |
+| `bookmarks` | Reads your bookmarks to show them as tiles; bookmarks a page, renames, creates folders, moves or deletes only when you do. |
 | `storage` | Syncs tags and styles between your computers with `storage.sync`, and keeps the preview cache and the like in `storage.local`. |
 | `unlimitedStorage` | Keeps the photos on this computer (IndexedDB) from being cleared. |
-| `contextMenus` | Adds "Use this view as the bookmark thumbnail" to the right-click menu of web pages. |
-| `activeTab` | Captures only the tab where you pressed that menu item, at that moment. |
+| `contextMenus` | Adds `Bookmark Console` to the right-click menu of web pages, with "Add bookmark…" and "Use this view as the bookmark thumbnail" under it, and "Bookmark this page…" to the toolbar button's right-click menu. |
+| `activeTab` | Used only on the tab where you pressed one of those menu items or the shortcut that bookmarks the page, at that moment: bookmarking reads that tab's address and title, and the capture takes that tab's view. |
 | `http://*/*`, `https://*/*` (optional) | Asked only when you press `Turn on previews`, to fetch bookmarked pages and find their image. Given back when previews are turned off. |
 
 ### Build and try it yourself
