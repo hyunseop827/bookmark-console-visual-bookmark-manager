@@ -457,6 +457,36 @@ test('a tag renamed to its own name is spelled so everywhere, on pages this PC h
   await expect.poll(() => storedTags(serviceWorker, [elsewhere])).toEqual({ [elsewhere]: ['Blues'] });
 });
 
+test('되돌리기 of a rename whose bookmarks got other tags since says there is nothing to undo, the open tag as it was (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  await setTags(serviceWorker, TAGS);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await chooseShow(page, 'tags');
+  const status = page.locator('#status');
+  const title = page.locator('#tag-detail-title');
+
+  // #읽기 is on C only, which gets a tag more on another PC once the new name is saved.
+  await tagTile(page, '읽기').click();
+  await page.locator('#tag-rename').click();
+  await page.locator('#folder-name-input').fill('책');
+  await page.locator('#folder-name-input').press('Enter');
+  await expect(title).toHaveText('#책 · 북마크 1개 · 폴더 1곳');
+  await expect.poll(() => storedTags(serviceWorker, ['https://c.example/'])).toEqual({ 'https://c.example/': ['AI', '책'] });
+  await setTags(serviceWorker, { 'https://c.example/': ['AI', '책', '소설'] });
+  await expect(tagTile(page, '소설')).toBeVisible();
+
+  await status.locator('.gallery-status-action').click();
+  await expect(status).toHaveText('그 뒤에 다시 바뀌어 되돌릴 것이 없습니다.');
+  await expect(title).toHaveText('#책 · 북마크 1개 · 폴더 1곳');
+  // Focus, gone with the 되돌리기 pressed, to the tags.
+  await expect(tagTile(page, '책')).toBeFocused();
+});
+
 test('with no tags, 태그 says what to do and shows the bookmarks without tags; tags from another PC come in, an open tag gone closes', async ({
   context,
   extensionId,

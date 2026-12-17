@@ -121,6 +121,7 @@ export const MESSAGES = m({
   'tagView.respelled': { ko: '#{to}의 철자를 하나로 맞췄습니다.', en: 'Spelled #{to} the same everywhere.' },
   'tagView.merged': { ko: '#{from}을(를) #{to}에 합쳤습니다.', en: 'Merged #{from} into #{to}.' },
   'tagView.deleted': { ko: '#{tag}을(를) 북마크 {n}개에서 뗐습니다.', en: 'Removed #{tag} from {n} bookmarks.', enOne: 'Removed #{tag} from 1 bookmark.' },
+  'tagView.undoNothing': { ko: '그 뒤에 다시 바뀌어 되돌릴 것이 없습니다.', en: 'Changed again since, so there is nothing to undo.' },
   'tagView.gone': { ko: '#{tag} 태그가 없어져 닫았습니다.', en: '#{tag} is gone, so it was closed.' },
   'tagView.notReady': { ko: '태그를 아직 읽지 못해 바꾸지 않았습니다.', en: 'The tags couldn’t be read yet, so nothing was changed.' },
   'tagView.showUntagged': { ko: '태그 없는 북마크 보기', en: 'Show bookmarks without tags' },

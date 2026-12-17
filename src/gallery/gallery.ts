@@ -2055,7 +2055,8 @@ function sayTagGone(key: string, name: string, said: typeof tagGoneSaid): void {
 
 /**
  * Focus lost as a rename or delete of a tag ends (078: its dialog closed, the button or tile that opened
- * it gone meanwhile with the tag, on another PC): to the tags' Tab stop, else the search field.
+ * it gone meanwhile with the tag, on another PC), or with the toast of a 되돌리기 that had nothing to undo
+ * (079): to the tags' Tab stop, else the search field.
  */
 function keepTagFocus(): void {
   if (scope === 'tags' && focusLost()) (cloudTabStop() ?? search).focus();
@@ -2089,6 +2090,7 @@ function focusOnTagOrLost(): boolean {
  * (metadata-store.ts revertTagEdit), in one save. In 태그, tag `back` opens again (`reopen`: after a
  * rename, or a delete of the tag open) when the tag open now is still the one the change left
  * (`after`: the new name's, none after a delete); focus, gone with the 되돌리기 pressed, goes to its tile.
+ * With every key changed again since, it says there is nothing to undo, what is open as it is (079).
  */
 async function undoTagEdit(changes: readonly TagChange[], back: string, after: string | undefined, reopen: boolean): Promise<void> {
   await editDone;
@@ -2096,6 +2098,11 @@ async function undoTagEdit(changes: readonly TagChange[], back: string, after: s
   const edit = changeTags(() => store.revertTagEdit(changes));
   if (!edit.ok) {
     showStatus(t('tagView.notReady'), 'error');
+    return;
+  }
+  if (edit.changes.length === 0) {
+    showStatus(t('tagView.undoNothing'));
+    keepTagFocus();
     return;
   }
   const focusTag = scope === 'tags' && focusOnTagOrLost();
