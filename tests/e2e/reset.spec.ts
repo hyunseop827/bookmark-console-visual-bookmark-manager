@@ -88,13 +88,13 @@ test('초기화 puts back the tags, the thumbnails and the display settings one 
   await reset(page, ['tags'], 'chosen');
   await expect(cardA.locator('.card-tag')).toHaveCount(0);
   expect(await syncKeys(serviceWorker)).toEqual(expect.arrayContaining([`th.${key}`, 'fc', 'fs', 'fl.aaaaaaaa']));
-  await expect(page.locator('body')).toHaveAttribute('data-view', 'list');
+  await expect(page.locator('#cards')).toHaveAttribute('data-view', 'list');
   await expect(page.locator('#tag-sort')).toHaveValue('name');
 
   // The thumbnails and the display settings (태그's order too, 078): the language stays.
   await reset(page, ['thumbnails', 'settings'], 'chosen');
   expect((await syncKeys(serviceWorker)).filter((item) => /^(th\.|fl\.|fc$|fs$)/.test(item))).toEqual([]);
-  await expect(page.locator('body')).toHaveAttribute('data-view', 'medium');
+  await expect(page.locator('#cards')).toHaveAttribute('data-view', 'medium');
   await expect(page.locator('#tag-sort')).toHaveValue('count');
   expect(await page.evaluate(() => localStorage.getItem('gallery.tagSort'))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem('gallery.language'))).toBe('ko');

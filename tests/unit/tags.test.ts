@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTagInput, parseTagName, splitTypedTags, tagOfWord, tagWords } from '../../src/gallery/tags';
+import { parseTagName, splitTypedTags, tagOfWord, tagWords } from '../../src/gallery/tags';
 
 describe('parseTagName (078)', () => {
   it('takes a name as the tag field takes a word: "#" in front dropped, cleaned', () => {
@@ -29,32 +29,6 @@ describe('parseTagName (078)', () => {
   });
 });
 
-describe('parseTagInput', () => {
-  it('splits on whitespace and commas, drops "#", and normalizes', () => {
-    expect(parseTagInput('#힙합, lofi   ##재즈')).toEqual(['힙합', 'lofi', '재즈']);
-    expect(parseTagInput('a，b、c\nd\te\u3000f')).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
-    expect(parseTagInput('LoFi lofi LOFI')).toEqual(['LoFi']);
-  });
-
-  it('keeps "#" inside a tag, and words joined by - or _', () => {
-    expect(parseTagInput('C# lo-fi k_pop')).toEqual(['C#', 'lo-fi', 'k_pop']);
-  });
-
-  it('turns words with a space between them into separate tags', () => {
-    expect(parseTagInput('lo fi')).toEqual(['lo', 'fi']);
-  });
-
-  it('returns no tags for empty or separator-only input', () => {
-    expect(parseTagInput('')).toEqual([]);
-    expect(parseTagInput(' , ,, # ,\n')).toEqual([]);
-  });
-
-  it('drops tags longer than 25 characters and keeps the first 10', () => {
-    expect(parseTagInput(`${'가'.repeat(26)} ${'나'.repeat(25)}`)).toEqual(['나'.repeat(25)]);
-    expect(parseTagInput(Array.from({ length: 12 }, (_, i) => `t${i}`).join(' '))).toHaveLength(10);
-  });
-});
-
 describe('splitTypedTags', () => {
   it('finishes the words before the last separator, as typed, and keeps the rest typed', () => {
     expect(splitTypedTags('힙합 lo')).toEqual({ words: ['힙합'], rest: 'lo' });
@@ -73,6 +47,21 @@ describe('splitTypedTags', () => {
 });
 
 describe('tagWords / tagOfWord', () => {
+  it('splits on whitespace and commas, full-width and ideographic ones too: a space makes two tags', () => {
+    expect(tagWords('#힙합, lofi   ##재즈').map(tagOfWord)).toEqual(['힙합', 'lofi', '재즈']);
+    expect(tagWords('a，b、c\nd\te\u3000f')).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+    expect(tagWords('lo fi')).toEqual(['lo', 'fi']);
+  });
+
+  it('keeps "#" inside a word, and words joined by - or _', () => {
+    expect(tagWords('C# lo-fi k_pop').map(tagOfWord)).toEqual(['C#', 'lo-fi', 'k_pop']);
+  });
+
+  it('finds no words in nothing, or in separators and "#" only', () => {
+    expect(tagWords('')).toEqual([]);
+    expect(tagWords(' , ,, # ,\n')).toEqual([]);
+  });
+
   it('keeps words as typed, long ones too, and drops empty ones', () => {
     const long = 'x'.repeat(30);
     expect(tagWords(`#a ${long}, ## ,b`)).toEqual(['#a', long, 'b']);

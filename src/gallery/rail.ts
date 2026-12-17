@@ -102,14 +102,6 @@ export function duplicateGroups<T>(entries: readonly T[], keyOf: (entry: T) => s
 }
 
 /**
- * The entries whose key (the page, url-key.ts) another entry shares, each page's together in the
- * order its first one comes, and in their own order within it.
- */
-export function duplicatesOf<T>(entries: readonly T[], keyOf: (entry: T) => string | undefined): T[] {
-  return duplicateGroups(entries, keyOf).flatMap((group) => group.entries);
-}
-
-/**
  * What 하나만 남기기 does to the bookmarks of one page (062), given in Chrome's order (the bookmark bar
  * first): it keeps the first one that cannot be changed (managed by an administrator, which cannot be
  * deleted anyway), else the first one, and deletes the others that can be changed.

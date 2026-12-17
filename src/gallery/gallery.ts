@@ -4041,13 +4041,11 @@ viewSelect.replaceChildren(
   }),
 );
 viewSelect.value = view;
-document.body.dataset.view = view;
 cards.dataset.view = view;
 viewSelect.addEventListener('change', () => {
   if (!isView(viewSelect.value)) return;
   view = viewSelect.value;
   saveView(view);
-  document.body.dataset.view = view;
   cards.dataset.view = view;
   // Folder windows without a view of their own follow it (065).
   for (const win of windows.all()) showWindowView(win);

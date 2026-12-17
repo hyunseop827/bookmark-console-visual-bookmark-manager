@@ -111,7 +111,7 @@ describe('MetadataStore', () => {
     store.setTags(B, ['lofi']);
     await store.clear();
     expect(store.isSaved()).toBe(true);
-    expect(store.allTags()).toEqual([]);
+    expect([store.getTags(A), store.getTags(B)]).toEqual([[], []]);
     const writes = area.setCalls.length;
     await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
     expect(area.setCalls).toHaveLength(writes);
@@ -176,17 +176,7 @@ describe('MetadataStore', () => {
     store.setTags(A, ['  ']);
     await store.flush();
     expect((await MetadataStore.open(area)).getTags(A)).toEqual([]);
-    expect(store.allTags()).toEqual([]);
-  });
-
-  it('lists every tag with its count', async () => {
-    const store = await MetadataStore.open(new FakeSyncArea());
-    store.setTags(A, ['힙합', 'lofi']);
-    store.setTags(B, ['lofi']);
-    expect(store.allTags()).toEqual([
-      { tag: 'lofi', count: 2 },
-      { tag: '힙합', count: 1 },
-    ]);
+    expect(store.getTags(A)).toEqual([]);
   });
 
   it('fits tags for 3,000 bookmarks in the sync quota', async () => {
@@ -509,10 +499,7 @@ describe('MetadataStore tag edits (078)', () => {
       ]),
     );
     expect(told).toBe(1);
-    expect(store.allTags()).toEqual([
-      { tag: 'x', count: 1 },
-      { tag: 'y', count: 1 },
-    ]);
+    expect([store.getTags(A), store.getTags(B), store.getTags(C)]).toEqual([['x'], [], ['y']]);
     await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
     expect(area.setCalls).toHaveLength(1);
     const saved = await savedTags(area);

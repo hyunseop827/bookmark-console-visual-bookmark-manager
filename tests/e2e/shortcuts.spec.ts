@@ -36,7 +36,7 @@ test('the first keys run their actions on the page', async ({ context, extension
   await expect(page.locator('#view')).toHaveValue('medium');
   await page.keyboard.press('v');
   await expect(page.locator('#view')).toHaveValue('large');
-  await expect(page.locator('body')).toHaveAttribute('data-view', 'large');
+  await expect(page.locator('#cards')).toHaveAttribute('data-view', 'large');
   await page.keyboard.press('v');
   await page.keyboard.press('v');
   await expect(page.locator('#view')).toHaveValue('small');

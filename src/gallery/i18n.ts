@@ -70,11 +70,6 @@ function browserLanguage(): string | undefined {
 
 let current: Lang = languageFor(readLanguageChoice(), browserLanguage());
 
-/** The language the page shows. */
-export function lang(): Lang {
-  return current;
-}
-
 /** Sets the language the page shows (tests, and the choice made in the settings). */
 export function setLang(next: Lang): void {
   current = next;

@@ -1,5 +1,5 @@
 // Tag input parsing (and what search shares with it: term separators, folding; search.ts).
-import { cleanTag, isTooLong, normalizeTags } from '../storage/metadata-store';
+import { cleanTag, isTooLong } from '../storage/metadata-store';
 
 /**
  * Separators between tags typed into the tag field: whitespace (tags are single words, like
@@ -17,11 +17,6 @@ export function tagWords(text: string): string[] {
 /** The tag a typed word stands for: leading "#" dropped, then cleanTag ("" when nothing is left). */
 export function tagOfWord(word: string): string {
   return cleanTag(word.replace(/^#+/, ''));
-}
-
-/** "#힙합, lofi  #재즈" → ["힙합", "lofi", "재즈"]: tagWords, tagOfWord, then normalizeTags. */
-export function parseTagInput(text: string): string[] {
-  return normalizeTags(tagWords(text).map(tagOfWord));
 }
 
 /** Why a name typed for a tag cannot be one (parseTagName). */

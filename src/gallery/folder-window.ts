@@ -116,8 +116,6 @@ export type FolderWindowFrame = {
   fit(): void;
   /** Stops following the screen and the corner (a window that is removed, 056). */
   dispose(): void;
-  /** Makes the window large, or back to its size. */
-  toggleMaximized(): void;
   isMaximized(): boolean;
 };
 
@@ -186,7 +184,8 @@ export function frameFolderWindow(
     }
   };
 
-  // Back from large, it is its own size again (or where it first opens, without one).
+  // Large, or back to its size: back from large, it is its own size again (or where it first opens,
+  // without one).
   const toggleMaximized = () => {
     maximized = !maximized;
     show();
@@ -290,7 +289,6 @@ export function frameFolderWindow(
       }
       show();
     },
-    toggleMaximized,
     isMaximized: () => maximized,
   };
 }

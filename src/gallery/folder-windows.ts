@@ -59,8 +59,6 @@ export interface FolderWindows {
   open: () => FolderWin;
   /** Brings `win` to the front and makes it the active one. */
   raise: (win: FolderWin) => void;
-  /** Makes the gallery the active one (the windows stay, dimmed). */
-  lower: () => void;
   close: (win: FolderWin) => void;
 }
 
@@ -117,6 +115,7 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
     restack();
   };
 
+  /** Makes the gallery the active one (the windows stay, dimmed). */
   const lower = () => {
     if (active === undefined) return;
     active = undefined;
@@ -269,7 +268,6 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
     showing: (id) => order.find((win) => win.folderId === id),
     open,
     raise,
-    lower,
     close,
   };
 }

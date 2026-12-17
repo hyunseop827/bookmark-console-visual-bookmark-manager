@@ -5,7 +5,6 @@ import {
   CATEGORIES,
   SHOW_CHOICES,
   duplicateGroups,
-  duplicatesOf,
   isCategory,
   keepOne,
   pageLabel,
@@ -69,23 +68,6 @@ describe('the tag wheel', () => {
     // Out of range or few tags: unchanged.
     expect(startShowing(10, 3, 12)).toBe(3);
     expect(startShowing(3, 0, 2)).toBe(0);
-  });
-});
-
-describe('duplicatesOf', () => {
-  it('keeps the entries whose page another entry shares, each page together, in order', () => {
-    const entries = [
-      { id: 'a1', key: 'A' },
-      { id: 'b', key: 'B' },
-      { id: 'c1', key: 'C' },
-      { id: 'a2', key: 'A' },
-      { id: 'x', key: undefined },
-      { id: 'c2', key: 'C' },
-      { id: 'a3', key: 'A' },
-    ];
-    expect(duplicatesOf(entries, (entry) => entry.key).map((entry) => entry.id)).toEqual(['a1', 'a2', 'a3', 'c1', 'c2']);
-    expect(duplicatesOf([{ key: 'A' }], (entry) => entry.key)).toEqual([]);
-    expect(duplicatesOf([], () => 'A')).toEqual([]);
   });
 });
 

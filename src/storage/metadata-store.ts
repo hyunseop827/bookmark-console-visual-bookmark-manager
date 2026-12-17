@@ -177,17 +177,6 @@ export class MetadataStore {
     return [...(this.data.tags.get(key) ?? [])];
   }
 
-  /** Every tag in use with the number of keys that carry it, most used first, then by name. */
-  allTags(): { tag: string; count: number }[] {
-    const counts = new Map<string, number>();
-    for (const tags of this.data.tags.values()) {
-      for (const tag of tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    }
-    return [...counts]
-      .map(([tag, count]) => ({ tag, count }))
-      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'en')); // Latin first in any language (053)
-  }
-
   /** Replaces the tags of `key` and schedules a save. */
   setTags(key: string, tags: readonly string[]): void {
     const normalized = normalizeTags(tags);

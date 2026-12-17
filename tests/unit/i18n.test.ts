@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LANGUAGE_CHOICES, isLanguageChoice, lang, languageFor, locale, num, setLang, t } from '../../src/gallery/i18n';
+import { LANGUAGE_CHOICES, isLanguageChoice, languageFor, locale, num, setLang, t } from '../../src/gallery/i18n';
 import { MESSAGES, type MessageKey } from '../../src/gallery/messages';
 import { VIEWS } from '../../src/gallery/view';
 import { BOOKMARK_FILTERS, CATEGORIES } from '../../src/gallery/rail';
@@ -69,7 +69,7 @@ describe('i18n', () => {
   });
 
   it('fills {parts}, and says one in English in the singular', () => {
-    expect(lang()).toBe('ko');
+    expect(locale()).toBe('ko-KR');
     expect(t('count.bookmarks', { n: num(1234) })).toBe('북마크 1,234개');
     expect(t('move.done', { name: 'a', folder: 'b' })).toBe('‘a’을(를) ‘b’ 폴더로 옮겼습니다.');
     setLang('en');

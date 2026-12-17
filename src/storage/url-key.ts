@@ -9,9 +9,6 @@ import { parseYouTubeUrl } from '../gallery/youtube';
  */
 const TRACKING_PARAMS = /^(utm_[\s\S]*|fbclid|gclid|dclid|msclkid|mc_eid|igshid|si)$/i;
 
-/** Length of a metadata key: 8 base64url characters = 48 bits. */
-export const KEY_LENGTH = 8;
-
 /**
  * The form of `url` that decides which bookmarks share metadata:
  * - YouTube videos become "youtube:<id>" (watch, youtu.be, shorts... of one video are the same);
@@ -51,7 +48,7 @@ function base64url(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-/** Metadata key of a bookmark URL: the first 48 bits of SHA-256(normalizeUrl(url)), base64url. */
+/** Metadata key of a bookmark URL: the first 48 bits of SHA-256(normalizeUrl(url)) in base64url, 8 characters. */
 export async function urlKey(url: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalizeUrl(url)));
   return base64url(new Uint8Array(digest, 0, 6));

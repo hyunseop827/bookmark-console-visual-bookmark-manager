@@ -60,11 +60,6 @@ export function parseFolderValues<V extends string>(value: unknown, isValue: (va
   return values;
 }
 
-/** The colors kept in `value` (the stored item): only keys of 8 hex digits with a known color. */
-export function parseFolderColors(value: unknown): Map<string, FolderColor> {
-  return parseFolderValues(value, isFolderColor);
-}
-
 const COLORS: FolderValueKind<FolderColor> = { item: FOLDER_COLORS_ITEM, isValue: isFolderColor, quotaError: () => new FolderColorQuotaError() };
 const SHAPES: FolderValueKind<FolderShape> = { item: FOLDER_SHAPES_ITEM, isValue: isFolderShape, quotaError: () => new FolderShapeQuotaError() };
 
