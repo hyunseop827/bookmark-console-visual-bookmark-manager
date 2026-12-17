@@ -310,6 +310,7 @@ export const MESSAGES = m({
   'backup.exported': { ko: '백업 파일을 내보냈습니다.', en: 'Backup file exported.' },
   'backup.exportFailed': { ko: '백업 파일을 만들지 못했습니다: {message}', en: 'Couldn’t make the backup file: {message}' },
   'backup.notBackup': { ko: '이 확장의 백업 파일이 아닙니다.', en: 'This isn’t a backup file of this extension.' },
+  'backup.tooBig': { ko: '512MB가 넘는 파일은 읽을 수 없습니다.', en: 'Files over 512 MB can’t be read.' },
   'backup.newer': {
     ko: '더 새 버전에서 만든 백업이라 가져올 수 없습니다. 확장을 업데이트한 뒤 다시 해 보세요.',
     en: 'This backup was made by a newer version. Update the extension, then try again.',
