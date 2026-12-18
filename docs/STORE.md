@@ -1,26 +1,6 @@
 # 크롬 웹스토어 등록 자료
 
-등록 화면(Chrome Web Store Developer Dashboard)에 그대로 붙여 넣을 문안과 제출 순서입니다. 처음 등록하는 순서는 `docs/PUBLISH_GUIDE.md`에 있습니다.
-
-확장 이름(075)은 영어 `Bookmark Console – Visual Bookmark Manager`, 한국어 `북마크 콘솔 – 비주얼 북마크 매니저`입니다. 이름을 바꿀 때는 아래를 함께 바꿉니다.
-- 확장 이름과 툴바 글: `src/_locales/ko/messages.json`·`src/_locales/en/messages.json`의 `appName`·`actionTitle`(`manifest.json`은 `__MSG_appName__`·`__MSG_actionTitle__`)
-- 갤러리 글(`src/gallery/messages.ts`): 탭 제목·숨은 h1·설정 이름 칸·우클릭 메뉴의 부모 항목(078)·썸네일 편집기의 캡처 안내(078)(`app.title`), 환영 제목(`welcome.title`), 단축키 안내 2단계(`shortcuts.step2`), 캡처·빠른 추가 뒤 툴바 툴팁(`action.title`, `actionTitle`과 같게)
-- `src/gallery/index.html`의 처음 글: `<title>`, h1, 설정 이름 칸, 단축키 안내 2단계
-- 홍보 타일 글(`scripts/screenshots.mjs`), zip 이름(`scripts/package.mjs`), 백업 파일 이름(`src/gallery/backup.ts`의 `backupFileName`)
-- 이 값들을 확인하는 시험: `tests/unit/manifest.test.ts`·`backup.test.ts`·`quick-add.test.ts`, `tests/e2e/`의 welcome·top-bar·shortcuts·language·capture·entry·smoke·backup·quick-add·dock-editors
-- 이 문서와 `docs/PRIVACY.md`
-
-백업 파일 안의 표지(`app: "bookmark-gallery"`)와 사진 저장소(IndexedDB) 이름, npm 패키지 이름은 바꾸지 않습니다. 앞의 둘은 바꾸면 옛 백업 파일과 이 PC의 사진을 읽지 못하고, 셋 다 사용자에게 보이지 않습니다.
-
-## 제출 순서
-
-1. 개발자 등록을 마칩니다(1회, $5).
-2. `docs/PRIVACY.md`를 누구나 열 수 있는 주소에 올립니다. 저장소가 비공개이므로 GitHub Gist나 Notion 공개 페이지 같은 곳에 올립니다. 연락처는 075에서 채워 두었습니다.
-3. 올릴 파일을 만듭니다.
-   - `npm run package` → `release/bookmark-console-<버전>.zip`
-   - `npm run screenshots` → 스크린샷 영어판 `release/screenshot-1.png`(다크)·`release/screenshot-2.png`(라이트)와 한국어판 `release/screenshot-ko-1.png`·`release/screenshot-ko-2.png`(1280×800), 작은 홍보 타일 `release/promo-small.png`(440×280)
-4. 대시보드에서 새 항목을 만들고 zip을 올린 뒤, 아래 "스토어 등록정보", "개인정보 보호", "배포" 탭을 채웁니다. 스토어 아이콘은 `src/icons/icon-128.png`, 작은 홍보 타일은 `release/promo-small.png`를 씁니다.
-5. 검토를 제출합니다. 버전을 올릴 때는 `src/manifest.json`의 `version`을 올린 뒤 3부터 다시 합니다.
+등록 화면(Chrome Web Store Developer Dashboard)에 그대로 붙여 넣을 글입니다. 하는 순서와 올릴 파일은 `docs/PUBLISH_GUIDE.md`에 있습니다.
 
 ## 스토어 등록정보
 
@@ -28,8 +8,8 @@
 - 짧은 설명(요약): manifest의 `appDescription`이 자동으로 들어갑니다(132자 이하).
   - 영어: Your Chrome bookmarks as thumbnail tiles in a tab of their own, gathered with tags. No developer server: it stays in your Chrome.
   - 한국어: 크롬 북마크를 전용 탭에서 썸네일 타일로 펼쳐 보고, 태그로 모아 봅니다. 개발자 서버 없이 내 브라우저와 크롬 동기화에만 저장합니다.
-- 카테고리: 생산성(Productivity) > 도구(Tools)
-- 언어: 기본 언어는 영어입니다(`default_locale: en`). 대시보드에서 한국어 등록정보를 더하고, 아래 상세 설명을 언어별로 붙여 넣습니다. 스크린샷은 영어판을 기본 등록정보에 올리고, 한국어 등록정보에 따로 올릴 수 있으면 한국어판(`release/screenshot-ko-*.png`)을 올립니다. 홍보 타일은 언어별로 바꿀 수 없어 영어로 만들었습니다.
+- 카테고리: 도구(Tools). 대시보드에서 생산성(Productivity) 묶음 아래에 보일 수 있습니다. 이름이 바뀌었으면 가장 가까운 것을 고릅니다.
+- 언어: 기본 언어는 영어입니다(`default_locale: en`). 한국어 등록정보를 더하고, 아래 상세 설명을 언어별로 붙여 넣습니다.
 
 ### 상세 설명 — 영어
 
@@ -117,4 +97,16 @@
   - I do not sell or transfer user data to third parties, outside of the approved use cases (제3자에게 판매하지 않음)
   - I do not use or transfer user data for purposes that are unrelated to my item's single purpose (단일 목적과 무관한 용도로 쓰거나 전송하지 않음)
   - I do not use or transfer user data to determine creditworthiness or for lending purposes (신용도 판단·대출 목적으로 쓰지 않음)
-- 개인정보처리방침 URL: 제출 순서 2에서 올린 주소.
+- 개인정보처리방침 URL: `docs/PUBLISH_GUIDE.md` 3에서 만든 주소.
+
+## 이름을 바꿀 때
+
+확장 이름(075)은 영어 `Bookmark Console – Visual Bookmark Manager`, 한국어 `북마크 콘솔 – 비주얼 북마크 매니저`입니다. 이름을 바꿀 때는 아래를 함께 바꿉니다.
+- 확장 이름과 툴바 글: `src/_locales/ko/messages.json`·`src/_locales/en/messages.json`의 `appName`·`actionTitle`(`manifest.json`은 `__MSG_appName__`·`__MSG_actionTitle__`)
+- 갤러리 글(`src/gallery/messages.ts`): 탭 제목·숨은 h1·설정 이름 칸·우클릭 메뉴의 부모 항목(078)·썸네일 편집기의 캡처 안내(078)(`app.title`), 환영 제목(`welcome.title`), 단축키 안내 2단계(`shortcuts.step2`), 캡처·빠른 추가 뒤 툴바 툴팁(`action.title`, `actionTitle`과 같게)
+- `src/gallery/index.html`의 처음 글: `<title>`, h1, 설정 이름 칸, 단축키 안내 2단계
+- 홍보 타일 글(`scripts/screenshots.mjs`), zip 이름(`scripts/package.mjs`), 백업 파일 이름(`src/gallery/backup.ts`의 `backupFileName`)
+- 이 값들을 확인하는 시험: `tests/unit/`의 manifest·backup·badge·quick-add, `tests/e2e/`의 welcome·top-bar·shortcuts·language·entry·smoke·backup·quick-add·dock-editors
+- 이 문서와 `docs/PUBLISH_GUIDE.md`, `docs/PRIVACY.md`, `README.md`
+
+백업 파일 안의 표지(`app: "bookmark-gallery"`)와 사진 저장소(IndexedDB) 이름, npm 패키지 이름은 바꾸지 않습니다. 앞의 둘은 바꾸면 옛 백업 파일과 이 PC의 사진을 읽지 못하고, 셋 다 사용자에게 보이지 않습니다.

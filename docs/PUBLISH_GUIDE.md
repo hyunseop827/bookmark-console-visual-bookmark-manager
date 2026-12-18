@@ -4,9 +4,9 @@
 
 ## 0. 출시 전에 정할 것
 
-- [x] 이름: `Bookmark Console – Visual Bookmark Manager`(한국어 `북마크 콘솔 – 비주얼 북마크 매니저`, 075). 바꾸려면 `docs/STORE.md` 첫머리에 적은 곳을 함께 바꿉니다.
+- [x] 이름: `Bookmark Console – Visual Bookmark Manager`(한국어 `북마크 콘솔 – 비주얼 북마크 매니저`, 075). 바꾸려면 `docs/STORE.md`의 "이름을 바꿀 때"에 적은 곳을 함께 바꿉니다.
 - [x] 아이콘: 바다 아이콘으로 정했습니다(071, `src/icons/icon.svg`). 바꾸려면 `src/icons/icon.svg`(16·32px은 `icon-small.svg`)를 고친 뒤 `npm run icons`로 PNG를 다시 그립니다.
-- [ ] 버전: 첫 출시는 `src/manifest.json`의 `0.1.0` 그대로 써도 됩니다. 이후 올릴 때마다 숫자를 올려야 업로드됩니다.
+- [x] 버전: 첫 출시는 `0.1.0`입니다(075). 버전은 `src/manifest.json`의 `version` 한 곳에만 있고(079), 다음부터는 올릴 때마다 숫자를 올려야 업로드됩니다(7절).
 - [x] 연락처 이메일: `gustjq2580@gmail.com`(075, `docs/PRIVACY.md`에 채움). 스토어에 공개되는 연락처 메일은 나중에 대시보드에서 바꿀 수 있습니다.
 
 ## 1. 개발자 계정 만들기 (한 번만)
@@ -40,7 +40,7 @@ npm run screenshots
 ## 3. 개인정보처리방침 주소 만들기
 
 1. `docs/PRIVACY.md`에는 연락처를 채워 두었습니다(075).
-2. 누구나 열 수 있는 곳에 올립니다. 가장 쉬운 것: GitHub Gist(공개) 또는 Notion 공개 페이지. 저장소를 공개하면 GitHub Pages도 됩니다.
+2. 누구나 열 수 있는 곳에 올립니다. 저장소를 공개로 바꿨으면 GitHub의 `docs/PRIVACY.md` 페이지 주소를 그대로 쓰는 것이 가장 쉽습니다(고치면 바로 반영됨). 공개 전이면 GitHub Gist(공개)나 Notion 공개 페이지에 올립니다.
 3. 로그인 안 한 브라우저(시크릿 창)에서 열리는지 확인하고 주소를 복사해 둡니다.
 
 ## 4. 새 항목 만들고 zip 올리기
@@ -51,10 +51,8 @@ npm run screenshots
 ## 5. 탭별로 채우기
 
 ### 스토어 등록정보(Store listing)
-- 설명(상세): `docs/STORE.md`의 "상세 설명 — 영어"(기본 언어)와 "상세 설명 — 한국어". 짧은 설명은 manifest의 `appDescription`이 자동으로 들어갑니다.
-- 카테고리: 생산성(Productivity) → 도구(Tools) 등 가까운 것.
-- 언어: 기본 언어는 English(`default_locale: en`). 한국어 등록정보도 더합니다.
-- 그래픽: 아이콘 `src/icons/icon-128.png`, 스크린샷 영어판 `release/screenshot-1.png`·`release/screenshot-2.png`, 작은 홍보 타일 `release/promo-small.png`. 한국어 등록정보에 스크린샷을 따로 올릴 수 있으면 한국어판 `release/screenshot-ko-1.png`·`release/screenshot-ko-2.png`을 올립니다.
+- 글: `docs/STORE.md`의 "스토어 등록정보"(카테고리, 언어, 상세 설명 영어·한국어)를 붙여 넣습니다. 이름과 짧은 설명은 manifest에서 저절로 들어갑니다.
+- 그래픽: 아이콘 `src/icons/icon-128.png`, 작은 홍보 타일 `release/promo-small.png`(언어별로 바꿀 수 없어 영어로 만들었습니다). 스크린샷은 영어 등록정보에 `release/screenshot-1.png`·`release/screenshot-2.png`를, 한국어 등록정보에 따로 올릴 수 있으면 `release/screenshot-ko-1.png`·`release/screenshot-ko-2.png`를 올립니다.
 - (선택) 홈페이지 주소, 지원 주소(GitHub Issues 등).
 
 ### 개인정보 보호(Privacy)
@@ -77,7 +75,8 @@ npm run screenshots
 ## 7. 게시 뒤
 
 - 스토어 주소를 홍보에 씁니다(외부 서버 없음, 데이터가 내 크롬 밖으로 안 나감이 핵심 문구).
-- 업데이트: `src/manifest.json`의 `version`을 올리고 → `npm run package` → 대시보드의 그 항목에서 **패키지 → 새 패키지 업로드** → 제출.
+- `CHANGELOG.md` 맨 위 제목 `0.1.0`의 '아직 올리지 않음'을 올린 날짜로 바꿉니다.
+- 업데이트: `CHANGELOG.md` 맨 위 제목을 새 버전과 날짜로 바꾸고 `src/manifest.json`의 `version`을 같은 값으로 올립니다(다르면 단위 시험이 실패) → `npm run package` → 대시보드의 그 항목에서 **패키지 → 새 패키지 업로드** → 제출.
 - 사용자 리뷰·지원 요청은 대시보드에서 확인합니다.
 
 ## 참고(공식 문서)
