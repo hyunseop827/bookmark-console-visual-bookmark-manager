@@ -1,8 +1,8 @@
 // The console home (040): clock and status, the search pill with 보여 줄 것 beside it (078; the search
 // pill's menu from 059, the rail's categories before), the tag wheel, the section heading, the dock and
 // the key guide.
-import type { Page, Worker } from '@playwright/test';
-import { chooseShow, expect, installModule, placeFolderWindow, shownChoice, test } from './fixtures';
+import type { Locator, Page, Worker } from '@playwright/test';
+import { chooseShow, expect, grantPreviews, installModule, placeFolderWindow, shownChoice, test } from './fixtures';
 
 async function seed(worker: Worker) {
   return worker.evaluate(async () => {
@@ -913,6 +913,47 @@ test('a tile the pointer is on gets a light edge; the chosen one keeps its ring 
     });
   expect(await outline('#cards .card.tile--selected .card-thumb')).toEqual(['solid', '4px', highlight]);
   expect(await outline('.gallery-search-box')).toEqual(['solid', '2px', highlight]);
+});
+
+test('in forced colors what the pointer is on keeps the system’s colors, and the welcome shows both its steps (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await grantPreviews(context);
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openGallery(page, extensionId);
+  const colors = (locator: Locator, part: string | null = null) =>
+    locator.evaluate((element, part) => {
+      const style = getComputedStyle(element, part);
+      return [style.backgroundColor, style.borderTopColor];
+    }, part);
+
+  // 미리보기 끄기, pressed: in the system's Highlight under the pointer too.
+  const previews = page.locator('#web-previews');
+  await expect(previews).toHaveAttribute('aria-pressed', 'true');
+  await previews.hover();
+  expect((await colors(previews))[0]).toBe(await systemColor(page, 'Highlight'));
+
+  // A folder window's view, whose name is see-through so that only its icon shows: a button of the
+  // system's under the pointer too, never one the icon would not show on.
+  await page.locator('#cards .folder-card').filter({ has: page.locator('.card-title', { hasText: '음악' }) }).locator('.folder-open').dblclick();
+  const view = page.locator('#folder-window #folder-view');
+  await expect(view).toBeVisible();
+  await view.hover();
+  expect(await colors(view)).toEqual([await systemColor(page, 'ButtonFace'), await systemColor(page, 'ButtonText')]);
+
+  // The welcome's dots: the step shown in the text color, the other in the system's grey, not in the
+  // window's own color.
+  const welcome = await context.newPage();
+  await welcome.emulateMedia({ forcedColors: 'active' });
+  await welcome.goto(`chrome-extension://${extensionId}/gallery/index.html#welcome`);
+  const dots = welcome.locator('#welcome .welcome-dots').first();
+  await expect(dots).toBeVisible();
+  expect((await colors(dots, '::before'))[0]).toBe(await systemColor(welcome, 'CanvasText'));
+  expect((await colors(dots, '::after'))[0]).toBe(await systemColor(welcome, 'GrayText'));
 });
 
 test('search results show at once, and their number is said once typing pauses, not the tiles', async ({ context, extensionId, serviceWorker }) => {

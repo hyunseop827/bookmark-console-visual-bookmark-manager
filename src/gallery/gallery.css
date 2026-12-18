@@ -5201,6 +5201,13 @@ body.quick-add {
     background: ButtonText;
   }
 
+  /* The welcome's dot for the other step: the mode paints our color as the window's own (Canvas), where
+     it does not show. */
+  .welcome-dots::before,
+  .welcome-dots::after {
+    background: GrayText;
+  }
+
   .gallery-search-box::before,
   .folder-window-header::before,
   .welcome-note::before,
@@ -5210,16 +5217,21 @@ body.quick-add {
     background: CanvasText !important;
   }
 
-  /* Its name is see-through, so that only its icon shows. */
-  .folder-view {
+  /* Its name is see-through, so that only its icon shows; under the pointer too (the hover rule of the
+     selects is more specific), or the icon would be lost on our light hover color. */
+  .folder-view,
+  .folder-view:hover {
     forced-color-adjust: none;
     border-color: ButtonText;
     background: ButtonFace;
   }
 
+  /* What is chosen or pressed: the system's highlight, under the pointer too (the hover rule of 미리보기
+     끄기 is more specific). */
   .show-choice[aria-checked='true'],
   .filter-choice[aria-checked='true'],
   .tool-previews[aria-pressed='true'],
+  .tool-previews[aria-pressed='true']:hover,
   .card-thumb-editor .card-thumb-part[aria-selected='true'],
   .card-tags-form-chip--marked,
   .card-tags-suggestion[aria-selected='true'] {
