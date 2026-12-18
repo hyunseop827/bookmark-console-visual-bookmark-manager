@@ -15,6 +15,17 @@ describe('manifest', () => {
     expect(manifest.minimum_chrome_version).toBe('116');
   });
 
+  it('holds the only version number, the one of the newest heading in CHANGELOG.md (079)', () => {
+    // Raised together by hand for every upload to the store (docs/PUBLISH_GUIDE.md 7); npm is not
+    // published to, so package.json and its lock file have none.
+    const npmPackage = JSON.parse(readFileSync('package.json', 'utf8')) as { version?: string };
+    const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')) as { version?: string; packages: Record<string, { version?: string }> };
+    expect([npmPackage.version, lock.version, lock.packages['']?.version]).toEqual([undefined, undefined, undefined]);
+    // `## 0.1.0 (…)` and the like; a heading for what is not uploaded yet (`## 다음 버전`) is passed over.
+    const versions = [...readFileSync('CHANGELOG.md', 'utf8').matchAll(/^## (\d[\d.]*)/gm)].map((match) => match[1]);
+    expect(versions[0]).toBe(manifest.version);
+  });
+
   it('suggests a key for opening the gallery and one for quick add (078), and has no capture shortcut (049)', () => {
     expect(manifest.commands).toEqual({
       _execute_action: { suggested_key: { default: 'Alt+Shift+B' }, description: '__MSG_actionTitle__' },

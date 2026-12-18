@@ -91,6 +91,7 @@ npm run check                     # 위 셋을 모두
 ### 이 저장소에 대해
 
 - `AGENTS.md`, `.workflow/`, `branches/`는 이 저장소의 작업 방식(설계 → 구현 → 리뷰)과 작업마다의 기록이고, `docs/`에는 결정 기록과 개인정보처리방침 같은 문서가 있습니다. 확장을 빌드하고 쓰는 데는 필요 없습니다.
+- 쓰는 사람이 알아챌 변경은 [CHANGELOG.md](CHANGELOG.md)에 적습니다. 적는 법은 그 파일 맨 위에 있습니다.
 - Claude와 바이브 코딩으로 만들었습니다. 만든 이: [hyunseop827](https://github.com/hyunseop827)
 
 ---
@@ -184,4 +185,5 @@ npm run check                     # all three
 ### About this repository
 
 - `AGENTS.md`, `.workflow/` and `branches/` hold how this repository is worked on (design → implementation → review) and each task's records; `docs/` has documents such as the decision log and the privacy policy. None of them is needed to build or use the extension.
+- Changes that users notice are listed in [CHANGELOG.md](CHANGELOG.md) (in Korean).
 - Vibe-coded with Claude. Made by [hyunseop827](https://github.com/hyunseop827).
