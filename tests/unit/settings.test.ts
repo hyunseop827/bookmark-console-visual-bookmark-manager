@@ -14,8 +14,8 @@ const sources = readdirSync('src', { recursive: true, encoding: 'utf8' })
 
 describe('the table of this PC’s display settings (079)', () => {
   it('has every key the gallery keeps something under, so that none is forgotten by a reset or a backup', () => {
-    // A key is the whole string that starts so: other characters than letters too.
-    const used = sources.flatMap(({ text }) => [...text.matchAll(/(['"`])(gallery\.[^'"`]*)\1/g)].map((match) => match[2]!));
+    // A key is the whole string that starts so, up to the quote it began with: other characters than letters too.
+    const used = sources.flatMap(({ text }) => [...text.matchAll(/(['"`])(gallery\.(?:(?!\1).)*)\1/g)].map((match) => match[2]!));
     const known = [...Object.values(SETTINGS), ...OTHER_KEYS].map(({ key }) => key);
     expect([...new Set(used)].sort()).toEqual([...known, ...SESSION_KEYS].sort());
   });

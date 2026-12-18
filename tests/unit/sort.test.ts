@@ -116,42 +116,80 @@ describe('nearestInRows', () => {
   // Small tiles as a folder window draws them (their size there): they keep one width, so right of the
   // last column a room up to a tile and a gap wide is left, then the list's padding. Far in it, the nearest
   // tile is far, and the most rows are measured.
+  const [width, height, gap] = [150, 140, 12];
+  const [pitchX, pitchY] = [width + gap, height + gap];
+  /** Where the tile in grid cell `at` (of `perRow` to a row) stands at rest. */
+  const cellOf = (at: number, perRow: number) => ({ left: (at % perRow) * pitchX, top: Math.floor(at / perRow) * pitchY, width, height });
+  /** The list's right edge: the last column, the widest room left and the padding. */
+  const rightOf = (perRow: number) => perRow * pitchX - gap + (pitchX - 1) + 14;
+  const distanceFrom = (x: number, y: number) => ({ left, top, width, height }: { left: number; top: number; width: number; height: number }) =>
+    Math.hypot(Math.max(left - x, 0, x - left - width), Math.max(top - y, 0, y - top - height));
+
   it.each([
     [7, 50],
     [28, 160],
-  ])('finds the same tile among thousands as a look at every one, measuring only the rows around the point (%i to a row: fewer than %i)', (perRow, most) => {
-    const [width, height, gap] = [150, 140, 12];
-    const [pitchX, pitchY] = [width + gap, height + gap];
+  ])('finds the same tile among thousands as a look at every one, measuring only the rows around the point (%i to a row, at rest: fewer than %i)', (perRow, most) => {
     // 3,000 tiles; each row as tall as its tallest, as the grid draws them.
-    const tiles = Array.from({ length: 3000 }, (_, index) => ({ left: (index % perRow) * pitchX, top: Math.floor(index / perRow) * pitchY, width, height }));
+    const tiles = Array.from({ length: 3000 }, (_, index) => cellOf(index, perRow));
     const rows = Math.ceil(tiles.length / perRow);
-    // The list's right edge: the last column, the widest room left and the padding.
-    const right = perRow * pitchX - gap + (pitchX - 1) + 14;
+    const right = rightOf(perRow);
     const lifted = Math.floor(rows / 4) * perRow + 5;
-    const toNextRow = Math.floor(rows / 2) * perRow + perRow - 1;
-    const toRowAbove = Math.floor((rows * 3) / 4) * perRow;
     tiles[lifted]!.top -= 4; // the chosen tile, lifted
-    // Tiles still sliding to their new places (079): the last of a row half way to the start of the row
-    // below, the first of a row half way to the end of the row above.
-    const half = ((perRow - 1) / 2) * pitchX;
-    Object.assign(tiles[toNextRow]!, { left: tiles[toNextRow]!.left - half, top: tiles[toNextRow]!.top + pitchY / 2 });
-    Object.assign(tiles[toRowAbove]!, { left: tiles[toRowAbove]!.left + half, top: tiles[toRowAbove]!.top - pitchY / 2 });
     // Over the tiles, between them and beside them, down to the end of the last row (below it: -1, above).
     const points: (readonly [number, number])[] = Array.from({ length: 300 }, (_, step) => [(step * 397) % (right + 100) - 100, (step * 7919) % ((rows - 1) * pitchY + height + 60) - 60] as const);
     // At the far end of the room, down two rows: where the most are measured (five rows and one at each end).
     const middle = Math.floor(rows / 2) * pitchY;
     for (let y = middle - pitchY; y < middle + pitchY; y += 1) points.push([right, y]);
-    // And around the tiles out of their rows.
-    for (const index of [lifted, toNextRow, toRowAbove]) {
-      const { left, top, width, height } = tiles[index]!;
-      for (let dx = -60; dx <= width + 60; dx += 40) for (let dy = -60; dy <= height + 60; dy += 40) points.push([left + dx, top + dy]);
-    }
+    // And around the lifted tile.
+    for (let dx = -60; dx <= width + 60; dx += 40) for (let dy = -60; dy <= height + 60; dy += 40) points.push([tiles[lifted]!.left + dx, tiles[lifted]!.top + dy]);
     for (const [x, y] of points) {
-      const distances = tiles.map(({ left, top, width, height }) => Math.hypot(Math.max(left - x, 0, x - left - width), Math.max(top - y, 0, y - top - height)));
+      const distances = tiles.map(distanceFrom(x, y));
       let measured = 0;
       const found = nearestInRows(tiles.length, (index) => ((measured += 1), tiles[index]!), x, y);
       expect(found).toBe(distances.indexOf(Math.min(...distances)));
       expect(measured).toBeLessThan(most);
+    }
+  });
+
+  // While the tiles slide to their new places after the slot moved (drag.ts slide, 0.3 s): each tile between
+  // the slot's old and new cells is drawn on its way from the cell it was in to the next one, so a row's end
+  // can look empty by up to a cell and the last tile of a row goes slantwise. More rows are measured then,
+  // still only those around the point (079).
+  it.each([
+    [7, 70],
+    [28, 220],
+  ])('finds a tile as near as the nearest while the tiles slide, measuring only the rows around the point (%i to a row: fewer than %i)', (perRow, most) => {
+    const count = 3000;
+    const right = rightOf(perRow);
+    const middle = Math.floor(count / perRow / 2) * perRow;
+    // The slot (one of the count + 1 cells): from a row's start to the end of the row four on, from a row's end
+    // back to the start of the row six before, and to the next row.
+    const moves = [
+      [middle, middle + 5 * perRow - 1],
+      [middle + perRow - 1, middle - 6 * perRow],
+      [middle, middle + perRow],
+    ] as const;
+    for (const [from, to] of moves) {
+      for (const left of [0.8, 0.4, 0.2]) {
+        const tiles = Array.from({ length: count }, (_, index) => {
+          const now = cellOf(index < to ? index : index + 1, perRow);
+          const was = cellOf(index < from ? index : index + 1, perRow);
+          return { ...now, left: now.left + left * (was.left - now.left), top: now.top + left * (was.top - now.top) };
+        });
+        // The rows the slot crossed and two on each side: across them, and at the far end of the room.
+        const top = (Math.floor(Math.min(from, to) / perRow) - 2) * pitchY;
+        const bottom = (Math.floor(Math.max(from, to) / perRow) + 3) * pitchY;
+        const points: (readonly [number, number])[] = Array.from({ length: 200 }, (_, step) => [(step * 397) % (right + 100) - 100, top + ((step * 7919) % (bottom - top))] as const);
+        for (let y = top; y < bottom; y += 3) points.push([right, y]);
+        for (const [x, y] of points) {
+          const distances = tiles.map(distanceFrom(x, y));
+          let measured = 0;
+          const found = nearestInRows(count, (index) => ((measured += 1), tiles[index]!), x, y);
+          // As near as the nearest: the same tile, or one as near.
+          expect(distances[found]! - Math.min(...distances)).toBeLessThan(1e-9);
+          expect(measured).toBeLessThan(most);
+        }
+      }
     }
   });
 });
