@@ -21,8 +21,11 @@ describe('the table of this PC’s display settings (079)', () => {
   });
 
   it('sees every key whole: none is put together from parts, which the look above would miss (079)', () => {
-    const parts = sources.flatMap(({ file, text }) => [...text.matchAll(/(['"`])gallery\.\1|`gallery\.[^`]*\$\{/g)].map((match) => `${file}: ${match[0]}`));
-    expect(parts).toEqual([]);
+    const parts = sources.flatMap(({ file, text }) =>
+      [...text.matchAll(/(['"`])gallery\.?\1|`gallery\.[^`]*\$\{/g)].map((match) => `${file.split('\\').join('/')}: ${match[0]}`),
+    );
+    // 'gallery' alone could begin a key put together elsewhere (`${start}.name`): it is only the page in front (data-front).
+    expect(parts).toEqual(["gallery/folder-windows.ts: 'gallery'"]);
   });
 
   it('is told whole by the notes of 초기화 and 백업: as many names as there are settings', () => {
