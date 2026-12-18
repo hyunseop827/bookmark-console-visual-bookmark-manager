@@ -101,7 +101,7 @@
   flex-wrap: wrap;
 }
 
-/* The key that opens the gallery from anywhere (049): a card first in the window. */
+/* Chrome's keys for any tab (049; the quick add's too since 078): a card first in the window. */
 .shortcuts-open {
   display: grid;
   gap: 8px;

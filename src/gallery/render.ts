@@ -311,7 +311,10 @@ export function setPaperThumbnail(paper: HTMLElement, src: string, youtube = tru
   addThumbnail(paper, [{ src, youtube }], paper.ownerDocument);
 }
 
-/** How many of a folder's first items show on its tile, as papers sticking out of it. */
+/**
+ * The most of a folder's first items its tile is given; each shape shows as many as it has places
+ * for (folder-shape.ts shapeSlots: 격자 4, the others 3).
+ */
 export const FOLDER_PREVIEWS = 4;
 
 /** One of the first items of a folder, shown on its tile: a bookmark, or a folder (by its name). */
@@ -329,7 +332,7 @@ interface FolderTile {
   previews: readonly FolderPreview[];
   /** The color chosen for it (057), else the one its name gives. */
   color?: FolderColor;
-  /** The shape it is drawn in (067: its own, else the settings'); none draws 기본. */
+  /** The shape it is drawn in (067: its own, else 기본, 069); none draws 기본. */
   shape?: FolderShape;
   /** The text typed for it (064), shown large on it in place of its papers. */
   text?: string;
@@ -491,9 +494,10 @@ export function previewFolderLook(thumb: HTMLElement, title: string, look: Thumb
 
 /**
  * A folder tile, laid out like a card: a button that opens the folder window (in the card-link
- * slot, so renaming locks it like a card), 썸네일 바꾸기 (064: for every folder, as its look is the
- * gallery's own, not Chrome's) and, for folders that may change, rename and delete. Its picture is a
- * folder, with a tab and a front flap, and its first items stick out of it as papers.
+ * slot, so renaming locks it like a card), 폴더 설정 (064, 069: for every folder, as its look is the
+ * gallery's own, not Chrome's) and, for folders that may change, rename and delete. Its picture is
+ * createFolderPicture's: its first items in its shape (기본: a folder with a tab and a front flap,
+ * the items sticking out of it as papers), or the text or image chosen for it.
  */
 export function createFolderCard(folder: FolderTile, doc: Document = document): HTMLElement {
   const name = folderName(folder.title);

@@ -1,5 +1,5 @@
 // Keyboard shortcuts of the gallery page: which key runs which action, changeable in the shortcuts
-// window (opened by its header button or by its own shortcut, ? at first) and kept on this PC.
+// window (opened from the settings, 051, or by its own shortcut, ? at first) and kept on this PC.
 // The functions here only decide; the gallery runs the actions.
 import { t } from './i18n';
 

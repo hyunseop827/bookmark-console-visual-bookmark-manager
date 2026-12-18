@@ -4,11 +4,11 @@
   display: grid;
   /* Tiles of one width that depends on the view (view.ts): small, medium (the default) or large (048).
      They do not shrink with a narrower list (the folder window made smaller): the row holds fewer of
-     them. (The gallery's own list lets them grow a little, below.) */
+     them. (The gallery's own list lets them grow a little, folder-window.css.) */
   grid-template-columns: repeat(auto-fill, var(--tile-size, 190px));
   justify-content: start;
-  /* Rows keep their content's height: in the panel, whose list has a set height, auto rows would
-     shrink to fit and squash the cards (their text rows cut off). */
+  /* Rows keep their content's height: in a folder window, whose list has a set height, auto rows
+     would shrink to fit and squash the cards (their text rows cut off). */
   grid-auto-rows: max-content;
   align-content: start;
   /* Room between the tiles' boxes (051). */
@@ -187,7 +187,7 @@
 .card:not(.card--disabled):not(.tile--selected):focus-within .card-thumb,
 .folder-card:not(.tile--selected):hover .card-thumb,
 .folder-card:not(.tile--selected):focus-within .card-thumb {
-  /* A light edge only (045): the full ring and glow are the chosen tile's (below). */
+  /* A light edge only (045): the full ring and glow are the chosen tile's (dock.css). */
   box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-lift);
 }
 

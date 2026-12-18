@@ -1,8 +1,9 @@
 // Gallery page script: shows the bookmark bar's folders and bookmarks as tiles (other folders open
-// in a folder panel beside them), all bookmarks while searching by tag, keeps tags in sync through the
-// metadata store, and reloads when bookmarks or tags change in Chrome (including changes synced
-// from other PCs). Folders and bookmarks are Chrome's own: creating, renaming, deleting and moving
-// (dragging) here changes Chrome's bookmarks. Sorting only changes the view.
+// in folder windows over them, 044, 056) or what 보여 줄 것 chooses (078), every bookmark found while
+// searching (in 태그, the tags), keeps tags in sync through the metadata store, and reloads when
+// bookmarks or tags change in Chrome (including changes synced from other PCs). Folders and
+// bookmarks are Chrome's own: creating, renaming, deleting and moving (dragging) here changes
+// Chrome's bookmarks. Sorting only changes the view.
 import { MAX_TAG_LENGTH, MetadataStore, newRevision, tagKey, type StoreError, type TagChange, type TagEdit } from '../storage/metadata-store';
 import { ThumbnailStore } from '../storage/thumbnail-store';
 import { FolderColorStore, FolderShapeStore } from '../storage/folder-color-store';
@@ -137,7 +138,6 @@ const USAGE_CHECK_DELAY_MS = 2500;
 const TAG_ENTRANCE_STEPS = 12;
 /** The open tag's folders shown at first (078): about two rows; 폴더 N곳 더 보기 shows the rest. */
 const TAG_FOLDERS_SHOWN = 8;
-/** Where this PC keeps the chosen sort order (localStorage of the gallery page). */
 /** Shown when a tile is dropped before or after another of its folder while the view is sorted. */
 const SORTED_REORDER_MESSAGE = t('sort.reorderSorted');
 
@@ -217,7 +217,7 @@ const syncLine = document.querySelector<HTMLElement>('.home-sync')!;
 
 /** The part of a tile that takes focus: a card's link, or a folder tile's open button. */
 const TILE_FOCUS = 'a.card-link, .folder-open';
-/** Keys that move between tiles or categories (the page does not scroll by them there). */
+/** Keys that move between tiles or tags (the page does not scroll by them there). */
 const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
 let importing = false;
@@ -362,12 +362,13 @@ setWebPreview((url) => {
 });
 const thumbnailStore = await opening(ThumbnailStore.open());
 const photos = await opening(PhotoStore.open());
-/** Folder colors (057), synced; and the key of each folder's color by its id, from the last load. */
+/** Folder colors (057), synced, under each folder's key. */
 const folderColors = await opening(FolderColorStore.open());
 /** Folder looks (064): the text or image address typed for a folder, synced, under the same keys. */
 const folderLooks = await opening(FolderLookStore.open());
-/** Folder shapes of their own (067), synced, under the same keys; the others take the settings'. */
+/** Folder shapes of their own (067), synced, under the same keys; without one, 기본 (069). */
 const folderShapes = await opening(FolderShapeStore.open());
+/** The key of each folder by its id (its place), from the last load. */
 const folderKeys = new Map<string, string>();
 // What a folder has goes with it when it is renamed or moved (folder-carry.ts): its color, its look and its
 // shape, each by a record of its own on this PC. Colors keep 057's item, so what this PC kept then counts.
@@ -567,14 +568,15 @@ async function loadAndDraw(): Promise<void> {
   for (const node of tree) index(node);
   rootId = tree[0]?.id;
   barId = topLevel(tree).bar?.id;
-  // Each folder's color key (its place), and colors carried over to folders renamed or moved (057).
+  // Each folder's key (its place), under which its color, look and shape are kept (057, 064, 067).
   folderKeys.clear();
   for (const node of nodesById.values()) {
     if (node.url !== undefined) continue;
     const key = folderKey(nodesById, node.id);
     if (key !== undefined) folderKeys.set(node.id, key);
   }
-  // Colors and looks (064) carried over to the folders renamed or moved, one load's after another's.
+  // Colors, looks (064) and shapes (067) carried over to the folders renamed or moved, one load's
+  // after another's.
   carrying = carrying.then(carryFolderLooks).catch(() => undefined);
   forgetFolderPhotos();
   buildOuterTiles();
@@ -656,8 +658,8 @@ function forgetFolderPhotos(): void {
 }
 
 /**
- * Colors and looks (064) carried over, each store by its own record (a move from a key with nothing left
- * under it does nothing). One failing says so on the status line.
+ * Colors, looks (064) and shapes (067) carried over, each store by its own record (a move from a key
+ * with nothing left under it does nothing). One failing says so on the status line.
  */
 async function carryFolderLooks(): Promise<void> {
   const [colors, looks, shapes] = await Promise.all([colorCarrier.carry(), lookCarrier.carry(), shapeCarrier.carry()]);
@@ -938,7 +940,8 @@ function dropPlacement(id: string, target: HTMLElement, event: DragEvent, onTile
   if (placement === 'into' && (isInside(node.id, id) || node.unmodifiable !== undefined || dragged.parentId === node.id)) {
     return undefined;
   }
-  // Beside a tile of the dragged folder itself or of one inside it (the panel showing it) is into itself too.
+  // Beside a tile of the dragged folder itself or of one inside it (a folder window showing it) is
+  // into itself too.
   if (placement !== 'into' && node.parentId !== undefined && isInside(node.parentId, id)) return undefined;
   return placement;
 }
@@ -1115,7 +1118,7 @@ function rememberFocus(): () => void {
     // From the dock, focus may still be on its button, which is hidden now that the tile is gone.
     const lost = document.activeElement === document.body || document.activeElement === null || (inDock && dockAside.contains(document.activeElement));
     if (id === undefined || !lost) return;
-    // In its own list: the same item can show in the gallery and in the folder window. Gone (deleted,
+    // In its own list: the same item can show in the gallery and in a folder window. Gone (deleted,
     // or out of 태그 없음 once tagged): the tile now in its place.
     const target = focusTarget(list, index, id, kind);
     // In 태그 (078), none left in its place: the open tag went with it (its last bookmark untagged or
@@ -2564,7 +2567,7 @@ function actionFromEvent(event: Event): EditAction | undefined {
 }
 
 /** An edit asked for from a tile's button: the tile pressed (the same bookmark or folder can show
-    in the gallery and in the folder panel at once, 043), or else the first one shown; and the dock's
+    in the gallery and in a folder window at once, 043), or else the first one shown; and the dock's
     button (its action) when that pressed the tile's (063). A folder's look (064) may be asked for from
     the dock showing a folder window's folder (`window`): edited in the dock without a tile. */
 type EditAction = { id: string; kind: EditKind; tile?: HTMLElement; fromDock?: string; window?: HTMLDialogElement };
@@ -2632,9 +2635,10 @@ function floatingPanel(tile: HTMLElement): { panel: HTMLElement; remove: () => v
 }
 
 /**
- * Opens the rename or tag field on a card. Pressing another card's button while a field is open
- * first saves and closes that field (it loses focus), then opens the new one. If several buttons
- * are pressed while a save is still running, the last one pressed opens.
+ * Opens an editor on a tile: its name or tag field, or its thumbnail editor (a folder's 폴더 설정,
+ * 064, 069); tags and thumbnails in the dock while it shows (063). Pressing another card's button
+ * while a field is open first saves and closes that field (it loses focus), then opens the new one.
+ * If several buttons are pressed while a save is still running, the last one pressed opens.
  */
 async function openEditor(action: EditAction): Promise<void> {
   requested = action;
@@ -3631,8 +3635,8 @@ function focusableTiles(container: HTMLElement): HTMLElement[] {
 }
 
 /**
- * Focuses `tile` (its link or open button) and scrolls it into view: within the folder panel, or in
- * the page below the header that stays on top. False when there is no such tile.
+ * Focuses `tile` (its link or open button) and scrolls it into view: within a folder window's
+ * list, or in the page below the header that stays on top. False when there is no such tile.
  */
 function focusTile(tile: HTMLElement | undefined): boolean {
   const target = tile?.querySelector<HTMLElement>(TILE_FOCUS);

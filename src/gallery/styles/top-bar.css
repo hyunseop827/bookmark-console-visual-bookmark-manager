@@ -1,5 +1,5 @@
-/* The console home (040): the clock, the search pill and the status at the top, then the rail of
-   categories and tags; below, the tiles and the dock beside them, with the key guide at its bottom
+/* The console home (040): the top bar (061) with the search pill, 보여 줄 것 (078), the clock and 설정;
+   below, the rail of tags over the tiles and the dock beside them, with the key guide at its bottom
    (055; along the bottom of the page where there is no dock). */
 .visually-hidden {
   position: absolute;

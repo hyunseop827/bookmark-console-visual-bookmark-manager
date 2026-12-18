@@ -392,7 +392,6 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
     if (focus) tabOf[part].focus();
     preview();
   };
-  // The part of the way chosen now.
   // A folder's 폴더 설정 starts on 모양 (069); a bookmark's editor on the part of the way chosen now.
   const first: Part = PARTS.includes('shape')
     ? 'shape'
@@ -538,7 +537,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
     const swatch = (event.target as Element | null)?.closest<HTMLElement>('.card-thumb-swatch');
     if (swatch && !busy) chooseColor(swatch);
   });
-  // As the folder color dialog (057): the arrow keys move and choose.
+  // As in a radio group: the arrow keys move and choose.
   swatches.addEventListener('keydown', (event) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (step === undefined || busy) return;

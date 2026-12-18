@@ -75,7 +75,11 @@ const uiLanguage = browserLanguage();
 
 let current: Lang = languageFor(readLanguageChoice(), uiLanguage);
 
-/** Sets the language the page shows (tests, and the choice made in the settings). */
+/**
+ * Sets the language t() and locale() use from now on: for the unit tests, which check the English
+ * words. The page never calls it: a language chosen in the settings or the welcome is kept, and the
+ * page opens again in it.
+ */
 export function setLang(next: Lang): void {
   current = next;
 }

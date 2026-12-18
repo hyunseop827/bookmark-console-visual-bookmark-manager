@@ -1,8 +1,8 @@
 /* Two themes, light and dark: <html data-theme> (theme.ts: the user's choice in the palette; 042
-   no longer follows the system's appearance). Every color is a token here; the rest of the sheet uses
-   only the tokens (the icon masks are drawn in
-   black, but a mask only gives shape: their color is the token they are filled with), but for the
-   system's colors of the forced-colors mode at its end (079). */
+   no longer follows the system's appearance). Every color is a token here; the other parts of the
+   sheet use only the tokens (the icon masks are drawn in black, but a mask only gives shape: their
+   color is the token they are filled with), but for the system's colors of the forced-colors mode
+   (forced-colors.css, the last part, 079). */
 :root,
 .palette-scope[data-preview='light'] {
   color-scheme: light;

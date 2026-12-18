@@ -1,4 +1,4 @@
-// How tiles are laid out, chosen in the gallery's header and kept on this PC: tiles in a grid,
+// How tiles are laid out, chosen above the tiles and kept on this PC: tiles in a grid,
 // small, medium or large, or a list of rows. The choice shows on each list (data-view), which the
 // style sheet lays it out by. A folder may have a view of its own (065), chosen in its folder window's
 // header and kept on this PC too; its windows show it, the others the home view.

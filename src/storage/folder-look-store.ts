@@ -194,16 +194,6 @@ export class FolderLookStore {
   }
 
   /**
-   * Carries looks from one key to another (folders renamed or moved, folder-colors.ts colorMoves), all
-   * at once: each item is read before any is moved, so folders that swapped names or moved along a
-   * chain keep their own. A move from a key with no item does nothing (what is under the new key
-   * stays), as for colors (057). Each item is carried as it is stored (fields this version does not
-   * know too); those carried are written in one write, and the old ones removed in another. A move
-   * takes no more room than there was, so nothing is checked. When it fails, the keys it touched are
-   * read again as stored (part of it may have been written) and said changed. Written after the writes
-   * before it; a look set meanwhile is written after it.
-   */
-  /**
    * Takes every folder's text and image address away (066: 초기화), values this version cannot read
    * too, in one write, after the writes before it. When it fails, nothing is taken away.
    */
@@ -224,6 +214,16 @@ export class FolderLookStore {
     });
   }
 
+  /**
+   * Carries looks from one key to another (folders renamed or moved, folder-colors.ts colorMoves), all
+   * at once: each item is read before any is moved, so folders that swapped names or moved along a
+   * chain keep their own. A move from a key with no item does nothing (what is under the new key
+   * stays), as for colors (057). Each item is carried as it is stored (fields this version does not
+   * know too); those carried are written in one write, and the old ones removed in another. A move
+   * takes no more room than there was, so nothing is checked. When it fails, the keys it touched are
+   * read again as stored (part of it may have been written) and said changed. Written after the writes
+   * before it; a look set meanwhile is written after it.
+   */
   move(moves: readonly { from: string; to: string }[]): Promise<void> {
     return this.inTurn(() => this.carry(moves));
   }

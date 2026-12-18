@@ -1,5 +1,6 @@
-// Every word the gallery page shows, in Korean and English (053, i18n.ts). `{name}` parts are
-// filled in by t(). Keys are grouped by where the words show.
+// Every word the gallery page and the quick add's window show, and the right-click menus and the
+// toolbar button's notes, in Korean and English (053, i18n.ts). `{name}` parts are filled in by t().
+// Keys are grouped by where the words show.
 
 /** `enOne` is the English words when `{n}` is 1. */
 const m = <T extends Record<string, { ko: string; en: string; enOne?: string }>>(messages: T) => messages;
@@ -21,7 +22,7 @@ export const MESSAGES = m({
   'settings.theme': { ko: '테마', en: 'Theme' },
   'settings.backdrop': { ko: '배경', en: 'Backdrop' },
   'settings.language': { ko: '언어 · Language', en: 'Language · 언어' },
-  // How every folder is drawn (064, folder-shape.ts).
+  // The shapes a folder can be drawn in (064; each folder's own, 067, 069; folder-shape.ts).
   'shape.classic': { ko: '기본', en: 'Classic' },
   'shape.stack': { ko: '카드', en: 'Cards' },
   'shape.grid': { ko: '격자', en: 'Grid' },
@@ -416,7 +417,8 @@ export const MESSAGES = m({
   'thumb.urlTooLong': { ko: '주소가 너무 깁니다({n}자까지).', en: 'The address is too long (up to {n} characters).' },
   'thumb.urlScheme': { ko: 'http:// 또는 https:// 이미지 주소를 넣어 주세요.', en: 'Enter an http:// or https:// image address.' },
   'thumb.quota': { ko: '썸네일을 저장할 공간이 없습니다.', en: 'There is no room left to save thumbnails.' },
-  // The thumbnail editor's three parts (063), in the dock or floating over the tile.
+  // The thumbnail editor's parts (063: three; a folder's has 모양 too, 067), in the dock or floating
+  // over the tile.
   'thumb.parts': { ko: '썸네일 고르는 방법', en: 'Ways to choose the thumbnail' },
   'thumb.partAuto': { ko: '자동', en: 'Automatic' },
   'thumb.partImage': { ko: '이미지', en: 'Image' },

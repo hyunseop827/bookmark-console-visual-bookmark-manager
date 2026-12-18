@@ -171,10 +171,10 @@
 /* Folder shapes (064, folder-shape.ts; 067: each folder's own; 069: chosen in a folder's 폴더 설정
    only; 074: four). A folder's picture carries the shape it is drawn in as data-shape (기본 is the folder
    above, as it was), as do a folder's paper inside another (its own shape, small) and a folder
-   window's title bar (its icon, further down). The other shapes are drawn on the same parts (the body,
-   its ::before and ::after, the papers, the front flap, the text, the image), for the tile, the paper,
-   the dock (which cuts off what stands above the picture) and the list view (below). The rules weigh
-   as 064's did (:root, the shape, the part).
+   window's title bar (its icon, folder-window.css). The other shapes are drawn on the same parts (the
+   body, its ::before and ::after, the papers, the front flap, the text, the image), for the tile, the
+   paper, the dock (which cuts off what stands above the picture) and the list view (views.css). The
+   rules weigh as 064's did (:root, the shape, the part).
    카드, 격자 and 캡슐 are made of places, one item's picture in each, upright, its first letter in the
    middle; render.ts fills the places left with empty ones in the folder's color, and a folder
    inside shows in its place as its color with a folder's mark. */

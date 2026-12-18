@@ -40,7 +40,7 @@
   display: block;
 }
 
-/* While the dock is there (1001px and wider, with the folder panel open too, 043), its buttons stand
+/* While the dock is there (1001px and wider, with folder windows open too, 043), its buttons stand
    for the bar of buttons over the tiles; narrow windows, where there is no dock, keep the bar. */
 @media (min-width: 1001px) {
   .home .card-actions {

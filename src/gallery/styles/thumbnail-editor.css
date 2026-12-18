@@ -1,5 +1,5 @@
-/* The thumbnail editor (063: in the dock or floating by its tile): tabs for its three parts, then the
-   part shown. */
+/* The thumbnail editor (063: in the dock or floating by its tile): tabs for its parts (three; a
+   folder's has 모양 too, 067), then the part shown. */
 .card-thumb-editor {
   display: flex;
   flex-direction: column;

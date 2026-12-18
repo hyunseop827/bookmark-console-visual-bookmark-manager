@@ -245,7 +245,7 @@ export function startPalette(): void {
   }
   moveInGroup(backdrops, (option) => saveBackdrop(option.dataset.backdrop ?? ''));
   // While the panel is open, Escape closes it wherever focus is (focus back on its button), before
-  // the page's own Escape handling (the folder panel stays open).
+  // the page's own Escape handling (the folder windows stay open).
   document.addEventListener(
     'keydown',
     (event) => {

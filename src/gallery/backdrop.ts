@@ -1,4 +1,4 @@
-// The backdrop behind the gallery, chosen in the header and kept on this PC, apart from the color
+// The backdrop behind the gallery, chosen in the settings and kept on this PC, apart from the color
 // theme (theme.ts). Every backdrop says how it paints in each theme, light and dark: a color and a
 // layer drawn over it. So the default backdrops (pictures, 041), plain colors and, later, backdrops
 // made for a theme all fit the same shape: adding one is adding an entry to BACKDROPS (and, for a
