@@ -335,4 +335,19 @@ describe('FolderColorStore (057)', () => {
     expect(store.get('aaaaaaaa')).toBeUndefined();
     expect('fc' in area.items).toBe(false);
   });
+
+  it('keeps the color it had when its write is refused for another reason, told once as it is (079: 글자·색 puts its text back then)', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'pink' } });
+    const store = await FolderColorStore.open(area);
+    const told: (string | undefined)[] = [];
+    store.onChange(() => told.push(store.get('aaaaaaaa')));
+    area.set = async () => {
+      throw new Error('막힘');
+    };
+    await expect(store.set('aaaaaaaa', 'blue')).rejects.toThrow('막힘');
+    expect(store.get('aaaaaaaa')).toBe('pink');
+    expect(store.has('aaaaaaaa')).toBe(true);
+    expect(area.items.fc).toEqual({ aaaaaaaa: 'pink' });
+    expect(told).toEqual(['pink']);
+  });
 });

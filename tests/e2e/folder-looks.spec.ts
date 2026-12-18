@@ -3,7 +3,7 @@
 // in "fl.<folder key>", or a photo on this PC) in place of its papers, and its color (057, "fc"). Every
 // folder is drawn in a shape of its own (067, 069; 074: 기본, 카드, 격자, 캡슐), chosen in its 폴더 설정.
 import type { Locator, Page, Worker } from '@playwright/test';
-import { blockInternet, chooseTheme, expect, installModule, placeFolderWindow, test } from './fixtures';
+import { blockInternet, chooseShow, chooseTheme, expect, installModule, placeFolderWindow, test } from './fixtures';
 import { solidPng } from './png';
 
 async function openGallery(page: Page, extensionId: string, size = { width: 1440, height: 1000 }) {
@@ -345,6 +345,46 @@ test('what applying keeps and removes: an address takes the text’s place, a ph
   expect(await synced(serviceWorker)).toEqual(full);
   await expect(galleryTile(page, study).locator('.folder-thumb')).not.toHaveAttribute('data-color', /./);
   await expect(galleryTile(page, study).locator('.folder-glyph')).toHaveCount(0);
+});
+
+test('글자·색 whose color cannot be written: the text applied with it goes back as it was stored, and the folder is drawn so (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { music } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const tile = galleryTile(page, music);
+  /** Applies text `text` and color `color` to 음악 in the dock. */
+  const apply = async (text: string, color: string) => {
+    await openEditor(page, music);
+    await part(page, '글자·색').click();
+    await editor(page).locator('.card-thumb-text').fill(text);
+    await editor(page).locator(`.card-thumb-swatch[data-color="${color}"]`).click();
+    await editor(page).locator('.card-thumb-look-apply').click();
+  };
+  await apply('다', 'pink');
+  await expect(tile.locator('.folder-glyph')).toHaveText('다');
+  await expect(tile.locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
+  await expect.poll(async () => (await synced(serviceWorker)).fc).toBeDefined();
+  const stored = await synced(serviceWorker);
+  const key = Object.keys(stored.fc as Record<string, string>)[0]!;
+  expect(stored).toEqual({ [`fl.${key}`]: { t: '다' }, fc: { [key]: 'pink' } });
+
+  // The colors ("fc") cannot be written on this page from now on.
+  await page.evaluate(() => {
+    const sync = chrome.storage.sync as unknown as { set: (items: Record<string, unknown>) => Promise<void> };
+    const set = sync.set.bind(sync);
+    sync.set = (items) => ('fc' in items ? Promise.reject(new Error('막힘')) : set(items));
+  });
+  await apply('마', 'blue');
+  await expect(page.locator('#status')).toHaveText('썸네일을 바꾸지 못했습니다: 막힘');
+  await expect.poll(() => synced(serviceWorker)).toEqual(stored);
+  // Drawn again from what the page keeps (보여 줄 것 폴더 draws every folder anew): as stored.
+  await chooseShow(page, 'folders');
+  await expect(tile.locator('.folder-glyph')).toHaveText('다');
+  await expect(tile.locator('.folder-thumb')).toHaveAttribute('data-color', 'pink');
 });
 
 test('a folder window’s folder is edited in the dock; the edit ends when the dock moves on', async ({ context, extensionId, serviceWorker }) => {
