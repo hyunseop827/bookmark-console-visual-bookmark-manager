@@ -246,8 +246,11 @@ let editingId: string | undefined;
 let editingApart = false;
 /** The thumbnail editor open, if one is (063): told when previews go on or off. */
 let thumbEditor: ThumbnailEditor | undefined;
-/** The tag editor open, if one is (079): what is typed in it is kept when the page goes away. */
-let tagEditor: TagField | undefined;
+/**
+ * The tag editor open, if one is, and the URL key of the bookmark it edits (079): what is typed in it is
+ * kept when the page goes away, and its chips show the tags changed elsewhere meanwhile (onTagsChanged).
+ */
+let tagEditor: { field: TagField; key: string } | undefined;
 /** The card action pressed last; only it opens once the previous edit ends. */
 let requested: EditAction | undefined;
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
@@ -2209,6 +2212,10 @@ function onTagsChanged(): void {
   searchTexts.clear();
   clearTimeout(usageTimer);
   usageTimer = setTimeout(() => void checkUsage(), USAGE_CHECK_DELAY_MS);
+  // The tag editor open shows its bookmark's tags as they are now (a tag renamed or deleted on another PC,
+  // in another tab), so that what is given or typed next is saved with that change rather than over it, the
+  // old name coming back (079, as the quick add's window does: 078). Its own changes are what it shows.
+  tagEditor?.field.show(store.getTags(tagEditor.key));
   // A rename or delete of a tag made here (078) is drawn once, when it is done (changeTags).
   if (changingTags) return;
   if (editing) tagsPending = true;
@@ -2837,7 +2844,7 @@ async function openEditor(action: EditAction): Promise<void> {
       stopApart = editor.stop;
     } else if (item && card) {
       const key = keysByUrl.get(item.url)!;
-      tagEditor = startTagEdit(dockHost ?? card, card, {
+      const field = startTagEdit(dockHost ?? card, card, {
         tags: store.getTags(key),
         suggestions: suggestedTags(),
         returnFocusTo: back,
@@ -2849,7 +2856,8 @@ async function openEditor(action: EditAction): Promise<void> {
         ...(dockHost && { closed: () => dock.endEdit() }),
         end,
       });
-      if (dockHost) stopApart = tagEditor.stop;
+      tagEditor = { field, key };
+      if (dockHost) stopApart = field.stop;
     }
   });
 }
@@ -4157,7 +4165,7 @@ document.addEventListener('visibilitychange', () => {
 // comes back once it is gone (storage.sync's sizes, which a save measures first). The field stays open, as
 // closing it draws the page again first (0.4 s with 3,000 bookmarks shown), and Chrome waits only so long.
 window.addEventListener('pagehide', () => {
-  tagEditor?.keepTyped();
+  tagEditor?.field.keepTyped();
   store.saveNow();
 });
 // The previews fetched and not written to their cache yet (076: written together), as the tab goes away.

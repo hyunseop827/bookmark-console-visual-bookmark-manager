@@ -683,6 +683,29 @@ test('the gallery reloaded or closed right after a tag is given keeps it, and th
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(['lofi']);
 });
 
+test('an open tag editor shows its bookmark’s tags changed elsewhere, and keeps that change with the word typed as the tab closes (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
+  await installStore(serviceWorker);
+  await remoteSet(serviceWorker, 'https://a.example/', ['AI']);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+
+  // #AI renamed #ML on another PC while the editor is open, 재즈 typed: the chips follow, the word stays.
+  const input = await openTags(page, 0);
+  await input.fill('재즈');
+  await remoteSet(serviceWorker, 'https://a.example/', ['ML']);
+  await expect.poll(() => editorChips(page, 0)).toEqual(['#ML']);
+  await expect(input).toHaveValue('재즈');
+  await expect(input).toBeFocused();
+  // Not the old name back.
+  await page.close();
+  await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(['ML', '재즈']);
+});
+
 test('changing tags does not redraw the cards or reload their thumbnails', async ({ context, extensionId, serviceWorker }) => {
   // The two videos show their thumbnails: previews on (061), the images served here.
   await grantPreviews(context);
