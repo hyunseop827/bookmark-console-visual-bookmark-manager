@@ -113,24 +113,34 @@ describe('nearestInRows', () => {
   });
 
   // A narrow window and the widest (079): what is measured grows with the tiles in a row, not with the rows.
+  // Small tiles as a folder window draws them (their size there): they keep one width, so right of the
+  // last column a room up to a tile and a gap wide is left, then the list's padding. Far in it, the nearest
+  // tile is far, and the most rows are measured.
   it.each([
-    [7, 40],
-    [28, 100],
+    [7, 50],
+    [28, 160],
   ])('finds the same tile among thousands as a look at every one, measuring only the rows around the point (%i to a row: fewer than %i)', (perRow, most) => {
+    const [width, height, gap] = [150, 140, 12];
+    const [pitchX, pitchY] = [width + gap, height + gap];
     // 3,000 tiles; each row as tall as its tallest, as the grid draws them.
-    const tiles = Array.from({ length: 3000 }, (_, index) => ({ left: (index % perRow) * 228, top: Math.floor(index / perRow) * 232, width: 216, height: 220 }));
+    const tiles = Array.from({ length: 3000 }, (_, index) => ({ left: (index % perRow) * pitchX, top: Math.floor(index / perRow) * pitchY, width, height }));
     const rows = Math.ceil(tiles.length / perRow);
+    // The list's right edge: the last column, the widest room left and the padding.
+    const right = perRow * pitchX - gap + (pitchX - 1) + 14;
     const lifted = Math.floor(rows / 4) * perRow + 5;
     const toNextRow = Math.floor(rows / 2) * perRow + perRow - 1;
     const toRowAbove = Math.floor((rows * 3) / 4) * perRow;
     tiles[lifted]!.top -= 4; // the chosen tile, lifted
     // Tiles still sliding to their new places (079): the last of a row half way to the start of the row
     // below, the first of a row half way to the end of the row above.
-    const half = ((perRow - 1) / 2) * 228;
-    Object.assign(tiles[toNextRow]!, { left: tiles[toNextRow]!.left - half, top: tiles[toNextRow]!.top + 116 });
-    Object.assign(tiles[toRowAbove]!, { left: tiles[toRowAbove]!.left + half, top: tiles[toRowAbove]!.top - 116 });
+    const half = ((perRow - 1) / 2) * pitchX;
+    Object.assign(tiles[toNextRow]!, { left: tiles[toNextRow]!.left - half, top: tiles[toNextRow]!.top + pitchY / 2 });
+    Object.assign(tiles[toRowAbove]!, { left: tiles[toRowAbove]!.left + half, top: tiles[toRowAbove]!.top - pitchY / 2 });
     // Over the tiles, between them and beside them, down to the end of the last row (below it: -1, above).
-    const points = Array.from({ length: 300 }, (_, step) => [(step * 397) % (perRow * 228 + 200) - 100, (step * 7919) % ((rows - 1) * 232 + 280) - 60] as const);
+    const points: (readonly [number, number])[] = Array.from({ length: 300 }, (_, step) => [(step * 397) % (right + 100) - 100, (step * 7919) % ((rows - 1) * pitchY + height + 60) - 60] as const);
+    // At the far end of the room, down two rows: where the most are measured (five rows and one at each end).
+    const middle = Math.floor(rows / 2) * pitchY;
+    for (let y = middle - pitchY; y < middle + pitchY; y += 1) points.push([right, y]);
     // And around the tiles out of their rows.
     for (const index of [lifted, toNextRow, toRowAbove]) {
       const { left, top, width, height } = tiles[index]!;

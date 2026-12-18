@@ -1705,7 +1705,7 @@ function tagTileKeys(event: KeyboardEvent): void {
     const shown = shownTagTiles();
     const at = shown.indexOf(tile);
     if (at < 0) return;
-    // Where the tiles are laid out: each stands in an item as high as its row (styles/tiles.css).
+    // Where the tiles are laid out: each stands in an item as high as its row (styles/tag-view.css).
     const boxes = shown.map((entry) => {
       const item = entry.parentElement!;
       return { left: item.offsetLeft, top: item.offsetTop, width: item.offsetWidth };

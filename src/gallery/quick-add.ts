@@ -142,6 +142,8 @@ function keepRecent(folders: string[]): void {
 
 /** Keeps `entry` in storage.local, for the service worker (not kept: the next quick add uses the folder kept before). */
 const keepForWorker = (entry: Record<string, unknown>) => void chrome.storage.local.set(entry).catch(() => {});
+/** The choice of folder `folderId` for this bookmark, now (QUICK_ADD_CHOICE_KEY). */
+const choiceOf = (folderId: string) => ({ [QUICK_ADD_CHOICE_KEY]: { id, folderId, at: Date.now() } });
 
 /**
  * Puts the bookmark in folder `folderId` (at its end), which becomes the folder of the next quick add
@@ -159,9 +161,12 @@ async function moveTo(folderId: string): Promise<void> {
     // its move went is not taken to be there, but waits for that move's answer (079).
     if (folderId !== (lastMove?.folderId ?? node.parentId)) {
       // Asked for before the move, so that it is there when Chrome tells the worker of the move.
-      keepForWorker({ [QUICK_ADD_CHOICE_KEY]: { id, folderId } });
+      keepForWorker(choiceOf(folderId));
       lastMove = { folderId, moved: chrome.bookmarks.move(id, { parentId: folderId }) };
-    } else if (!lastMove) keepForWorker({ [QUICK_ADD_FOLDER_KEY]: folderId }); // there already
+    } else if (!lastMove) {
+      // There already: kept at once, the choice too, so that an earlier one is not taken up again.
+      keepForWorker({ [QUICK_ADD_FOLDER_KEY]: folderId, ...choiceOf(folderId) });
+    }
     const moved = lastMove?.moved;
     keepRecent(withRecent(recent, folderId));
     await moved;
@@ -171,7 +176,11 @@ async function moveTo(folderId: string): Promise<void> {
     const name = displayTitle({ title: nameField.value, url: node.url ?? '' });
     say(folderId === barId ? t('move.doneTop', { name }) : t('move.done', { name, folder: folderName(nodesById.get(folderId)?.title ?? '') }));
   } catch (error) {
-    if (choice === choices) keepRecent(settledRecent);
+    if (choice === choices) {
+      keepRecent(settledRecent);
+      // Not a choice to keep: a move of the bookmark there made elsewhere afterwards changes nothing.
+      void chrome.storage.local.remove(QUICK_ADD_CHOICE_KEY).catch(() => {});
+    }
     // Where it still is.
     await readTree().catch(() => {});
     say(t('move.failed', { error: errorText(error) }), 'error');

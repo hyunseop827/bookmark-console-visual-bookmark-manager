@@ -70,15 +70,21 @@ export function defaultFolder(tree: chrome.bookmarks.BookmarkTreeNode[], kept: u
   return tree.some(isFolder) ? kept : bar;
 }
 
+/** How long after a choice in the small window a move of its bookmark there is taken for it (079). */
+const CHOICE_MS = 60_000;
+
 /**
  * Keeps folder `parentId` for the next quick add when bookmark `movedId` went there as the small window
- * asked (onMoved, 079): so too when the window closed before Chrome answered it, and never for a move
- * that failed, as Chrome tells nothing then.
+ * last asked, within a minute (onMoved, 079): so too when the window closed before Chrome answered it,
+ * and never for a move that failed, as Chrome tells nothing then. A move made elsewhere later (the
+ * gallery, Chrome's bookmark manager, another PC) is not a choice: once the window chose again, or a
+ * minute on, it changes nothing.
  */
-export async function keepChosenFolder(movedId: string, parentId: string): Promise<void> {
+export async function keepChosenFolder(movedId: string, parentId: string, now = Date.now()): Promise<void> {
   const { [QUICK_ADD_CHOICE_KEY]: choice } = await chrome.storage.local.get(QUICK_ADD_CHOICE_KEY);
-  const { id, folderId } = (choice ?? {}) as { id?: unknown; folderId?: unknown };
-  if (id === movedId && folderId === parentId) await chrome.storage.local.set({ [QUICK_ADD_FOLDER_KEY]: parentId });
+  const { id, folderId, at } = (choice ?? {}) as { id?: unknown; folderId?: unknown; at?: unknown };
+  if (id !== movedId || folderId !== parentId || typeof at !== 'number' || now - at >= CHOICE_MS) return;
+  await chrome.storage.local.set({ [QUICK_ADD_FOLDER_KEY]: parentId });
 }
 
 /** The small window's page for bookmark `id` (`created`: by this quick add; `inWindow`: a window of its own), within the extension. */

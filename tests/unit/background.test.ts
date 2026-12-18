@@ -49,7 +49,7 @@ describe('the service worker (background.ts)', () => {
   });
 
   it('keeps the folder chosen in the small window for the next quick add once Chrome says the bookmark is there (079)', async () => {
-    const stored: Record<string, unknown> = { quickAddFolder: '20', quickAddChoice: { id: '7', folderId: '21' } };
+    const stored: Record<string, unknown> = { quickAddFolder: '20', quickAddChoice: { id: '7', folderId: '21', at: Date.now() } };
     const { listeners, local } = await start(stored);
     const onMoved = listeners.get('bookmarks.onMoved')!;
     // Another bookmark moved there, or this one elsewhere (by the gallery, another PC): not chosen so.

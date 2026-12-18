@@ -67,7 +67,7 @@ describe('quick add helpers', () => {
 describe('keepChosenFolder (079)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('keeps the folder the small window moved the bookmark to, once it is there, and nothing else', async () => {
+  it('keeps the folder the small window last chose for the bookmark, once it is there within a minute, and nothing else', async () => {
     const stored: Record<string, unknown> = {};
     vi.stubGlobal('chrome', {
       storage: {
@@ -77,18 +77,22 @@ describe('keepChosenFolder (079)', () => {
         },
       },
     });
-    // Nothing chosen; another folder or bookmark than the one chosen; a choice not as the window writes it.
-    await keepChosenFolder('7', '21');
-    stored.quickAddChoice = { id: '7', folderId: '21' };
-    await keepChosenFolder('7', '20');
-    await keepChosenFolder('8', '21');
-    for (const choice of [null, 'x', 7, [], { id: 7, folderId: 21 }, { id: '7' }]) {
+    const at = 1_800_000_000_000;
+    // Nothing chosen; another folder or bookmark than the one chosen; a minute on or later; a choice not
+    // as the window writes it.
+    await keepChosenFolder('7', '21', at);
+    stored.quickAddChoice = { id: '7', folderId: '21', at };
+    await keepChosenFolder('7', '20', at);
+    await keepChosenFolder('8', '21', at);
+    await keepChosenFolder('7', '21', at + 60_000);
+    await keepChosenFolder('7', '21', at + 86_400_000);
+    for (const choice of [null, 'x', 7, [], { id: 7, folderId: 21, at }, { id: '7', at }, { id: '7', folderId: '21' }, { id: '7', folderId: '21', at: String(at) }]) {
       stored.quickAddChoice = choice;
-      await keepChosenFolder('7', '21');
+      await keepChosenFolder('7', '21', at);
     }
     expect(stored.quickAddFolder).toBeUndefined();
-    stored.quickAddChoice = { id: '7', folderId: '21' };
-    await keepChosenFolder('7', '21');
+    stored.quickAddChoice = { id: '7', folderId: '21', at };
+    await keepChosenFolder('7', '21', at + 59_999);
     expect(stored.quickAddFolder).toBe('21');
   });
 });

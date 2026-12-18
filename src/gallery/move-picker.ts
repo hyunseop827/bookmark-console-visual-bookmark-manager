@@ -26,8 +26,8 @@ export const RECENT_FOLDERS = 5;
 /** Where this PC keeps the folder quick add puts new bookmarks in (078, storage.local: the service worker reads it). */
 export const QUICK_ADD_FOLDER_KEY = 'quickAddFolder';
 /**
- * The bookmark the small window moved last and the folder it moved it to (storage.local): the service
- * worker keeps that folder for the next quick add once Chrome says the bookmark is there (079).
+ * The small window's last choice (storage.local): the bookmark, the folder chosen for it and when. The
+ * service worker keeps that folder for the next quick add once Chrome says the bookmark went there (079).
  */
 export const QUICK_ADD_CHOICE_KEY = 'quickAddChoice';
 

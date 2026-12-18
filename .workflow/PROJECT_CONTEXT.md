@@ -101,7 +101,7 @@
 |---|---|---|
 | 북마크 제목 / URL / 폴더 | 크롬 북마크 (`chrome.bookmarks`) | 크롬 북마크 동기화 |
 | 태그(`m`, `c0`…), 북마크 썸네일(`th.<URL 키>`: 이미지 주소, 또는 글자와 색), 폴더 색 `fc`·모양 `fs`·글자나 이미지 주소 `fl.<폴더 키>` | `chrome.storage.sync` | 크롬 계정으로 PC 간 동기화 |
-| 미리보기 캐시(웹 `og:<URL 키>`, 재생목록 `ytpl:<ID>`), 이름이 바뀌거나 옮겨진 폴더로 꾸미기를 따라 옮기는 기록(`folderColorIds`·`folderLookIds`·`folderShapeIds`), 빠른 북마크 추가의 기본 폴더(`quickAddFolder`, 078)와 작은 창이 마지막으로 옮긴 북마크와 그 폴더(`quickAddChoice`, 079) | `chrome.storage.local` | PC별 |
+| 미리보기 캐시(웹 `og:<URL 키>`, 재생목록 `ytpl:<ID>`), 이름이 바뀌거나 옮겨진 폴더로 꾸미기를 따라 옮기는 기록(`folderColorIds`·`folderLookIds`·`folderShapeIds`), 빠른 북마크 추가의 기본 폴더(`quickAddFolder`, 078)와 작은 창이 마지막으로 고른 북마크와 그 폴더, 고른 시각(`quickAddChoice`, 079) | `chrome.storage.local` | PC별 |
 | 고른 사진과 캡처한 화면(줄인 WebP. 북마크는 URL 키, 폴더는 `f:<이 PC 폴더 번호>`) | IndexedDB `bookmark-gallery`/`photos` + `unlimitedStorage` | 동기화 안 됨(백업 파일로 옮김, 073) |
 | 화면 설정(`gallery.`으로 시작: `view`·`folderViews`·`sort`·`tagSort`·`theme`·`backdrop`·`shortcuts`·`language`), 폴더 창 자리(`folderWindow`), 최근 고른 폴더(`recentFolders`), 단축키 안내 표시(`shortcutHint`) | 확장 페이지의 `localStorage` | PC별 |
 

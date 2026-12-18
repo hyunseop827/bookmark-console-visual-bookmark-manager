@@ -375,6 +375,8 @@ test('a folder chosen just before the window closes is kept for the next page; t
   await expect(status).toHaveText('옮기지 못했습니다: refused');
   expect(await next()).toBe(ids.study);
   expect(await last(small)).toEqual([ids.study, ids.jazz]);
+  // Not a choice any more: a move there made elsewhere later is not taken for it.
+  expect(await serviceWorker.evaluate(() => chrome.storage.local.get('quickAddChoice'))).toEqual({});
 
   // Pressed again before that move is answered, or once it is but before the folders are read again: 재즈
   // is not taken to be where the bookmark is, 공부 stays.
@@ -410,6 +412,59 @@ test('a folder chosen just before the window closes is kept for the next page; t
   expect(await serviceWorker.evaluate((jazz) => chrome.bookmarks.get(jazz).catch(() => 'gone'), ids.jazz)).toBe('gone');
   expect(await parentOf(serviceWorker, ids.page)).toBe(ids.study);
   expect(await next()).toBe(ids.study);
+});
+
+test('the folder of the next quick add is the one chosen last in the small window: a move made elsewhere afterwards leaves it (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const ids = await serviceWorker.evaluate(async () => {
+    const make = async (details: chrome.bookmarks.CreateDetails) => (await chrome.bookmarks.create({ parentId: '1', ...details })).id;
+    const study = await make({ title: '공부' });
+    const jazz = await make({ title: '재즈' });
+    const page = await make({ title: 'Page', url: 'https://page.example/' });
+    return { study, jazz, page, other: await make({ parentId: jazz, title: 'Other', url: 'https://other.example/' }) };
+  });
+  const next = () => serviceWorker.evaluate(async () => (await chrome.storage.local.get('quickAddFolder')).quickAddFolder);
+  /**
+   * Moves bookmark `id` into folder `parentId` elsewhere than in the small window (as the gallery, Chrome's
+   * bookmark manager or another PC would), and gives back the folder of the next quick add once the
+   * worker has heard of that move.
+   */
+  const moveElsewhere = (id: string, parentId: string) =>
+    serviceWorker.evaluate(
+      async ({ id, parentId }) => {
+        const heard = new Promise<void>((done) => {
+          const listener = () => {
+            chrome.bookmarks.onMoved.removeListener(listener);
+            done();
+          };
+          chrome.bookmarks.onMoved.addListener(listener);
+        });
+        await chrome.bookmarks.move(id, { parentId });
+        await heard;
+        // The worker's own listener, called before this one, read the storage first: once a read asked for
+        // after it is answered, anything it writes then is asked for too.
+        await chrome.storage.local.get('quickAddChoice');
+        return (await chrome.storage.local.get('quickAddFolder')).quickAddFolder;
+      },
+      { id, parentId },
+    );
+
+  // Page put in 공부 from its small window.
+  let small = await openSmall(context, extensionId, ids.page, true);
+  await small.locator('#quick-add-folders .move-option', { hasText: '공부' }).click();
+  await expect.poll(next).toBe(ids.study);
+  await small.close();
+  // Then Other's small window: the folder it is in, 재즈, pressed (as Enter in the filter does).
+  small = await openSmall(context, extensionId, ids.other, false);
+  await small.locator('#quick-add-folders .move-option', { hasText: '재즈' }).click();
+  await expect.poll(next).toBe(ids.jazz);
+  await small.close();
+  // Page moved out of 공부 and back in elsewhere, within the minute: 재즈 stays.
+  expect(await moveElsewhere(ids.page, '1')).toBe(ids.jazz);
+  expect(await moveElsewhere(ids.page, ids.study)).toBe(ids.jazz);
 });
 
 test('⌘/Ctrl+Enter and Escape close the small window, keeping what was typed; not while an input method composes', async ({
