@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 /** Red, green, blue (0-255) and alpha (0-1). */
 type Color = [number, number, number, number];
 
-const css = readFileSync(new URL('../../src/gallery/gallery.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../src/gallery/styles/tokens.css', import.meta.url), 'utf8');
 
 /** The tokens of the block that starts with `start`. */
 function tokens(start: string): Map<string, string> {

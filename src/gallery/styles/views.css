@@ -1,0 +1,225 @@
+/* Views (view.ts, each list's data-view: the gallery's the home view, a folder window's its folder's, 065): tile sizes, and a list of rows. The rules for a tile's picture
+   are for tiles in a list (.cards) only: the dock copies the chosen tile's picture and shows it the
+   same in every view (059). */
+.cards[data-view='small'] {
+  --tile-size: 150px;
+}
+
+:where(.cards)[data-view='small'] .card-title {
+  font-size: 0.82rem;
+}
+
+.cards[data-view='small'] .card-initial {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  font-size: 1.25rem;
+}
+
+.cards[data-view='large'] {
+  --tile-size: 240px;
+}
+
+:where(.cards)[data-view='large'] .card-title {
+  font-size: 1rem;
+}
+
+.cards[data-view='large'] .card-initial {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  font-size: 2rem;
+}
+
+/* The list: one row per bookmark or folder, a small picture, then the name, where it is and its tags. */
+.cards[data-view='list'] {
+  /* minmax(0, …): a row never grows past the list, however long its text or tags. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+:where(.cards)[data-view='list'] .card,
+:where(.cards)[data-view='list'] .folder-card {
+  padding: 6px 10px;
+  border-radius: 14px;
+  contain-intrinsic-size: auto 80px;
+}
+
+:where(.cards)[data-view='list'] .card:not(.card--disabled):hover,
+:where(.cards)[data-view='list'] .card:not(.card--disabled):focus-within,
+:where(.cards)[data-view='list'] .folder-card:hover,
+:where(.cards)[data-view='list'] .folder-card:focus-within {
+  transform: none;
+  border-color: var(--line-strong);
+  /* Solid, where --surface took the place of the tile's box (051) and the row's small words were lost on a
+     picture (079). */
+  background: var(--surface-strong);
+}
+
+/* The slot a dragged row leaves stays empty (051), with the focus in it too. */
+:where(.cards)[data-view='list'] .tile--dragging:is(.card, .folder-card):is(:hover, :focus-within) {
+  border-color: transparent;
+  background: none;
+}
+
+:where(.cards)[data-view='list'] .card-link {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.cards[data-view='list'] .card-thumb {
+  flex: none;
+  width: 112px;
+  border-radius: 8px;
+}
+
+.cards[data-view='list'] .folder-thumb {
+  margin: 8px 0 0;
+}
+
+.cards[data-view='list'] .folder-thumb::before {
+  height: 8px;
+  border-radius: 6px 8px 0 0;
+}
+
+.cards[data-view='list'] .card-initial {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 0.95rem;
+}
+
+.cards[data-view='list'] .folder-paper-initial {
+  font-size: 0.55rem;
+}
+
+/* The folder shapes (064, 067, 069, 074) in the list view's small pictures: those without a tab as
+   tall as a card's picture there; 카드's cards behind lower. */
+.cards[data-view='list'] .folder-thumb:is([data-shape='grid'], [data-shape='bubble']) {
+  margin-top: 0;
+}
+
+.cards[data-view='list'] .folder-thumb[data-shape='stack'] {
+  --peek: 4px;
+}
+
+.cards[data-view='list'] .folder-thumb[data-shape='bubble'] {
+  border-radius: 999px;
+}
+
+.cards[data-view='list'] .folder-thumb[data-shape='stack']::before {
+  height: var(--peek);
+}
+
+:where(.cards)[data-view='list'] .card-body {
+  flex: 1;
+  min-width: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+}
+
+:where(.cards)[data-view='list'] .card-title {
+  flex: 0 1 auto;
+  max-width: 45%;
+}
+
+:where(.cards)[data-view='list'] .card-meta {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+:where(.cards)[data-view='list'] .card-tags {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Room at the end of the row for the buttons, so they never cover the tags. */
+:where(.cards)[data-view='list'] .card-link {
+  padding-right: 148px;
+}
+
+/* The buttons sit at the end of the row, in its middle. */
+:where(.cards)[data-view='list'] .card-actions,
+:where(.cards)[data-view='list'] .card:hover .card-actions,
+:where(.cards)[data-view='list'] .card:focus-within .card-actions,
+:where(.cards)[data-view='list'] .folder-card:hover .card-actions,
+:where(.cards)[data-view='list'] .folder-card:focus-within .card-actions {
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+}
+
+/* Fields and editors take the row beside the picture. */
+:where(.cards)[data-view='list'] .card-rename,
+:where(.cards)[data-view='list'] .card-tags-form {
+  top: 50%;
+  bottom: auto;
+  left: 136px;
+  padding: 0 12px;
+  transform: translateY(-50%);
+}
+
+:where(.cards)[data-view='list'] .tile--dragging::after {
+  inset: 4px;
+  aspect-ratio: auto;
+}
+
+@media (max-width: 720px) {
+  .cards[data-view='list'] .card-thumb {
+    width: 80px;
+  }
+
+  :where(.cards)[data-view='list'] .card-rename,
+  :where(.cards)[data-view='list'] .card-tags-form {
+    left: 104px;
+  }
+
+  /* Two rows in the top bar (061): the clock and 설정, then the search pill (and 보여 줄 것, 078) under
+     them. */
+  .gallery-header {
+    padding: 10px 16px;
+  }
+
+  .gallery-bar {
+    row-gap: 10px;
+  }
+
+  .home {
+    padding: 16px 16px 0;
+  }
+
+  .key-legend {
+    display: none;
+  }
+
+  /* Every grid view (data-view, more specific than .cards alone) narrows to the same width. */
+  .cards,
+  .cards[data-view] {
+    --tile-size: 160px;
+    padding: 12px 4px 48px;
+  }
+
+  /* The search pill and 보여 줄 것 beside it (078) on the second row. */
+  .gallery-find {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  /* 태그's biggest words a little smaller (078), so a long one still fits the width. */
+  .tag-tile[data-tier='4'] {
+    --tag-size: 24px;
+  }
+
+  .tag-tile[data-tier='5'] {
+    --tag-size: 30px;
+  }
+
+  .gallery-search-box {
+    max-width: none;
+  }
+}

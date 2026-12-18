@@ -1,0 +1,274 @@
+/* Folder window (044): a non-modal dialog floating over the gallery like a desktop folder window,
+   placed and sized by folder-window.ts (moved by its title bar, resized from its lower right
+   corner), so the gallery under it stays usable and tiles can be dragged between the two. */
+.folder-window {
+  position: fixed;
+  inset: auto;
+  z-index: 10;
+  min-width: min(360px, calc(100vw - 16px));
+  /* Its least and largest height in the room below the top bar (061, --bar-height), as folder-window.ts
+     places it: on a short screen it gives way rather than go off the bottom. */
+  min-height: min(280px, calc(100vh - var(--bar-height, 0px) - 16px));
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - var(--bar-height, 0px) - 16px);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  resize: both;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--panel-bg);
+  color: var(--text);
+  box-shadow: var(--shadow-panel), 0 30px 80px rgba(0, 0, 0, 0.35);
+}
+
+.folder-window[open] {
+  display: flex;
+  flex-direction: column;
+  animation: folder-window-open 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes folder-window-open {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+/* Large, it is not resized from its corner (its button or a double press brings it back). */
+.folder-window--maximized {
+  resize: none;
+  border-radius: 18px;
+}
+
+/* While it is moved: nothing under the pointer is selected, and it does not trail behind. */
+.folder-window--moving {
+  user-select: none;
+}
+
+.folder-window--moving .folder-window-header {
+  cursor: grabbing;
+}
+
+/* The title bar: the window is moved by it (folder-window.ts). */
+.folder-window-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  cursor: grab;
+  touch-action: none;
+}
+
+.folder-window-header::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z'/%3E%3C/svg%3E");
+  content: '';
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: var(--accent);
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.folder-window-header button {
+  cursor: pointer;
+}
+
+/* Several folder windows (056): the active one (pressed or focused last) in front, its title bright
+   and its shadow deep; the others with a quieter title and shadow. A press on the gallery makes it the
+   active one: then every window dims, as if behind it, until the pointer comes back to one. */
+.folder-window {
+  transition: filter 160ms ease, box-shadow 160ms ease;
+}
+
+.folder-window:not(.folder-window--active) {
+  box-shadow: var(--shadow-panel);
+}
+
+.folder-window:not(.folder-window--active) .folder-window-header {
+  background: transparent;
+}
+
+.folder-window:not(.folder-window--active) .folder-window-header::before {
+  background: var(--text-faint);
+}
+
+.folder-window:not(.folder-window--active) .folder-path-current {
+  color: var(--text-dim);
+}
+
+body[data-front='gallery'] .folder-window:not(:hover):not(:focus-within) {
+  box-shadow: none;
+  filter: brightness(0.72) saturate(0.7);
+}
+
+.folder-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  font-size: 1.05rem;
+}
+
+.folder-path > * + *::before {
+  content: '›';
+  margin: 0 6px;
+  color: var(--text-faint);
+}
+
+.folder-path-step {
+  padding: 2px 4px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.folder-path-step:hover,
+.folder-path-step:focus-visible {
+  color: var(--text);
+  background: var(--surface);
+  outline: none;
+}
+
+.folder-path-current {
+  font-weight: 700;
+}
+
+.folder-close {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.folder-close:hover {
+  background: var(--surface-hover);
+}
+
+.folder-close.folder-maximize {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='5' y='5' width='14' height='14' rx='2'/%3E%3C/svg%3E");
+}
+
+.folder-close.folder-maximize[aria-pressed='true'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='4' y='8' width='12' height='12' rx='2'/%3E%3Cpath d='M8 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2'/%3E%3C/svg%3E");
+}
+
+/* A folder's own view (065): a menu as small as the buttons beside it, showing the icon of the view its
+   tiles are in (tiles or a list; the menu's list names them), in the accent color while the folder has
+   a view of its own. */
+.folder-view-box {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='4' y='13' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='13' width='7' height='7' rx='1.5'/%3E%3C/svg%3E");
+  color: var(--text);
+}
+
+.folder-window:has(.folder-window-cards[data-view='list']) .folder-view-box {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h2M4 12h2M4 18h2M9 6h11M9 12h11M9 18h11'/%3E%3C/svg%3E");
+}
+
+.folder-view-box::after {
+  right: 10px;
+  width: 16px;
+  height: 16px;
+}
+
+/* The chosen view's name is hidden (the icon shows it); the menu's list keeps its own color. */
+.folder-view {
+  width: 36px;
+  padding: 0;
+  color: transparent;
+}
+
+.folder-view-box:not(:has(option[value='']:checked)) {
+  color: var(--accent);
+}
+
+.folder-view-box:not(:has(option[value='']:checked)) .folder-view {
+  border-color: var(--accent);
+}
+
+/* The gallery's tiles may grow a little (up to 1.25 times, 052) to fill the row, so no wide gap is
+   left beside the dock; the folder window's keep their one width (048). The columns share the row
+   (counted by the tile size), and a tile is never wider than 1.25 times its size. */
+body #cards:not([data-view='list']) {
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-size, 190px), 1fr));
+}
+
+body #cards:not([data-view='list']) > :is(.card, .folder-card) {
+  max-width: calc(var(--tile-size, 190px) * 1.25);
+}
+
+.folder-window-cards {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 14px 28px;
+}
+
+.confirm-dialog {
+  width: min(420px, 90vw);
+  padding: 22px 24px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  background: var(--surface-strong);
+  color: var(--text);
+  box-shadow: var(--shadow-panel);
+}
+
+/* Folder colors (057): a colored folder is more vivid than one colored by its name. A bookmark's
+   picture in a color chosen for it (063, on its card, a folder's paper and the dock) is as vivid. */
+.card-thumb[data-color],
+.folder-paper[data-color] {
+  --art-s: 64%;
+}
+
+:root[data-theme='dark'] .card-thumb[data-color],
+:root[data-theme='dark'] .folder-paper[data-color] {
+  --art-s: 56%;
+  --art-l1: 47%;
+  --art-l2: 31%;
+}
+
+/* Typed text on a color (063) is often small (8 to 12 characters), and the light ink of the dark theme
+   needs a deeper color under it to read: 4.5:1 or more in the middle of every color. So does a
+   folder's text (064), on its body in its front's colors. */
+:root[data-theme='dark'] .thumb--text[data-color],
+:root[data-theme='dark'] .folder-thumb--glyph[data-color] {
+  --art-l1: 34%;
+  --art-l2: 22%;
+}
+
+.folder-window[data-color] .folder-window-header::before {
+  background: hsl(var(--folder-hue) 72% 62%);
+}
+
+/* Not the active window (056): its icon keeps its color, quieter. */
+.folder-window[data-color]:not(.folder-window--active) .folder-window-header::before {
+  background: hsl(var(--folder-hue) 28% 52%);
+}
+
+/* The window's icon in its folder's shape (064, 067, 069, 074): a card with two behind it (카드),
+   four squares in a rounded square (격자), a capsule with two circles (캡슐). */
+:root .folder-window-header[data-shape='stack']::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='9' width='18' height='11.5' rx='2.5'/%3E%3Cpath d='M5.5 5.8h13M8.5 2.8h7'/%3E%3C/svg%3E");
+}
+
+:root .folder-window-header[data-shape='grid']::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='2.5' y='3.5' width='19' height='17' rx='4.5'/%3E%3Cpath d='M12 3.5v17M2.5 12h19'/%3E%3C/svg%3E");
+}
+
+:root .folder-window-header[data-shape='bubble']::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='20' height='12' rx='6'/%3E%3Ccircle cx='9' cy='12' r='2.5'/%3E%3Ccircle cx='15' cy='12' r='2.5'/%3E%3C/svg%3E");
+}

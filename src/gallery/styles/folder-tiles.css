@@ -1,0 +1,430 @@
+/* Folder tiles: a folder seen from the front, with a tab on top, its first items sticking out of
+   it as papers, and a front flap over them. The tab sits above the picture, which leaves room for
+   it at its top. */
+.folder-thumb {
+  overflow: visible;
+  margin-top: 12px;
+  aspect-ratio: 16 / 8;
+  border-radius: 4px 12px 12px 12px;
+  background: linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l2)), hsl(calc(var(--hue) + 20) var(--art-s) var(--art-l2)));
+}
+
+.folder-thumb::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  width: 40%;
+  height: 12px;
+  border-radius: 10px 12px 0 0;
+  background: hsl(var(--hue) var(--art-s) var(--art-l2));
+}
+
+.folder-papers {
+  position: absolute;
+  inset: 9% 10% 12%;
+  display: flex;
+  justify-content: center;
+  gap: 5%;
+}
+
+.folder-paper {
+  position: relative;
+  flex: 0 0 28%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background:
+    radial-gradient(120% 90% at 18% 0%, var(--sheen), transparent 55%),
+    linear-gradient(150deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 38) var(--art-s) var(--art-l1)));
+  box-shadow: var(--plate-shadow);
+}
+
+/* The papers lean a little, the outer ones more, as if put in by hand. */
+.folder-paper:first-child:not(:only-child) {
+  transform: rotate(-4deg) translateY(4%);
+}
+
+.folder-paper:last-child:not(:only-child) {
+  transform: rotate(4deg) translateY(4%);
+}
+
+.folder-paper-initial {
+  margin-bottom: 40%;
+  color: var(--art-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* A folder inside: a smaller folder of its own color. */
+.folder-paper--folder {
+  margin-top: 8%;
+  overflow: visible;
+  border-radius: 2px 6px 6px 6px;
+  background: hsl(var(--hue) var(--art-s) var(--art-l1));
+}
+
+.folder-paper--folder::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  width: 45%;
+  height: 7px;
+  border-radius: 5px 6px 0 0;
+  background: inherit;
+}
+
+.folder-flap {
+  position: absolute;
+  inset: 52% 0 0;
+  border-radius: 10px 10px 12px 12px;
+  background:
+    radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 6%)));
+  box-shadow: var(--flap-shadow);
+}
+
+/* A folder's own look (064): text typed for it, large in the middle of its body, or an image filling
+   its body, either in place of its papers and front flap. The text is as large as fits the body's
+   width, on one line, as a card's typed text (063: the picture is its container, render.ts measures
+   the text in ems). An image leaves a thin edge of the folder's color around it, and its tab. Without
+   papers, the tab (or in the shapes without one, a low front, below) is what tells it from a
+   bookmark's picture of the same text or image. */
+/* With text or an image, the folder is seen closed: its body in its front's colors, its tab behind. */
+.folder-thumb--glyph,
+.folder-thumb--image {
+  background:
+    radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 6%)));
+}
+
+/* The dark theme's back color is close to the tile's own: there the tab takes the front's color, as
+   the body does, so it shows. */
+:root[data-theme='dark'] :is(.folder-thumb--glyph, .folder-thumb--image)::before {
+  background: hsl(var(--hue) var(--art-s) var(--art-l1));
+}
+
+.folder-thumb--glyph {
+  container-type: inline-size;
+}
+
+.folder-glyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--art-ink);
+  font-size: min(24cqi, calc(80cqi / var(--text-em, 1)));
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: pre;
+}
+
+.folder-cover {
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  border-radius: inherit;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.folder-thumb--image > .folder-cover {
+  opacity: 1;
+}
+
+.folder-thumb--glyph > :is(.folder-papers, .folder-flap),
+.folder-thumb--image > :is(.folder-papers, .folder-flap, .folder-glyph) {
+  display: none;
+}
+
+/* The dock's preview cuts off what stands above the picture, as the tab does on a tile. With text or
+   an image there are no papers to show it is a folder, so the picture leaves room above it for its
+   tab (--dock-tab, below): as tall as on a tile, less in a low dock (a part of the preview's height).
+   Without them the picture is as it was (기본 stays as before 064). */
+.dock-preview .dock-picture:is(.folder-thumb--glyph, .folder-thumb--image) {
+  --dock-tab: min(12px, 7cqh);
+  border-radius: 4px 14px 14px 14px;
+}
+
+.dock-preview .dock-picture:is(.folder-thumb--glyph, .folder-thumb--image)::before {
+  height: var(--dock-tab);
+}
+
+/* A folder keeps its proportions in a low dock (074): its picture, with the room above it for its tab
+   (--dock-tab, none without one), is the largest 16:9 box the preview has room for, in the middle: the
+   whole preview while the dock is not low. Lower, it gets smaller rather than flatter, so its shape
+   and the pictures in its places are as while the dock is not low, with no more of them cut off (its
+   text follows its width, the picture being its container). Above each shape's own (:root). */
+:root .dock-preview .dock-picture.folder-thumb {
+  --dock-box: min(100cqi, 100cqh * 16 / 9);
+  width: var(--dock-box);
+  height: calc(var(--dock-box) * 9 / 16 - var(--dock-tab, 0px));
+  margin: var(--dock-tab, 0px) auto 0;
+}
+
+/* Folder shapes (064, folder-shape.ts; 067: each folder's own; 069: chosen in a folder's 폴더 설정
+   only; 074: four). A folder's picture carries the shape it is drawn in as data-shape (기본 is the folder
+   above, as it was), as do a folder's paper inside another (its own shape, small) and a folder
+   window's title bar (its icon, further down). The other shapes are drawn on the same parts (the body,
+   its ::before and ::after, the papers, the front flap, the text, the image), for the tile, the paper,
+   the dock (which cuts off what stands above the picture) and the list view (below). The rules weigh
+   as 064's did (:root, the shape, the part).
+   카드, 격자 and 캡슐 are made of places, one item's picture in each, upright, its first letter in the
+   middle; render.ts fills the places left with empty ones in the folder's color, and a folder
+   inside shows in its place as its color with a folder's mark. */
+:root :is([data-shape='stack'], [data-shape='grid'], [data-shape='bubble']) > .folder-papers > .folder-paper {
+  transform: none;
+}
+
+/* (The first letter, and a bookmark's typed text, 063, in the middle of the place.) */
+:root :is([data-shape='stack'], [data-shape='grid'], [data-shape='bubble']) > .folder-papers :is(.folder-paper-initial, .card-text-art) {
+  margin-bottom: 0;
+}
+
+.folder-paper--empty {
+  background: hsl(var(--hue) var(--art-s) calc(var(--art-l1) - 4%));
+  box-shadow: inset 0 0 0 1px hsl(var(--hue) var(--art-s) calc(var(--art-l1) + 12%) / 0.45);
+}
+
+:root :is([data-shape='stack'], [data-shape='grid'], [data-shape='bubble']) > .folder-papers > .folder-paper--folder {
+  margin: 0;
+  background: hsl(var(--hue) var(--art-s) var(--art-l1));
+}
+
+:root :is([data-shape='stack'], [data-shape='grid'], [data-shape='bubble']) > .folder-papers > .folder-paper--folder::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z'/%3E%3C/svg%3E");
+  /* Over the mark of its own shape, which some shapes hide. */
+  display: block;
+  inset: 26% 32%;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: hsl(var(--hue) var(--art-s) calc(var(--art-l1) + 24%));
+  mask: var(--icon) center / contain no-repeat;
+}
+
+/* The shapes with places have no front flap. */
+:root :is([data-shape='stack'], [data-shape='grid'], [data-shape='bubble']) > .folder-flap {
+  display: none;
+}
+
+/* With text or an image, the papers give way in every shape, as in 기본 (heavier than each shape's
+   own way of laying them out, below). */
+:root .folder-thumb:is(.folder-thumb--glyph, .folder-thumb--image) > .folder-papers {
+  display: none;
+}
+
+/* With text or an image, a body in the front's colors (heavier than each shape's own body). */
+:root .folder-thumb:is(.folder-thumb--glyph, .folder-thumb--image):is([data-shape='grid'], [data-shape='bubble']) {
+  background:
+    radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 6%)));
+}
+
+/* 카드 (067, 069): a deck of cards, an item's picture on each: its first in front, the next two
+   behind it, each narrower and darker, showing above it. With text or an image, the front card shows
+   it and two empty cards stand behind (its ::before and ::after). */
+:root .folder-thumb[data-shape='stack'] {
+  --peek: 8px;
+  margin-top: calc(var(--peek) * 2);
+  border-radius: 12px;
+  background:
+    radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 6%)));
+}
+
+:root .folder-thumb[data-shape='stack']::before {
+  display: none;
+}
+
+:root [data-shape='stack'] > .folder-papers {
+  inset: 0;
+  display: block;
+}
+
+:root [data-shape='stack'] > .folder-papers > .folder-paper {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+:root [data-shape='stack'] > .folder-papers > .folder-paper:nth-child(2) {
+  inset: calc(var(--peek) * -1) 6% var(--peek);
+  z-index: 2;
+  border-radius: 10px;
+  filter: brightness(0.8);
+}
+
+:root [data-shape='stack'] > .folder-papers > .folder-paper:nth-child(3) {
+  inset: calc(var(--peek) * -2) 12% calc(var(--peek) * 2);
+  z-index: 1;
+  border-radius: 8px;
+  filter: brightness(0.64);
+}
+
+:root .folder-thumb--glyph[data-shape='stack']::before,
+:root .folder-thumb--image[data-shape='stack']::before,
+:root .folder-thumb--glyph[data-shape='stack']::after,
+:root .folder-thumb--image[data-shape='stack']::after {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 100%;
+  width: auto;
+  height: var(--peek);
+  border-radius: 10px 10px 0 0;
+  background: hsl(var(--hue) var(--art-s) calc(var(--art-l1) - 10%));
+}
+
+:root .folder-thumb--glyph[data-shape='stack']::after,
+:root .folder-thumb--image[data-shape='stack']::after {
+  left: 12%;
+  right: 12%;
+  bottom: calc(100% + var(--peek));
+  border-radius: 8px 8px 0 0;
+  background: hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 20%));
+}
+
+:root .folder-paper--folder[data-shape='stack'] {
+  margin-top: 8%;
+  border-radius: 5px;
+}
+
+:root .folder-paper--folder[data-shape='stack']::before {
+  left: 16%;
+  right: 16%;
+  width: auto;
+  height: 5px;
+  border-radius: 4px 4px 0 0;
+  background: hsl(var(--hue) var(--art-s) calc(var(--art-l1) - 12%));
+}
+
+/* 격자 (069): a rounded square holding its first four items' pictures in two rows, as a phone's folder
+   of apps. With text or an image, a small mark of four squares in its corner says it is a folder. */
+:root .folder-thumb[data-shape='grid'] {
+  margin-top: 0;
+  aspect-ratio: 16 / 9;
+  border-radius: 18px;
+  background:
+    radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l2)), hsl(calc(var(--hue) + 20) var(--art-s) var(--art-l2)));
+}
+
+:root .folder-thumb[data-shape='grid']::before {
+  display: none;
+}
+
+:root [data-shape='grid'] > .folder-papers {
+  inset: 8%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 5px;
+}
+
+:root [data-shape='grid'] > .folder-papers > .folder-paper {
+  min-width: 0;
+  min-height: 0;
+  border-radius: 7px;
+}
+
+:root .folder-thumb--glyph[data-shape='grid']::before,
+:root .folder-thumb--image[data-shape='grid']::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2' width='9' height='9' rx='2'/%3E%3Crect x='13' y='2' width='9' height='9' rx='2'/%3E%3Crect x='2' y='13' width='9' height='9' rx='2'/%3E%3Crect x='13' y='13' width='9' height='9' rx='2'/%3E%3C/svg%3E");
+  display: block;
+  z-index: 1;
+  left: 8px;
+  top: 8px;
+  bottom: auto;
+  width: 13px;
+  height: 13px;
+  border-radius: 0;
+  background: hsl(var(--hue) var(--art-s) calc(var(--art-l1) + 26%));
+  mask: var(--icon) center / contain no-repeat;
+}
+
+:root .folder-paper--folder[data-shape='grid'] {
+  margin-top: 0;
+  border-radius: 5px;
+  background:
+    linear-gradient(90deg, transparent 45%, hsl(var(--hue) var(--art-s) var(--art-l2)) 45% 55%, transparent 55%),
+    linear-gradient(0deg, transparent 44%, hsl(var(--hue) var(--art-s) var(--art-l2)) 44% 56%, transparent 56%),
+    hsl(var(--hue) var(--art-s) var(--art-l1));
+  box-shadow: inset 0 0 0 3px hsl(var(--hue) var(--art-s) var(--art-l2));
+}
+
+:root .folder-paper--folder[data-shape='grid']::before {
+  display: none;
+}
+
+/* 캡슐 (069): a capsule holding its first three items' pictures as circles, overlapping, the first in
+   front. With text or an image, they fill the capsule. */
+:root .folder-thumb[data-shape='bubble'] {
+  margin-top: 0;
+  aspect-ratio: 16 / 9;
+  border-radius: 999px;
+  background:
+    radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l2)), hsl(calc(var(--hue) + 20) var(--art-s) var(--art-l2)));
+}
+
+:root .folder-thumb[data-shape='bubble']::before {
+  display: none;
+}
+
+:root [data-shape='bubble'] > .folder-papers {
+  inset: 14% 12%;
+  align-items: center;
+  gap: 0;
+}
+
+:root [data-shape='bubble'] > .folder-papers > .folder-paper {
+  flex: none;
+  height: 78%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px hsl(var(--hue) var(--art-s) var(--art-l2));
+}
+
+:root [data-shape='bubble'] > .folder-papers > .folder-paper + .folder-paper {
+  margin-left: -12.5%;
+}
+
+:root [data-shape='bubble'] > .folder-papers > .folder-paper:nth-child(1) {
+  z-index: 3;
+}
+
+:root [data-shape='bubble'] > .folder-papers > .folder-paper:nth-child(2) {
+  z-index: 2;
+}
+
+:root .folder-paper--folder[data-shape='bubble'] {
+  margin-top: 0;
+  border-radius: 999px;
+}
+
+:root .folder-paper--folder[data-shape='bubble']::before {
+  display: none;
+}
+
+/* The dock: 격자 and 캡슐 have nothing above the picture, which keeps no room for a tab there (with
+   text or an image too); 카드 keeps room for its cards behind, whatever it shows (less in a low dock). */
+:root .dock-preview .dock-picture.folder-thumb:is([data-shape='grid'], [data-shape='bubble']) {
+  --dock-tab: 0px;
+}
+
+:root .dock-preview .dock-picture.folder-thumb[data-shape='stack'] {
+  --peek: min(7px, 4cqh);
+  --dock-tab: calc(var(--peek) * 2);
+  border-radius: 14px;
+}

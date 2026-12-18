@@ -1,0 +1,46 @@
+/* Dragging: the dragged tile turns into an empty slot (it moves to where the drop will go, the
+   other tiles making room, drag.ts); a bar beside a target shows where it goes when the slot cannot
+   move, and a folder lights up when the drop goes inside. */
+.tile--dragging > * {
+  visibility: hidden;
+}
+
+/* The slot shows only its dashed outline, not the tile's box (051). */
+.tile--dragging {
+  background: none;
+  border-color: transparent;
+}
+
+.tile--dragging::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  left: 12px;
+  aspect-ratio: 16 / 9;
+  border: 2px dashed var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.drop-before {
+  box-shadow: -5px 0 0 -1px var(--accent), 0 0 18px var(--ring-glow);
+}
+
+.drop-after {
+  box-shadow: 5px 0 0 -1px var(--accent), 0 0 18px var(--ring-glow);
+}
+
+.drop-into {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+
+.cards.drop-into {
+  outline-offset: -6px;
+  border-radius: 16px;
+}
+
+.folder-path-step.drop-into {
+  background: var(--accent-soft);
+}

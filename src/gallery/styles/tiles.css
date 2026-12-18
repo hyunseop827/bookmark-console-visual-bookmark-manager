@@ -1,0 +1,297 @@
+/* Tiles: a 16:9 picture with the name under it, like a console library. Each tile keeps a little
+   room around it for its focus ring. */
+.cards {
+  display: grid;
+  /* Tiles of one width that depends on the view (view.ts): small, medium (the default) or large (048).
+     They do not shrink with a narrower list (the folder window made smaller): the row holds fewer of
+     them. (The gallery's own list lets them grow a little, below.) */
+  grid-template-columns: repeat(auto-fill, var(--tile-size, 190px));
+  justify-content: start;
+  /* Rows keep their content's height: in the panel, whose list has a set height, auto rows would
+     shrink to fit and squash the cards (their text rows cut off). */
+  grid-auto-rows: max-content;
+  align-content: start;
+  /* Room between the tiles' boxes (051). */
+  gap: 12px;
+  padding: 16px 20px 56px;
+}
+
+#cards {
+  flex: 1;
+  /* Room under the last row: for drops, and above the key guide where that is along the bottom. */
+  padding: 0 0 128px;
+}
+
+/* A narrow window has no room for the dock, nor the app's icon in the top bar (071). */
+@media (max-width: 1000px) {
+  .dock,
+  .gallery-brand {
+    display: none;
+  }
+}
+
+.cards-empty,
+.search-empty {
+  grid-column: 1 / -1;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 64px 0;
+}
+
+/* A tile comes in once: when its entrance ends it is marked shown (render.ts), so showing it again
+   after a filter does not replay it. */
+.card.tile--shown,
+.folder-card.tile--shown {
+  animation: none;
+}
+
+.card,
+.folder-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border-radius: 20px;
+  color: inherit;
+  text-decoration: none;
+  /* A box behind the picture and the name (051), so they read on any backdrop. */
+  background: var(--tile-bg);
+  border: 1px solid var(--line);
+  /* Off-screen cards skip layout and paint, which keeps thousands of bookmarks fast. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 200px;
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Short (045): the 13th tile on is in at about 0.8s. */
+  animation: tile-in 440ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+
+/* Search results show at once (045): typing is not slowed by the entrance. */
+.cards--instant > .card,
+.cards--instant > .folder-card {
+  animation: none;
+}
+
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+
+/* A page's header in 중복 (062): across the whole row (in every view) before its bookmarks, on a box
+   like a tile's so it reads on any backdrop. The address is cut when long; 하나만 남기기 at the end. It
+   comes in with a short fade, in turn with the tiles, once (render.ts markEntrance). */
+.dup-group {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--tile-bg);
+  animation: group-in 240ms ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+
+.dup-group:not(:first-child) {
+  margin-top: 8px;
+}
+
+/* In the list, whose rows are 2px apart, a header stands apart from them as the start of a page. */
+:where(.cards)[data-view='list'] .dup-group:not(:first-child) {
+  margin-top: 18px;
+}
+
+:where(.cards)[data-view='list'] .dup-group {
+  margin-bottom: 6px;
+}
+
+.dup-group[hidden] {
+  display: none;
+}
+
+.dup-group.tile--shown,
+.cards--instant > .dup-group {
+  animation: none;
+}
+
+@keyframes group-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Two lines at most (cut after the second): on a narrow screen the part that tells pages apart (a
+   path, a video's id) still shows. */
+.dup-group-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.dup-group-count {
+  flex: none;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+.dup-keep-one {
+  flex: none;
+  height: 30px;
+  margin-left: auto;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.dup-keep-one:hover {
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
+}
+
+.dup-keep-one:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.dup-keep-one[hidden] {
+  display: none;
+}
+
+.card:not(.card--disabled):not(.tile--selected):hover,
+.card:not(.card--disabled):not(.tile--selected):focus-within,
+.folder-card:not(.tile--selected):hover,
+.folder-card:not(.tile--selected):focus-within {
+  transform: translateY(-3px) scale(1.03);
+}
+
+.card:not(.card--disabled):not(.tile--selected):hover .card-thumb,
+.card:not(.card--disabled):not(.tile--selected):focus-within .card-thumb,
+.folder-card:not(.tile--selected):hover .card-thumb,
+.folder-card:not(.tile--selected):focus-within .card-thumb {
+  /* A light edge only (045): the full ring and glow are the chosen tile's (below). */
+  box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-lift);
+}
+
+.card:not(.tile--selected):hover .card-title,
+.card:not(.tile--selected):focus-within .card-title,
+.folder-card:not(.tile--selected):hover .card-title,
+.folder-card:not(.tile--selected):focus-within .card-title {
+  color: var(--text);
+}
+
+.card-link {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}
+
+/* The folder tile's open button is laid out like a card link. */
+.folder-open {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card-thumb {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  /* Fallback art: a quiet gradient from the site's hue, a soft light from the top left. */
+  background:
+    radial-gradient(120% 90% at 18% 0%, var(--sheen), transparent 55%),
+    linear-gradient(150deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 38) var(--art-s) var(--art-l2)));
+  box-shadow: var(--shadow);
+  transition: box-shadow 260ms ease;
+}
+
+.card-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* hqdefault.jpg is 4:3 with black bars; cover crops them away in the 16:9 frame. */
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.card-thumb--image .card-image {
+  opacity: 1;
+}
+
+/* The first letter on a small plate, like a save icon. */
+.card-initial {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--plate-line);
+  border-radius: 16px;
+  background: var(--plate);
+  box-shadow: var(--plate-shadow);
+  color: var(--art-ink);
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+/* A bookmark's typed text (063) in the first letter's place: large in the middle, on one line, as
+   large as fits the picture's width (container units: the picture is its container, so it fits in
+   every view, on a folder's paper and in the dock alike). render.ts measures it in ems (--text-em). */
+.thumb--text {
+  container-type: inline-size;
+}
+
+.card-text-art {
+  max-width: 92%;
+  overflow: hidden;
+  color: var(--art-ink);
+  font-size: min(30cqi, calc(84cqi / var(--text-em, 1)));
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: pre;
+  text-overflow: clip;
+}
+
+/* On a paper, high in it: the folder's front covers its lower half. */
+.folder-paper > .card-text-art {
+  margin-bottom: 40%;
+}
+
+/* The dock's picture is lower than 16:9 in a low dock (it gives up its height first, 045), so its
+   text follows its height too: as tall for it as on a card (53% of the height is 30% of a 16:9 width). */
+.dock-preview .dock-picture.thumb--text {
+  container-type: size;
+}
+
+.dock-preview .dock-picture > .card-text-art {
+  font-size: min(30cqi, calc(84cqi / var(--text-em, 1)), 53cqh);
+}

@@ -1,0 +1,38 @@
+/* Over a picture (045): a soft shadow under the header's words keeps them apart from it. */
+:root[data-backdrop-layer='picture'] .gallery-header,
+:root[data-backdrop-layer='picture'] .tag-bar,
+:root[data-backdrop-layer='picture'] .section-heading {
+  text-shadow: 0 1px 12px var(--text-halo);
+}
+
+/* Quiet words that lie on the picture itself, without a box (079): no quieter color reads on every one. */
+:root[data-backdrop-layer='picture'] .key-legend,
+:root[data-backdrop-layer='picture']
+  .home-main
+  :is(.tag-chip, .tag-chip-count, .tag-wheel-turn, .section-count, .section-tools .select-box, .cards-empty, .search-empty) {
+  color: var(--text);
+}
+
+/* The dark theme's glass lets the brightest of a picture through (079: the moon of 바다, where the words
+   on it would be 3.4:1). The section's tools, on the picture itself, stand on a box like the tiles' (a
+   little lighter under the pointer, as glass is); the folders of an open tag, glass on its box, which
+   scrolls over the picture, give their numbers in the words' color. */
+:root[data-theme='dark'][data-backdrop-layer='picture'] .section-tools :is(.tool-button, .gallery-sort):not([aria-pressed='true']) {
+  background: var(--tile-bg);
+}
+
+:root[data-theme='dark'][data-backdrop-layer='picture'] .section-tools :is(.tool-button, .gallery-sort):not([aria-pressed='true']):hover {
+  background: linear-gradient(var(--surface-hover), var(--surface-hover)), var(--tile-bg);
+}
+
+:root[data-theme='dark'][data-backdrop-layer='picture'] .tag-folder-count {
+  color: var(--text);
+}
+
+:root {
+  --text-halo: rgba(237, 241, 248, 0.9);
+}
+
+:root[data-theme='dark'] {
+  --text-halo: rgba(6, 9, 20, 0.75);
+}

@@ -1,0 +1,166 @@
+/* The shortcuts window (shortcuts-window.ts). */
+.shortcuts-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.shortcuts-title {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+}
+
+.shortcuts-subtitle {
+  margin: 16px 0 8px;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.shortcuts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.shortcuts-table th {
+  padding: 8px 8px 8px 0;
+  font-weight: 500;
+  text-align: left;
+}
+
+.shortcuts-table td {
+  padding: 6px 0;
+  white-space: nowrap;
+}
+
+.shortcuts-table tr + tr > * {
+  border-top: 1px solid var(--line);
+}
+
+.shortcut-key {
+  display: inline-block;
+  min-width: 28px;
+  padding: 3px 8px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface);
+  font: 600 0.82rem ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
+}
+
+.shortcut-buttons {
+  text-align: right;
+}
+
+.shortcut-buttons button {
+  margin-left: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.shortcut-buttons button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.shortcut-buttons button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.shortcuts-status {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  color: var(--accent);
+  font-size: 0.84rem;
+}
+
+.shortcuts-fixed {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 0 0 18px;
+  font-size: 0.84rem;
+}
+
+.shortcuts-fixed dd {
+  margin: 0;
+  align-self: center;
+  color: var(--text-dim);
+}
+
+.shortcuts-actions {
+  flex-wrap: wrap;
+}
+
+/* The key that opens the gallery from anywhere (049): a card first in the window. */
+.shortcuts-open {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.shortcuts-open-title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.shortcuts-open-state {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+/* Chrome's keys for any tab (078): opening the gallery and bookmarking the page, each with its key or
+   정해지지 않음. */
+.shortcuts-chrome-keys {
+  justify-self: stretch;
+}
+
+.shortcuts-chrome-keys td {
+  text-align: right;
+}
+
+.shortcut-unset {
+  color: var(--text-dim);
+  font-size: 0.84rem;
+}
+
+.shortcuts-open-steps {
+  margin: 0;
+  padding-left: 1.3em;
+  color: var(--text);
+  font-size: 0.86rem;
+  line-height: 1.7;
+}
+
+.shortcuts-open-steps[hidden] {
+  display: none;
+}
+
+.shortcuts-open-actions {
+  margin: 4px 0 0;
+}
+
+/* The keys that cannot change, folded away. */
+.shortcuts-more > summary {
+  cursor: pointer;
+}
+
+.shortcuts-more > summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

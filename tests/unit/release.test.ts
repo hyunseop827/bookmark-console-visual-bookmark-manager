@@ -80,6 +80,7 @@ describe('release build and package', () => {
     execFileSync('node', ['scripts/build.mjs', '--out', dev]);
     expect(files(dev).filter((file) => file.endsWith('.map'))).toEqual([
       'background.js.map',
+      'gallery/gallery.css.map',
       'gallery/gallery.js.map',
       'gallery/quick-add.js.map',
       'gallery/theme-boot.js.map',

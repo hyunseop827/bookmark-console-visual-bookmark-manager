@@ -1,0 +1,158 @@
+/* Name and tag fields, at the bottom of the tile over its hidden name. */
+.card-rename,
+.card-tags-form {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 8px 12px 10px;
+}
+
+.card-tags-form {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+/* One box that looks like a single field: the chips, then the borderless field right after them. */
+.card-tags-form-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--field);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  cursor: text;
+}
+
+.card-tags-form-chips {
+  display: contents;
+  list-style: none;
+}
+
+.card-tags-form-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 1px 2px 1px 8px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.8rem;
+}
+
+.card-tags-form-chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-tags-form-chip--marked {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.card-tags-form-remove {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.card-tags-form-remove:hover {
+  background: var(--surface-hover);
+  opacity: 1;
+}
+
+.card-tags-form-field--warning {
+  border-color: var(--warning);
+  box-shadow: 0 0 0 4px var(--warning-soft);
+  animation: card-tags-shake 300ms ease;
+}
+
+@keyframes card-tags-shake {
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+/* Warning bubble above the tag box; `bottom` is set from the box's height when it shows. */
+.card-tags-bubble {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  z-index: 4;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--warning);
+  border-radius: 8px;
+  background: var(--surface-strong);
+  color: var(--text);
+  font-size: 0.8rem;
+  text-align: center;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+
+.card-tags-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  border-right: 1px solid var(--warning);
+  border-bottom: 1px solid var(--warning);
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.card-tags-bubble[hidden] {
+  display: none;
+}
+
+.card-tags-form .card-tags-form-input {
+  /* An input is about 20 characters wide by default; let it shrink so it stays on the chips' line
+     (2.5em at least: the tiles are narrower since 048). */
+  flex: 1 0 2.5em;
+  width: 0;
+  min-width: 2.5em;
+  padding: 2px;
+  border: none;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.card-rename-input,
+.card-tags-form-input {
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--field);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  outline: none;
+}

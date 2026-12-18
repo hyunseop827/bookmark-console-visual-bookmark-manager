@@ -1,0 +1,23 @@
+@media (prefers-reduced-motion: reduce) {
+  /* Nothing moves or fades (024), what is added later included (079). */
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .tag-tile:hover {
+    transform: none;
+  }
+
+  /* As specific as the lifting rules (045 added :not(.tile--selected) to them), so they win. */
+  .card:not(.card--disabled):not(.tile--selected):hover,
+  .card:not(.card--disabled):not(.tile--selected):focus-within,
+  .folder-card:not(.tile--selected):hover,
+  .folder-card:not(.tile--selected):focus-within,
+  .card.tile--selected,
+  .folder-card.tile--selected {
+    transform: none;
+  }
+}

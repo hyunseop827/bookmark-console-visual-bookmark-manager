@@ -1,6 +1,8 @@
 // Builds the unpacked extension into dist/.
-// TypeScript entry points are bundled with esbuild; every other file under src/ is copied as is, but
-// for hidden ones and those that are not part of the extension (scripts/shipped.mjs).
+// TypeScript entry points are bundled with esbuild, and so is the style sheet: gallery/gallery.css
+// imports its parts (gallery/styles/, 079), which esbuild joins into the one file the pages load. Every
+// other file under src/ is copied as is, but for hidden ones and those that are not part of the
+// extension (scripts/shipped.mjs).
 // --release leaves out source maps (the package for the Chrome Web Store, npm run package);
 // --out <dir> builds into another folder, for tests only: it must be inside the system temporary
 // folder and outside the project (the output folder is deleted first). Unknown options are an error.
@@ -44,7 +46,7 @@ function tempFolder(out) {
   return real;
 }
 
-const entryPoints = ['background.ts', 'gallery/gallery.ts', 'gallery/quick-add.ts', 'gallery/theme-boot.ts'];
+const entryPoints = ['background.ts', 'gallery/gallery.ts', 'gallery/quick-add.ts', 'gallery/theme-boot.ts', 'gallery/gallery.css'];
 
 await rm(dist, { recursive: true, force: true });
 
@@ -60,7 +62,7 @@ await build({
 });
 
 for (const entry of await readdir(src, { recursive: true, withFileTypes: true })) {
-  if (!entry.isFile() || entry.name.endsWith('.ts')) continue;
+  if (!entry.isFile() || /\.(ts|css)$/.test(entry.name)) continue;
   const from = path.join(entry.parentPath, entry.name);
   const name = path.relative(src, from);
   if (!shipped(name)) continue;

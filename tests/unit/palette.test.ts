@@ -22,7 +22,7 @@ describe('radioStep', () => {
 
 describe('PALETTE_TOKENS', () => {
   it('are tokens both themes define, and the previews take both themes’ tokens', () => {
-    const css = readFileSync(new URL('../../src/gallery/gallery.css', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../../src/gallery/styles/tokens.css', import.meta.url), 'utf8');
     const light = css.slice(css.indexOf(":root,\n.palette-scope[data-preview='light']"), css.indexOf(":root[data-theme='dark']"));
     const dark = css.slice(css.indexOf(":root[data-theme='dark'],\n.palette-scope[data-preview='dark']"));
     expect(light).not.toBe('');

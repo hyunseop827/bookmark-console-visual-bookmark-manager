@@ -1,0 +1,26 @@
+/* The gallery could not open (076, start-failure.ts): in place of a blank page, a window over it in the
+   frame of the others (.confirm-dialog), saying what failed, the error's own words and 다시 열기. */
+.start-failure {
+  position: fixed;
+  inset: 0;
+  /* Over all the page has drawn, the toast (60) included. */
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--backdrop);
+  backdrop-filter: blur(3px);
+}
+
+.start-failure-title {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+}
+
+/* The error as the browser gave it: often in English and long, so it wraps anywhere. */
+.start-failure-error {
+  margin: 0 0 20px;
+  color: var(--text-dim);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
