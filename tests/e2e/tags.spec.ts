@@ -815,12 +815,13 @@ test('a bookmark takes up to ten tags: more are dropped from the field, and a bu
     expect((await editorChips(page, 0)).length).toBe(10);
   }
 
-  // A tag already there is no new tag, so no bubble.
+  // A tag already there is no new tag, so no bubble: looked at once, as the field is cleared by the same
+  // typing that would show it; one shown by mistake would hide itself while a check waited for that.
   await bubbleTime();
   await expect(bubble).toBeHidden();
   await input.fill('T1 ');
   await expect(input).toHaveValue('');
-  await expect(bubble).toBeHidden();
+  expect(await bubble.isHidden()).toBe(true);
 
   // After removing one, another fits.
   await input.press('Backspace');
