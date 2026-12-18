@@ -85,7 +85,7 @@ export function withRecent(recent: readonly string[], id: string): string[] {
 }
 
 /** The parts of a folder list (startFolderPicker) and what it does with the folder chosen. */
-export interface FolderPickerParts {
+interface FolderPickerParts {
   /** The field narrowing the folders by what is typed: a combobox controlling `list`. */
   filter: HTMLInputElement;
   /** The folders: a listbox. */
@@ -96,7 +96,7 @@ export interface FolderPickerParts {
   pick(id: string): void;
 }
 
-export interface FolderPicker {
+interface FolderPicker {
   /** Shows `choices` narrowed by what the field holds, the first of them marked. */
   show(choices: readonly FolderChoice[]): void;
   /** Takes its listeners away. */

@@ -28,7 +28,7 @@ import { MAX_THUMBNAIL_TEXT, normalizeLook, normalizeThumbnailUrl, textCharacter
 import { MESSAGES } from './messages';
 import { languageFor, t } from './i18n';
 
-export interface ThumbnailEditorOptions {
+interface ThumbnailEditorOptions {
   /** True for a folder's look (064) rather than a bookmark's thumbnail. */
   folder?: boolean;
   /** The address chosen now (synced), if any. */

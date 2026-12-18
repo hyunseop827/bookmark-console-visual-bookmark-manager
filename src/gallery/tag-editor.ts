@@ -25,7 +25,7 @@ const WARNING_MS = 3000;
 /** Keys usually held for a shortcut; pressing them keeps the last chip marked. */
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 
-export interface TagEditOptions {
+interface TagEditOptions {
   /** The card's current tags. */
   tags: readonly string[];
   /** Tags already in use, most used first: offered while typing (047). */

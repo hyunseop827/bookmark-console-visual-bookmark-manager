@@ -19,7 +19,7 @@ import { isGalleryUrl } from './open-gallery';
 export const QUICK_ADD_COMMAND = 'quick-add';
 
 /** The small window's page within the extension. */
-export const QUICK_ADD_PATH = 'gallery/quick-add.html';
+const QUICK_ADD_PATH = 'gallery/quick-add.html';
 
 /** The size of the small window when it opens as a window of its own, not as the toolbar's popup. */
 export const WINDOW_WIDTH = 380;
@@ -40,12 +40,12 @@ export interface QuickAddTab {
  * What a quick add did: the bookmark (`created` now, or the page's already), and how the small window
  * showed (none when it could not open), or why nothing was bookmarked.
  */
-export type QuickAddResult =
+type QuickAddResult =
   | { ok: true; id: string; created: boolean; shown: 'popup' | 'window' | 'none' }
   | { ok: false; reason: string };
 
 /** Opens the toolbar button's popup in window `windowId`; fails where Chrome cannot (before 127). */
-export type OpenPopup = (windowId: number) => Promise<void>;
+type OpenPopup = (windowId: number) => Promise<void>;
 
 const openPopup: OpenPopup = async (windowId) => {
   if (typeof chrome.action.openPopup !== 'function') throw new Error('action.openPopup is not available');

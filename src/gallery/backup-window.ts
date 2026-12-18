@@ -6,7 +6,7 @@ import { BACKUP_PARTS, isBackupPart, parseBackupText, partCounts, type BackupPar
 import { locale, num, t } from './i18n';
 import type { MessageKey } from './messages';
 
-export interface BackupWindowHooks {
+interface BackupWindowHooks {
   /** How much of each part this extension keeps now. */
   counts(): Promise<Record<BackupPart, number>>;
   /** Saves `parts` to a file (the page says how it went). */

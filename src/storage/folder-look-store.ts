@@ -16,7 +16,7 @@ const KEY_PREFIX = 'fl.';
  * What a folder shows in place of its papers (064): text, large, or an image (its address). A folder
  * has one or the other; its color is kept apart, in "fc" (057).
  */
-export type FolderLook = { text: string; url?: undefined } | { url: string; text?: undefined };
+type FolderLook = { text: string; url?: undefined } | { url: string; text?: undefined };
 
 /** The parts of chrome.storage.sync used (a fake implements it in unit tests). */
 export interface FolderLookArea {

@@ -100,7 +100,7 @@ export function edgeStep(distance: number): number {
   return Math.ceil(((EDGE_ZONE - Math.max(distance, 0)) / EDGE_ZONE) * EDGE_MAX_STEP);
 }
 
-export interface DragOptions {
+interface DragOptions {
   /** The id a tile is dragged as, or undefined when it may not be dragged now. */
   draggableId(tile: HTMLElement): string | undefined;
   /**
@@ -142,7 +142,7 @@ let dropped = false;
 let marked: Element | undefined;
 
 /** How long the other tiles take to slide to their new places. */
-export const SLIDE_MS = 300;
+const SLIDE_MS = 300;
 
 /** The tiles shown in `list`, in order: rows from top to bottom. */
 function tilesIn(list: Element): HTMLElement[] {

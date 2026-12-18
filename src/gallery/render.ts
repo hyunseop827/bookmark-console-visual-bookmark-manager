@@ -321,7 +321,7 @@ export type FolderPreview = { kind: 'bookmark'; item: BookmarkItem } | { kind: '
  * A folder in a list of tiles: its contents in Chrome's order (`changeable`: may be renamed and
  * deleted), and its first items (up to FOLDER_PREVIEWS) to show on it.
  */
-export interface FolderTile {
+interface FolderTile {
   id: string;
   title: string;
   counts: { bookmarks: number; folders: number };
@@ -552,7 +552,7 @@ export type Tile = { kind: 'bookmark'; item: BookmarkItem; group?: string } | { 
  * were compared by (as shown), each bookmark's own address (in their order), their ids, and how many
  * of them 하나만 남기기 deletes (none: no button).
  */
-export interface DuplicateHeader {
+interface DuplicateHeader {
   key: string;
   label: string;
   urls: readonly string[];
@@ -616,7 +616,7 @@ function keyOfEntry(entry: ListEntry): string {
  * bookmark's own address, one a line. Not a tile (no .card): counts of tiles, moving between them by
  * the arrow keys and dragging pass it by. It comes in with a short fade, once (markEntrance).
  */
-export function createGroupHeader(header: DuplicateHeader, doc: Document = document): HTMLElement {
+function createGroupHeader(header: DuplicateHeader, doc: Document = document): HTMLElement {
   const row = doc.createElement('div');
   row.className = 'dup-group';
   row.dataset.groupKey = header.key;

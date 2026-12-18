@@ -29,7 +29,7 @@ export interface FolderWin {
   closingByKeyboard: boolean;
 }
 
-export interface FolderWindowsHooks {
+interface FolderWindowsHooks {
   /**
    * The room the windows open and grow in (left of the dock, below `top`: the top bar's bottom, 061),
    * and the room kept under a large one.
@@ -44,7 +44,7 @@ export interface FolderWindowsHooks {
   closed: (win: FolderWin, next: FolderWin | undefined) => void;
 }
 
-export interface FolderWindows {
+interface FolderWindows {
   /** The page's own window. */
   primary: FolderWin;
   /** The open windows, back to front. */

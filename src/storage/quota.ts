@@ -10,7 +10,7 @@ import { MAX_ITEMS, QUOTA_BYTES, QUOTA_BYTES_PER_ITEM, itemBytes } from './codec
 export const TAG_ITEMS_RESERVED = 16;
 
 /** The parts of chrome.storage.sync the check asks (a fake implements them in unit tests). */
-export interface MeasuredArea {
+interface MeasuredArea {
   get(keys: null): Promise<Record<string, unknown>>;
   getBytesInUse(keys?: string | string[] | null): Promise<number>;
 }

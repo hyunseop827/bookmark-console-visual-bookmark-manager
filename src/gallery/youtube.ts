@@ -4,7 +4,7 @@
 // picture fetched from the web. Playlist links have no thumbnail of their own in the URL; YouTube's
 // oEmbed endpoint gives one (see playlist-thumbnails.ts).
 
-export interface YouTubeRef {
+interface YouTubeRef {
   videoId?: string;
   playlistId?: string;
 }

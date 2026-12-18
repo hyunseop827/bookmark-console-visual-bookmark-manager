@@ -90,7 +90,7 @@ export function isReserved(name: string): boolean {
  * a key of the named shape (F2, Space, PageUp), then the key: of the named shape, or typed text in
  * upper case (T, ?, ㅅ, क्ष, ԵՒ); never blank, and never a modifier, Dead or Process.
  */
-export function isKeyName(name: string): boolean {
+function isKeyName(name: string): boolean {
   const match = /^(Ctrl\+)?(Alt\+)?(Cmd\+)?(Shift\+)?(.+)$/su.exec(name);
   if (!match) return false;
   const shift = match[4];

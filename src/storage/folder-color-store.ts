@@ -36,14 +36,14 @@ export class FolderColorQuotaError extends Error {
 }
 
 /** Thrown when the shapes do not fit in what is left of the sync quota (067). */
-export class FolderShapeQuotaError extends Error {
+class FolderShapeQuotaError extends Error {
   constructor() {
     super(t('shape.quota'));
   }
 }
 
 /** What a store keeps for folders: its item, the values it knows, and the error when they do not fit. */
-export interface FolderValueKind<V extends string> {
+interface FolderValueKind<V extends string> {
   readonly item: string;
   readonly isValue: (value: unknown) => value is V;
   readonly quotaError: () => Error;
@@ -70,7 +70,7 @@ export type FolderShapeStore = FolderValueStore<FolderShape>;
 export const FolderShapeStore = { open: (area?: FolderColorArea) => FolderValueStore.open(SHAPES, area) };
 
 /** A value for each folder key (colors 057, shapes 067), all in one item. */
-export class FolderValueStore<V extends string> {
+class FolderValueStore<V extends string> {
   private colors = new Map<string, V>();
   private readonly listeners = new Set<() => void>();
   /**

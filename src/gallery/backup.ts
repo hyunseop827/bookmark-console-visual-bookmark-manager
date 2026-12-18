@@ -46,9 +46,9 @@ export function isBackupPart(value: unknown): value is BackupPart {
   return BACKUP_PARTS.includes(value as BackupPart);
 }
 
-export const BACKUP_APP = 'bookmark-gallery';
-export const BACKUP_KIND = 'backup';
-export const BACKUP_VERSION = 1;
+const BACKUP_APP = 'bookmark-gallery';
+const BACKUP_KIND = 'backup';
+const BACKUP_VERSION = 1;
 /** Where the page notes, just before opening again after an import, how many were skipped (sessionStorage). */
 export const IMPORT_DONE_KEY = 'gallery.importDone';
 /** How this PC keeps a folder's photo (photo-store.ts): "f:<its id>". */
@@ -62,10 +62,10 @@ const FOLDER_LOOK_PREFIX = 'fl.';
 const DATA_URL = /^data:(image\/[A-Za-z0-9.+-]+);base64,([A-Za-z0-9+/]*={0,2})$/;
 
 /** A bookmark's chosen thumbnail: the address of an image, or a look (063: text and color). */
-export type ThumbnailEntry = { url: string } | { text?: string; color?: FolderColor };
+type ThumbnailEntry = { url: string } | { text?: string; color?: FolderColor };
 
 /** What a folder has: its color (057), shape (067), and text or image address (064). */
-export interface FolderEntry {
+interface FolderEntry {
   color?: FolderColor;
   shape?: FolderShape;
   text?: string;
@@ -73,7 +73,7 @@ export interface FolderEntry {
 }
 
 /** Photos as data URLs: bookmarks' by url key, folders' by folder key. */
-export interface PhotoEntries {
+interface PhotoEntries {
   bookmarks: Map<string, string>;
   folders: Map<string, string>;
 }
@@ -210,7 +210,7 @@ export interface ParsedBackup {
   skipped: Record<BackupPart, number>;
 }
 
-export type BackupReadResult = { ok: true; backup: ParsedBackup } | { ok: false; reason: 'notBackup' | 'newer' };
+type BackupReadResult = { ok: true; backup: ParsedBackup } | { ok: false; reason: 'notBackup' | 'newer' };
 
 /**
  * Reads a backup file's text. Not a backup (not JSON, not this extension's) or from a newer version:
@@ -375,7 +375,7 @@ function chromeNumberText(value: number): string {
  */
 export const EMPTY_ITEM = 0;
 
-export type SyncPlan =
+type SyncPlan =
   | { ok: true; set: Record<string, unknown>; remove: string[] }
   | { ok: false; reason: 'quota' | 'tagsUnreadable' | 'tagsIncomplete' };
 
@@ -460,7 +460,7 @@ export function planSyncImport(current: Record<string, unknown>, data: BackupDat
 }
 
 /** The parts of chrome.storage.sync an import writes with (a fake implements it in unit tests). */
-export interface SyncWriter {
+interface SyncWriter {
   get(keys: string[]): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
   remove(keys: string[]): Promise<void>;

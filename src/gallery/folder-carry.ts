@@ -5,7 +5,7 @@
 import { colorMoves } from './folder-colors';
 
 /** What is carried, as its store keeps it (folder-color-store.ts, folder-look-store.ts). */
-export interface CarriedStore {
+interface CarriedStore {
   /** Whether the store has something under a key (for looks, an item this version cannot read too). */
   has(key: string): boolean;
   move(moves: readonly { from: string; to: string }[]): Promise<void>;

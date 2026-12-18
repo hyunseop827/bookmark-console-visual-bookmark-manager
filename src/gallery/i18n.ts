@@ -7,7 +7,7 @@
 // set to (079).
 import { MESSAGES, type MessageKey } from './messages';
 
-export type Lang = 'ko' | 'en';
+type Lang = 'ko' | 'en';
 export type LanguageChoice = 'auto' | Lang;
 
 /** The choices, in the order the settings list them (each in its own language). */

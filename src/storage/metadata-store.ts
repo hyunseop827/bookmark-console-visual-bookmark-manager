@@ -24,7 +24,7 @@ export const SAVE_DELAY_MS = 1000;
 /** 2 s apart keeps a long editing session under the 1,800 writes an hour limit. */
 export const MIN_SAVE_INTERVAL_MS = 2000;
 /** Share of the sync quota at which the gallery warns that space is running out. */
-export const NEAR_LIMIT_RATIO = 0.9;
+const NEAR_LIMIT_RATIO = 0.9;
 /** Longest tag, in characters (code points). Longer tags are dropped, not cut. */
 export const MAX_TAG_LENGTH = 25;
 /** Most tags a bookmark keeps; the ones after the first MAX_TAGS are dropped. */
@@ -49,7 +49,7 @@ export type StoreError =
   /** storage.sync rejected the write (e.g. rate limit), or did not answer before it (079); it is retried with the next save. */
   | { type: 'write'; message: string };
 
-export interface Usage {
+interface Usage {
   bytes: number;
   quota: number;
   ratio: number;

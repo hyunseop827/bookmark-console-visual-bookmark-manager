@@ -10,12 +10,12 @@ import { LANGUAGE_CHOICES, readLanguageChoice, saveLanguageChoice, t, type Langu
 import { THEME_CHOICES, readTheme, saveTheme, type ThemeChoice } from './theme';
 
 /** The end of the address that asks for the welcome: its first step, or its settings. */
-export const WELCOME_HASH = '#welcome';
-export const WELCOME_SETTINGS_HASH = '#welcome-settings';
+const WELCOME_HASH = '#welcome';
+const WELCOME_SETTINGS_HASH = '#welcome-settings';
 /** Where the code is published (068; 076: source available under a non-commercial license, LICENSE). */
-export const SOURCE_URL = 'https://github.com/hyunseop827/chrome-bookmarker';
+const SOURCE_URL = 'https://github.com/hyunseop827/chrome-bookmarker';
 
-export interface WelcomeHooks {
+interface WelcomeHooks {
   /** The keys that open the gallery, as Chrome shows them ('' when none is set). */
   galleryKey(): Promise<string>;
   /** Opens the shortcuts window (over the welcome). */
@@ -33,7 +33,7 @@ export interface WelcomeHooks {
   closed(): void;
 }
 
-export interface Welcome {
+interface Welcome {
   /** Shows the welcome when the page's address asks for it (and takes that from the address); whether it did. */
   openIfAsked(): boolean;
   /** Previews were turned on or off. */

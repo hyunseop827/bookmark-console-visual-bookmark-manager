@@ -11,9 +11,9 @@ import { t } from '../gallery/i18n';
 import { CAPTURE_MENU_ID, captureThumbnail } from './capture';
 import { quickAdd, type QuickAddTab } from './quick-add';
 
-export const CONSOLE_MENU_ID = 'console';
-export const QUICK_ADD_MENU_ID = 'quick-add';
-export const QUICK_ADD_ACTION_MENU_ID = 'quick-add-action';
+const CONSOLE_MENU_ID = 'console';
+const QUICK_ADD_MENU_ID = 'quick-add';
+const QUICK_ADD_ACTION_MENU_ID = 'quick-add-action';
 
 /** Web pages only: Chrome's own pages can be neither bookmarked here nor captured. */
 const WEB_PAGES = ['http://*/*', 'https://*/*'];

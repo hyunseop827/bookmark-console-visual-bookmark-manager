@@ -6,7 +6,7 @@
 import { TERM_SEPARATORS, fold } from './tags';
 
 /** One search term: its text (folded, without "#"), and whether it was typed with "#" (tags only). */
-export interface SearchTerm {
+interface SearchTerm {
   text: string;
   tag: boolean;
 }

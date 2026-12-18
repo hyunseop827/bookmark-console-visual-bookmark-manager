@@ -2,7 +2,7 @@
 // laid over the card's text as a sibling of the card link, so typing and clicking in it never
 // follow the link.
 
-export interface InlineEditOptions {
+interface InlineEditOptions {
   /** Starting text, all selected. */
   value: string;
   /** Accessible name of the field. */

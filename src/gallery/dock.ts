@@ -17,7 +17,7 @@
 import { t } from './i18n';
 import { THUMBNAIL_SHOWN } from './render';
 
-export interface DockInfo {
+interface DockInfo {
   kind: string;
   title: string;
   sub: string;
@@ -26,9 +26,9 @@ export interface DockInfo {
 }
 
 /** What can be done from the dock to the folder a window shows (060; 064 its look in place of its color). */
-export type WindowAction = 'rename' | 'thumb' | 'move' | 'delete' | 'close';
+type WindowAction = 'rename' | 'thumb' | 'move' | 'delete' | 'close';
 
-export interface DockHooks {
+interface DockHooks {
   /** What `tile` is (undefined when it is not known any more). */
   describe: (tile: HTMLElement) => DockInfo | undefined;
   /** Moves `tile`'s bookmark or folder to another folder (047). */
@@ -93,13 +93,13 @@ const WINDOW_ACTIONS: readonly { name: WindowAction; label: string; key: string;
 ];
 
 /** "b<id>" for a bookmark card, "f<id>" for a folder tile (as render.ts keys tiles). */
-export function tileKey(tile: HTMLElement): string | undefined {
+function tileKey(tile: HTMLElement): string | undefined {
   if (tile.classList.contains('folder-card') && tile.dataset.folderId !== undefined) return `f${tile.dataset.folderId}`;
   if (tile.classList.contains('card') && tile.dataset.id !== undefined) return `b${tile.dataset.id}`;
   return undefined;
 }
 
-export interface Dock {
+interface Dock {
   /** Shows what is chosen as it is now (or the library when it is gone). */
   refresh: () => void;
   /** The chosen tile, while a tile is chosen. */

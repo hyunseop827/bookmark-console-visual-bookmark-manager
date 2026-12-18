@@ -19,7 +19,7 @@ export const MAX_THUMBNAIL_URL_LENGTH = 1000;
  * Typed text longer than this is refused before it is parsed (a pasted page, not an address). It
  * is far above MAX_THUMBNAIL_URL_LENGTH, since normalizing can shorten an address (":443", "./").
  */
-export const MAX_TYPED_URL_LENGTH = 20_000;
+const MAX_TYPED_URL_LENGTH = 20_000;
 const KEY_PREFIX = 'th.';
 
 /** The parts of chrome.storage.sync used (a fake implements it in unit tests). */
@@ -33,7 +33,7 @@ export interface ThumbnailArea {
   };
 }
 
-export type ThumbnailUrlResult = { ok: true; url: string } | { ok: false; message: string };
+type ThumbnailUrlResult = { ok: true; url: string } | { ok: false; message: string };
 
 /**
  * Checks a typed thumbnail address: trimmed, an http: or https: URL whose normalized form (the
@@ -117,7 +117,7 @@ function storedLook(value: unknown): ThumbnailLook | undefined {
 }
 
 /** What a bookmark has chosen: an image address, or a look (063). */
-export type Choice = string | ThumbnailLook;
+type Choice = string | ThumbnailLook;
 
 /** A stored value as a choice: an address that passes the check, else a look, else nothing (also read by backups, 073). */
 export function storedChoice(value: unknown): Choice | undefined {

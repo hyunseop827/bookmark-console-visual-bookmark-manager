@@ -79,7 +79,7 @@ export function startShowing(count: number, start: number, index: number, size =
 }
 
 /** The entries of one page (url-key.ts) that another entry shares (062): the page's key, and its entries. */
-export interface DuplicateGroup<T> {
+interface DuplicateGroup<T> {
   key: string;
   entries: T[];
 }

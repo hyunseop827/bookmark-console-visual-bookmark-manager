@@ -19,7 +19,7 @@ import {
 } from './shortcuts';
 import { t } from './i18n';
 
-export interface ShortcutHooks {
+interface ShortcutHooks {
   /** Runs `action`. */
   run: (action: ShortcutAction) => void;
   /** False while the page should not take shortcuts (a field is being edited). */
@@ -41,7 +41,7 @@ const CHROME_COMMANDS = [
 ] as const;
 
 /** The key Chrome runs command `name` with (manifest commands), '' when there is none. */
-export async function commandKey(name: string): Promise<string> {
+async function commandKey(name: string): Promise<string> {
   try {
     const commands = await chrome.commands.getAll();
     return commands.find((command) => command.name === name)?.shortcut ?? '';

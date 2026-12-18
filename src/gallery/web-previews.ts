@@ -12,7 +12,7 @@ export const FAILED_TTL_MS = 24 * 60 * 60 * 1000;
 export const MAX_REQUESTS = 4;
 /** Only the start of a page is read: the image is named in its head. */
 export const MAX_PAGE_BYTES = 1024 * 1024;
-export const TIMEOUT_MS = 10_000;
+const TIMEOUT_MS = 10_000;
 /** The origins the user grants to turn web previews on. */
 export const PREVIEW_ORIGINS = ['http://*/*', 'https://*/*'];
 const KEY_PREFIX = 'og:';

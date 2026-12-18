@@ -20,7 +20,7 @@ export function tagOfWord(word: string): string {
 }
 
 /** Why a name typed for a tag cannot be one (parseTagName). */
-export type TagNameProblem = 'empty' | 'separator' | 'tooLong';
+type TagNameProblem = 'empty' | 'separator' | 'tooLong';
 
 /**
  * The tag a name typed for a single tag stands for (078: renaming a tag), by the tag field's rules

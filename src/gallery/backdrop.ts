@@ -11,19 +11,19 @@ import type { MessageKey } from './messages';
 export type Theme = 'light' | 'dark';
 
 /** Kinds of backdrop, which the menu groups them by. */
-export type BackdropGroup = 'default' | 'solid' | 'theme';
+type BackdropGroup = 'default' | 'solid' | 'theme';
 
 /**
  * What is drawn over the color: `picture`, an image (under a veil of the theme's color, so text
  * keeps its contrast); `none`, nothing.
  */
-export type BackdropLayer = 'picture' | 'none';
+type BackdropLayer = 'picture' | 'none';
 
 /**
  * How a backdrop paints in one theme. `color` is any CSS color, a theme token (`var(--bg)`) too;
  * `image`, for the picture layer, a file of the extension (relative to the gallery page).
  */
-export interface BackdropPaint {
+interface BackdropPaint {
   color: string;
   layer: BackdropLayer;
   image?: string;
@@ -146,7 +146,7 @@ export function saveBackdrop(id: string): void {
 }
 
 /** Shows backdrop `id` (the saved one by default) in the theme the page shows now. */
-export function applyBackdrop(id: string = readBackdrop()): void {
+function applyBackdrop(id: string = readBackdrop()): void {
   const root = document.documentElement;
   const theme: Theme = root.dataset.theme === 'dark' ? 'dark' : 'light';
   const paint = paintOf(id, theme);
