@@ -523,7 +523,7 @@ export const MESSAGES = m({
   'shortcut.newFolderLegend': { ko: '새 폴더', en: 'New folder' },
   'shortcut.help': { ko: '단축키 보기·바꾸기', en: 'View and change shortcuts' },
   'shortcut.helpLegend': { ko: '단축키', en: 'Shortcuts' },
-  'fixed.move': { ko: '타일·카테고리 사이 옮기기', en: 'Move between tiles and categories' },
+  'fixed.move': { ko: '타일·태그 사이 옮기기', en: 'Move between tiles and tags' },
   'fixed.open': { ko: '타일 열기', en: 'Open a tile' },
   'fixed.close': { ko: '패널·창 닫기, 검색 지우기', en: 'Close panels and windows, clear the search' },
   'fixed.tab': { ko: '다음 단추로', en: 'Next control' },
