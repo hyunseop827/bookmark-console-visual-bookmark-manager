@@ -69,7 +69,7 @@ interface ThumbnailEditorOptions {
    * Shows a look being chosen on the dock's copy of the card's picture (063): `draw` draws it on each
    * copy the dock shows, undefined shows the picture as it is again. The editor also shows it on a
    * copy of the picture (`picture`) of its own beside the text field, which shows without a dock and
-   * in a low dock only (gallery.css).
+   * in a low dock only (styles/thumbnail-editor.css).
    */
   showPreview?(draw: ((picture: HTMLElement) => void) | undefined): void;
   /** Called once the editor is gone, before focus goes back and `end` (063: the dock shows its buttons again). */
@@ -241,7 +241,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
   text.spellcheck = false;
   text.value = options.currentLook?.text ?? '';
   // A copy of the picture of its own, to show the look on (063): without the dock, and in a dock too
-  // low to show its own picture large (gallery.css shows it only then).
+  // low to show its own picture large (styles/thumbnail-editor.css shows it only then).
   const ownPreview = doc.createElement('span');
   ownPreview.className = 'card-thumb-look-preview';
   ownPreview.setAttribute('aria-hidden', 'true');

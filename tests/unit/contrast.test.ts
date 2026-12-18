@@ -42,7 +42,7 @@ function contrast(one: Color, other: Color): number {
 // pill brightens when focused in the light theme only: in the dark theme its hint would drop to 3.7:1.
 // The section's tools lie on the picture itself and the folders of an open tag on its box, as glass
 // (pointed at or not): in the dark theme, which lets the moon through it, the tools have a box like the
-// tiles' and the folders' numbers the words' color (gallery.css).
+// tiles' and the folders' numbers the words' color (styles/over-picture.css).
 const PAGES = [
   {
     theme: 'light',

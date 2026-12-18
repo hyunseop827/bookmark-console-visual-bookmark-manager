@@ -108,7 +108,7 @@ interface Dock {
   chosenWindow: () => HTMLDialogElement | null;
   /** Chooses the folder window `dialog`: the dock shows the folder it shows now (060). */
   showWindow: (dialog: HTMLDialogElement) => void;
-  /** Whether the dock shows: a window wider than 1000px (gallery.css). */
+  /** Whether the dock shows: a window wider than 1000px (styles/dock.css). */
   shown: () => boolean;
   /** While a dock button presses the tile's own control, that button's action (`data-action`, 063). */
   pressing: () => string | undefined;

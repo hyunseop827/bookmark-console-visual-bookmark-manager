@@ -1144,9 +1144,9 @@ function rememberFocus(): () => void {
 let barHeight = 0;
 
 /**
- * How tall the top bar is (061, --bar-height: where the dock sticks, gallery.css, and where scrolling
+ * How tall the top bar is (061, --bar-height: where the dock sticks, styles/dock.css, and where scrolling
  * while dragging starts, drag.ts), and where the dock starts on the page (below the bar), for its
- * height (gallery.css, 045): kept while scrolling, so it does not change size then.
+ * height (styles/dock.css, 045): kept while scrolling, so it does not change size then.
  */
 function syncDockTop(): void {
   // Rounded up, so the dock sticking 16px below it never reaches under its bottom edge.
@@ -1493,7 +1493,7 @@ function renderTagCloud(groups: readonly TagGroup[]): void {
     most = Math.max(most, uses);
   }
   tagCloud.hidden = groups.length === 0;
-  // With a tag open, the tags scroll within a part of the window, its details under them (gallery.css).
+  // With a tag open, the tags scroll within a part of the window, its details under them (styles/tag-view.css).
   tagCloud.toggleAttribute('data-open', openTagKey !== undefined);
   tagCloud.toggleAttribute('data-enter', entering);
   tagCloud.replaceChildren(
@@ -1705,7 +1705,7 @@ function tagTileKeys(event: KeyboardEvent): void {
     const shown = shownTagTiles();
     const at = shown.indexOf(tile);
     if (at < 0) return;
-    // Where the tiles are laid out: each stands in an item as high as its row (gallery.css).
+    // Where the tiles are laid out: each stands in an item as high as its row (styles/tiles.css).
     const boxes = shown.map((entry) => {
       const item = entry.parentElement!;
       return { left: item.offsetLeft, top: item.offsetTop, width: item.offsetWidth };

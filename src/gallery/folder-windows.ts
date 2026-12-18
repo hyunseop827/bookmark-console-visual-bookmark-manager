@@ -75,11 +75,11 @@ function partsOf(dialog: HTMLDialogElement) {
   };
 }
 
-/** The lowest stacking level of the windows (gallery.css); each one in front is one higher. */
+/** The lowest stacking level of the windows (styles/folder-window.css); each one in front is one higher. */
 export const BASE_Z = 10;
 /**
  * How many windows in front have a level of their own (061): the levels stop under the top bar's (40,
- * gallery.css), which stays over every window with the settings in it.
+ * styles/top-bar.css), which stays over every window with the settings in it.
  */
 export const LEVELS = 30;
 

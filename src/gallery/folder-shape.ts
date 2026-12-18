@@ -62,7 +62,7 @@ export function shapeSlots(shape: FolderShape | undefined): { count: number; fil
 }
 
 /**
- * A small folder drawn in `shape` (gallery.css, by its data-shape), as 폴더 설정 shows each shape
+ * A small folder drawn in `shape` (styles/icons.css, by its data-shape), as 폴더 설정 shows each shape
  * beside its name.
  */
 export function folderShapeIcon(shape: FolderShape, doc: Document = document): HTMLElement {

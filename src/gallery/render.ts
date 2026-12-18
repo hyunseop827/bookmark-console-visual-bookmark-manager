@@ -123,7 +123,7 @@ const MEASURED_SIZES = [2, 3, 4, 6, 8, 12, 16, 24, 100];
 
 /**
  * The width of `text` in ems, in the bold type of the typed text art (063), from which its size is
- * set (gallery.css: as large as fits the picture's width, in every view, on a paper and in the dock).
+ * set (styles/tiles.css and folder-tiles.css: as large as fits the picture's width, in every view, on a paper and in the dock).
  * Measured on a canvas in the page's type, once per text; without one, each character is taken as 1.3em.
  */
 function emWidth(text: string): number {
@@ -155,13 +155,13 @@ function emWidth(text: string): number {
 function drawArt(thumb: HTMLElement, base: { hue: number; initial: string }, look: ThumbnailLook | undefined, paper: boolean): void {
   const doc = thumb.ownerDocument;
   thumb.style.setProperty('--hue', String(look?.color ? hueOf(look.color) : base.hue));
-  // As vivid as a colored folder (057, gallery.css).
+  // As vivid as a colored folder (057, styles/folder-window.css).
   if (look?.color) thumb.dataset.color = look.color;
   else delete thumb.dataset.color;
   // Fetched pictures are not added over a look (setCardThumbnail, setPaperThumbnail).
   if (look) thumb.dataset.look = 'true';
   else delete thumb.dataset.look;
-  // The text's size follows the picture's width (container units, gallery.css).
+  // The text's size follows the picture's width (container units, styles/tiles.css and folder-tiles.css).
   thumb.classList.toggle('thumb--text', look?.text !== undefined);
   thumb.querySelector(':scope > .card-initial, :scope > .folder-paper-initial, :scope > .card-text-art')?.remove();
   const art = doc.createElement('span');
@@ -414,7 +414,7 @@ function drawFolderLook(thumb: HTMLElement, text: string | undefined, images: re
   thumb.querySelector(':scope > .folder-glyph')?.remove();
   for (const cover of thumb.querySelectorAll(':scope > .folder-cover')) cover.remove();
   thumb.classList.remove('folder-thumb--image');
-  // The text's size follows the picture's width (container units, gallery.css).
+  // The text's size follows the picture's width (container units, styles/folder-tiles.css).
   thumb.classList.toggle('folder-thumb--glyph', text !== undefined);
   if (text !== undefined) {
     const glyph = doc.createElement('span');

@@ -182,7 +182,7 @@ const SIGNS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'drag
  * Stops the picture's drift while nobody is at the page (079): the window is not in front, a window
  * of ours is over the page (its backdrop blurs all of it), or nothing has moved for REST_AFTER_MS.
  * Drawn again, with every glass over it, at each frame of the screen, it kept a laptop busy for
- * nothing. It goes on from where it stopped (data-still only pauses the animation, gallery.css).
+ * nothing. It goes on from where it stopped (data-still only pauses the animation, styles/base.css).
  */
 export function restBackdrop(backdrop: HTMLElement, page: Window = window): void {
   let last = 0;
