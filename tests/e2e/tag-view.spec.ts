@@ -468,7 +468,7 @@ test('a tag renamed to its own name is spelled so everywhere, on pages this PC h
   await expect.poll(() => storedTags(serviceWorker, [elsewhere])).toEqual({ [elsewhere]: ['Blues'] });
 });
 
-test('되돌리기 of a rename whose bookmarks got other tags since says there is nothing to undo, the open tag as it was (079)', async ({
+test('되돌리기 of a rename whose bookmarks got other tags since says there is nothing to undo, the open tag as it was; focus to the tags, else the search field (079)', async ({
   context,
   extensionId,
   serviceWorker,
@@ -498,6 +498,35 @@ test('되돌리기 of a rename whose bookmarks got other tags since says there i
   await expect(title).toHaveText('#책 · 북마크 1개 · 폴더 1곳');
   // Focus, gone with the 되돌리기 pressed, to the tags.
   await expect(tagTile(page, '책')).toBeFocused();
+
+  // Pressed in 전체 (the toast outlasts leaving 태그): to the search field.
+  const rename = async (to: string) => {
+    await page.locator('#tag-rename').click();
+    await page.locator('#folder-name-input').fill(to);
+    await page.locator('#folder-name-input').press('Enter');
+    await expect(title).toHaveText(`#${to} · 북마크 1개 · 폴더 1곳`);
+  };
+  await rename('고전');
+  await passSaveDelay(page);
+  await expect.poll(() => storedTags(serviceWorker, ['https://c.example/'])).toEqual({ 'https://c.example/': ['AI', '고전', '소설'] });
+  await chooseShow(page, 'all');
+  await setTags(serviceWorker, { 'https://c.example/': ['AI', '고전'] });
+  const tagsOfC = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^C$/ }) }).locator('.card-tag');
+  await expect(tagsOfC).toHaveText(['#AI', '#고전']);
+  await status.locator('.gallery-status-action').click();
+  await expect(status).toHaveText('그 뒤에 다시 바뀌어 되돌릴 것이 없습니다.');
+  await expect(page.locator('#search')).toBeFocused();
+
+  // So when the tags cannot be read meanwhile (saved by a newer version on another PC).
+  await chooseShow(page, 'tags');
+  await tagTile(page, '고전').click();
+  await rename('시');
+  await chooseShow(page, 'all');
+  await serviceWorker.evaluate(() => chrome.storage.sync.set({ m: { v: 99, r: 'newer', n: 1 } }));
+  await expect(page.locator('#storage-warning')).toContainText('다른 기기에서 저장한 태그를 읽을 수 없어');
+  await status.locator('.gallery-status-action').click();
+  await expect(status).toHaveText('태그를 아직 읽지 못해 바꾸지 않았습니다.');
+  await expect(page.locator('#search')).toBeFocused();
 });
 
 test('with no tags, 태그 says what to do and shows the bookmarks without tags; tags from another PC come in, an open tag gone closes', async ({

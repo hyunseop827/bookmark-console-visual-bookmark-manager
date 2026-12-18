@@ -1950,11 +1950,12 @@ function sayTagGone(key: string, name: string, said: typeof tagGoneSaid): void {
 
 /**
  * Focus lost as a rename or delete of a tag ends (078: its dialog closed, the button or tile that opened
- * it gone meanwhile with the tag, on another PC), or with the toast of a 되돌리기 that had nothing to undo
- * (079): to the tags' Tab stop, else the search field.
+ * it gone meanwhile with the tag, on another PC), or with the toast of a 되돌리기 that changed nothing
+ * (079: nothing left to undo, the tags not read; pressed in 태그 or after leaving it): to the tags' Tab
+ * stop in 태그, else the search field.
  */
 function keepTagFocus(): void {
-  if (scope === 'tags' && focusLost()) (cloudTabStop() ?? search).focus();
+  if (focusLost()) ((scope === 'tags' ? cloudTabStop() : undefined) ?? search).focus();
 }
 
 /**
@@ -1993,6 +1994,7 @@ async function undoTagEdit(changes: readonly TagChange[], back: string, after: s
   const edit = changeTags(() => store.revertTagEdit(changes));
   if (!edit.ok) {
     showStatus(t('tagView.notReady'), 'error');
+    keepTagFocus();
     return;
   }
   if (edit.changes.length === 0) {
