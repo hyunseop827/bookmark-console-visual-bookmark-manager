@@ -1,7 +1,8 @@
 /* Two themes, light and dark: <html data-theme> (theme.ts: the user's choice in the palette; 042
    no longer follows the system's appearance). Every color is a token here; the rest of the sheet uses
    only the tokens (the icon masks are drawn in
-   black, but a mask only gives shape: their color is the token they are filled with). */
+   black, but a mask only gives shape: their color is the token they are filled with), but for the
+   system's colors of the forced-colors mode at its end (079). */
 :root,
 .palette-scope[data-preview='light'] {
   color-scheme: light;
@@ -11,7 +12,8 @@
   --header-bg: rgba(237, 241, 248, 0.72);
   --text: #161d36;
   --text-dim: #586180;
-  --text-faint: #8a91a8;
+  /* Faint, yet 4.5:1 on a tile over every picture (079), as every small word. */
+  --text-faint: #606881;
   --surface: rgba(255, 255, 255, 0.66);
   --surface-strong: #ffffff;
   /* Panels over the backdrop (050): nearly solid, so their words read on any picture. */
@@ -22,6 +24,8 @@
   --tile-bg: rgba(250, 251, 253, 0.82);
   --line-strong: rgba(22, 32, 72, 0.2);
   --accent: #2f6fe4;
+  /* Small words in the accent (079): 4.5:1 on a tile and on --accent-soft over it. */
+  --accent-ink: #1a58ca;
   --accent-soft: rgba(47, 111, 228, 0.12);
   --accent-text: #ffffff;
   --ring: #2f6fe4;
@@ -33,6 +37,8 @@
   --overlay: rgba(255, 255, 255, 0.86);
   --field: #ffffff;
   --warning: #cf3159;
+  /* Words on --warning: white reads on the light theme's only (079). */
+  --warning-text: #ffffff;
   --warning-soft: rgba(207, 49, 89, 0.1);
   --backdrop: rgba(22, 29, 54, 0.32);
   /* Fallback art and folder tiles: saturation and the two lightnesses of their gradient. */
@@ -42,11 +48,10 @@
   --art-ink: rgba(20, 26, 50, 0.82);
   --plate: linear-gradient(150deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.35));
   --plate-line: rgba(255, 255, 255, 0.85);
-  /* The same in both themes: light on the art, shadows under plates, text on the delete button. */
+  /* The same in both themes: light on the art, shadows under plates. */
   --sheen: rgba(255, 255, 255, 0.22);
   --plate-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
   --flap-shadow: 0 -2px 10px rgba(0, 0, 0, 0.12);
-  --warning-text: #ffffff;
 }
 
 :root[data-theme='dark'],
@@ -55,10 +60,11 @@
   --bg: #060914;
   /* Darker at the top (045): the clock, search and rail stay readable over the light pictures. */
   --backdrop-veil: linear-gradient(rgba(6, 9, 20, 0.5), rgba(6, 9, 20, 0.62));
-  --header-bg: rgba(6, 9, 20, 0.6);
+  /* Darker than the light theme's (079): the search field's hint reads at 4.5:1 over the brightest pictures. */
+  --header-bg: rgba(6, 9, 20, 0.68);
   --text: #eef1ff;
   --text-dim: #9aa3c4;
-  --text-faint: #69718f;
+  --text-faint: #9098b4;
   --surface: rgba(255, 255, 255, 0.06);
   --surface-strong: #121731;
   --panel-bg: rgba(16, 20, 40, 0.95);
@@ -67,6 +73,7 @@
   --tile-bg: rgba(14, 18, 36, 0.72);
   --line-strong: rgba(255, 255, 255, 0.18);
   --accent: #5d9cff;
+  --accent-ink: #82b3ff;
   --accent-soft: rgba(93, 156, 255, 0.18);
   --accent-text: #061024;
   --ring: #ffffff;
@@ -77,6 +84,7 @@
   --overlay: rgba(10, 13, 30, 0.78);
   --field: rgba(6, 9, 22, 0.92);
   --warning: #ff6f8e;
+  --warning-text: #2b0610;
   --warning-soft: rgba(255, 111, 142, 0.15);
   --backdrop: rgba(2, 3, 10, 0.6);
   --art-s: 36%;
@@ -103,6 +111,11 @@ body {
   font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
   color: var(--text);
   background: var(--backdrop-color, var(--bg));
+}
+
+/* Every field's hint (079: Chrome's own grey is 4.3:1 on a dark field). */
+::placeholder {
+  color: var(--text-dim);
 }
 
 /* Scrolled into view (a new folder, a tile Tab reaches), a thing of the page stops below the top bar
@@ -686,7 +699,7 @@ body {
   align-items: center;
   gap: 7px;
   margin: 0;
-  color: var(--text-dim);
+  color: var(--text);
   font-size: 13px;
   white-space: nowrap;
 }
@@ -753,6 +766,11 @@ body {
   box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
+/* Not lighter in the dark theme (079): over the brightest pictures its hint would read at less than 4.5:1. */
+:root[data-theme='dark'] .gallery-search-box:focus-within {
+  background: var(--surface);
+}
+
 /* While there are search words (078): an accent edge, with × to clear them. */
 .gallery-search-box[data-results] {
   border-color: var(--accent);
@@ -771,10 +789,6 @@ body {
   font: inherit;
   font-size: 0.92rem;
   outline: none;
-}
-
-.gallery-search::placeholder {
-  color: var(--text-faint);
 }
 
 /* One × only: the pill's, which shows whenever there are words. */
@@ -1106,9 +1120,10 @@ body {
 
 .gallery-warning {
   margin: 0;
-  padding: 8px 12px;
+  padding: 7px 11px;
+  border: 1px solid var(--warning);
   border-radius: 10px;
-  background: var(--warning-soft);
+  background: var(--surface-strong);
   color: var(--warning);
   font-size: 0.85rem;
 }
@@ -1181,9 +1196,8 @@ body {
   font: inherit;
   font-size: 15px;
   font-weight: 400;
-  opacity: 0.85;
   cursor: pointer;
-  transition: color 160ms ease, opacity 160ms ease;
+  transition: color 160ms ease;
 }
 
 .tag-chip::after {
@@ -1200,13 +1214,12 @@ body {
 
 .tag-chip:hover {
   color: var(--text);
-  opacity: 1;
 }
 
+/* Bolder than 500 (079): on a picture every tag is in the text color, so its weight and line set it apart. */
 .tag-chip[aria-pressed='true'] {
   color: var(--text);
-  font-weight: 500;
-  opacity: 1;
+  font-weight: 600;
 }
 
 .tag-chip[aria-pressed='true']::after {
@@ -1579,6 +1592,10 @@ body {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+.tag-tile[aria-expanded='true'] .tag-tile-count {
+  color: var(--text);
+}
+
 .tag-tile:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -1635,7 +1652,7 @@ body {
 /* As a tile's 지우기: in the warning color under the pointer. */
 .tag-delete:hover {
   border-color: var(--warning);
-  background: var(--warning-soft);
+  background: var(--surface-strong);
   color: var(--warning);
 }
 
@@ -1811,7 +1828,7 @@ body {
 .card.tile--selected .card-title,
 .folder-card.tile--selected .card-title {
   /* In the accent color (045), apart from a tile the pointer is on. */
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* A list is asked for a chosen tile anywhere in it, not among its children (`> .tile--selected`), though
@@ -2154,7 +2171,6 @@ kbd {
   border: 1px solid currentColor;
   border-radius: 6px;
   font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  opacity: 0.75;
 }
 
 /* The key guide at the bottom of the dock (055): two columns under a faint line, below what the dock
@@ -2993,7 +3009,7 @@ kbd {
   padding: 1px 8px;
   border-radius: 6px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 0.72rem;
   font-weight: 500;
 }
@@ -3439,7 +3455,7 @@ kbd {
   padding: 1px 2px 1px 8px;
   border-radius: 6px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 0.8rem;
 }
 
@@ -4256,7 +4272,7 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
 
 .welcome-kicker {
   margin: 10px 0 0;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 0.82rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -4604,7 +4620,16 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
 :where(.cards)[data-view='list'] .folder-card:hover,
 :where(.cards)[data-view='list'] .folder-card:focus-within {
   transform: none;
-  background: var(--surface);
+  border-color: var(--line-strong);
+  /* Solid, where --surface took the place of the tile's box (051) and the row's small words were lost on a
+     picture (079). */
+  background: var(--surface-strong);
+}
+
+/* The slot a dragged row leaves stays empty (051), with the focus in it too. */
+:where(.cards)[data-view='list'] .tile--dragging:is(.card, .folder-card):is(:hover, :focus-within) {
+  border-color: transparent;
+  background: none;
 }
 
 :where(.cards)[data-view='list'] .card-link {
@@ -4770,32 +4795,16 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-backdrop-layer] .backdrop::before,
-  .card,
-  .folder-card,
-  .dup-group,
-  .folder-window[open],
-  .card-tags-form-field--warning,
-  .editor-float {
-    animation: none;
-  }
-
-  .card,
-  .folder-card,
-  .card-thumb,
-  .card-actions,
-  .card-image,
-  .folder-cover,
-  .tag-tile {
-    transition: none;
+  /* Nothing moves or fades (024), what is added later included (079). */
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 
   .tag-tile:hover {
     transform: none;
-  }
-
-  .tag-cloud[data-enter] .tag-tile {
-    animation: none;
   }
 
   /* As specific as the lifting rules (045 added :not(.tile--selected) to them), so they win. */
@@ -4814,6 +4823,14 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
 :root[data-backdrop-layer='picture'] .tag-bar,
 :root[data-backdrop-layer='picture'] .section-heading {
   text-shadow: 0 1px 12px var(--text-halo);
+}
+
+/* Quiet words that lie on the picture itself, without a box (079): no quieter color reads on every one. */
+:root[data-backdrop-layer='picture'] .key-legend,
+:root[data-backdrop-layer='picture']
+  .home-main
+  :is(.tag-chip, .tag-chip-count, .tag-wheel-turn, .section-count, .section-tools .select-box, .cards-empty, .search-empty) {
+  color: var(--text);
 }
 
 :root {
@@ -4858,7 +4875,7 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   padding: 1px 8px;
   border-radius: 999px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
@@ -5141,4 +5158,111 @@ body.quick-add {
 .quick-add-actions .quick-add-remove:hover {
   border-color: var(--warning);
   color: var(--warning);
+}
+
+/* A forced-colors mode (079, Windows' contrast themes): the system's few colors in place of ours, without
+   shadows and gradients. Pictures keep their own; what only a shadow or a fill showed (the focus, the
+   choice made, where a drop goes) gets an outline or the system's highlight; icons, masks filled with a
+   color, are filled with the system's. */
+@media (forced-colors: active) {
+  .backdrop {
+    display: none;
+  }
+
+  /* Solid: the mode keeps how see-through our colors are, and these would show what lies under them. */
+  .gallery-header::before,
+  .key-legend,
+  .folder-window {
+    background: Canvas;
+  }
+
+  .card-thumb,
+  .folder-shape-icon,
+  .palette-previews,
+  .palette-dots,
+  .palette-swatch,
+  .welcome-theme-swatch,
+  .card-thumb-editor .card-thumb-swatch {
+    forced-color-adjust: none;
+  }
+
+  .tool-button::before,
+  .card-action::before,
+  .folder-close::before,
+  .search-clear::before,
+  .show-choice::before,
+  .tag-folder::before,
+  .select-box::after {
+    background: ButtonText;
+  }
+
+  .gallery-search-box::before,
+  .folder-window-header::before,
+  .welcome-note::before,
+  .quick-add-mark::before,
+  .welcome-dots[data-step='1']::before,
+  .welcome-dots[data-step='2']::after {
+    background: CanvasText !important;
+  }
+
+  /* Its name is see-through, so that only its icon shows. */
+  .folder-view {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background: ButtonFace;
+  }
+
+  .show-choice[aria-checked='true'],
+  .filter-choice[aria-checked='true'],
+  .tool-previews[aria-pressed='true'],
+  .card-thumb-editor .card-thumb-part[aria-selected='true'],
+  .card-tags-form-chip--marked,
+  .card-tags-suggestion[aria-selected='true'] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .show-choice[aria-checked='true']::before,
+  .tool-previews[aria-pressed='true']::before {
+    background: HighlightText;
+  }
+
+  .tag-chip[aria-pressed='true']::after {
+    background: Highlight;
+  }
+
+  .tag-tile[aria-expanded='true']:not(:focus-visible),
+  .move-option[aria-selected='true'],
+  :is(.palette-theme, .palette-backdrop, .welcome-theme, .card-thumb-swatch, .card-thumb-shape-option)[aria-checked='true']:not(:focus-visible) {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+
+  :is(.card, .folder-card):focus-within .card-thumb {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+
+  :is(.card, .folder-card).tile--selected .card-thumb {
+    outline: 4px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .gallery-search-box:focus-within,
+  .folder-path-step:focus-visible,
+  .card-tags-form-field:focus-within,
+  :is(.card-rename-input, .card-thumb-url, .card-thumb-text, .folder-name-input, .quick-add-input):focus {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  .drop-before {
+    border-left: 4px solid Highlight;
+  }
+
+  .drop-after {
+    border-right: 4px solid Highlight;
+  }
 }

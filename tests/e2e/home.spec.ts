@@ -856,7 +856,9 @@ test('a tile the pointer is on gets a light edge; the chosen one keeps its ring 
   await tiles.nth(0).locator('.card-link').click();
   await tiles.nth(0).hover();
   await expect.poll(() => ring(0)).toContain('0px 0px 0px 3px');
-  const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
+  // The accent made for small words (079).
+  const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent-ink').trim());
+  expect(accent).not.toBe('');
   const title = await tiles.nth(0).locator('.card-title').evaluate((element) => getComputedStyle(element).color);
   const probe = await page.evaluate((color) => {
     const element = document.createElement('span');
@@ -868,6 +870,14 @@ test('a tile the pointer is on gets a light edge; the chosen one keeps its ring 
   }, accent);
   expect(title).toBe(probe);
   await expect(page.locator('.dock-hint')).toContainText('한 번 더 누르면 열립니다');
+
+  // In forced colors (Windows' contrast themes) the ring, a shadow, is not drawn: an outline shows the
+  // chosen tile, and another the search field that has the focus (079).
+  await page.emulateMedia({ forcedColors: 'active' });
+  const outline = (selector: string) => page.locator(selector).first().evaluate((element) => getComputedStyle(element).outlineStyle);
+  expect(await outline('#cards .card.tile--selected .card-thumb')).toBe('solid');
+  await page.locator('#search').focus();
+  expect(await outline('.gallery-search-box')).toBe('solid');
 });
 
 test('search results show at once, and their number is said once typing pauses, not the tiles', async ({ context, extensionId, serviceWorker }) => {
@@ -904,6 +914,30 @@ test('with reduced motion a tile the pointer is on does not lift, chosen or not'
   expect(await transform(1)).toBe('none');
   await page.locator('#cards .folder-card').first().hover();
   expect(await page.locator('#cards .folder-card').first().evaluate((tile) => getComputedStyle(tile).transform)).toBe('none');
+});
+
+test('with reduced motion nothing on the page moves or fades: every element, not a list of them', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openGallery(page, extensionId);
+  await page.locator('#cards .card').first().locator('.card-link').click();
+  await page.locator('#palette-button').click();
+  await expect(page.locator('#palette')).toBeVisible();
+  // Every element and its ::before and ::after (079: one rule for all, not a list that misses the new).
+  const moving = await page.evaluate(() => {
+    const found: string[] = [];
+    for (const element of document.querySelectorAll('*')) {
+      for (const part of [null, '::before', '::after']) {
+        const style = getComputedStyle(element, part);
+        const timed = style.transitionDuration.split(',').some((duration) => parseFloat(duration) > 0);
+        if (style.animationName !== 'none' || timed) found.push(`${element.tagName.toLowerCase()}.${element.classList[0] ?? ''}${part ?? ''}`);
+      }
+    }
+    return found;
+  });
+  expect(moving).toEqual([]);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
 test('the header keeps its width while searching: the count is the whole library, the numbers fixed-width', async ({
