@@ -59,7 +59,7 @@
 
 ## 4. 다듬기와 구조(그 부분을 고칠 때)
 
-- [x] 검색 속도 — 3천 개로 재 보고 고침(잰 값은 `docs/DECISIONS.md` 079) (079)
+- [x] 검색 속도 — 3천 개로 재 보고 고침. 잰 값은 `docs/DECISIONS.md`의 079 절 (079)
 - [ ] gallery.ts를 책임별 모듈로 — 한 번에 말고 그 부분을 고칠 때 조금씩. 079에서 폴더 값 옮기기(`folder-carry.ts`)와 검색 순위(`search.ts`의 `ranked`)를 뺌 (L)
 - [x] gallery.css를 구역별 파일 29개로(`src/gallery/styles/`), 빌드는 한 파일로 (079)
 - [x] 세 저장소에 복사된 한도 검사를 하나로(`src/storage/quota.ts`), 화면 설정 열쇠를 표 하나로(`src/gallery/settings.ts`) (079)
