@@ -6,7 +6,7 @@
 // as it is. An address and a look share the item, so a bookmark has one or the other. They are set
 // one at a time by hand, so each change is written at once (one write), after checking that it fits
 // in the sync quota.
-import { MAX_ITEMS, QUOTA_BYTES, QUOTA_BYTES_PER_ITEM, itemBytes } from './codec';
+import { fitsInSync } from './quota';
 import { isFolderColor, type FolderColor } from '../gallery/folder-colors';
 import { num, t } from '../gallery/i18n';
 
@@ -19,12 +19,7 @@ export const MAX_THUMBNAIL_URL_LENGTH = 1000;
  * Typed text longer than this is refused before it is parsed (a pasted page, not an address). It
  * is far above MAX_THUMBNAIL_URL_LENGTH, since normalizing can shorten an address (":443", "./").
  */
-export const MAX_TYPED_URL_LENGTH = 20_000;
-/**
- * Items of storage.sync kept free for the tag document (codec.ts: the manifest and up to 13
- * chunks fill the 100 KB quota), so addresses never take the items tags need.
- */
-export const TAG_ITEMS_RESERVED = 16;
+const MAX_TYPED_URL_LENGTH = 20_000;
 const KEY_PREFIX = 'th.';
 
 /** The parts of chrome.storage.sync used (a fake implements it in unit tests). */
@@ -38,7 +33,7 @@ export interface ThumbnailArea {
   };
 }
 
-export type ThumbnailUrlResult = { ok: true; url: string } | { ok: false; message: string };
+type ThumbnailUrlResult = { ok: true; url: string } | { ok: false; message: string };
 
 /**
  * Checks a typed thumbnail address: trimmed, an http: or https: URL whose normalized form (the
@@ -122,7 +117,7 @@ function storedLook(value: unknown): ThumbnailLook | undefined {
 }
 
 /** What a bookmark has chosen: an image address, or a look (063). */
-export type Choice = string | ThumbnailLook;
+type Choice = string | ThumbnailLook;
 
 /** A stored value as a choice: an address that passes the check, else a look, else nothing (also read by backups, 073). */
 export function storedChoice(value: unknown): Choice | undefined {
@@ -222,15 +217,7 @@ export class ThumbnailStore {
     if (sameChoice(previous, choice)) return;
     const item = KEY_PREFIX + key;
     const stored = choice === undefined ? undefined : toStored(choice);
-    if (stored !== undefined) {
-      const otherBytes = (await this.area.getBytesInUse(null)) - (await this.area.getBytesInUse(item));
-      const bytes = itemBytes(item, stored);
-      if (bytes > QUOTA_BYTES_PER_ITEM || otherBytes + bytes > QUOTA_BYTES) throw new ThumbnailQuotaError();
-      if (previous === undefined) {
-        const items = Object.keys(await this.area.get(null)).length;
-        if (items + 1 > MAX_ITEMS - TAG_ITEMS_RESERVED) throw new ThumbnailQuotaError();
-      }
-    }
+    if (stored !== undefined && !(await fitsInSync(this.area, item, stored, previous === undefined))) throw new ThumbnailQuotaError();
     // Known before the write, so its onChanged echo (which may come first) is not a change.
     this.remember(key, choice);
     try {

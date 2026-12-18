@@ -1,7 +1,7 @@
 // The editing flow (046): messages as a toast that can undo a delete, focus kept on the tiles after
 // an edit or a delete, and keys for the chosen tile (F2, Delete, Shift+F10 to the dock).
 import type { Page, Worker } from '@playwright/test';
-import { chooseShow, expect, test } from './fixtures';
+import { chooseShow, expect, passSaveDelay, redrawnSince, test } from './fixtures';
 
 async function seed(worker: Worker) {
   return worker.evaluate(async () => {
@@ -187,7 +187,7 @@ test('a folder renamed in the folder window keeps focus there, even once redrawn
   await expect(renamed.locator('.folder-open')).toBeFocused();
   // Chrome's change comes back and the tiles are drawn again.
   await expect(tile(page, '블루스')).toHaveCount(1);
-  await page.waitForTimeout(1200);
+  await redrawnSince(page, serviceWorker);
   await expect(renamed.locator('.folder-open')).toBeFocused();
 });
 
@@ -198,6 +198,7 @@ test('in 태그 없음 with the folder window open, a tile tagged leaves focus i
 }) => {
   await seed(serviceWorker);
   const page = await context.newPage();
+  await page.clock.install();
   await openGallery(page, extensionId);
   await tile(page, '음악').locator('.folder-open').dblclick();
   await chooseShow(page, 'untagged');
@@ -212,6 +213,8 @@ test('in 태그 없음 with the folder window open, a tile tagged leaves focus i
   await page.locator('.card-tags-form-input').press('Enter');
   const after = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: new RegExp(`^${next}$`) }) });
   await expect(after.locator('.card-link')).toBeFocused();
-  await page.waitForTimeout(1200);
+  // Kept there once the tag is saved too, a moment later.
+  await passSaveDelay(page);
+  await page.waitForTimeout(300);
   await expect(after.locator('.card-link')).toBeFocused();
 });

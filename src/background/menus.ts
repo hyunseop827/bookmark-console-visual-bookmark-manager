@@ -4,15 +4,16 @@
 // an extension that has more than one under its full name; made here, the item is the short name, as
 // the user asked: the app's name, then 북마크 추가. On the toolbar button: 이 페이지 북마크 추가…. The
 // tab strip has no menu extensions can add to.
-// The words follow Chrome's language as when the items were made, on install and update (i18n.ts:
-// the worker cannot read the gallery's choice).
+// The words follow Chrome's language (i18n.ts: the worker cannot read the gallery's choice). Chrome
+// keeps the items with the words they were made in, and its language changes only with a restart, so
+// they are made again on install, on update and at each start of Chrome (079).
 import { t } from '../gallery/i18n';
 import { CAPTURE_MENU_ID, captureThumbnail } from './capture';
 import { quickAdd, type QuickAddTab } from './quick-add';
 
-export const CONSOLE_MENU_ID = 'console';
-export const QUICK_ADD_MENU_ID = 'quick-add';
-export const QUICK_ADD_ACTION_MENU_ID = 'quick-add-action';
+const CONSOLE_MENU_ID = 'console';
+const QUICK_ADD_MENU_ID = 'quick-add';
+const QUICK_ADD_ACTION_MENU_ID = 'quick-add-action';
 
 /** Web pages only: Chrome's own pages can be neither bookmarked here nor captured. */
 const WEB_PAGES = ['http://*/*', 'https://*/*'];
@@ -26,21 +27,35 @@ const WEB_PAGES = ['http://*/*', 'https://*/*'];
  */
 const ADD_CONTEXTS = ['page', 'selection', 'image', 'video', 'audio'] as [chrome.contextMenus.ContextType, ...chrome.contextMenus.ContextType[]];
 
-/** Makes the items again (on install and update): what an older version made goes first. */
+/**
+ * Makes the item, or makes over the one of that id Chrome has already (079): it refuses to make it again.
+ * So when the items it kept come back after the old ones were taken away, or the items are made twice in
+ * one start (an update of Chrome is a start too), they still end up as made here.
+ */
+function make(item: chrome.contextMenus.CreateProperties & { id: string }): void {
+  chrome.contextMenus.create(item, () => {
+    if (!chrome.runtime.lastError) return;
+    const { id, ...rest } = item;
+    // Read, so that an item that went meanwhile is no error in the worker's console.
+    chrome.contextMenus.update(id, rest, () => void chrome.runtime.lastError);
+  });
+}
+
+/** Makes the items again (on install, update and each start of Chrome): what was made before goes first. */
 export function registerMenus(): void {
   chrome.contextMenus.removeAll(() => {
     const onPage = { contexts: ADD_CONTEXTS, documentUrlPatterns: WEB_PAGES };
-    chrome.contextMenus.create({ id: CONSOLE_MENU_ID, title: t('app.title'), ...onPage });
-    chrome.contextMenus.create({ id: QUICK_ADD_MENU_ID, parentId: CONSOLE_MENU_ID, title: t('menu.quickAdd'), ...onPage });
+    make({ id: CONSOLE_MENU_ID, title: t('app.title'), ...onPage });
+    make({ id: QUICK_ADD_MENU_ID, parentId: CONSOLE_MENU_ID, title: t('menu.quickAdd'), ...onPage });
     // The view as the bookmark's thumbnail (037): on the page itself, as before.
-    chrome.contextMenus.create({
+    make({
       id: CAPTURE_MENU_ID,
       parentId: CONSOLE_MENU_ID,
       title: t('capture.menu'),
       contexts: ['page'] as [chrome.contextMenus.ContextType],
       documentUrlPatterns: WEB_PAGES,
     });
-    chrome.contextMenus.create({ id: QUICK_ADD_ACTION_MENU_ID, title: t('menu.quickAddAction'), contexts: ['action'] });
+    make({ id: QUICK_ADD_ACTION_MENU_ID, title: t('menu.quickAddAction'), contexts: ['action'] });
   });
 }
 

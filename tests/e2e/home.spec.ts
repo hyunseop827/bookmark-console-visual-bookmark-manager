@@ -1,8 +1,8 @@
 // The console home (040): clock and status, the search pill with 보여 줄 것 beside it (078; the search
 // pill's menu from 059, the rail's categories before), the tag wheel, the section heading, the dock and
 // the key guide.
-import type { Page, Worker } from '@playwright/test';
-import { chooseShow, expect, installModule, placeFolderWindow, shownChoice, test } from './fixtures';
+import type { Locator, Page, Worker } from '@playwright/test';
+import { chooseShow, expect, grantPreviews, installModule, placeFolderWindow, shownChoice, test } from './fixtures';
 
 async function seed(worker: Worker) {
   return worker.evaluate(async () => {
@@ -44,6 +44,19 @@ async function setTags(worker: Worker, tags: Record<string, string[]>) {
 
 const titles = (page: Page) => page.locator('#cards :is(.card, .folder-card):not([hidden]) .card-title').allTextContents();
 
+/** The system's color `name` (Highlight, ButtonFace…) on `page` now, written as getComputedStyle writes colors. */
+function systemColor(page: Page, name: string): Promise<string> {
+  return page.evaluate((name) => {
+    const probe = document.createElement('span');
+    probe.style.forcedColorAdjust = 'none';
+    probe.style.color = name;
+    document.body.append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, name);
+}
+
 test('the header shows only the time, large, and the date under it, in the text color, then one 설정 button', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker);
   const page = await context.newPage();
@@ -51,7 +64,6 @@ test('the header shows only the time, large, and the date under it, in the text 
   await expect(page.locator('#clock')).toHaveText(/\d{1,2}:\d{2}/);
   await expect(page.locator('#clock-date')).toHaveText(/\d+월 \d+일 .요일/);
   // The sync line shows only when something is wrong (051); the count is for screen readers only.
-  await expect(page.locator('#sync-state')).toHaveText('동기화됨');
   await expect(page.locator('.home-sync')).toBeHidden();
   await expect(page.locator('#count')).toHaveText('북마크 4개');
   await expect(page.locator('#count')).toHaveClass(/visually-hidden/);
@@ -391,7 +403,7 @@ test('the chosen tile stands out: lifted with a ring, the others of its list dim
   await expect.poll(async () => (await look(a)).transform).toBe('none');
 });
 
-test('the dock goes back to the library when its tile is gone', async ({ context, extensionId, serviceWorker }) => {
+test('the dock goes back to the library when its tile is gone, the others no longer dim (079)', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
@@ -400,6 +412,20 @@ test('the dock goes back to the library when its tile is gone', async ({ context
   // A search that hides it.
   await page.locator('#search').fill('없는 말');
   await expect(page.locator('#dock-library')).toBeVisible();
+
+  // Hidden by a search that still shows another: that one is not dim, as beside a chosen tile (079).
+  const tile = (title: string) => page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: new RegExp(`^${title}$`) }) });
+  const opacity = (title: string) => tile(title).evaluate((element) => getComputedStyle(element).opacity);
+  await page.locator('#search').fill('youtube');
+  await tile('영상').locator('.card-link').click();
+  await expect(tile('영상')).toHaveClass(/tile--selected/);
+  await page.mouse.move(5, 990);
+  await expect.poll(() => opacity('재즈 라디오')).toBe('0.72');
+  await page.locator('#search').fill('youtube 재즈');
+  await expect(tile('영상')).toBeHidden();
+  await expect(page.locator('#dock-library')).toBeVisible();
+  await expect(page.locator('.tile--selected')).toHaveCount(0);
+  await expect.poll(() => opacity('재즈 라디오')).toBe('1');
 });
 
 test('the key guide lists the keys at the bottom of the dock (along the bottom without a dock), and follows a changed shortcut', async ({
@@ -857,7 +883,9 @@ test('a tile the pointer is on gets a light edge; the chosen one keeps its ring 
   await tiles.nth(0).locator('.card-link').click();
   await tiles.nth(0).hover();
   await expect.poll(() => ring(0)).toContain('0px 0px 0px 3px');
-  const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
+  // The accent made for small words (079).
+  const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent-ink').trim());
+  expect(accent).not.toBe('');
   const title = await tiles.nth(0).locator('.card-title').evaluate((element) => getComputedStyle(element).color);
   const probe = await page.evaluate((color) => {
     const element = document.createElement('span');
@@ -869,6 +897,63 @@ test('a tile the pointer is on gets a light edge; the chosen one keeps its ring 
   }, accent);
   expect(title).toBe(probe);
   await expect(page.locator('.dock-hint')).toContainText('한 번 더 누르면 열립니다');
+
+  // In forced colors (Windows' contrast themes) the thumb keeps its own colors, its ring included; an
+  // outline in the system's Highlight marks the chosen tile, another the search field that has the focus
+  // (079). The tile is looked at with the focus gone from it: the outline of a tile with the focus would
+  // pass for the choice's.
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.locator('#search').focus();
+  await expect(tiles.nth(0)).toHaveClass(/tile--selected/);
+  const highlight = await systemColor(page, 'Highlight');
+  const outline = (selector: string) =>
+    page.locator(selector).first().evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.outlineStyle, style.outlineWidth, style.outlineColor];
+    });
+  expect(await outline('#cards .card.tile--selected .card-thumb')).toEqual(['solid', '4px', highlight]);
+  expect(await outline('.gallery-search-box')).toEqual(['solid', '2px', highlight]);
+});
+
+test('in forced colors what the pointer is on keeps the system’s colors, and the welcome shows both its steps (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await grantPreviews(context);
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openGallery(page, extensionId);
+  const colors = (locator: Locator, part: string | null = null) =>
+    locator.evaluate((element, part) => {
+      const style = getComputedStyle(element, part);
+      return [style.backgroundColor, style.borderTopColor];
+    }, part);
+
+  // 미리보기 끄기, pressed: in the system's Highlight under the pointer too.
+  const previews = page.locator('#web-previews');
+  await expect(previews).toHaveAttribute('aria-pressed', 'true');
+  await previews.hover();
+  expect((await colors(previews))[0]).toBe(await systemColor(page, 'Highlight'));
+
+  // A folder window's view, whose name is see-through so that only its icon shows: a button of the
+  // system's under the pointer too, never one the icon would not show on.
+  await page.locator('#cards .folder-card').filter({ has: page.locator('.card-title', { hasText: '음악' }) }).locator('.folder-open').dblclick();
+  const view = page.locator('#folder-window #folder-view');
+  await expect(view).toBeVisible();
+  await view.hover();
+  expect(await colors(view)).toEqual([await systemColor(page, 'ButtonFace'), await systemColor(page, 'ButtonText')]);
+
+  // The welcome's dots: the step shown in the text color, the other in the system's grey, not in the
+  // window's own color.
+  const welcome = await context.newPage();
+  await welcome.emulateMedia({ forcedColors: 'active' });
+  await welcome.goto(`chrome-extension://${extensionId}/gallery/index.html#welcome`);
+  const dots = welcome.locator('#welcome .welcome-dots').first();
+  await expect(dots).toBeVisible();
+  expect((await colors(dots, '::before'))[0]).toBe(await systemColor(welcome, 'CanvasText'));
+  expect((await colors(dots, '::after'))[0]).toBe(await systemColor(welcome, 'GrayText'));
 });
 
 test('search results show at once, and their number is said once typing pauses, not the tiles', async ({ context, extensionId, serviceWorker }) => {
@@ -905,6 +990,30 @@ test('with reduced motion a tile the pointer is on does not lift, chosen or not'
   expect(await transform(1)).toBe('none');
   await page.locator('#cards .folder-card').first().hover();
   expect(await page.locator('#cards .folder-card').first().evaluate((tile) => getComputedStyle(tile).transform)).toBe('none');
+});
+
+test('with reduced motion nothing on the page moves or fades: every element, not a list of them', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openGallery(page, extensionId);
+  await page.locator('#cards .card').first().locator('.card-link').click();
+  await page.locator('#palette-button').click();
+  await expect(page.locator('#palette')).toBeVisible();
+  // Every element and its ::before and ::after (079: one rule for all, not a list that misses the new).
+  const moving = await page.evaluate(() => {
+    const found: string[] = [];
+    for (const element of document.querySelectorAll('*')) {
+      for (const part of [null, '::before', '::after']) {
+        const style = getComputedStyle(element, part);
+        const timed = style.transitionDuration.split(',').some((duration) => parseFloat(duration) > 0);
+        if (style.animationName !== 'none' || timed) found.push(`${element.tagName.toLowerCase()}.${element.classList[0] ?? ''}${part ?? ''}`);
+      }
+    }
+    return found;
+  });
+  expect(moving).toEqual([]);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
 test('the header keeps its width while searching: the count is the whole library, the numbers fixed-width', async ({

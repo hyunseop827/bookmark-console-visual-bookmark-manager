@@ -79,7 +79,7 @@ export function startShowing(count: number, start: number, index: number, size =
 }
 
 /** The entries of one page (url-key.ts) that another entry shares (062): the page's key, and its entries. */
-export interface DuplicateGroup<T> {
+interface DuplicateGroup<T> {
   key: string;
   entries: T[];
 }
@@ -99,14 +99,6 @@ export function duplicateGroups<T>(entries: readonly T[], keyOf: (entry: T) => s
     else groups.set(key, [entry]);
   }
   return [...groups].filter(([, group]) => group.length > 1).map(([key, group]) => ({ key, entries: group }));
-}
-
-/**
- * The entries whose key (the page, url-key.ts) another entry shares, each page's together in the
- * order its first one comes, and in their own order within it.
- */
-export function duplicatesOf<T>(entries: readonly T[], keyOf: (entry: T) => string | undefined): T[] {
-  return duplicateGroups(entries, keyOf).flatMap((group) => group.entries);
 }
 
 /**

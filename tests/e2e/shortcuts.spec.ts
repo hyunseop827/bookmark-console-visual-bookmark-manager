@@ -36,7 +36,7 @@ test('the first keys run their actions on the page', async ({ context, extension
   await expect(page.locator('#view')).toHaveValue('medium');
   await page.keyboard.press('v');
   await expect(page.locator('#view')).toHaveValue('large');
-  await expect(page.locator('body')).toHaveAttribute('data-view', 'large');
+  await expect(page.locator('#cards')).toHaveAttribute('data-view', 'large');
   await page.keyboard.press('v');
   await page.keyboard.press('v');
   await expect(page.locator('#view')).toHaveValue('small');
@@ -162,7 +162,7 @@ test('Chrome’s keys for any tab come first: as installed, the suggested ones',
   await page.locator('#palette-button').click();
   await page.locator('#shortcuts-button').click();
   // The extension suggests Alt+Shift+B to open the gallery (049) and Alt+Shift+S to bookmark the page
-  // (078): Chrome gives them on install.
+  // (078): Chrome gives them on install (the first only on a Mac; elsewhere fixtures.ts stands in, 079).
   await expect(page.locator('#shortcuts-open-title')).toHaveText('어느 탭에서든');
   await expect(page.locator('#shortcuts-chrome-keys tr th')).toHaveText(['갤러리 열기', '이 페이지 북마크']);
   await expect(page.locator('#shortcuts-chrome-keys tr[data-command="_execute_action"] .shortcut-key')).toHaveText(/B$/);

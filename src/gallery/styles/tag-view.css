@@ -1,0 +1,290 @@
+/* 태그 (078): every tag as a tile on the tiles' boxes, in rows that wrap; the tags used most in bigger,
+   lighter letters (data-tier 1 to 5, gallery.ts tagTier), the biggest in the accent color, so a few
+   words stand out over many small ones. Each row's items stand as high as the row (the arrow keys go
+   by rows, keyboard-nav.ts), each tile in the middle of its item. */
+.tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+  margin: -4px 0 14px;
+  /* Room for the focus ring, inside the scrolling box below. */
+  padding: 4px;
+  list-style: none;
+}
+
+.tag-cloud[hidden] {
+  display: none;
+}
+
+/* With a tag open, the tags scroll within a part of the window, so its details show under them. */
+.tag-cloud[data-open] {
+  max-height: 38vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tag-cloud-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tag-cloud-item[hidden] {
+  display: none;
+}
+
+.tag-tile {
+  --tag-size: 15px;
+  --tag-weight: 500;
+  --tag-spacing: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0.45em 0.85em;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--tile-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--tag-size);
+  font-weight: var(--tag-weight);
+  line-height: 1.2;
+  letter-spacing: var(--tag-spacing);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tag-tile[data-tier='2'] {
+  --tag-size: 18px;
+  --tag-weight: 450;
+}
+
+.tag-tile[data-tier='3'] {
+  --tag-size: 22px;
+  --tag-weight: 400;
+  --tag-spacing: -0.01em;
+}
+
+.tag-tile[data-tier='4'] {
+  --tag-size: 28px;
+  --tag-weight: 350;
+  --tag-spacing: -0.015em;
+}
+
+.tag-tile[data-tier='5'] {
+  --tag-size: 36px;
+  --tag-weight: 300;
+  --tag-spacing: -0.02em;
+}
+
+.tag-tile[data-tier='5'] .tag-tile-name {
+  color: var(--accent);
+}
+
+.tag-tile-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The number stays small whatever the tag's size: the name is what stands out. */
+.tag-tile-count {
+  flex: none;
+  color: var(--text-faint);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-tile:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow);
+  transform: translateY(-2px);
+}
+
+/* 태그 chosen (078): the tiles come in one after another as the bookmarks' tiles do (tile-in, 045; the
+   13th on together, gallery.ts sets --i), once: drawn again (a sort, a change, a tag opened), at once. */
+.tag-cloud[data-enter] .tag-tile {
+  animation: tile-in 440ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+
+/* The open tag: the accent edge, as the choice shown in 북마크's filter. */
+.tag-tile[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--tile-bg);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.tag-tile[aria-expanded='true'] .tag-tile-count {
+  color: var(--text);
+}
+
+.tag-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The open tag's details (078): its name and numbers with 이름 바꾸기, 지우기 and 닫기, then the folders
+   its bookmarks are in; its bookmarks are the tiles under it. On a box like the tiles'. */
+.tag-detail {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--tile-bg);
+}
+
+.tag-detail[hidden] {
+  display: none;
+}
+
+.tag-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.tag-detail-title {
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.tag-detail-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag-rename {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3z'/%3E%3Cpath d='M13.5 6.5l3 3'/%3E%3C/svg%3E");
+}
+
+.tag-delete {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16'/%3E%3Cpath d='M9.5 7V4.5h5V7'/%3E%3Cpath d='M6 7l1 12.5h10L18 7'/%3E%3C/svg%3E");
+}
+
+/* As a tile's 지우기: in the warning color under the pointer. */
+.tag-delete:hover {
+  border-color: var(--warning);
+  background: var(--surface-strong);
+  color: var(--warning);
+}
+
+.tag-folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.tag-folders:empty {
+  display: none;
+}
+
+/* A folder as 북마크's filter shows its choices: a small pill, its path and how many of the tag's
+   bookmarks are in it; 맨 위 (the bookmark bar) with 전체's icon, where it goes. */
+.tag-folder {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z'/%3E%3C/svg%3E");
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 14px 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.tag-folder[data-top] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='4' y='13' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='13' width='7' height='7' rx='1.5'/%3E%3C/svg%3E");
+}
+
+.tag-folder::before {
+  color: var(--text-dim);
+}
+
+.tag-folder-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tag-folder-count {
+  flex: none;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-folder:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+
+.tag-folder:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 폴더 N곳 더 보기 (078): after the folders shown first, a lighter pill that shows the rest. */
+.tag-folders-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.tag-folders-more:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.tag-folders-more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 태그 with no tags (078): what to do, and the way to the bookmarks without tags under it. */
+.tag-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.tag-empty-text {
+  margin: 0;
+}
+
+.tag-empty-untagged {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3.5h10A1.5 1.5 0 0 1 18.5 5v15.5L12 16l-6.5 4.5V5A1.5 1.5 0 0 1 7 3.5z'/%3E%3C/svg%3E");
+}

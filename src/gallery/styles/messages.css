@@ -1,0 +1,81 @@
+/* Messages (046): a toast near the bottom (above the key guide where that is along the bottom), out of the page's flow so nothing moves when one
+   comes or goes. Problems in the warning color; notices plain, with a button when they can be undone. */
+.gallery-status {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  /* Over every folder window (056: each one in front is a level higher, from 10). */
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(640px, calc(100vw - 32px));
+  margin: 0;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface-strong);
+  color: var(--text);
+  box-shadow: var(--shadow-panel);
+  font-size: 0.9rem;
+  transform: translateX(-50%);
+  animation: status-in 180ms ease-out;
+}
+
+.gallery-status--error {
+  border-color: transparent;
+  background: var(--warning);
+  color: var(--warning-text);
+}
+
+@keyframes status-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+.gallery-status:empty {
+  display: none;
+}
+
+.gallery-status-action {
+  flex: none;
+  padding: 4px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gallery-status-action:hover,
+.gallery-status-action:focus-visible {
+  background: var(--surface-hover);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* On a problem's warning color (079): the accent on glass would not read there (1.1:1 in the dark
+   theme), so a solid button in the colors of any other toast (its box, its words), with a ring in the
+   warning's words' color. */
+.gallery-status--error .gallery-status-action,
+.gallery-status--error .gallery-status-action:hover,
+.gallery-status--error .gallery-status-action:focus-visible {
+  border-color: transparent;
+  background: var(--surface-strong);
+  color: var(--text);
+  outline-color: var(--warning-text);
+}
+
+.gallery-warning {
+  margin: 0;
+  padding: 7px 11px;
+  border: 1px solid var(--warning);
+  border-radius: 10px;
+  background: var(--surface-strong);
+  color: var(--warning);
+  font-size: 0.85rem;
+}

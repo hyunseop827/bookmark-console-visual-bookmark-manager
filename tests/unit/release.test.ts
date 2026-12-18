@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { inflateRawSync, inflateSync } from 'node:zlib';
@@ -7,6 +7,30 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 const temp = mkdtempSync(path.join(os.tmpdir(), 'release-test-'));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
+
+/** Every file of the release build, so of the store's zip (079). What joins or leaves the extension changes this list too. */
+const SHIPPED = [
+  '_locales/en/messages.json',
+  '_locales/ko/messages.json',
+  'background.js',
+  'gallery/backdrops/aurora.svg',
+  'gallery/backdrops/dusk.svg',
+  'gallery/backdrops/mist.svg',
+  'gallery/backdrops/nebula.svg',
+  'gallery/backdrops/ocean.svg',
+  'gallery/gallery.css',
+  'gallery/gallery.js',
+  'gallery/index.html',
+  'gallery/quick-add.html',
+  'gallery/quick-add.js',
+  'gallery/theme-boot.js',
+  'icons/icon-128.png',
+  'icons/icon-16.png',
+  'icons/icon-32.png',
+  'icons/icon-48.png',
+  'icons/icon.svg',
+  'manifest.json',
+];
 
 function files(dir: string): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -51,21 +75,32 @@ function unzip(zip: Buffer): Map<string, Buffer> {
 }
 
 describe('release build and package', () => {
-  it('keeps source maps in the default build and leaves them out with --release', () => {
+  it('keeps source maps in the default build and leaves them out with --release, which has just what is shipped (079)', () => {
     const dev = path.join(temp, 'dev');
     execFileSync('node', ['scripts/build.mjs', '--out', dev]);
     expect(files(dev).filter((file) => file.endsWith('.map'))).toEqual([
       'background.js.map',
+      'gallery/gallery.css.map',
       'gallery/gallery.js.map',
       'gallery/quick-add.js.map',
       'gallery/theme-boot.js.map',
     ]);
     const release = path.join(temp, 'release');
     execFileSync('node', ['scripts/build.mjs', '--release', '--out', release]);
-    expect(files(release).some((file) => file.endsWith('.map'))).toBe(false);
-    expect(files(release)).toEqual(
-      expect.arrayContaining(['manifest.json', 'icons/icon-128.png', 'gallery/index.html', 'gallery/quick-add.html', 'gallery/quick-add.js']),
-    );
+    expect(files(release)).toEqual(SHIPPED);
+  });
+
+  it('leaves out what is hidden under src/ (079): a .DS_Store from Finder, which git does not show either', () => {
+    // In a copy of the project, so that its own src/ is left alone.
+    const copy = path.join(temp, 'copy');
+    cpSync('src', path.join(copy, 'src'), { recursive: true });
+    for (const script of ['build.mjs', 'shipped.mjs']) cpSync(path.join('scripts', script), path.join(copy, 'scripts', script));
+    symlinkSync(path.resolve('node_modules'), path.join(copy, 'node_modules'), 'junction');
+    writeFileSync(path.join(copy, 'src', 'icons', '.DS_Store'), '');
+    mkdirSync(path.join(copy, 'src', '.hidden'));
+    writeFileSync(path.join(copy, 'src', '.hidden', 'notes.json'), '{}');
+    execFileSync('node', ['scripts/build.mjs', '--release'], { cwd: copy });
+    expect(files(path.join(copy, 'dist'))).toEqual(SHIPPED);
   });
 
   it('builds elsewhere only inside the system temporary folder, deleting nothing otherwise', () => {
@@ -96,15 +131,21 @@ describe('release build and package', () => {
     expect(() => execFileSync('node', ['scripts/build.mjs', '--relase'], { stdio: 'pipe' })).toThrow(/ERR_PARSE_ARGS_UNKNOWN_OPTION/);
   });
 
-  it('packs every file of the build, except maps, at the root of the zip, the same every time', () => {
+  it('packs every file of the build, except maps, hidden files and what is not shipped (079), at the root of the zip, the same every time', () => {
     const build = path.join(temp, 'dev-for-zip');
     execFileSync('node', ['scripts/build.mjs', '--out', build]);
+    // What may be left in a build after it was made (a .DS_Store from Finder, an older build's drawing):
+    // the package leaves it out, as the build does under src/ (079).
+    writeFileSync(path.join(build, '.DS_Store'), '');
+    writeFileSync(path.join(build, 'icons', '.DS_Store'), '');
+    mkdirSync(path.join(build, '.hidden'));
+    writeFileSync(path.join(build, '.hidden', 'notes.json'), '{}');
+    writeFileSync(path.join(build, 'icons', 'icon-small.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
     const zip = path.join(temp, 'a.zip');
     execFileSync('node', ['scripts/package.mjs', '--from', build, '--out', zip]);
     const entries = unzip(readFileSync(zip));
-    const expected = files(build).filter((file) => !file.endsWith('.map'));
-    expect([...entries.keys()]).toEqual(expected);
-    for (const file of expected) expect(entries.get(file)!.equals(readFileSync(path.join(build, file)))).toBe(true);
+    expect([...entries.keys()]).toEqual(SHIPPED);
+    for (const file of SHIPPED) expect(entries.get(file)!.equals(readFileSync(path.join(build, file)))).toBe(true);
     const again = path.join(temp, 'b.zip');
     execFileSync('node', ['scripts/package.mjs', '--from', build, '--out', again]);
     expect(readFileSync(again).equals(readFileSync(zip))).toBe(true);

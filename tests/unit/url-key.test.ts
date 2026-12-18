@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KEY_LENGTH, normalizeUrl, urlKey } from '../../src/storage/url-key';
+import { normalizeUrl, urlKey } from '../../src/storage/url-key';
 
 describe('normalizeUrl', () => {
   it('maps every link to one YouTube video to the same form', () => {
@@ -52,13 +52,13 @@ describe('normalizeUrl', () => {
 describe('urlKey', () => {
   it('is 8 base64url characters and the same for equivalent URLs', async () => {
     const key = await urlKey('https://www.example.com/?utm_source=x');
-    expect(key).toMatch(new RegExp(`^[A-Za-z0-9_-]{${KEY_LENGTH}}$`));
+    expect(key).toMatch(/^[A-Za-z0-9_-]{8}$/);
     expect(await urlKey('https://example.com/')).toBe(key);
     expect(await urlKey('https://example.com/other')).not.toBe(key);
   });
 
   it('handles empty and very long URLs', async () => {
-    expect(await urlKey('')).toHaveLength(KEY_LENGTH);
-    expect(await urlKey(`https://example.com/${'a'.repeat(100_000)}`)).toHaveLength(KEY_LENGTH);
+    expect(await urlKey('')).toHaveLength(8);
+    expect(await urlKey(`https://example.com/${'a'.repeat(100_000)}`)).toHaveLength(8);
   });
 });

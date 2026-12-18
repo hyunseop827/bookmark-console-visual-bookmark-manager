@@ -52,7 +52,7 @@ test('the view menu sizes the tiles or lists them in rows, remembered on this PC
   await page.reload();
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
   await expect(menu).toHaveValue('list');
-  await expect(page.locator('body')).toHaveAttribute('data-view', 'list');
+  await expect(page.locator('#cards')).toHaveAttribute('data-view', 'list');
 });
 
 test('in the list, a tile dragged over the lower half of a row goes after it, over the upper half before it', async ({

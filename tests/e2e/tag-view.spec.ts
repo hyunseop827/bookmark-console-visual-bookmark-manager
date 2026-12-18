@@ -2,8 +2,8 @@
 // searched by name; a tag opened shows its bookmarks and their folders under the tags, and can be
 // renamed (joined to a tag of that name, after asking) or deleted, each with 되돌리기. Changes from
 // another PC draw it again; a tag editor open is saved and closed before a rename or delete.
-import type { Page, Worker } from '@playwright/test';
-import { chooseShow, expect, installModule, shownChoice, test } from './fixtures';
+import type { Locator, Page, Worker } from '@playwright/test';
+import { HARDEST_PIXEL, chooseShow, contrastOver, expect, installModule, passSaveDelay, shownChoice, test, THOUSANDS_MS } from './fixtures';
 
 /** Bookmark bar: A, B, C, 음악/[M1, 재즈/[J1]]. Other bookmarks: O1. */
 async function seed(worker: Worker) {
@@ -291,6 +291,7 @@ test('a tag is renamed (the name checked in the dialog), joined to a tag of that
   await setTags(serviceWorker, TAGS);
   const urls = Object.keys(TAGS);
   const page = await context.newPage();
+  await page.clock.install();
   await openGallery(page, extensionId);
   await chooseShow(page, 'tags');
   const dialog = page.locator('#folder-name-dialog');
@@ -332,6 +333,7 @@ test('a tag is renamed (the name checked in the dialog), joined to a tag of that
   await expect(page.locator('#tag-detail-title')).toHaveText('#인공지능 · 북마크 4개 · 폴더 2곳');
   await expect(tagNames(page)).toHaveText(['#인공지능', '#메모', '#blues', '#음악', '#읽기', '#재즈']);
   await expect(status).toContainText('#AI을(를) #인공지능(으)로 바꿨습니다.');
+  await passSaveDelay(page);
   await expect
     .poll(() => storedTags(serviceWorker, urls))
     .toMatchObject({
@@ -345,6 +347,7 @@ test('a tag is renamed (the name checked in the dialog), joined to a tag of that
   await expect(status).toContainText('되돌렸습니다.');
   await expect(page.locator('#tag-detail-title')).toHaveText('#AI · 북마크 4개 · 폴더 2곳');
   await expect(tagTile(page, 'ai')).toBeFocused();
+  await passSaveDelay(page);
   await expect.poll(() => storedTags(serviceWorker, urls)).toEqual(TAGS);
 
   // The name of another tag joins them, after asking (the bookmarks with both keep one); the tag
@@ -363,6 +366,7 @@ test('a tag is renamed (the name checked in the dialog), joined to a tag of that
   await expect(tagNames(page)).toHaveText(['#ai', '#blues', '#음악', '#읽기', '#재즈']);
   await expect(titles(page)).toHaveText(['A', 'B', 'C', 'M1', 'O1']);
   await expect(status).toContainText('#메모을(를) #ai에 합쳤습니다.');
+  await passSaveDelay(page);
   await expect
     .poll(() => storedTags(serviceWorker, urls))
     .toEqual({
@@ -375,6 +379,7 @@ test('a tag is renamed (the name checked in the dialog), joined to a tag of that
     });
   await status.locator('.gallery-status-action').click();
   await expect(page.locator('#tag-detail-title')).toHaveText('#메모 · 북마크 2개 · 폴더 2곳');
+  await passSaveDelay(page);
   await expect.poll(() => storedTags(serviceWorker, urls)).toEqual(TAGS);
   // Asked and canceled: nothing changes.
   await page.locator('#tag-rename').click();
@@ -395,12 +400,14 @@ test('a tag is renamed (the name checked in the dialog), joined to a tag of that
   await expect(tagNames(page)).toHaveText(['#AI', '#blues', '#음악', '#읽기', '#재즈']);
   await expect(tagTile(page, 'blues')).toBeFocused();
   await expect(status).toContainText('#메모을(를) 북마크 2개에서 뗐습니다.');
+  await passSaveDelay(page);
   await expect
     .poll(() => storedTags(serviceWorker, urls))
     .toMatchObject({ 'https://a.example/': ['AI'], 'https://o1.example/': [] });
   await status.locator('.gallery-status-action').click();
   await expect(page.locator('#tag-detail-title')).toHaveText('#메모 · 북마크 2개 · 폴더 2곳');
   await expect(tagTile(page, '메모')).toBeFocused();
+  await passSaveDelay(page);
   await expect.poll(() => storedTags(serviceWorker, urls)).toEqual(TAGS);
 
   // F2 on another tag's tile: renamed, its details open under the new name, focus on its tile.
@@ -414,9 +421,116 @@ test('a tag is renamed (the name checked in the dialog), joined to a tag of that
   await status.locator('.gallery-status-action').click();
   await expect(page.locator('#tag-detail-title')).toHaveText('#읽기 · 북마크 1개 · 폴더 1곳');
   await expect(tagTile(page, '읽기')).toBeFocused();
+  await passSaveDelay(page);
   await expect.poll(() => storedTags(serviceWorker, urls)).toEqual(TAGS);
   await chooseShow(page, 'all');
   await expect(page.locator('#cards .card')).toHaveCount(3);
+});
+
+test('a tag renamed to its own name is spelled so everywhere, on pages this PC has no bookmark of too; spelled so already, nothing happens (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  // Bookmarked on another PC only.
+  const elsewhere = 'https://elsewhere.example/';
+  await setTags(serviceWorker, { ...TAGS, [elsewhere]: ['Blues'] });
+  const page = await context.newPage();
+  await page.clock.install();
+  await openGallery(page, extensionId);
+  await chooseShow(page, 'tags');
+  const status = page.locator('#status');
+  const detail = page.locator('#tag-detail');
+  const renameToItself = async (key: string) => {
+    await tagTile(page, key).focus();
+    await page.keyboard.press('F2');
+    // The dialog opens once the edits running have ended, a turn after F2, and its field is in the page
+    // all the while: press() does not wait for it to show, so Enter could go to the closed dialog (079).
+    await expect(page.locator('#folder-name-dialog')).toBeVisible();
+    await expect(page.locator('#folder-name-input')).toHaveValue(key);
+    await page.locator('#folder-name-input').press('Enter');
+    await expect(page.locator('#folder-name-dialog')).toBeHidden();
+  };
+
+  // #읽기 is spelled so everywhere: nothing said, its details still closed, focus back on its tile.
+  await renameToItself('읽기');
+  await expect(tagTile(page, '읽기')).toBeFocused();
+  await expect(detail).toBeHidden();
+  await expect(status).toHaveText('');
+
+  // #blues is, on this PC's bookmarks.
+  await renameToItself('blues');
+  await expect(status).toContainText('#blues의 철자를 하나로 맞췄습니다.');
+  await expect(page.locator('#tag-detail-title')).toHaveText('#blues · 북마크 1개 · 폴더 1곳');
+  await expect(tagTile(page, 'blues')).toBeFocused();
+  await passSaveDelay(page);
+  await expect.poll(() => storedTags(serviceWorker, [elsewhere])).toEqual({ [elsewhere]: ['blues'] });
+  await status.locator('.gallery-status-action').click();
+  await expect(status).toContainText('되돌렸습니다.');
+  await passSaveDelay(page);
+  await expect.poll(() => storedTags(serviceWorker, [elsewhere])).toEqual({ [elsewhere]: ['Blues'] });
+});
+
+test('되돌리기 of a rename whose bookmarks got other tags since says there is nothing to undo, the open tag as it was; focus to the tags, else the search field (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  await setTags(serviceWorker, TAGS);
+  const page = await context.newPage();
+  await page.clock.install();
+  await openGallery(page, extensionId);
+  await chooseShow(page, 'tags');
+  const status = page.locator('#status');
+  const title = page.locator('#tag-detail-title');
+
+  // #읽기 is on C only, which gets a tag more on another PC once the new name is saved.
+  await tagTile(page, '읽기').click();
+  await page.locator('#tag-rename').click();
+  await page.locator('#folder-name-input').fill('책');
+  await page.locator('#folder-name-input').press('Enter');
+  await expect(title).toHaveText('#책 · 북마크 1개 · 폴더 1곳');
+  await passSaveDelay(page);
+  await expect.poll(() => storedTags(serviceWorker, ['https://c.example/'])).toEqual({ 'https://c.example/': ['AI', '책'] });
+  await setTags(serviceWorker, { 'https://c.example/': ['AI', '책', '소설'] });
+  await expect(tagTile(page, '소설')).toBeVisible();
+
+  await status.locator('.gallery-status-action').click();
+  await expect(status).toHaveText('그 뒤에 다시 바뀌어 되돌릴 것이 없습니다.');
+  await expect(title).toHaveText('#책 · 북마크 1개 · 폴더 1곳');
+  // Focus, gone with the 되돌리기 pressed, to the tags.
+  await expect(tagTile(page, '책')).toBeFocused();
+
+  // Pressed in 전체 (the toast outlasts leaving 태그): to the search field.
+  const rename = async (to: string) => {
+    await page.locator('#tag-rename').click();
+    await page.locator('#folder-name-input').fill(to);
+    await page.locator('#folder-name-input').press('Enter');
+    await expect(title).toHaveText(`#${to} · 북마크 1개 · 폴더 1곳`);
+  };
+  await rename('고전');
+  await passSaveDelay(page);
+  await expect.poll(() => storedTags(serviceWorker, ['https://c.example/'])).toEqual({ 'https://c.example/': ['AI', '고전', '소설'] });
+  await chooseShow(page, 'all');
+  await setTags(serviceWorker, { 'https://c.example/': ['AI', '고전'] });
+  const tagsOfC = page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: /^C$/ }) }).locator('.card-tag');
+  await expect(tagsOfC).toHaveText(['#AI', '#고전']);
+  await status.locator('.gallery-status-action').click();
+  await expect(status).toHaveText('그 뒤에 다시 바뀌어 되돌릴 것이 없습니다.');
+  await expect(page.locator('#search')).toBeFocused();
+
+  // So when the tags cannot be read meanwhile (saved by a newer version on another PC).
+  await chooseShow(page, 'tags');
+  await tagTile(page, '고전').click();
+  await rename('시');
+  await chooseShow(page, 'all');
+  await serviceWorker.evaluate(() => chrome.storage.sync.set({ m: { v: 99, r: 'newer', n: 1 } }));
+  await expect(page.locator('#storage-warning')).toContainText('다른 기기에서 저장한 태그를 읽을 수 없어');
+  await status.locator('.gallery-status-action').click();
+  await expect(status).toHaveText('태그를 아직 읽지 못해 바꾸지 않았습니다.');
+  await expect(page.locator('#search')).toBeFocused();
 });
 
 test('with no tags, 태그 says what to do and shows the bookmarks without tags; tags from another PC come in, an open tag gone closes', async ({
@@ -657,6 +771,44 @@ test('a tag in many folders shows the ones holding most of its bookmarks first, 
   await expect(page.locator('.tag-folder').last()).toBeFocused();
 });
 
+test('in the dark theme over a picture, the tools and an open tag’s folders read at 4.5:1 on its brightest part, pointed at or not (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  await setTags(serviceWorker, TAGS);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openGallery(page, extensionId);
+  // As a first start opens: the dark theme, over a picture.
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-backdrop-layer', 'picture');
+  /** The contrast of `locator`'s words, then with the pointer on `target` (it, or the box it is in). */
+  const both = async (locator: Locator, target = locator) => {
+    await page.mouse.move(0, 0);
+    const still = await contrastOver(locator, HARDEST_PIXEL.dark);
+    await target.hover();
+    return [still, await contrastOver(locator, HARDEST_PIXEL.dark)];
+  };
+
+  // The section's tools lie on the picture itself.
+  const tools = page.locator('.section-tools').locator('.tool-button, .gallery-sort').filter({ visible: true });
+  expect(await tools.count()).toBeGreaterThan(1);
+  for (const tool of await tools.all()) for (const value of await both(tool)) expect(value, await tool.evaluate((element) => element.id)).toBeGreaterThanOrEqual(4.5);
+
+  // An open tag's folders: glass on its box, which scrolls over the picture.
+  await chooseShow(page, 'tags');
+  await tagTile(page, 'ai').click();
+  const folders = page.locator('.tag-folder');
+  await expect(folders).toHaveText(['맨 위 · 3', '음악 · 1']);
+  for (const folder of await folders.all()) {
+    for (const part of [folder.locator('.tag-folder-name'), folder.locator('.tag-folder-count')]) {
+      for (const value of await both(part, folder)) expect(value, (await part.textContent()) ?? '').toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
 test('태그 chosen, its tiles come in one after another as the tiles do; drawn again, or with less motion, at once', async ({
   context,
   extensionId,
@@ -701,6 +853,7 @@ test('a tag editor open is saved and closed before a tag is renamed', async ({ c
   await seed(serviceWorker);
   await setTags(serviceWorker, TAGS);
   const page = await context.newPage();
+  await page.clock.install();
   await openGallery(page, extensionId);
   await chooseShow(page, 'tags');
   await tagTile(page, 'ai').click();
@@ -719,6 +872,7 @@ test('a tag editor open is saved and closed before a tag is renamed', async ({ c
   await page.locator('#folder-name-input').press('Enter');
   await expect(page.locator('#tag-detail-title')).toHaveText('#인공지능 · 북마크 4개 · 폴더 2곳');
   await expect(card.locator('.card-tag')).toHaveText(['#인공지능', '#임시']);
+  await passSaveDelay(page);
   await expect.poll(() => storedTags(serviceWorker, ['https://b.example/'])).toEqual({ 'https://b.example/': ['인공지능', '임시'] });
 });
 
@@ -742,12 +896,12 @@ test('with 3,000 bookmarks, 태그 shows and a tag opens in the time thousands m
   let started = Date.now();
   await page.locator('#show-switch [data-scope="tags"]').click();
   await expect(tagNames(page)).toHaveCount(11);
-  expect(Date.now() - started).toBeLessThan(5000);
+  expect(Date.now() - started).toBeLessThan(THOUSANDS_MS);
   await expect(tagNames(page).first()).toHaveText('#모두');
 
   started = Date.now();
   await tagTile(page, '모두').click();
   await expect(page.locator('#tag-detail-title')).toHaveText('#모두 · 북마크 3,000개 · 폴더 30곳');
   await expect(page.locator('#cards .card')).toHaveCount(3000);
-  expect(Date.now() - started).toBeLessThan(5000);
+  expect(Date.now() - started).toBeLessThan(THOUSANDS_MS);
 });

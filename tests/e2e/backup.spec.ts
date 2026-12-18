@@ -201,7 +201,7 @@ test('백업 exports the parts chosen to a file and imports them back, all or th
     [`fl.${folderKey}`]: { t: '폴' },
   });
   expect(await photoKeys(page)).toEqual([`f:${folderId}`, key].sort());
-  await expect(page.locator('body')).toHaveAttribute('data-view', 'list');
+  await expect(page.locator('#cards')).toHaveAttribute('data-view', 'list');
   expect(await page.evaluate(() => [localStorage.getItem('gallery.theme'), localStorage.getItem('gallery.folderViews'), localStorage.getItem('gallery.folderWindow')])).toEqual([
     'light',
     JSON.stringify({ [folderId]: 'small' }),

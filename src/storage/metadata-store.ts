@@ -24,7 +24,7 @@ export const SAVE_DELAY_MS = 1000;
 /** 2 s apart keeps a long editing session under the 1,800 writes an hour limit. */
 export const MIN_SAVE_INTERVAL_MS = 2000;
 /** Share of the sync quota at which the gallery warns that space is running out. */
-export const NEAR_LIMIT_RATIO = 0.9;
+const NEAR_LIMIT_RATIO = 0.9;
 /** Longest tag, in characters (code points). Longer tags are dropped, not cut. */
 export const MAX_TAG_LENGTH = 25;
 /** Most tags a bookmark keeps; the ones after the first MAX_TAGS are dropped. */
@@ -46,10 +46,10 @@ export type StoreError =
   | { type: 'unreadable'; message: string }
   /** The data no longer fits in the sync quota; the edits stay local until tags are removed. */
   | { type: 'quota'; bytes: number }
-  /** storage.sync rejected the write (e.g. rate limit); it is retried with the next save. */
+  /** storage.sync rejected the write (e.g. rate limit), or did not answer before it (079); it is retried with the next save. */
   | { type: 'write'; message: string };
 
-export interface Usage {
+interface Usage {
   bytes: number;
   quota: number;
   ratio: number;
@@ -177,17 +177,6 @@ export class MetadataStore {
     return [...(this.data.tags.get(key) ?? [])];
   }
 
-  /** Every tag in use with the number of keys that carry it, most used first, then by name. */
-  allTags(): { tag: string; count: number }[] {
-    const counts = new Map<string, number>();
-    for (const tags of this.data.tags.values()) {
-      for (const tag of tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    }
-    return [...counts]
-      .map(([tag, count]) => ({ tag, count }))
-      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'en')); // Latin first in any language (053)
-  }
-
   /** Replaces the tags of `key` and schedules a save. */
   setTags(key: string, tags: readonly string[]): void {
     const normalized = normalizeTags(tags);
@@ -289,18 +278,22 @@ export class MetadataStore {
     return { bytes, quota: QUOTA_BYTES, ratio, nearLimit: ratio >= NEAR_LIMIT_RATIO };
   }
 
-  /** Saves pending edits now (e.g. when the page is hidden). */
-  async flush(): Promise<void> {
+  /**
+   * Saves pending edits now (e.g. when the page is hidden). Rejects when storage.sync did not answer, for
+   * who waits for it (a backup, a reset); the others need not catch it (079, enqueueSave).
+   */
+  flush(): Promise<void> {
     clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
-    await this.enqueueSave();
+    return this.enqueueSave();
   }
 
   /**
-   * Writes the edits not saved yet in this very turn (078: the quick add's window going away, after
-   * which nothing it waits for comes back), without measuring storage.sync first as a save does: should
-   * they not fit, storage.sync refuses the whole write and keeps what it had. Nothing is written while a
-   * save made elsewhere is still to be read (it would be written over): the edits wait for a save then.
+   * Writes the edits not saved yet in this very turn (the quick add's window going away, 078; the
+   * gallery's tab, 079: nothing a page waits for comes back once it is gone), without measuring
+   * storage.sync first as a save does: should they not fit, storage.sync refuses the whole write and
+   * keeps what it had. Nothing is written while a save made elsewhere is still to be read (it would be
+   * written over): the edits wait for a save then.
    */
   saveNow(): void {
     if (!this.ready || this.dirty.size === 0 || this.loadedChanges !== this.seenChanges) return;
@@ -403,7 +396,8 @@ export class MetadataStore {
     // Marked now: a save already under way reads it before it writes (save), not after.
     this.seenChanges += 1;
     await this.saving;
-    await this.reload();
+    // Not read (storage.sync did not answer, 079): it is still marked, so the next save reads it first.
+    await this.reload().catch(() => {});
   }
 
   private scheduleSave(): void {
@@ -416,9 +410,18 @@ export class MetadataStore {
     }, wait);
   }
 
+  /**
+   * A save after the ones before it, whatever became of them (079). One that fails before it writes
+   * (storage.sync does not tell its sizes, or what another PC saved) is told and made again as a refused
+   * write is (write), its edits still marked; the promise returned rejects, with no need to be caught.
+   */
   private enqueueSave(): Promise<void> {
-    this.saving = this.saving.then(() => this.save());
-    return this.saving;
+    const save = this.saving.then(() => this.save());
+    this.saving = save.catch((error: unknown) => {
+      this.emitError({ type: 'write', message: (error as Error).message });
+      this.scheduleSave();
+    });
+    return save;
   }
 
   private async save(): Promise<void> {

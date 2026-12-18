@@ -15,7 +15,7 @@ import { urlKey } from '../storage/url-key';
 import { displayHost, displayTitle, flattenBookmarks, topLevel, trimBlank } from './bookmarks';
 import { folderName } from './folder-name';
 import { applyI18n, t } from './i18n';
-import { QUICK_ADD_FOLDER_KEY, RECENT_FOLDERS_KEY, folderChoices, readRecent, startFolderPicker, withRecent } from './move-picker';
+import { QUICK_ADD_CHOICE_KEY, QUICK_ADD_FOLDER_KEY, RECENT_FOLDERS_KEY, folderChoices, readRecent, startFolderPicker, withRecent } from './move-picker';
 import { startTagField, type TagField } from './tag-editor';
 import { sortGroups, tagGroups } from './tag-index';
 
@@ -68,6 +68,18 @@ try {
 } catch {
   // Without storage, no folders are offered first.
 }
+/** How many folders were chosen here: a choice whose move fails puts nothing back once another followed it (079). */
+let choices = 0;
+/**
+ * The move asked for last, until a reading of the tree asked for after it shows how it went: where the
+ * bookmark is going meanwhile, and the answer a press of that folder again waits for (079).
+ */
+let lastMove: { folderId: string; moved: Promise<unknown> } | undefined;
+/**
+ * The folders moved to last as they were when the window opened, then as the last choice whose move went
+ * through left them: one whose move fails puts them back (079).
+ */
+let settledRecent = recent;
 
 /** The name as last saved (trimmed). */
 let savedName = '';
@@ -96,6 +108,7 @@ function storeErrorText(error: StoreError): string {
 
 /** Reads the bookmark tree again (it changed: the bookmark moved). */
 async function readTree(): Promise<BookmarkNode[]> {
+  const asked = lastMove;
   const tree = await chrome.bookmarks.getTree();
   nodesById = new Map();
   const index = (node: BookmarkNode) => {
@@ -105,6 +118,8 @@ async function readTree(): Promise<BookmarkNode[]> {
   for (const node of tree) index(node);
   rootId = tree[0]?.id;
   barId = topLevel(tree).bar?.id;
+  // Chrome answers in turn: the tree shows how the last move went, unless another was asked for while it was read (079).
+  if (lastMove === asked) lastMove = undefined;
   return tree;
 }
 
@@ -115,27 +130,59 @@ function showFolders(): void {
   picker.show(folderChoices(nodesById, rootId, id, recent, { withCurrent: true }));
 }
 
+/** Keeps `folders` as the ones moved to last (localStorage, shared with the gallery's move dialog). */
+function keepRecent(folders: string[]): void {
+  recent = folders;
+  try {
+    localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(recent));
+  } catch {
+    // Not kept: they are offered in their place next time.
+  }
+}
+
+/** Keeps `entry` in storage.local, for the service worker (not kept: the next quick add uses the folder kept before). */
+const keepForWorker = (entry: Record<string, unknown>) => void chrome.storage.local.set(entry).catch(() => {});
+/** The choice of folder `folderId` for this bookmark, now (QUICK_ADD_CHOICE_KEY). */
+const choiceOf = (folderId: string) => ({ [QUICK_ADD_CHOICE_KEY]: { id, folderId, at: Date.now() } });
+
 /**
  * Puts the bookmark in folder `folderId` (at its end), which becomes the folder of the next quick add
- * (storage.local, for the service worker) and is offered first next time, here and in the gallery.
+ * and is offered first next time, here and in the gallery. All of it is asked for in this turn, as the
+ * window may close right after the press (079). The service worker keeps the folder for the next quick
+ * add once Chrome says the bookmark is there, never for a move that fails; the folders offered first are
+ * put back when one fails while the window is open.
  */
 async function moveTo(folderId: string): Promise<void> {
   const node = nodesById.get(id);
   if (!node || closing) return;
+  const choice = (choices += 1);
   try {
-    if (folderId !== node.parentId) await chrome.bookmarks.move(id, { parentId: folderId });
-    recent = withRecent(recent, folderId);
-    try {
-      localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(recent));
-    } catch {
-      // Not kept: it is offered in its place next time.
+    // Compared with where it is going, else where it is: a folder pressed again before the tree shows how
+    // its move went is not taken to be there, but waits for that move's answer (079).
+    if (folderId !== (lastMove?.folderId ?? node.parentId)) {
+      // Asked for before the move, so that it is there when Chrome tells the worker of the move.
+      keepForWorker(choiceOf(folderId));
+      lastMove = { folderId, moved: chrome.bookmarks.move(id, { parentId: folderId }) };
+    } else if (!lastMove) {
+      // There already: kept at once, the choice too, so that an earlier one is not taken up again.
+      keepForWorker({ [QUICK_ADD_FOLDER_KEY]: folderId, ...choiceOf(folderId) });
     }
-    await chrome.storage.local.set({ [QUICK_ADD_FOLDER_KEY]: folderId });
+    const moved = lastMove?.moved;
+    keepRecent(withRecent(recent, folderId));
+    await moved;
+    settledRecent = withRecent(settledRecent, folderId);
     await readTree();
     showFolders();
     const name = displayTitle({ title: nameField.value, url: node.url ?? '' });
     say(folderId === barId ? t('move.doneTop', { name }) : t('move.done', { name, folder: folderName(nodesById.get(folderId)?.title ?? '') }));
   } catch (error) {
+    if (choice === choices) {
+      keepRecent(settledRecent);
+      // Not a choice to keep: a move of the bookmark there made elsewhere afterwards changes nothing.
+      void chrome.storage.local.remove(QUICK_ADD_CHOICE_KEY).catch(() => {});
+    }
+    // Where it still is.
+    await readTree().catch(() => {});
     say(t('move.failed', { error: errorText(error) }), 'error');
   }
 }

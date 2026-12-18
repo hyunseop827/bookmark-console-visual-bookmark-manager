@@ -1,0 +1,96 @@
+/* Two themes, light and dark: <html data-theme> (theme.ts: the user's choice in the palette; 042
+   no longer follows the system's appearance). Every color is a token here; the other parts of the
+   sheet use only the tokens (the icon masks are drawn in black, but a mask only gives shape: their
+   color is the token they are filled with), but for the system's colors of the forced-colors mode
+   (forced-colors.css, the last part, 079). */
+:root,
+.palette-scope[data-preview='light'] {
+  color-scheme: light;
+  --bg: #edf1f8;
+  /* Over a picture backdrop: lightens it so dark text reads on it. */
+  --backdrop-veil: linear-gradient(rgba(237, 241, 248, 0.58), rgba(237, 241, 248, 0.74));
+  --header-bg: rgba(237, 241, 248, 0.72);
+  --text: #161d36;
+  --text-dim: #586180;
+  /* Faint, yet 4.5:1 on a tile over every picture (079), as every small word. */
+  --text-faint: #606881;
+  --surface: rgba(255, 255, 255, 0.66);
+  --surface-strong: #ffffff;
+  /* Panels over the backdrop (050): nearly solid, so their words read on any picture. */
+  --panel-bg: rgba(246, 248, 252, 0.96);
+  --surface-hover: rgba(255, 255, 255, 0.92);
+  --line: rgba(22, 32, 72, 0.1);
+  /* Behind each tile with its name (051): the name and details read on any backdrop. */
+  --tile-bg: rgba(250, 251, 253, 0.82);
+  --line-strong: rgba(22, 32, 72, 0.2);
+  --accent: #2f6fe4;
+  /* Small words in the accent (079): 4.5:1 on a tile and on --accent-soft over it. */
+  --accent-ink: #1a58ca;
+  --accent-soft: rgba(47, 111, 228, 0.12);
+  --accent-text: #ffffff;
+  --ring: #2f6fe4;
+  --ring-glow: rgba(47, 111, 228, 0.32);
+  /* Tile shadows stay within the tile's padding: a tile clips what it paints (content-visibility). */
+  --shadow: 0 4px 10px -2px rgba(22, 32, 72, 0.18);
+  --shadow-lift: 0 8px 14px -6px rgba(22, 32, 72, 0.35);
+  --shadow-panel: 0 16px 40px rgba(22, 32, 72, 0.22);
+  --overlay: rgba(255, 255, 255, 0.86);
+  --field: #ffffff;
+  --warning: #cf3159;
+  /* Words on --warning: white reads on the light theme's only (079). */
+  --warning-text: #ffffff;
+  --warning-soft: rgba(207, 49, 89, 0.1);
+  --backdrop: rgba(22, 29, 54, 0.32);
+  /* Fallback art and folder tiles: saturation and the two lightnesses of their gradient. */
+  --art-s: 42%;
+  --art-l1: 80%;
+  --art-l2: 66%;
+  --art-ink: rgba(20, 26, 50, 0.82);
+  --plate: linear-gradient(150deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.35));
+  --plate-line: rgba(255, 255, 255, 0.85);
+  /* The same in both themes: light on the art, shadows under plates. */
+  --sheen: rgba(255, 255, 255, 0.22);
+  --plate-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  --flap-shadow: 0 -2px 10px rgba(0, 0, 0, 0.12);
+}
+
+:root[data-theme='dark'],
+.palette-scope[data-preview='dark'] {
+  color-scheme: dark;
+  --bg: #060914;
+  /* Darker at the top (045): the clock, search and rail stay readable over the light pictures. */
+  --backdrop-veil: linear-gradient(rgba(6, 9, 20, 0.5), rgba(6, 9, 20, 0.62));
+  /* Darker than the light theme's (079): the search field's hint reads at 4.5:1 over the brightest pictures. */
+  --header-bg: rgba(6, 9, 20, 0.68);
+  --text: #eef1ff;
+  --text-dim: #9aa3c4;
+  --text-faint: #9098b4;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-strong: #121731;
+  --panel-bg: rgba(16, 20, 40, 0.95);
+  --surface-hover: rgba(255, 255, 255, 0.12);
+  --line: rgba(255, 255, 255, 0.09);
+  --tile-bg: rgba(14, 18, 36, 0.72);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --accent: #5d9cff;
+  --accent-ink: #82b3ff;
+  --accent-soft: rgba(93, 156, 255, 0.18);
+  --accent-text: #061024;
+  --ring: #ffffff;
+  --ring-glow: rgba(120, 175, 255, 0.6);
+  --shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.55);
+  --shadow-lift: 0 8px 14px -6px rgba(0, 0, 0, 0.7);
+  --shadow-panel: 0 18px 44px rgba(0, 0, 0, 0.6);
+  --overlay: rgba(10, 13, 30, 0.78);
+  --field: rgba(6, 9, 22, 0.92);
+  --warning: #ff6f8e;
+  --warning-text: #2b0610;
+  --warning-soft: rgba(255, 111, 142, 0.15);
+  --backdrop: rgba(2, 3, 10, 0.6);
+  --art-s: 36%;
+  --art-l1: 30%;
+  --art-l2: 15%;
+  --art-ink: rgba(255, 255, 255, 0.92);
+  --plate: linear-gradient(150deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.05));
+  --plate-line: rgba(255, 255, 255, 0.22);
+}

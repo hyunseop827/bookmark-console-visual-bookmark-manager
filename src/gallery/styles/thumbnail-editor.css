@@ -1,0 +1,291 @@
+/* The thumbnail editor (063: in the dock or floating by its tile): tabs for its parts (three; a
+   folder's has 모양 too, 067), then the part shown. */
+.card-thumb-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-thumb-editor .editor-head {
+  margin-bottom: 0;
+}
+
+.card-thumb-parts {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+}
+
+.card-thumb-editor .card-thumb-part {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.card-thumb-editor .card-thumb-part:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.card-thumb-editor .card-thumb-part[aria-selected='true'] {
+  background: var(--surface-strong);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+
+.card-thumb-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-thumb-panel[hidden] {
+  display: none;
+}
+
+.card-thumb-about {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.card-thumb-form,
+.card-thumb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.card-thumb-url,
+.card-thumb-text {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  outline: none;
+}
+
+.card-thumb-url:focus,
+.card-thumb-text:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.card-thumb-editor button {
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.card-thumb-editor button:hover {
+  background: var(--surface-hover);
+}
+
+/* What saves: 적용, in the accent color. */
+.card-thumb-editor .card-thumb-apply,
+.card-thumb-editor .card-thumb-look-apply,
+.card-thumb-editor .card-thumb-shape-apply {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.card-thumb-editor .card-thumb-apply:hover,
+.card-thumb-editor .card-thumb-look-apply:hover,
+.card-thumb-editor .card-thumb-shape-apply:hover {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+.card-thumb-editor button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.card-thumb-editor :disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.card-thumb-editor [hidden] {
+  display: none;
+}
+
+.card-thumb-note,
+.card-thumb-warning {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.card-thumb-note {
+  color: var(--text-dim);
+}
+
+.card-thumb-warning {
+  color: var(--warning);
+}
+
+/* 글자·색: the text (beside its own picture where there is no dock), the colors, then 적용. */
+.card-thumb-look {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-thumb-text-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-thumb-look-preview {
+  flex: none;
+  width: 104px;
+}
+
+.card-thumb-look-preview .card-thumb,
+.card-thumb-shape-preview .card-thumb {
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+/* In the dock, the dock's picture shows the look. A screen 720px high or lower leaves that picture
+   small (its height goes first, 045) or scrolled away with the text field in view, so the editor's
+   own shows it too, beside the field. */
+.dock-editor :is(.card-thumb-look-preview, .card-thumb-shape-preview) {
+  display: none;
+}
+
+@media (max-height: 720px) {
+  .dock-editor :is(.card-thumb-look-preview, .card-thumb-shape-preview) {
+    display: block;
+  }
+}
+
+/* The first letter's plate, small as in the list view's pictures. */
+.card-thumb-look-preview .card-initial {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 0.95rem;
+}
+
+.card-thumb-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.card-thumb-editor .card-thumb-swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: hsl(var(--swatch-hue) 62% 56%);
+}
+
+.card-thumb-editor .card-thumb-swatch:hover {
+  background: hsl(var(--swatch-hue) 62% 56%);
+  filter: brightness(1.08);
+}
+
+/* 기본: the bookmark's own color, by its site. */
+.card-thumb-editor .card-thumb-swatch[data-color=''],
+.card-thumb-editor .card-thumb-swatch[data-color='']:hover {
+  background: linear-gradient(135deg, hsl(200 40% 60%), hsl(290 40% 60%), hsl(20 50% 62%));
+}
+
+.card-thumb-editor .card-thumb-swatch[aria-checked='true'] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 3px var(--ring-glow);
+}
+
+/* 모양 (067): each shape beside a small folder drawn in it, two or three to a row, then 적용. */
+.card-thumb-shape {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-thumb-shapes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+}
+
+.card-thumb-editor .card-thumb-shape-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card-thumb-editor .card-thumb-shape-option:hover {
+  background: var(--surface-hover);
+}
+
+.card-thumb-editor .card-thumb-shape-option[aria-checked='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.card-thumb-shape-option > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-thumb-shape-option .folder-shape-icon {
+  width: 32px;
+  transform-origin: left center;
+}
+
+/* Its own copy of the picture (as 글자·색's), where there is no dock or the dock is low. */
+.card-thumb-shape-preview {
+  width: 120px;
+}
+
+.card-thumb-look-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.card-thumb-look-foot .card-thumb-note {
+  flex: 1;
+}

@@ -8,9 +8,8 @@
 // rewrite it without them.
 // The same store keeps folder shapes (067) in their own item "fs" ({ folder key: shape }), carried over
 // to renamed or moved folders the same way (FolderShapeStore): older versions do not know the item.
-import { MAX_ITEMS, QUOTA_BYTES, QUOTA_BYTES_PER_ITEM, itemBytes } from './codec';
-import { TAG_ITEMS_RESERVED } from './thumbnail-store';
-import { isFolderColor, type FolderColor } from '../gallery/folder-colors';
+import { fitsInSync } from './quota';
+import { FOLDER_KEY, isFolderColor, type FolderColor } from '../gallery/folder-colors';
 import { isFolderShape, type FolderShape } from '../gallery/folder-shape';
 import { t } from '../gallery/i18n';
 
@@ -37,14 +36,14 @@ export class FolderColorQuotaError extends Error {
 }
 
 /** Thrown when the shapes do not fit in what is left of the sync quota (067). */
-export class FolderShapeQuotaError extends Error {
+class FolderShapeQuotaError extends Error {
   constructor() {
     super(t('shape.quota'));
   }
 }
 
 /** What a store keeps for folders: its item, the values it knows, and the error when they do not fit. */
-export interface FolderValueKind<V extends string> {
+interface FolderValueKind<V extends string> {
   readonly item: string;
   readonly isValue: (value: unknown) => value is V;
   readonly quotaError: () => Error;
@@ -55,14 +54,9 @@ export function parseFolderValues<V extends string>(value: unknown, isValue: (va
   const values = new Map<string, V>();
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return values;
   for (const [key, kept] of Object.entries(value as Record<string, unknown>)) {
-    if (/^[0-9a-f]{8}$/.test(key) && isValue(kept)) values.set(key, kept);
+    if (FOLDER_KEY.test(key) && isValue(kept)) values.set(key, kept);
   }
   return values;
-}
-
-/** The colors kept in `value` (the stored item): only keys of 8 hex digits with a known color. */
-export function parseFolderColors(value: unknown): Map<string, FolderColor> {
-  return parseFolderValues(value, isFolderColor);
 }
 
 const COLORS: FolderValueKind<FolderColor> = { item: FOLDER_COLORS_ITEM, isValue: isFolderColor, quotaError: () => new FolderColorQuotaError() };
@@ -76,7 +70,7 @@ export type FolderShapeStore = FolderValueStore<FolderShape>;
 export const FolderShapeStore = { open: (area?: FolderColorArea) => FolderValueStore.open(SHAPES, area) };
 
 /** A value for each folder key (colors 057, shapes 067), all in one item. */
-export class FolderValueStore<V extends string> {
+class FolderValueStore<V extends string> {
   private colors = new Map<string, V>();
   private readonly listeners = new Set<() => void>();
   /**
@@ -109,7 +103,7 @@ export class FolderValueStore<V extends string> {
   }
 
   /**
-   * Whether a color is kept for folder key `key` (064: what is carried over and remembered, gallery.ts):
+   * Whether a color is kept for folder key `key` (064: what is carried over and remembered, folder-carry.ts):
    * for a key the write being made changes, as it was before it, never by a step that may yet be put
    * back; other keys (another PC's changes among them) as they are.
    */
@@ -193,15 +187,7 @@ export class FolderValueStore<V extends string> {
 
   private async write(next: Map<string, V>): Promise<void> {
     const value = Object.fromEntries(next);
-    if (next.size > 0) {
-      const otherBytes = (await this.area.getBytesInUse(null)) - (await this.area.getBytesInUse(this.kind.item));
-      const bytes = itemBytes(this.kind.item, value);
-      if (bytes > QUOTA_BYTES_PER_ITEM || otherBytes + bytes > QUOTA_BYTES) throw this.kind.quotaError();
-      if (this.colors.size === 0) {
-        const items = Object.keys(await this.area.get(null)).length;
-        if (items + 1 > MAX_ITEMS - TAG_ITEMS_RESERVED) throw this.kind.quotaError();
-      }
-    }
+    if (next.size > 0 && !(await fitsInSync(this.area, this.kind.item, value, this.colors.size === 0))) throw this.kind.quotaError();
     const previous = this.colors;
     const held = this.turn?.held;
     if (held) {

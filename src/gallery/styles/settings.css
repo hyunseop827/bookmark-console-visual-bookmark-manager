@@ -1,0 +1,310 @@
+/* The palette (palette.ts): the header button and the panel for choosing the theme, the backdrop and
+   the language, with the rows that open a window below them and who made it at the bottom (061).
+   Theme previews take their theme's tokens from .palette-scope[data-preview] (tokens.css). */
+.palette-box {
+  position: relative;
+}
+
+/* A faint line between the clock and the 설정 button (055). */
+.gallery-tools .palette-box {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+}
+
+/* One 설정 button (051) for all the settings. */
+.tool-settings {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'/%3E%3C/svg%3E");
+}
+
+/* The settings' rows that open a window: 단축키 (051), 백업 (073) and 초기화 (066). */
+.palette-shortcuts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.palette-shortcuts:hover,
+.palette-shortcuts:focus-visible {
+  background: var(--surface-hover);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.palette-shortcuts kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  font: 600 0.8rem ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Who made it (061): two small lines at the very bottom of the settings, under a faint line; the
+   link opens the maker's GitHub page in a new tab. Long words wrap in a narrow panel. Since 071 an
+   about block, as a phone's settings head an app's page: the app's icon at the left, and the
+   extension's name and version above the two lines. */
+.palette-credit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
+  gap: 2px 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--text-dim);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.palette-credit > * {
+  grid-column: 2;
+}
+
+.palette-credit > .palette-about-icon {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: center;
+  width: 36px;
+  height: 36px;
+  /* The icon's own corner (28 of its 120 units), for the shadow. */
+  border-radius: 23.3%;
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.5);
+}
+
+.palette-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 0;
+}
+
+.palette-app-name {
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.palette-credit-note {
+  margin: 0;
+}
+
+.palette-credit-link {
+  max-width: 100%;
+  border-radius: 4px;
+  color: var(--text-dim);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.palette-credit-link:hover,
+.palette-credit-link:focus-visible {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
+.palette-credit-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Placed under its button by palette.ts (fixed, kept inside the window). */
+.palette {
+  position: fixed;
+  z-index: 20;
+  width: min(420px, calc(100vw - 32px));
+  /* palette.ts sets the height left below the button. */
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  /* Solid, so its words read over the tiles and the folder windows it comes over (061). */
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-panel);
+}
+
+.palette[hidden] {
+  display: none;
+}
+
+.palette-heading {
+  margin: 0 0 8px;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.palette-themes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+/* The language (053): under the backdrops, a menu as wide as the panel. */
+.palette-language-box {
+  display: flex;
+  width: 100%;
+}
+
+#palette-language-label {
+  display: block;
+  margin-top: 14px;
+}
+
+.palette-language {
+  width: 100%;
+}
+
+.palette-theme,
+.palette-backdrop {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.palette-theme:hover,
+.palette-backdrop:hover {
+  border-color: var(--line-strong);
+}
+
+.palette-theme[aria-checked='true'],
+.palette-backdrop[aria-checked='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.palette-theme:focus-visible,
+.palette-backdrop:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.palette-name {
+  text-align: center;
+}
+
+.palette-previews {
+  display: flex;
+  height: 58px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+/* A small gallery: a bar with an accent, then two tiles with a line of text and a dim one. */
+.palette-preview {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 12px 1fr;
+  gap: 4px;
+  padding: 5px;
+  background: var(--bg);
+}
+
+.palette-preview-bar {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.palette-preview-accent {
+  width: 14px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.palette-preview-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 4px;
+  background: var(--surface-strong);
+  box-shadow: var(--shadow);
+}
+
+.palette-preview-line {
+  width: 80%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.palette-preview-line--dim {
+  width: 55%;
+  background: var(--text-dim);
+}
+
+.palette-dot-rows {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.palette-dots {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.palette-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.palette-backdrops {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.palette-group {
+  grid-column: 1 / -1;
+  color: var(--text-faint);
+  font-size: 0.72rem;
+}
+
+/* A backdrop swatch: its color as it shows in the theme shown now, with its picture under the veil. */
+.palette-swatch {
+  height: 34px;
+  border-radius: 6px;
+  background: var(--swatch-color, var(--bg));
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.palette-swatch[data-layer='picture'] {
+  background: var(--backdrop-veil), var(--swatch-image) center / cover no-repeat, var(--swatch-color, var(--bg));
+}

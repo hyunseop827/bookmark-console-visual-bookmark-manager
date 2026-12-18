@@ -5,10 +5,12 @@ import {
   BACKDROP_GROUPS,
   BACKDROP_KEY,
   DEFAULT_BACKDROP,
+  REST_AFTER_MS,
   backdropMenu,
   isBackdropId,
   paintOf,
   readBackdrop,
+  restBackdrop,
   type Backdrop,
 } from '../../src/gallery/backdrop';
 
@@ -125,5 +127,77 @@ describe('readBackdrop', () => {
     expect(readBackdrop()).toBe('solid-rose');
     stub(null, undefined, true);
     expect(readBackdrop()).toBe(DEFAULT_BACKDROP);
+  });
+});
+
+describe('restBackdrop (079)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  /**
+   * A page in front with the picture, started; `send` gives it a sign, from inside a modal window or not;
+   * `timersSet` counts the page's timers set so far.
+   */
+  function start() {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const listeners = new Map<string, ((event: Event) => void)[]>();
+    const state = { front: true, modal: false, still: false };
+    const setTimeouts = vi.fn((run: () => void, ms: number) => setTimeout(run, ms));
+    const page = {
+      addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, [...(listeners.get(type) ?? []), listener]),
+      setTimeout: setTimeouts,
+      clearTimeout: (timer: number | undefined) => clearTimeout(timer),
+      performance: { now: () => Date.now() },
+      document: { hasFocus: () => state.front, querySelector: (selector: string) => (selector === 'dialog:modal' && state.modal ? {} : null) },
+    };
+    const backdrop = { toggleAttribute: (name: string, on: boolean) => name === 'data-still' && (state.still = on) };
+    restBackdrop(backdrop as unknown as HTMLElement, page as unknown as Window);
+    const send = (type: string, inModal = false) => {
+      const target = { closest: (selector: string) => (selector === 'dialog:modal' && inModal ? {} : null) };
+      for (const listener of listeners.get(type) ?? []) listener({ type, target } as unknown as Event);
+    };
+    return { state, send, timersSet: () => setTimeouts.mock.calls.length };
+  }
+
+  it('stops the picture once nothing has moved for 10 s, counted from the last sign', () => {
+    const { state, send, timersSet } = start();
+    expect(state.still).toBe(false);
+    vi.advanceTimersByTime(6_000);
+    // A pointer moving all the while keeps its one timer: none is set again at each move, not even one
+    // cleared first.
+    const set = timersSet();
+    for (let move = 0; move < 1_000; move++) send('pointermove');
+    expect(timersSet()).toBe(set);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(REST_AFTER_MS - 1);
+    expect(state.still).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(state.still).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+    send('keydown');
+    expect(state.still).toBe(false);
+  });
+
+  it('stops it at once when the window goes behind another or a window of ours is used, and only a sign in front goes on', () => {
+    const { state, send } = start();
+    send('blur');
+    expect(state.still).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+    // The pointer over the window behind.
+    state.front = false;
+    send('pointermove');
+    expect(state.still).toBe(true);
+    state.front = true;
+    send('focus');
+    expect(state.still).toBe(false);
+
+    state.modal = true;
+    send('focusin', true);
+    expect(state.still).toBe(true);
+    // The page behind the window, scrolled by the wheel over its backdrop.
+    send('scroll');
+    expect(state.still).toBe(true);
+    state.modal = false;
+    send('focusin');
+    expect(state.still).toBe(false);
   });
 });

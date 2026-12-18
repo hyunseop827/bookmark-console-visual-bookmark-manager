@@ -1,0 +1,118 @@
+/* A forced-colors mode (079, Windows' contrast themes): the system's few colors in place of ours, without
+   shadows and gradients. Pictures keep their own; what only a shadow or a fill showed (the focus, the
+   choice made, where a drop goes) gets an outline or the system's highlight; icons, masks filled with a
+   color, are filled with the system's. */
+@media (forced-colors: active) {
+  .backdrop {
+    display: none;
+  }
+
+  /* Solid: the mode keeps how see-through our colors are, and these would show what lies under them. */
+  .gallery-header::before,
+  .key-legend,
+  .folder-window {
+    background: Canvas;
+  }
+
+  .card-thumb,
+  .folder-shape-icon,
+  .palette-previews,
+  .palette-dots,
+  .palette-swatch,
+  .welcome-theme-swatch,
+  .card-thumb-editor .card-thumb-swatch {
+    forced-color-adjust: none;
+  }
+
+  .tool-button::before,
+  .card-action::before,
+  .folder-close::before,
+  .search-clear::before,
+  .show-choice::before,
+  .tag-folder::before,
+  .select-box::after {
+    background: ButtonText;
+  }
+
+  /* The welcome's dot for the other step: the mode paints our color as the window's own (Canvas), where
+     it does not show. */
+  .welcome-dots::before,
+  .welcome-dots::after {
+    background: GrayText;
+  }
+
+  .gallery-search-box::before,
+  .folder-window-header::before,
+  .welcome-note::before,
+  .quick-add-mark::before,
+  .welcome-dots[data-step='1']::before,
+  .welcome-dots[data-step='2']::after {
+    background: CanvasText !important;
+  }
+
+  /* Its name is see-through, so that only its icon shows; under the pointer too (the hover rule of the
+     selects is more specific), or the icon would be lost on our light hover color. */
+  .folder-view,
+  .folder-view:hover {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background: ButtonFace;
+  }
+
+  /* What is chosen or pressed: the system's highlight, under the pointer too (the hover rule of 미리보기
+     끄기 is more specific). */
+  .show-choice[aria-checked='true'],
+  .filter-choice[aria-checked='true'],
+  .tool-previews[aria-pressed='true'],
+  .tool-previews[aria-pressed='true']:hover,
+  .card-thumb-editor .card-thumb-part[aria-selected='true'],
+  .card-tags-form-chip--marked,
+  .card-tags-suggestion[aria-selected='true'] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .show-choice[aria-checked='true']::before,
+  .tool-previews[aria-pressed='true']::before {
+    background: HighlightText;
+  }
+
+  .tag-chip[aria-pressed='true']::after {
+    background: Highlight;
+  }
+
+  .tag-tile[aria-expanded='true']:not(:focus-visible),
+  .move-option[aria-selected='true'],
+  :is(.palette-theme, .palette-backdrop, .welcome-theme, .card-thumb-swatch, .card-thumb-shape-option)[aria-checked='true']:not(:focus-visible) {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+
+  :is(.card, .folder-card):focus-within .card-thumb {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+
+  :is(.card, .folder-card).tile--selected .card-thumb {
+    outline: 4px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .gallery-search-box:focus-within,
+  .folder-path-step:focus-visible,
+  .card-tags-form-field:focus-within,
+  :is(.card-rename-input, .card-thumb-url, .card-thumb-text, .folder-name-input, .quick-add-input):focus {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  .drop-before {
+    border-left: 4px solid Highlight;
+  }
+
+  .drop-after {
+    border-right: 4px solid Highlight;
+  }
+}

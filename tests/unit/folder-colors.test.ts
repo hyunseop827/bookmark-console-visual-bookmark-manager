@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FOLDER_COLORS, colorMoves, folderKey, folderPlace, hashText, hueOf, isFolderColor } from '../../src/gallery/folder-colors';
 import { FOLDER_SHAPES, RETIRED_FOLDER_SHAPES, isFolderShape, isRetiredFolderShape, shapeSlots } from '../../src/gallery/folder-shape';
-import { FolderColorQuotaError, FolderColorStore, FolderShapeStore, parseFolderColors, type FolderColorArea } from '../../src/storage/folder-color-store';
+import { FolderColorQuotaError, FolderColorStore, FolderShapeStore, type FolderColorArea } from '../../src/storage/folder-color-store';
 
 type Node = chrome.bookmarks.BookmarkTreeNode;
 
@@ -127,9 +127,18 @@ describe('folder shapes (069, 074)', () => {
 });
 
 describe('FolderColorStore (057)', () => {
-  it('reads only keys of 8 hex digits with a known color', () => {
-    expect([...parseFolderColors({ aaaaaaaa: 'red', bbbbbbbb: 'black', short: 'red', AAAAAAAA: 'blue' })]).toEqual([['aaaaaaaa', 'red']]);
-    for (const value of [null, 'x', [], 3]) expect(parseFolderColors(value).size).toBe(0);
+  it('reads only keys of 8 hex digits with a known color: the rest goes at the next write', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'red', bbbbbbbb: 'black', short: 'red', AAAAAAAA: 'blue' } });
+    const store = await FolderColorStore.open(area);
+    expect(['aaaaaaaa', 'bbbbbbbb', 'short', 'AAAAAAAA'].map((key) => store.get(key))).toEqual(['red', undefined, undefined, undefined]);
+    await store.set('cccccccc', 'blue');
+    expect(area.items.fc).toEqual({ aaaaaaaa: 'red', cccccccc: 'blue' });
+    // An item that is not an object holds none.
+    for (const fc of [null, 'x', [], 3]) {
+      const other = fakeArea({ fc });
+      await (await FolderColorStore.open(other)).set('cccccccc', 'blue');
+      expect(other.items.fc).toEqual({ cccccccc: 'blue' });
+    }
   });
 
   it('keeps folder shapes the same way in their own item "fs", knowing only the shapes there are now (067, 069, 074)', async () => {
@@ -325,5 +334,20 @@ describe('FolderColorStore (057)', () => {
     await expect(store.set('aaaaaaaa', 'red')).rejects.toBeInstanceOf(FolderColorQuotaError);
     expect(store.get('aaaaaaaa')).toBeUndefined();
     expect('fc' in area.items).toBe(false);
+  });
+
+  it('keeps the color it had when its write is refused for another reason, told once as it is (079: 글자·색 puts its text back then)', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'pink' } });
+    const store = await FolderColorStore.open(area);
+    const told: (string | undefined)[] = [];
+    store.onChange(() => told.push(store.get('aaaaaaaa')));
+    area.set = async () => {
+      throw new Error('막힘');
+    };
+    await expect(store.set('aaaaaaaa', 'blue')).rejects.toThrow('막힘');
+    expect(store.get('aaaaaaaa')).toBe('pink');
+    expect(store.has('aaaaaaaa')).toBe(true);
+    expect(area.items.fc).toEqual({ aaaaaaaa: 'pink' });
+    expect(told).toEqual(['pink']);
   });
 });

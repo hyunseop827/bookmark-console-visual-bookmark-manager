@@ -1,0 +1,117 @@
+/* A small folder in each shape (064, 069: 폴더 설정's 모양), as the style sheet draws folders, in the
+   colors of the theme shown now and as vivid as a colored folder (057), so it reads in either theme. */
+.folder-shape-icon {
+  --hue: 214;
+  --art-s: 64%;
+  position: relative;
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  margin-top: 6px;
+  border-radius: 2px 6px 6px 6px;
+  background: hsl(var(--hue) var(--art-s) var(--art-l2));
+}
+
+:root[data-theme='dark'] .folder-shape-icon {
+  --art-s: 56%;
+  --art-l1: 47%;
+  --art-l2: 31%;
+}
+
+.folder-shape-icon::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  width: 42%;
+  height: 6px;
+  border-radius: 5px 6px 0 0;
+  background: inherit;
+}
+
+.folder-shape-icon > span {
+  position: absolute;
+  inset: 46% 0 0;
+  border-radius: 5px 5px 6px 6px;
+  background:
+    radial-gradient(100% 120% at 20% 0%, var(--sheen), transparent 60%),
+    linear-gradient(170deg, hsl(var(--hue) var(--art-s) var(--art-l1)), hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 6%)));
+}
+
+.folder-shape-icon:not([data-shape='classic'], [data-shape='stack'])::before {
+  display: none;
+}
+
+.folder-shape-icon:is([data-shape='grid'], [data-shape='bubble'], [data-shape='stack']) > span {
+  display: none;
+}
+
+/* 카드: a card in the front's colors, two narrower ones behind it. */
+.folder-shape-icon[data-shape='stack'] {
+  height: 18px;
+  margin-top: 8px;
+  border-radius: 5px;
+  background: hsl(var(--hue) var(--art-s) var(--art-l1));
+}
+
+.folder-shape-icon[data-shape='stack']::before,
+.folder-shape-icon[data-shape='stack']::after {
+  left: 4px;
+  right: 4px;
+  width: auto;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: hsl(var(--hue) var(--art-s) calc(var(--art-l1) - 10%));
+}
+
+.folder-shape-icon[data-shape='stack']::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% + 3px);
+  height: 2.5px;
+  background: hsl(calc(var(--hue) + 20) var(--art-s) calc(var(--art-l1) - 20%));
+}
+
+/* 격자: four squares in a rounded square. */
+.folder-shape-icon[data-shape='grid'] {
+  height: 24px;
+  margin-top: 0;
+  border-radius: 7px;
+  background:
+    linear-gradient(90deg, transparent 47%, hsl(var(--hue) var(--art-s) var(--art-l2)) 47% 53%, transparent 53%),
+    linear-gradient(0deg, transparent 44%, hsl(var(--hue) var(--art-s) var(--art-l2)) 44% 56%, transparent 56%),
+    hsl(var(--hue) var(--art-s) var(--art-l1));
+  box-shadow: inset 0 0 0 3px hsl(var(--hue) var(--art-s) var(--art-l2));
+}
+
+/* 캡슐: a capsule with circles in it. */
+.folder-shape-icon[data-shape='bubble'] {
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 13px 50%, hsl(var(--hue) var(--art-s) var(--art-l1)) 0 6px, transparent 6.5px),
+    radial-gradient(circle at 21px 50%, hsl(calc(var(--hue) + 30) var(--art-s) var(--art-l1)) 0 6px, transparent 6.5px),
+    radial-gradient(circle at 29px 50%, hsl(calc(var(--hue) + 60) var(--art-s) var(--art-l1)) 0 6px, transparent 6.5px),
+    hsl(var(--hue) var(--art-s) var(--art-l2));
+}
+
+/* Icons are masks filled with the text color, picked by each button's class. */
+.tool-button::before,
+.card-action::before,
+.folder-close::before,
+.gallery-search-box::before,
+.search-clear::before,
+.show-choice::before,
+.tag-folder::before,
+.select-box::after {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+}

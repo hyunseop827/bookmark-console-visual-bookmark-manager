@@ -1,5 +1,5 @@
 // Launches Chromium with dist/ loaded as an unpacked extension.
-import { chromium, test as base, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { chromium, test as base, type BrowserContext, type Locator, type Page, type Worker } from '@playwright/test';
 import { build } from 'esbuild';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +28,15 @@ export async function installModule(target: Worker | Page, entry: string, name: 
   else await target.evaluate(script);
 }
 
+/** In every page of the extension: chrome.commands says the gallery opens with Alt+Shift+B when Chrome gave it no key (079). */
+function giveOpenKey(): void {
+  const commands = (globalThis as { chrome?: { commands?: typeof chrome.commands } }).chrome?.commands;
+  if (!commands) return;
+  const getAll = commands.getAll.bind(commands) as () => Promise<chrome.commands.Command[]>;
+  commands.getAll = (async () =>
+    (await getAll()).map((command) => (command.name === '_execute_action' && !command.shortcut ? { ...command, shortcut: 'Alt+Shift+B' } : command))) as typeof commands.getAll;
+}
+
 export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker; extensionId: string; keepWelcome: boolean }>({
   // The first install opens the welcome in a tab of its own (068): closed before the test, so the
   // tests start with no gallery tab, unless the test keeps it.
@@ -41,14 +50,22 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
       // most tests press. Tests of the dock make the window wider.
       viewport: { width: 1000, height: 800 },
       // Korean, as the page's words are checked in Korean (053: the page follows the browser's
-      // language); --lang reaches the service worker where the platform honors it.
+      // language). This sets the pages' language only. Chrome's own, which the service worker has,
+      // does not come from --lang on a Mac or on Linux (measured, 079): a Mac's comes from its system
+      // settings, Linux's from LANGUAGE (.github/workflows/check.yml). --lang is kept for Windows,
+      // where Chrome reads it.
       locale: 'ko-KR',
       args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`, '--lang=ko'],
     });
-    // By its page (the welcome takes #welcome from its address once shown).
+    // By its page (the welcome takes #welcome from its address once shown). Looked for often, as every
+    // test waits for it and it comes about 0.1 s after the launch (079).
     const isWelcome = (page: Page) => page.url().includes('/gallery/index.html');
-    for (let tries = 0; tries < 100 && !context.pages().some(isWelcome); tries++) await new Promise((done) => setTimeout(done, 50));
+    for (let tries = 0; tries < 500 && !context.pages().some(isWelcome); tries++) await new Promise((done) => setTimeout(done, 10));
     if (!keepWelcome) await Promise.all(context.pages().filter(isWelcome).map((page) => page.close()));
+    // Alt+Shift+B is Chrome's own key on Linux and Windows (it focuses the bookmark bar), so Chrome gives
+    // the gallery none there, and a toast offering to set one (049) would lie over what tests press.
+    // The pages are told the key a Mac gives; a test's own stand-in (shortcuts.spec.ts) comes after this.
+    if (process.platform !== 'darwin') await context.addInitScript(giveOpenKey);
     await use(context);
     await context.close();
   },
@@ -61,6 +78,66 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
 });
 
 export const expect = test.expect;
+
+/** What a gallery of thousands of bookmarks may take to show: 5 s, more on GitHub's slower machine (079). */
+export const THOUSANDS_MS = process.env.CI ? 15_000 : 5000;
+
+/**
+ * Lets the gallery's late writes happen now, not seconds later (079): tags are saved 1 to 2 s after an
+ * edit (metadata-store.ts), the previews' cache 1 s after an answer (cache-writer.ts). It moves the
+ * pages' clock on, which `page.clock.install()` must have put in before the gallery opened (in every
+ * page of the test, those opened later too; otherwise it keeps time with the real one). The write
+ * itself still takes a moment: poll what it writes, or wait a little before finding nothing written.
+ */
+export const passSaveDelay = (page: Page): Promise<void> => page.clock.runFor(2_100);
+
+/**
+ * What lies under the page for contrastOver: in each theme, the pixel of the backdrop pictures hardest to
+ * read on, under their veil (as tests/unit/contrast.test.ts, 079).
+ */
+export const HARDEST_PIXEL = { light: [144, 146, 157], dark: [119, 123, 135] } as const;
+
+/**
+ * The contrast (WCAG's) of the words of `locator` with what they lie on (079): its background and those of
+ * the elements it is in, drawn over `under`, which stands for the backdrop (HARDEST_PIXEL). Colors only,
+ * with the gradients of one color the sheet lays over a background as one more (a glass under the
+ * pointer); any other background image is not counted.
+ */
+export function contrastOver(locator: Locator, under: readonly number[]): Promise<number> {
+  return locator.evaluate((element, under) => {
+    const rgba = (value: string) => {
+      const [red = 0, green = 0, blue = 0, alpha = 1] = (value.match(/[\d.]+/g) ?? []).map(Number);
+      return [red, green, blue, alpha];
+    };
+    const drawn = (below: number[], color: number[]) => color.map((part, at) => (at === 3 ? 1 : part * color[3]! + below[at]! * (1 - color[3]!)));
+    const layers: number[][] = [];
+    for (let at: Element | null = element; at && at !== document.body; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      // The first image is drawn on top, the color under them all.
+      const glass = [...style.backgroundImage.matchAll(/linear-gradient\((rgba?\([^)]*\)), \1\)/g)].map((match) => rgba(match[1]!));
+      layers.unshift(rgba(style.backgroundColor), ...glass.reverse());
+    }
+    const back = layers.reduce(drawn, [...under, 1]);
+    const words = drawn(back, rgba(getComputedStyle(element).color));
+    const luminance = (color: number[]) => {
+      const [red, green, blue] = color.slice(0, 3).map((part) => (part <= 10.31475 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+    };
+    const [dark, bright] = [luminance(words), luminance(back)].sort((one, other) => one - other);
+    return (bright! + 0.05) / (dark! + 0.05);
+  }, under);
+}
+
+/**
+ * Waits until the gallery has been drawn again for every change made in Chrome's bookmarks so far (079):
+ * a bookmark made after them in Other bookmarks is counted in the header. For checks that something
+ * outlasts that redraw, in place of a wait as long as it might take; Other bookmarks has one more.
+ */
+export async function redrawnSince(page: Page, worker: Worker): Promise<void> {
+  const before = (await page.locator('#count').textContent()) ?? '';
+  await worker.evaluate(() => chrome.bookmarks.create({ parentId: '2', title: 'Z', url: 'https://z.example/' }));
+  await expect(page.locator('#count')).not.toHaveText(before);
+}
 
 /**
  * Cuts off every http(s) request that no route of the test answers, so tests never reach real sites.

@@ -1,0 +1,476 @@
+/* The dock: what the chosen tile is and what can be done with it, or the library. */
+/* One size whatever it shows (a bookmark, a folder, the library), so it does not jump about. */
+.dock {
+  position: sticky;
+  /* 16px below the top bar (061, --bar-height, gallery.ts): where it starts on the page, so it does
+     not move while scrolling and never goes under the bar. */
+  top: calc(var(--bar-height, 0px) + 16px);
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 340px;
+  width: 340px;
+  /* 740px, or the room from where it starts on the page (--dock-top, gallery.ts) down to 24px above
+     the bottom when lower (045; 055: the key guide is in it now, not along the bottom), the same for
+     everything it shows and while scrolling: all its buttons are on the screen at the top of the page
+     too, and what does not fit scrolls inside. */
+  height: max(240px, min(740px, calc(100vh - var(--dock-top, 16px) - 24px)));
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--panel-bg);
+  box-shadow: var(--shadow-panel);
+}
+
+.dock-item[hidden],
+.dock-library[hidden] {
+  display: none;
+}
+
+/* An empty path or tag row keeps its room (it is only not seen). */
+.dock-path[hidden],
+.dock-tags[hidden] {
+  display: flex;
+  visibility: hidden;
+}
+
+.dock-path[hidden] {
+  display: block;
+}
+
+/* While the dock is there (1001px and wider, with folder windows open too, 043), its buttons stand
+   for the bar of buttons over the tiles; narrow windows, where there is no dock, keep the bar. */
+@media (min-width: 1001px) {
+  .home .card-actions {
+    display: none;
+  }
+}
+
+/* The chosen tile stands out (043): lifted a little, with a glowing ring, its name bright, and the
+   other tiles of its list a little dim while the pointer is not on them. */
+.card.tile--selected,
+.folder-card.tile--selected {
+  z-index: 2;
+  transform: translateY(-4px) scale(1.04);
+}
+
+.card.tile--selected .card-thumb,
+.folder-card.tile--selected .card-thumb {
+  box-shadow: 0 0 0 3px var(--ring), 0 0 24px 4px var(--ring-glow), var(--shadow-lift);
+}
+
+.card.tile--selected .card-title,
+.folder-card.tile--selected .card-title {
+  /* In the accent color (045), apart from a tile the pointer is on. */
+  color: var(--accent-ink);
+}
+
+/* A list is asked for a chosen tile anywhere in it, not among its children (`> .tile--selected`), though
+   it is always one of them: Chrome then answers once for the whole list, where it went through every
+   child again for each tile styled (079: 0.4 s at a letter searched among 3,000 bookmarks). */
+.cards:has(.tile--selected) > :is(.card, .folder-card) {
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 200ms ease;
+}
+
+.cards:has(.tile--selected) > :is(.card, .folder-card):not(.tile--selected):not(:hover):not(:focus-within) {
+  opacity: 0.72;
+}
+
+/* In a low dock the picture gives up its height first (045), so the buttons stay in view. Lower
+   still, what the dock shows scrolls above the key guide, which stays at the bottom (055); its sides
+   leave room for the buttons' focus rings. */
+.dock-item {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 0 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* In a low dock only the picture gives up height (052): the words keep their lines whole. */
+.dock-item > :not(.dock-preview) {
+  flex-shrink: 0;
+}
+
+/* A size container (064): a folder's picture keeps room above it for its tab in a part of the
+   preview's height (cqh), which goes down in a low dock as the preview does, and (074) is drawn in the
+   largest 16:9 box it has room for. Its size comes from its width and its ratio, not from what is in
+   it, so it is as it was. */
+.dock-preview {
+  flex: 0 1 auto;
+  min-height: 24px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+  container-type: size;
+}
+
+.dock-preview .dock-picture {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 14px;
+}
+
+.dock-kind {
+  margin: 16px 0 0;
+  color: var(--text-faint);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+
+/* With no tile chosen (051): only a faint icon in the middle (the hint is for screen readers). */
+.dock-library {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+.dock-empty {
+  width: 56px;
+  height: 56px;
+  color: var(--text-faint);
+  opacity: 0.7;
+}
+
+/* Each line keeps its room whatever it holds: two lines of name, one of address, of path, of tags. */
+.dock-title {
+  display: -webkit-box;
+  height: calc(2 * 1.3em);
+  margin: 4px 0 0;
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.dock-sub,
+.dock-path {
+  height: 1.45em;
+  overflow: hidden;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-sub {
+  margin: 4px 0 0;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.dock-path {
+  margin: 3px 0 0;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.dock-tags {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  height: 24px;
+  margin: 12px 0 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.dock-tag {
+  flex: none;
+}
+
+.dock-tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 12px;
+}
+
+.dock-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 18px;
+}
+
+.dock-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.dock-action:hover {
+  background: var(--surface-hover);
+}
+
+.dock-action--main {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.dock-action--main:hover {
+  background: var(--text);
+  filter: brightness(1.1);
+}
+
+.dock-action:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* While a bookmark's tags or thumbnail are edited in the dock (063), its editor takes the buttons'
+   place, under the picture, name, address and tags, which stay; a low dock scrolls it in view. */
+.dock-actions[hidden],
+.dock-editor[hidden] {
+  display: none;
+}
+
+.dock-editor {
+  position: relative;
+  margin-top: 18px;
+}
+
+/* The tag editor in the dock: the box and the tags in use at the dock's width, in its flow (the
+   tile's editor sits over its text: more specific than its rules, the list view's among them). */
+.dock-editor-panel {
+  position: relative;
+}
+
+.dock .dock-editor .card-tags-form {
+  position: static;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  transform: none;
+}
+
+.dock .dock-editor .card-tags-form-field {
+  min-height: 40px;
+  padding: 6px 8px;
+}
+
+.dock .dock-editor .card-tags-form .card-tags-form-input {
+  font-size: 0.92rem;
+}
+
+.dock .dock-editor .card-tags-suggestions {
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* A tag wider than the dock (25 wide letters) breaks onto a second line rather than being cut. */
+.dock .dock-editor .card-tags-suggestion {
+  max-width: 100%;
+  padding: 3px 10px;
+  font-size: 12.5px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+/* Its bubble is in the editor's flow under the box (tag-editor.ts), pointing up at it: over neither
+   the heading and 완료 nor the box. So in the quick add's window (078). */
+.dock .dock-editor .card-tags-bubble,
+.quick-add-tags .card-tags-bubble {
+  position: relative;
+  inset: auto;
+  margin-top: 10px;
+}
+
+.dock .dock-editor .card-tags-bubble::after,
+.quick-add-tags .card-tags-bubble::after {
+  top: -6px;
+  bottom: auto;
+  border: none;
+  border-top: 1px solid var(--warning);
+  border-left: 1px solid var(--warning);
+}
+
+.dock .dock-editor .card-tags-bubble + .card-tags-suggestions {
+  margin-top: 8px;
+}
+
+/* An editor's heading (063, in the dock and floating): what is edited, and 완료 or 닫기. */
+.editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.editor-title {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.editor-done,
+.card-thumb-editor .editor-close {
+  flex: none;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.editor-done {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg);
+}
+
+.editor-done:hover {
+  filter: brightness(1.1);
+}
+
+.editor-done:focus-visible,
+.card-thumb-editor .editor-close:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* The thumbnail editor without a dock (063): a panel floating by its tile, on the screen whole
+   (gallery.ts places it, under the top bar while the window has room), over the folder windows, and
+   over the top bar only in a window too low for it, under the messages. */
+.editor-float {
+  position: fixed;
+  z-index: 50;
+  width: min(340px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--surface-strong);
+  color: var(--text);
+  box-shadow: var(--shadow-panel);
+  animation: editor-float-in 160ms ease-out;
+}
+
+@keyframes editor-float-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* A low screen (055): the dock's lines and buttons closer together, so it all fits with the key guide. */
+@media (max-height: 820px) {
+  .dock-kind {
+    margin-top: 10px;
+  }
+
+  .dock-tags {
+    margin-top: 8px;
+  }
+
+  .dock-actions,
+  .dock-editor {
+    margin-top: 12px;
+  }
+
+  .dock-action {
+    height: 34px;
+  }
+}
+
+
+kbd {
+  display: inline-block;
+  padding: 3px 6px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* The key guide at the bottom of the dock (055): two columns under a faint line, below what the dock
+   shows (which takes the room above it). */
+.dock-keys {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+
+.dock-keys .key-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* An item too long for its column (a long shortcut, 049) takes the whole row (shortcuts-window.ts);
+   still longer, its name ends in an ellipsis (the whole of it in its title). */
+.dock-keys .key-legend-item--wide {
+  grid-column: 1 / -1;
+}
+
+.dock-keys .key-legend-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-keys kbd {
+  flex: none;
+  padding: 2px 5px;
+  font-size: 10.5px;
+}
+
+/* The key guide along the bottom of the page (no dock: 1000px and narrower). */
+.key-legend {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 22px;
+  padding: 18px 48px 14px;
+  background: linear-gradient(to top, var(--bg), transparent);
+  color: var(--text-dim);
+  font-size: 12.5px;
+  pointer-events: none;
+}
+
+/* Where there is a dock, the key guide is in it (055); along the bottom of the page only without one. */
+@media (min-width: 1001px) {
+  .key-legend {
+    display: none;
+  }
+}

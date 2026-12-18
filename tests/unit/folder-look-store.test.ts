@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_ITEMS, QUOTA_BYTES } from '../../src/storage/codec';
 import { FolderLookStore, storedFolderLook, type FolderLookArea } from '../../src/storage/folder-look-store';
-import { TAG_ITEMS_RESERVED, ThumbnailQuotaError } from '../../src/storage/thumbnail-store';
+import { TAG_ITEMS_RESERVED } from '../../src/storage/quota';
+import { ThumbnailQuotaError } from '../../src/storage/thumbnail-store';
 
 /** chrome.storage.sync in memory, recording each write ("-" for a removal). */
 function fakeArea(initial: Record<string, unknown> = {}, used = 0) {

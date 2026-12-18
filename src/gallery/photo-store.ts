@@ -7,8 +7,8 @@ import { t } from './i18n';
 /** Largest photo file taken, in bytes. */
 export const MAX_PHOTO_BYTES = 20 * 1024 * 1024;
 /** A stored photo fits in this box (it is not enlarged). */
-export const PHOTO_MAX_WIDTH = 1280;
-export const PHOTO_MAX_HEIGHT = 720;
+const PHOTO_MAX_WIDTH = 1280;
+const PHOTO_MAX_HEIGHT = 720;
 const PHOTO_TYPE = 'image/webp';
 const PHOTO_QUALITY = 0.85;
 

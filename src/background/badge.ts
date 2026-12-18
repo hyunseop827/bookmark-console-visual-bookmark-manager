@@ -4,8 +4,8 @@
 import { t } from '../gallery/i18n';
 
 /** What the toolbar badge shows after a capture or a quick add, and for how long. */
-export const BADGE_DONE = '✓';
-export const BADGE_FAILED = '!';
+const BADGE_DONE = '✓';
+const BADGE_FAILED = '!';
 export const BADGE_MS = 4000;
 
 /** The pending reset of each tab's badge: a new result replaces it, so each result shows its full time. */

@@ -111,7 +111,7 @@ describe('MetadataStore', () => {
     store.setTags(B, ['lofi']);
     await store.clear();
     expect(store.isSaved()).toBe(true);
-    expect(store.allTags()).toEqual([]);
+    expect([store.getTags(A), store.getTags(B)]).toEqual([[], []]);
     const writes = area.setCalls.length;
     await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + MIN_SAVE_INTERVAL_MS);
     expect(area.setCalls).toHaveLength(writes);
@@ -176,17 +176,7 @@ describe('MetadataStore', () => {
     store.setTags(A, ['  ']);
     await store.flush();
     expect((await MetadataStore.open(area)).getTags(A)).toEqual([]);
-    expect(store.allTags()).toEqual([]);
-  });
-
-  it('lists every tag with its count', async () => {
-    const store = await MetadataStore.open(new FakeSyncArea());
-    store.setTags(A, ['힙합', 'lofi']);
-    store.setTags(B, ['lofi']);
-    expect(store.allTags()).toEqual([
-      { tag: 'lofi', count: 2 },
-      { tag: '힙합', count: 1 },
-    ]);
+    expect(store.getTags(A)).toEqual([]);
   });
 
   it('fits tags for 3,000 bookmarks in the sync quota', async () => {
@@ -509,10 +499,7 @@ describe('MetadataStore tag edits (078)', () => {
       ]),
     );
     expect(told).toBe(1);
-    expect(store.allTags()).toEqual([
-      { tag: 'x', count: 1 },
-      { tag: 'y', count: 1 },
-    ]);
+    expect([store.getTags(A), store.getTags(B), store.getTags(C)]).toEqual([['x'], [], ['y']]);
     await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
     expect(area.setCalls).toHaveLength(1);
     const saved = await savedTags(area);
@@ -864,5 +851,89 @@ describe('MetadataStore.saveNow (078: the quick add’s window going away)', () 
     expect(area.setCalls).toHaveLength(1);
     expect(store.isSaved()).toBe(true);
     expect((await savedTags(area)).get(A)).toEqual(['a']);
+  });
+});
+
+describe('MetadataStore when storage.sync does not answer (079)', () => {
+  /** A store on what `tags` holds, the errors it tells, and the save of an edit of B waiting. */
+  async function edited(tags: Record<string, string[]>) {
+    const area = areaWith(tags);
+    const store = await MetadataStore.open(area);
+    const errors: StoreError[] = [];
+    store.onError((error) => errors.push(error));
+    store.setTags(B, ['b']);
+    return { area, store, errors };
+  }
+  const refused = { type: 'write', message: 'no answer' };
+  const saved = async (area: FakeSyncArea) => Object.fromEntries(await savedTags(area));
+
+  it('a save that cannot measure storage is told and made again, and later edits are saved too', async () => {
+    const { area, store, errors } = await edited({ [A]: ['x'] });
+    vi.spyOn(area, 'getBytesInUse').mockRejectedValueOnce(new Error('no answer'));
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    expect(errors).toEqual([refused]);
+    expect(store.isSaved()).toBe(false);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    expect(store.isSaved()).toBe(true);
+    expect(await saved(area)).toEqual({ [A]: ['x'], [B]: ['b'] });
+    store.setTags(C, ['c']);
+    await vi.advanceTimersByTimeAsync(MIN_SAVE_INTERVAL_MS);
+    expect(await saved(area)).toEqual({ [A]: ['x'], [B]: ['b'], [C]: ['c'] });
+    expect(errors).toEqual([refused]);
+  });
+
+  it('flush() and clear() tell who waits for them, and one nobody waits for is no unhandled rejection', async () => {
+    const { area, store, errors } = await edited({ [A]: ['x'] });
+    const sizes = vi.spyOn(area, 'getBytesInUse');
+    // A backup waits for the edits to be saved.
+    sizes.mockRejectedValueOnce(new Error('no answer'));
+    await expect(store.flush()).rejects.toThrow('no answer');
+    // The tab going into the background does not (vitest fails on a rejection left alone).
+    sizes.mockRejectedValueOnce(new Error('no answer'));
+    void store.flush();
+    await vi.advanceTimersByTimeAsync(0);
+    // A reset waits.
+    sizes.mockRejectedValueOnce(new Error('no answer'));
+    await expect(store.clear()).rejects.toThrow('no answer');
+    expect(errors).toEqual([refused, refused, refused]);
+    expect(await saved(area)).toEqual({ [A]: ['x'] });
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    expect(store.isSaved()).toBe(true);
+    expect(await saved(area)).toEqual({});
+  });
+
+  it('what another PC saved and could not be read when told is read by the next save, not written over', async () => {
+    const { area, store, errors } = await edited({ [A]: ['x'] });
+    vi.spyOn(area, 'get').mockRejectedValueOnce(new Error('no answer'));
+    area.remoteWrite(toItems(encodeMetadata({ tags: new Map([[A, ['remote']]]) }), 'other'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getTags(A)).toEqual(['x']);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    expect(await saved(area)).toEqual({ [A]: ['remote'], [B]: ['b'] });
+    expect(store.getTags(A)).toEqual(['remote']);
+    expect(errors).toEqual([]);
+  });
+
+  it('a save that cannot read what another PC saved while it measured is told, and the next one reads it first', async () => {
+    const { area, store, errors } = await edited({ [A]: ['x'] });
+    const sizes = area.getBytesInUse.bind(area);
+    const measuring = gate();
+    vi.spyOn(area, 'getBytesInUse').mockImplementationOnce(async (keys) => {
+      await measuring.held;
+      return sizes(keys);
+    });
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    // Neither the save nor the change told can read it.
+    vi.spyOn(area, 'get').mockRejectedValueOnce(new Error('no answer')).mockRejectedValueOnce(new Error('no answer'));
+    area.remoteWrite(toItems(encodeMetadata({ tags: new Map([[A, ['remote']]]) }), 'other'));
+    await vi.advanceTimersByTimeAsync(0);
+    measuring.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(errors).toEqual([refused]);
+    expect(store.getTags(A)).toEqual(['x']);
+    expect(area.setCalls).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+    expect(store.isSaved()).toBe(true);
+    expect(await saved(area)).toEqual({ [A]: ['remote'], [B]: ['b'] });
   });
 });

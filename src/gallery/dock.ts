@@ -17,7 +17,7 @@
 import { t } from './i18n';
 import { THUMBNAIL_SHOWN } from './render';
 
-export interface DockInfo {
+interface DockInfo {
   kind: string;
   title: string;
   sub: string;
@@ -26,9 +26,9 @@ export interface DockInfo {
 }
 
 /** What can be done from the dock to the folder a window shows (060; 064 its look in place of its color). */
-export type WindowAction = 'rename' | 'thumb' | 'move' | 'delete' | 'close';
+type WindowAction = 'rename' | 'thumb' | 'move' | 'delete' | 'close';
 
-export interface DockHooks {
+interface DockHooks {
   /** What `tile` is (undefined when it is not known any more). */
   describe: (tile: HTMLElement) => DockInfo | undefined;
   /** Moves `tile`'s bookmark or folder to another folder (047). */
@@ -93,13 +93,13 @@ const WINDOW_ACTIONS: readonly { name: WindowAction; label: string; key: string;
 ];
 
 /** "b<id>" for a bookmark card, "f<id>" for a folder tile (as render.ts keys tiles). */
-export function tileKey(tile: HTMLElement): string | undefined {
+function tileKey(tile: HTMLElement): string | undefined {
   if (tile.classList.contains('folder-card') && tile.dataset.folderId !== undefined) return `f${tile.dataset.folderId}`;
   if (tile.classList.contains('card') && tile.dataset.id !== undefined) return `b${tile.dataset.id}`;
   return undefined;
 }
 
-export interface Dock {
+interface Dock {
   /** Shows what is chosen as it is now (or the library when it is gone). */
   refresh: () => void;
   /** The chosen tile, while a tile is chosen. */
@@ -108,7 +108,7 @@ export interface Dock {
   chosenWindow: () => HTMLDialogElement | null;
   /** Chooses the folder window `dialog`: the dock shows the folder it shows now (060). */
   showWindow: (dialog: HTMLDialogElement) => void;
-  /** Whether the dock shows: a window wider than 1000px (gallery.css). */
+  /** Whether the dock shows: a window wider than 1000px (styles/tiles.css). */
   shown: () => boolean;
   /** While a dock button presses the tile's own control, that button's action (`data-action`, 063). */
   pressing: () => string | undefined;
@@ -291,6 +291,8 @@ export function startDock(hooks: DockHooks): Dock {
     }
     const info = tile && !tile.hidden ? hooks.describe(tile) : undefined;
     if (!tile || !info) {
+      // Hidden (a search) or not one to show: not chosen any more, so its list dims none of the others (079).
+      tile?.classList.remove('tile--selected');
       leave();
       showLibrary();
       return;

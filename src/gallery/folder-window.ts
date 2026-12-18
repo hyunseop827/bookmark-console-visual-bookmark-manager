@@ -4,7 +4,7 @@
 // where it was on this PC.
 import { t } from './i18n';
 
-export type Rect = { x: number; y: number; width: number; height: number };
+type Rect = { x: number; y: number; width: number; height: number };
 
 /** Where this PC keeps the window's place and size (localStorage of the gallery page). */
 export const FOLDER_WINDOW_KEY = 'gallery.folderWindow';
@@ -80,7 +80,7 @@ export function cascadeRect(from: Rect, screen: { width: number; height: number;
 }
 
 /** What this PC kept: the window's own place and size (none until it was moved or resized), and whether it is large. */
-export type Saved = { rect?: Rect; maximized: boolean };
+type Saved = { rect?: Rect; maximized: boolean };
 
 /**
  * What this PC kept, or undefined when nothing is. A place that is not one (not numbers, a size of 0
@@ -116,8 +116,6 @@ export type FolderWindowFrame = {
   fit(): void;
   /** Stops following the screen and the corner (a window that is removed, 056). */
   dispose(): void;
-  /** Makes the window large, or back to its size. */
-  toggleMaximized(): void;
   isMaximized(): boolean;
 };
 
@@ -186,7 +184,8 @@ export function frameFolderWindow(
     }
   };
 
-  // Back from large, it is its own size again (or where it first opens, without one).
+  // Large, or back to its size: back from large, it is its own size again (or where it first opens,
+  // without one).
   const toggleMaximized = () => {
     maximized = !maximized;
     show();
@@ -290,7 +289,6 @@ export function frameFolderWindow(
       }
       show();
     },
-    toggleMaximized,
     isMaximized: () => maximized,
   };
 }

@@ -1,0 +1,379 @@
+/* The console home (040): the top bar (061) with the search pill, 보여 줄 것 (078), the clock and 설정;
+   below, the rail of tags over the tiles and the dock beside them, with the key guide at its bottom
+   (055; along the bottom of the page where there is no dock). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The top bar (061): the search pill, the clock and 설정 in a band across the whole window that stays
+   at the top of the screen, like a desktop's menu bar, apart from the dock and the tiles below it.
+   Over the folder windows (from 10, folder-windows.ts), which never go under it, so the settings
+   panel inside it comes over them too; under the messages (60). gallery.ts measures its height
+   (--bar-height) for the dock, the folder windows and scrolling while dragging. */
+.gallery-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 48px;
+}
+
+/* Its glass and bottom edge, on a layer of its own: a backdrop-filter on the header itself would
+   make it the box the fixed settings panel inside it is placed in (palette.ts places it on the
+   screen). */
+.gallery-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-bottom: 1px solid var(--line);
+  background: var(--header-bg);
+  backdrop-filter: blur(18px) saturate(1.2);
+  pointer-events: none;
+}
+
+.gallery-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+/* The app's icon at the left end of the bar (071), where a desktop's menu bar or a console's home
+   screen shows whose it is: only a picture (the hidden h1 names the page), nothing on a press. Only
+   in the full layout, with the dock (1001px and wider): in narrower windows the bar needs its room
+   (one row from 721px fits the icon only from 749px with a long English date and the sync warning;
+   in two rows it would push the clock and 설정 onto a row of their own). */
+.gallery-brand {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-right: -6px;
+  /* The icon's own corner (28 of its 120 units), for the shadow. */
+  border-radius: 23.3%;
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.55);
+}
+
+/* The clock (055): the time large and thin with a soft glow of the accent, its 오전/오후 small beside
+   it, the date on a line under it, like a console's status at the top right. The time and the date
+   are in the text color, with nothing around them (051). A little smaller in the top bar (061). */
+.home-clock {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.home-clock-time {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  color: var(--text);
+  font-size: 30px;
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 22px var(--accent-soft), 0 1px 12px var(--text-halo);
+}
+
+.home-clock-period {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.home-clock-date {
+  color: var(--text);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.home-sync[hidden] {
+  display: none;
+}
+
+.home-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.home-sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warning);
+  box-shadow: 0 0 8px var(--warning);
+}
+
+/* The status row (051): only the time and date, in the text color, nothing around them (the sync
+   line shows only when something is wrong). */
+.home-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+/* The find row (078): the search pill, then 보여 줄 것 right beside it, so what the tiles show is always
+   in view. At the left now that the clock is small at the right (048), in the middle of the bar's
+   height (061); it takes the bar's room left over (a container: 보여 줄 것 shows its names only when
+   that room has them), the pill growing up to its own width. */
+.gallery-find {
+  container: find / inline-size;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+/* The search pill (059): the field, and × while there are words (078). */
+.gallery-search-box {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M20 20l-4.2-4.2'/%3E%3C/svg%3E");
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 360px;
+  /* Narrower than the field's own width when the window is (the field gives up width first). */
+  min-width: 0;
+  max-width: 520px;
+  height: 44px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  color: var(--text-faint);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.gallery-search-box::before {
+  position: absolute;
+  left: 16px;
+  pointer-events: none;
+}
+
+.gallery-search-box:focus-within {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+/* Not lighter in the dark theme (079): over the brightest pictures its hint would read at less than 4.5:1. */
+:root[data-theme='dark'] .gallery-search-box:focus-within {
+  background: var(--surface);
+}
+
+/* While there are search words (078): an accent edge, with × to clear them. */
+.gallery-search-box[data-results] {
+  border-color: var(--accent);
+}
+
+.gallery-search {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  /* Room for the magnifier at the left. */
+  padding: 0 12px 0 42px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+  outline: none;
+}
+
+/* One × only: the pill's, which shows whenever there are words. */
+.gallery-search::-webkit-search-cancel-button {
+  display: none;
+  appearance: none;
+}
+
+.search-clear {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E");
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface-hover);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.search-clear::before {
+  width: 14px;
+  height: 14px;
+}
+
+.search-clear:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.search-clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.search-clear[hidden] {
+  display: none;
+}
+
+/* 보여 줄 것 (078): 전체, 북마크, 폴더 and 태그 as one row of radios beside the search pill, as tall as
+   it; the one shown is filled with the accent. A narrow window shows only their icons (their names
+   stay their labels and titles). */
+.show-switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+}
+
+.show-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 100%;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.show-choice:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.show-choice[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.show-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 전체: the tiles; 북마크: a bookmark's ribbon; 폴더 and 태그 as their buttons elsewhere draw them. */
+.show-choice[data-scope='all'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='4' y='13' width='7' height='7' rx='1.5'/%3E%3Crect x='13' y='13' width='7' height='7' rx='1.5'/%3E%3C/svg%3E");
+}
+
+.show-choice[data-scope='bookmarks'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3.5h10A1.5 1.5 0 0 1 18.5 5v15.5L12 16l-6.5 4.5V5A1.5 1.5 0 0 1 7 3.5z'/%3E%3C/svg%3E");
+}
+
+.show-choice[data-scope='folders'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z'/%3E%3C/svg%3E");
+}
+
+.show-choice[data-scope='tags'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12V4.5A1.5 1.5 0 0 1 4.5 3H12l9 9-9 9z'/%3E%3Ccircle cx='7.5' cy='7.5' r='1.5'/%3E%3C/svg%3E");
+}
+
+/* Only the icons when the find row has no room for the names beside a search field of 200px and
+   more (measured: in a window under about 890px, or 1110px in English, a little wider with the sync
+   warning): the names stay the choices' labels and titles. The English names are longer. */
+@container find (max-width: 559px) {
+  .show-choice {
+    padding: 0 11px;
+  }
+
+  .show-choice-name {
+    display: none;
+  }
+}
+
+@container find (max-width: 619px) {
+  .show-choice:lang(en) {
+    padding: 0 11px;
+  }
+
+  .show-choice-name:lang(en) {
+    display: none;
+  }
+}
+
+.gallery-tools {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  /* The clock and 설정 keep one row (055): in a very narrow window a long date ends in an ellipsis. */
+  min-width: 0;
+}
+
+.gallery-tools .home-status {
+  min-width: 0;
+}
+
+.home-clock,
+.home-clock > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.home-clock-date {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* In a wide window the header is one row (055): the search field gives up width first (to 200px),
+   so the clock and 설정 stay to its right whatever the date. 보여 줄 것 (078) goes under the field
+   when even its icons have no room beside it (measured: with a long English date or the sync warning
+   in a window under about 820px, with both under about 950px). */
+@media (min-width: 721px) {
+  .gallery-bar {
+    flex-wrap: nowrap;
+  }
+
+  .gallery-find {
+    flex-wrap: wrap;
+    min-width: 200px;
+  }
+
+  .gallery-search-box {
+    flex-basis: 200px;
+    min-width: 200px;
+  }
+
+  /* The clock and 설정 keep their width: only the search field gives some up. */
+  .gallery-tools {
+    flex-shrink: 0;
+  }
+}

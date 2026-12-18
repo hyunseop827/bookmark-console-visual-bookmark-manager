@@ -293,7 +293,7 @@ test('any button chooses a window; 썸네일 바꾸기 from the keyboard keeps f
   await page.keyboard.press('Enter');
   await firstColor();
   await expect(action(page, 'thumb')).toBeFocused();
-  await expect(folderTile(page.locator('#cards'), music)).toHaveAttribute('data-color', /.+/);
+  await expect(folderTile(page.locator('#cards'), music).locator('.folder-thumb')).toHaveAttribute('data-color', /.+/);
   await page.waitForTimeout(500);
   await expect(action(page, 'thumb')).toBeFocused();
 

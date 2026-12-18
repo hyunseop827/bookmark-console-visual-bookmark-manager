@@ -2,7 +2,7 @@
 // (the address, how many, each bookmark's own address in its title) with 하나만 남기기, the rule under
 // the heading, and 모두 정리; tidying up asks first and can be undone, back to the same places.
 import type { Locator, Page, Worker } from '@playwright/test';
-import { chooseShow, expect, installModule, placeFolderWindow, test } from './fixtures';
+import { HARDEST_PIXEL, chooseShow, chooseTheme, contrastOver, expect, installModule, placeFolderWindow, test } from './fixtures';
 import { solidPng } from './png';
 
 const VIDEO = 'aaaaaaaaaaa';
@@ -469,7 +469,7 @@ test('tidying works on the bookmarks as they are when confirmed: a page always k
   await expect(status).toContainText('중복 1개를 지웠습니다.');
   await expect(status).not.toHaveClass(/gallery-status--error/);
 
-  // While a tidy-up runs (its deletes slowed here), another press asks nothing and does nothing.
+  // While a tidy-up runs (its deletes held here until let go), another press asks nothing and does nothing.
   await serviceWorker.evaluate(async () => {
     await chrome.bookmarks.create({ parentId: '1', title: 'K4', url: 'https://k.example/' });
     await chrome.bookmarks.create({ parentId: '1', title: 'Q4', url: 'https://q.example/' });
@@ -477,8 +477,9 @@ test('tidying works on the bookmarks as they are when confirmed: a page always k
   await expect(page.locator('#cards .dup-group')).toHaveCount(2);
   await page.evaluate(() => {
     const remove = chrome.bookmarks.remove.bind(chrome.bookmarks) as (id: string) => Promise<void>;
+    const letGo = new Promise<void>((resolve) => Object.assign(window, { letDeletesGo: resolve }));
     (chrome.bookmarks as unknown as { remove: unknown }).remove = async (id: string) => {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await letGo;
       return remove(id);
     };
   });
@@ -487,10 +488,40 @@ test('tidying works on the bookmarks as they are when confirmed: a page always k
   await header(page, 'q.example').locator('.dup-keep-one').click();
   await page.locator('#duplicates-clean').click();
   await expect(page.locator('#confirm')).toBeHidden();
+  await page.evaluate(() => (window as unknown as { letDeletesGo: () => void }).letDeletesGo());
   await expect.poll(() => titlesOf(serviceWorker, 'k.example')).toEqual(['K2']);
   // The first one's message, with its 되돌리기, is the one shown; the other page is untouched.
   await expect(status).toContainText('중복 1개를 지웠습니다.');
   expect(await titlesOf(serviceWorker, 'q.example')).toEqual(['Q1', 'Q4']);
   await status.locator('.gallery-status-action').click();
   await expect.poll(() => titlesOf(serviceWorker, 'k.example')).toEqual(['K2', 'K4']);
+});
+
+test('a tidy-up that cannot delete one says so in the warning color, its 되돌리기 readable on it in both themes (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await chooseShow(page, 'duplicates');
+  // The first delete is done, the next one refused by Chrome: the bookmark stays.
+  await page.evaluate(() => {
+    const remove = chrome.bookmarks.remove.bind(chrome.bookmarks) as (id: string) => Promise<void>;
+    let deletes = 0;
+    (chrome.bookmarks as unknown as { remove: unknown }).remove = (id: string) => (++deletes === 1 ? remove(id) : Promise.reject(new Error('막힘')));
+  });
+  await page.locator('#duplicates-clean').click();
+  await page.locator('#confirm .confirm-delete').click();
+  const status = page.locator('#status');
+  await expect(status).toContainText('지우지 못했습니다: 막힘');
+  await expect(status).toHaveClass(/gallery-status--error/);
+  // The only way back from the one done: its words read at 4.5:1 or more on the toast.
+  const undo = status.locator('.gallery-status-action');
+  await expect(undo).toHaveText('되돌리기');
+  expect(await contrastOver(undo, HARDEST_PIXEL.dark)).toBeGreaterThanOrEqual(4.5);
+  await chooseTheme(page, 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await contrastOver(undo, HARDEST_PIXEL.light)).toBeGreaterThanOrEqual(4.5);
 });

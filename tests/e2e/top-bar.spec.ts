@@ -159,8 +159,8 @@ test('보여 줄 것 (078) is beside the search field, never narrower than 200px
     for (const warning of [false, true]) {
       await page.evaluate((warning) => {
         document.querySelector<HTMLElement>('.home-sync')!.hidden = !warning;
-        document.getElementById('sync-state')!.textContent = warning ? (document.documentElement.lang === 'en' ? 'Check saving' : '저장 확인 필요') : '';
       }, warning);
+      if (warning) await expect(page.locator('.home-sync')).toHaveText(language === 'en' ? 'Check saving' : '저장 확인 필요');
       for (const width of [1440, 1200, 1100, 1000, 900, 860, 800, 760, 721]) {
         await page.setViewportSize({ width, height: 900 });
         const { field, choices, tools, scroll } = await layout();

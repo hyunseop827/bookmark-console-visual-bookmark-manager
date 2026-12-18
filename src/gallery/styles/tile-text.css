@@ -1,0 +1,150 @@
+.card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 4px 2px;
+  min-width: 0;
+}
+
+.card-title,
+.card-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-title {
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.card-meta {
+  color: var(--text-faint);
+  font-size: 0.74rem;
+}
+
+.card-tags {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.card-tag {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.card--disabled {
+  opacity: 0.55;
+}
+
+.search-empty[hidden],
+.card[hidden],
+.folder-card[hidden] {
+  display: none;
+}
+
+/* Action buttons: one small bar over the top right of the picture, shown on hover or focus. */
+.card-actions {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--overlay);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+
+.card:hover .card-actions,
+.card:focus-within .card-actions,
+.folder-card:hover .card-actions,
+.folder-card:focus-within .card-actions {
+  opacity: 1;
+  transform: none;
+}
+
+.card-action {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.card-action:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.card-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.card-edit {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3z'/%3E%3Cpath d='M13.5 6.5l3 3'/%3E%3C/svg%3E");
+}
+
+.card-tags-edit {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12V4.5A1.5 1.5 0 0 1 4.5 3H12l9 9-9 9z'/%3E%3Ccircle cx='7.5' cy='7.5' r='1.5'/%3E%3C/svg%3E");
+}
+
+.card-thumb-edit {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2.5'/%3E%3Ccircle cx='9' cy='10' r='1.5'/%3E%3Cpath d='M21 15.5l-4.5-4.5L7 19'/%3E%3C/svg%3E");
+}
+
+/* A folder's is its 폴더 설정 (069): a folder with a gear's teeth. */
+.folder-card .card-thumb-edit {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 19H4.5A1.5 1.5 0 0 1 3 17.5v-11A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7V11'/%3E%3Ccircle cx='17.5' cy='16.5' r='2'/%3E%3Cpath d='M17.5 12.5v1.5M17.5 19v1.5M21.5 16.5H20M15 16.5h-1.5M20.3 13.7l-1 1M15.7 18.3l-1 1M20.3 19.3l-1-1M15.7 14.7l-1-1'/%3E%3C/svg%3E");
+}
+
+.card-delete {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16'/%3E%3Cpath d='M9.5 7V4.5h5V7'/%3E%3Cpath d='M6 7l1 12.5h10L18 7'/%3E%3C/svg%3E");
+}
+
+.card-delete:hover {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.card-action:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.card--editing .card-body {
+  visibility: hidden;
+}
+
+/* While editing, presses on the link or the card's buttons reach the card itself instead. The card
+   edited from the dock or a floating editor (063) keeps its text, marked only as the chosen one. */
+.card--editing .card-link,
+.card--editing .card-action,
+.card--editing-apart .card-link,
+.card--editing-apart .card-action {
+  pointer-events: none;
+}

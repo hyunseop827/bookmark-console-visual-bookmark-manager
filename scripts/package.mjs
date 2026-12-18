@@ -1,5 +1,7 @@
 // Packs dist/ into release/bookmark-console-<version>.zip for the Chrome Web Store
-// (npm run package builds with --release first, so there are no source maps). A small zip writer
+// (npm run package builds with --release first, so there are no source maps). Maps are left out all
+// the same, and so are hidden files and what is not part of the extension (scripts/shipped.mjs, 079),
+// as the build leaves them out of src/: a .DS_Store Finder left in dist/. A small zip writer
 // (deflate, CRC-32, central directory) keeps the project free of new dependencies; entries are
 // sorted by path and dated 1980-01-01, so the same files make the same zip. --from <dir> and
 // --out <file> (relative to the project) pack another build (used by tests); unknown options are an error.
@@ -8,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { crc32, deflateRawSync } from 'node:zlib';
+import { shipped } from './shipped.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { values: options } = parseArgs({ options: { from: { type: 'string' }, out: { type: 'string' } } });
@@ -20,7 +23,9 @@ const files = [];
 for (const entry of await readdir(from, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile() || entry.name.endsWith('.map')) continue;
   const full = path.join(entry.parentPath, entry.name);
-  files.push({ name: path.relative(from, full).split(path.sep).join('/'), full });
+  const name = path.relative(from, full);
+  if (!shipped(name)) continue;
+  files.push({ name: name.split(path.sep).join('/'), full });
 }
 files.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 

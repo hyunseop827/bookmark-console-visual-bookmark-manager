@@ -28,7 +28,7 @@
 | --- | --- | --- |
 | 북마크(제목·주소·폴더) | 크롬 북마크 | 크롬의 북마크 동기화를 따름 |
 | 태그, 직접 정한 썸네일(이미지 주소, 글자와 색), 폴더 꾸미기(색·모양·글자·이미지 주소) | `chrome.storage.sync` | 구글 계정의 크롬 동기화로 이어짐 |
-| 미리보기 캐시, 색·썸네일·모양을 고른 폴더의 이 PC 북마크 번호, 바로 북마크의 기본 폴더(마지막으로 고른 폴더) | `chrome.storage.local` | 이 PC에만 |
+| 미리보기 캐시, 색·썸네일·모양을 고른 폴더의 이 PC 북마크 번호, 바로 북마크의 기본 폴더(마지막으로 고른 폴더와 그 북마크, 고른 시각) | `chrome.storage.local` | 이 PC에만 |
 | 고른 사진과 캡처한 페이지 화면 | 확장의 IndexedDB | 이 PC에만(백업 파일로 옮길 수 있음) |
 | 화면 설정(테마·배경·보기·태그 정렬·언어·단축키 등), 최근 고른 폴더 | 확장 페이지의 localStorage | 이 PC에만 |
 
@@ -91,6 +91,7 @@ npm run check                     # 위 셋을 모두
 ### 이 저장소에 대해
 
 - `AGENTS.md`, `.workflow/`, `branches/`는 이 저장소의 작업 방식(설계 → 구현 → 리뷰)과 작업마다의 기록이고, `docs/`에는 결정 기록과 개인정보처리방침 같은 문서가 있습니다. 확장을 빌드하고 쓰는 데는 필요 없습니다.
+- 쓰는 사람이 알아챌 변경은 [CHANGELOG.md](CHANGELOG.md)에 적습니다. 적는 법은 그 파일 맨 위에 있습니다.
 - Claude와 바이브 코딩으로 만들었습니다. 만든 이: [hyunseop827](https://github.com/hyunseop827)
 
 ---
@@ -184,4 +185,5 @@ npm run check                     # all three
 ### About this repository
 
 - `AGENTS.md`, `.workflow/` and `branches/` hold how this repository is worked on (design → implementation → review) and each task's records; `docs/` has documents such as the decision log and the privacy policy. None of them is needed to build or use the extension.
+- Changes that users notice are listed in [CHANGELOG.md](CHANGELOG.md) (in Korean).
 - Vibe-coded with Claude. Made by [hyunseop827](https://github.com/hyunseop827).

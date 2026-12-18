@@ -19,7 +19,7 @@ export interface PhotosChanged {
 }
 
 /** Why a capture did not happen, said in the toolbar button's tooltip. */
-export type CaptureResult = { ok: true; key: string } | { ok: false; reason: string };
+type CaptureResult = { ok: true; key: string } | { ok: false; reason: string };
 
 /**
  * Only web pages are captured (the menu shows only there, and Chrome does not capture its own pages),
@@ -36,7 +36,7 @@ export function isCapturable(url: string | undefined): url is string {
 }
 
 /** A bookmark found for a page (findPageBookmark). */
-export interface PageBookmark {
+interface PageBookmark {
   id: string;
   title: string;
   url: string;
@@ -66,7 +66,7 @@ export async function findPageBookmark(url: string): Promise<PageBookmark | unde
 }
 
 /** Captures the visible part of a window as an image (Chrome's capture, by default). */
-export type CaptureVisible = (windowId: number) => Promise<string>;
+type CaptureVisible = (windowId: number) => Promise<string>;
 
 const captureVisible: CaptureVisible = (windowId) => chrome.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: 90 });
 

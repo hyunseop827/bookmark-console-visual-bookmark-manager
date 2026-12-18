@@ -1,11 +1,13 @@
 // The language of the gallery page (053): 한국어 or English, as the browser's language at first
 // (자동), or as chosen in the settings and kept on this PC. Every word the page shows comes from
 // MESSAGES through t(); the static page marks its words with data-i18n attributes (applyI18n).
-// The extension's own name, the toolbar title and the page's right-click menu follow Chrome's
-// language through _locales (manifest).
+// The extension's own name and the toolbar title follow Chrome's language through _locales
+// (manifest); the right-click menus too, made with t() by the service worker, again at each start of
+// Chrome (menus.ts). In English, numbers, dates and times are written as in the English Chrome is
+// set to (079).
 import { MESSAGES, type MessageKey } from './messages';
 
-export type Lang = 'ko' | 'en';
+type Lang = 'ko' | 'en';
 export type LanguageChoice = 'auto' | Lang;
 
 /** The choices, in the order the settings list them (each in its own language). */
@@ -68,21 +70,38 @@ function browserLanguage(): string | undefined {
   return chromeApi?.i18n?.getUILanguage?.();
 }
 
-let current: Lang = languageFor(readLanguageChoice(), browserLanguage());
+/** Chrome's language, read once: it changes only with a restart of Chrome. */
+const uiLanguage = browserLanguage();
 
-/** The language the page shows. */
-export function lang(): Lang {
-  return current;
-}
+let current: Lang = languageFor(readLanguageChoice(), uiLanguage);
 
-/** Sets the language the page shows (tests, and the choice made in the settings). */
+/**
+ * Sets the language t() and locale() use from now on: for the unit tests, which check the English
+ * words. The page never calls it: a language chosen in the settings or the welcome is kept, and the
+ * page opens again in it.
+ */
 export function setLang(next: Lang): void {
   current = next;
 }
 
+/**
+ * The locale numbers and dates are written in for `language`: in English, the English Chrome itself is
+ * set to (British: 19:05, the day before the month), else American (079).
+ */
+export function localeFor(language: Lang, browser: string | undefined): string {
+  if (language === 'ko') return 'ko-KR';
+  if (!browser?.toLowerCase().startsWith('en')) return 'en-US';
+  try {
+    // Written as Intl takes it; one it cannot read would stop the clock, and the page with it.
+    return Intl.getCanonicalLocales(browser)[0] ?? 'en-US';
+  } catch {
+    return 'en-US';
+  }
+}
+
 /** The locale numbers and dates are written in. */
 export function locale(): string {
-  return current === 'ko' ? 'ko-KR' : 'en-US';
+  return localeFor(current, uiLanguage);
 }
 
 /** A number written for the page's language (1,234). */

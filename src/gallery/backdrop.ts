@@ -1,4 +1,4 @@
-// The backdrop behind the gallery, chosen in the header and kept on this PC, apart from the color
+// The backdrop behind the gallery, chosen in the settings and kept on this PC, apart from the color
 // theme (theme.ts). Every backdrop says how it paints in each theme, light and dark: a color and a
 // layer drawn over it. So the default backdrops (pictures, 041), plain colors and, later, backdrops
 // made for a theme all fit the same shape: adding one is adding an entry to BACKDROPS (and, for a
@@ -11,19 +11,19 @@ import type { MessageKey } from './messages';
 export type Theme = 'light' | 'dark';
 
 /** Kinds of backdrop, which the menu groups them by. */
-export type BackdropGroup = 'default' | 'solid' | 'theme';
+type BackdropGroup = 'default' | 'solid' | 'theme';
 
 /**
  * What is drawn over the color: `picture`, an image (under a veil of the theme's color, so text
  * keeps its contrast); `none`, nothing.
  */
-export type BackdropLayer = 'picture' | 'none';
+type BackdropLayer = 'picture' | 'none';
 
 /**
  * How a backdrop paints in one theme. `color` is any CSS color, a theme token (`var(--bg)`) too;
  * `image`, for the picture layer, a file of the extension (relative to the gallery page).
  */
-export interface BackdropPaint {
+interface BackdropPaint {
   color: string;
   layer: BackdropLayer;
   image?: string;
@@ -146,7 +146,7 @@ export function saveBackdrop(id: string): void {
 }
 
 /** Shows backdrop `id` (the saved one by default) in the theme the page shows now. */
-export function applyBackdrop(id: string = readBackdrop()): void {
+function applyBackdrop(id: string = readBackdrop()): void {
   const root = document.documentElement;
   const theme: Theme = root.dataset.theme === 'dark' ? 'dark' : 'light';
   const paint = paintOf(id, theme);
@@ -170,4 +170,52 @@ export function startBackdrop(): void {
     delete document.documentElement.dataset.backdropChoice;
     applyBackdrop();
   });
+}
+
+/** How long after the last touch of the page its picture stops (079). */
+export const REST_AFTER_MS = 10_000;
+
+/** What counts as somebody at the page. */
+const SIGNS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'dragover', 'focusin'];
+
+/**
+ * Stops the picture's drift while nobody is at the page (079): the window is not in front, a window
+ * of ours is over the page (its backdrop blurs all of it), or nothing has moved for REST_AFTER_MS.
+ * Drawn again, with every glass over it, at each frame of the screen, it kept a laptop busy for
+ * nothing. It goes on from where it stopped (data-still only pauses the animation, styles/base.css).
+ */
+export function restBackdrop(backdrop: HTMLElement, page: Window = window): void {
+  let last = 0;
+  let timer: number | undefined;
+  const rest = () => {
+    page.clearTimeout(timer);
+    timer = undefined;
+    backdrop.toggleAttribute('data-still', true);
+  };
+  const check = () => {
+    const left = last + REST_AFTER_MS - page.performance.now();
+    if (left > 0) timer = page.setTimeout(check, left);
+    else rest();
+  };
+  const move = () => {
+    if (!page.document.hasFocus()) return;
+    last = page.performance.now();
+    // Only the time is noted while it moves: this runs at every move of the pointer.
+    if (timer !== undefined) return;
+    // Not from rest while a window of ours is open: what moves behind it (the page, scrolled by the
+    // wheel over the window's backdrop) is nobody at the page.
+    if (page.document.querySelector('dialog:modal')) {
+      rest();
+      return;
+    }
+    backdrop.toggleAttribute('data-still', false);
+    timer = page.setTimeout(check, REST_AFTER_MS);
+  };
+  // A sign inside a window of ours (or on its backdrop, which is the window's) is somebody at it.
+  const seen = (event: Event) => ((event.target as Element | null)?.closest?.('dialog:modal') ? rest() : move());
+  for (const sign of SIGNS) page.addEventListener(sign, seen, { capture: true, passive: true });
+  page.addEventListener('focus', move);
+  page.addEventListener('blur', rest);
+  if (page.document.hasFocus()) move();
+  else rest();
 }

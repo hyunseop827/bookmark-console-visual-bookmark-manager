@@ -123,7 +123,7 @@ const MEASURED_SIZES = [2, 3, 4, 6, 8, 12, 16, 24, 100];
 
 /**
  * The width of `text` in ems, in the bold type of the typed text art (063), from which its size is
- * set (gallery.css: as large as fits the picture's width, in every view, on a paper and in the dock).
+ * set (styles/tiles.css and folder-tiles.css: as large as fits the picture's width, in every view, on a paper and in the dock).
  * Measured on a canvas in the page's type, once per text; without one, each character is taken as 1.3em.
  */
 function emWidth(text: string): number {
@@ -155,13 +155,13 @@ function emWidth(text: string): number {
 function drawArt(thumb: HTMLElement, base: { hue: number; initial: string }, look: ThumbnailLook | undefined, paper: boolean): void {
   const doc = thumb.ownerDocument;
   thumb.style.setProperty('--hue', String(look?.color ? hueOf(look.color) : base.hue));
-  // As vivid as a colored folder (057, gallery.css).
+  // As vivid as a colored folder (057, styles/folder-window.css).
   if (look?.color) thumb.dataset.color = look.color;
   else delete thumb.dataset.color;
   // Fetched pictures are not added over a look (setCardThumbnail, setPaperThumbnail).
   if (look) thumb.dataset.look = 'true';
   else delete thumb.dataset.look;
-  // The text's size follows the picture's width (container units, gallery.css).
+  // The text's size follows the picture's width (container units, styles/tiles.css and folder-tiles.css).
   thumb.classList.toggle('thumb--text', look?.text !== undefined);
   thumb.querySelector(':scope > .card-initial, :scope > .folder-paper-initial, :scope > .card-text-art')?.remove();
   const art = doc.createElement('span');
@@ -311,7 +311,10 @@ export function setPaperThumbnail(paper: HTMLElement, src: string, youtube = tru
   addThumbnail(paper, [{ src, youtube }], paper.ownerDocument);
 }
 
-/** How many of a folder's first items show on its tile, as papers sticking out of it. */
+/**
+ * The most of a folder's first items its tile is given; each shape shows as many as it has places
+ * for (folder-shape.ts shapeSlots: 격자 4, the others 3).
+ */
 export const FOLDER_PREVIEWS = 4;
 
 /** One of the first items of a folder, shown on its tile: a bookmark, or a folder (by its name). */
@@ -321,7 +324,7 @@ export type FolderPreview = { kind: 'bookmark'; item: BookmarkItem } | { kind: '
  * A folder in a list of tiles: its contents in Chrome's order (`changeable`: may be renamed and
  * deleted), and its first items (up to FOLDER_PREVIEWS) to show on it.
  */
-export interface FolderTile {
+interface FolderTile {
   id: string;
   title: string;
   counts: { bookmarks: number; folders: number };
@@ -329,7 +332,7 @@ export interface FolderTile {
   previews: readonly FolderPreview[];
   /** The color chosen for it (057), else the one its name gives. */
   color?: FolderColor;
-  /** The shape it is drawn in (067: its own, else the settings'); none draws 기본. */
+  /** The shape it is drawn in (067: its own, else 기본, 069); none draws 기본. */
   shape?: FolderShape;
   /** The text typed for it (064), shown large on it in place of its papers. */
   text?: string;
@@ -411,7 +414,7 @@ function drawFolderLook(thumb: HTMLElement, text: string | undefined, images: re
   thumb.querySelector(':scope > .folder-glyph')?.remove();
   for (const cover of thumb.querySelectorAll(':scope > .folder-cover')) cover.remove();
   thumb.classList.remove('folder-thumb--image');
-  // The text's size follows the picture's width (container units, gallery.css).
+  // The text's size follows the picture's width (container units, styles/folder-tiles.css).
   thumb.classList.toggle('folder-thumb--glyph', text !== undefined);
   if (text !== undefined) {
     const glyph = doc.createElement('span');
@@ -491,9 +494,10 @@ export function previewFolderLook(thumb: HTMLElement, title: string, look: Thumb
 
 /**
  * A folder tile, laid out like a card: a button that opens the folder window (in the card-link
- * slot, so renaming locks it like a card), 썸네일 바꾸기 (064: for every folder, as its look is the
- * gallery's own, not Chrome's) and, for folders that may change, rename and delete. Its picture is a
- * folder, with a tab and a front flap, and its first items stick out of it as papers.
+ * slot, so renaming locks it like a card), 폴더 설정 (064, 069: for every folder, as its look is the
+ * gallery's own, not Chrome's) and, for folders that may change, rename and delete. Its picture is
+ * createFolderPicture's: its first items in its shape (기본: a folder with a tab and a front flap,
+ * the items sticking out of it as papers), or the text or image chosen for it.
  */
 export function createFolderCard(folder: FolderTile, doc: Document = document): HTMLElement {
   const name = folderName(folder.title);
@@ -507,7 +511,6 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   open.type = 'button';
   open.className = 'card-link folder-open';
   const thumb = createFolderPicture(folder, doc);
-  if (folder.color) card.dataset.color = folder.color;
   const body = doc.createElement('span');
   body.className = 'card-body';
   const title = doc.createElement('span');
@@ -553,7 +556,7 @@ export type Tile = { kind: 'bookmark'; item: BookmarkItem; group?: string } | { 
  * were compared by (as shown), each bookmark's own address (in their order), their ids, and how many
  * of them 하나만 남기기 deletes (none: no button).
  */
-export interface DuplicateHeader {
+interface DuplicateHeader {
   key: string;
   label: string;
   urls: readonly string[];
@@ -617,7 +620,7 @@ function keyOfEntry(entry: ListEntry): string {
  * bookmark's own address, one a line. Not a tile (no .card): counts of tiles, moving between them by
  * the arrow keys and dragging pass it by. It comes in with a short fade, once (markEntrance).
  */
-export function createGroupHeader(header: DuplicateHeader, doc: Document = document): HTMLElement {
+function createGroupHeader(header: DuplicateHeader, doc: Document = document): HTMLElement {
   const row = doc.createElement('div');
   row.className = 'dup-group';
   row.dataset.groupKey = header.key;

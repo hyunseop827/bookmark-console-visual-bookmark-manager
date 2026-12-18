@@ -25,6 +25,11 @@ export const RECENT_FOLDERS_KEY = 'gallery.recentFolders';
 export const RECENT_FOLDERS = 5;
 /** Where this PC keeps the folder quick add puts new bookmarks in (078, storage.local: the service worker reads it). */
 export const QUICK_ADD_FOLDER_KEY = 'quickAddFolder';
+/**
+ * The small window's last choice (storage.local): the bookmark, the folder chosen for it and when. The
+ * service worker keeps that folder for the next quick add once Chrome says the bookmark went there (079).
+ */
+export const QUICK_ADD_CHOICE_KEY = 'quickAddChoice';
 
 /**
  * The folders `movingId` can be moved to, in the order of the tree (each folder before what is in
@@ -85,7 +90,7 @@ export function withRecent(recent: readonly string[], id: string): string[] {
 }
 
 /** The parts of a folder list (startFolderPicker) and what it does with the folder chosen. */
-export interface FolderPickerParts {
+interface FolderPickerParts {
   /** The field narrowing the folders by what is typed: a combobox controlling `list`. */
   filter: HTMLInputElement;
   /** The folders: a listbox. */
@@ -96,7 +101,7 @@ export interface FolderPickerParts {
   pick(id: string): void;
 }
 
-export interface FolderPicker {
+interface FolderPicker {
   /** Shows `choices` narrowed by what the field holds, the first of them marked. */
   show(choices: readonly FolderChoice[]): void;
   /** Takes its listeners away. */

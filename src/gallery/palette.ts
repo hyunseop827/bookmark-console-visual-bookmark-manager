@@ -2,7 +2,9 @@
 // backdrop (backdrop.ts) while seeing them. Each theme is shown as a small preview of the gallery
 // in its colors (the style sheet's theme tokens, scoped to the preview by data-preview) with a row
 // of its main colors; each backdrop as a swatch painted as it would show in the theme shown now. (064 to
-// 068 chose the folder shape here too; 069 gives each folder its own, in its 폴더 설정.)
+// 068 chose the folder shape here too; 069 gives each folder its own, in its 폴더 설정.) The panel also
+// chooses the language (053) and holds the rows that open the shortcuts, backup and reset windows
+// (051, 073, 066): each window opens itself, and pressing its row only closes the panel here.
 import { backdropMenu, paintOf, readBackdrop, saveBackdrop, type Theme } from './backdrop';
 import { THEME_CHOICES, readTheme, saveTheme, type ThemeChoice } from './theme';
 import { LANGUAGE_CHOICES, readLanguageChoice, saveLanguageChoice, t, type LanguageChoice } from './i18n';
@@ -245,7 +247,7 @@ export function startPalette(): void {
   }
   moveInGroup(backdrops, (option) => saveBackdrop(option.dataset.backdrop ?? ''));
   // While the panel is open, Escape closes it wherever focus is (focus back on its button), before
-  // the page's own Escape handling (the folder panel stays open).
+  // the page's own Escape handling (the folder windows stay open).
   document.addEventListener(
     'keydown',
     (event) => {

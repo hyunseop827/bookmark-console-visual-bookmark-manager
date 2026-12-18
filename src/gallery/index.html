@@ -35,7 +35,7 @@
         <div class="gallery-tools">
           <div class="home-status">
             <p class="home-clock" aria-hidden="true"><span id="clock" class="home-clock-time"></span><span id="clock-date" class="home-clock-date"></span></p>
-            <p class="home-sync" hidden><span id="sync-dot" class="home-sync-dot" aria-hidden="true"></span><span id="sync-state" data-i18n="sync.ok">동기화됨</span></p>
+            <p class="home-sync" hidden><span class="home-sync-dot" aria-hidden="true"></span><span data-i18n="sync.problem">저장 확인 필요</span></p>
             <p id="count" class="visually-hidden"></p>
           </div>
           <div class="palette-box">
@@ -60,10 +60,10 @@
               <button id="shortcuts-button" class="palette-shortcuts" type="button" aria-haspopup="dialog">
                 <span data-i18n="settings.shortcuts">단축키 보기·바꾸기</span><kbd>?</kbd>
               </button>
-              <button id="backup-button" class="palette-shortcuts palette-backup" type="button" aria-haspopup="dialog">
+              <button id="backup-button" class="palette-shortcuts" type="button" aria-haspopup="dialog">
                 <span data-i18n="settings.backup">백업</span>
               </button>
-              <button id="reset-button" class="palette-shortcuts palette-reset" type="button" aria-haspopup="dialog">
+              <button id="reset-button" class="palette-shortcuts" type="button" aria-haspopup="dialog">
                 <span data-i18n="settings.reset">초기화</span>
               </button>
               <div class="palette-credit">
@@ -128,7 +128,7 @@
             <div class="tag-detail-tools">
               <button id="tag-rename" class="tool-button tag-rename" type="button" data-i18n="tagView.rename">이름 바꾸기</button>
               <button id="tag-delete" class="tool-button tag-delete" type="button" data-i18n="tagView.delete">지우기</button>
-              <button id="tag-close" class="folder-close tag-close" type="button" aria-label="태그 닫기" title="닫기" data-i18n-attr="aria-label:tagView.close;title:common.close"></button>
+              <button id="tag-close" class="folder-close" type="button" aria-label="태그 닫기" title="닫기" data-i18n-attr="aria-label:tagView.close;title:common.close"></button>
             </div>
           </div>
           <div id="tag-folders" class="tag-folders" role="group" aria-label="이 태그가 붙은 북마크가 든 폴더" data-i18n-attr="aria-label:tagView.folderList"></div>

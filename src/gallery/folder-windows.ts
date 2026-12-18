@@ -29,7 +29,7 @@ export interface FolderWin {
   closingByKeyboard: boolean;
 }
 
-export interface FolderWindowsHooks {
+interface FolderWindowsHooks {
   /**
    * The room the windows open and grow in (left of the dock, below `top`: the top bar's bottom, 061),
    * and the room kept under a large one.
@@ -44,7 +44,7 @@ export interface FolderWindowsHooks {
   closed: (win: FolderWin, next: FolderWin | undefined) => void;
 }
 
-export interface FolderWindows {
+interface FolderWindows {
   /** The page's own window. */
   primary: FolderWin;
   /** The open windows, back to front. */
@@ -59,8 +59,6 @@ export interface FolderWindows {
   open: () => FolderWin;
   /** Brings `win` to the front and makes it the active one. */
   raise: (win: FolderWin) => void;
-  /** Makes the gallery the active one (the windows stay, dimmed). */
-  lower: () => void;
   close: (win: FolderWin) => void;
 }
 
@@ -77,11 +75,11 @@ function partsOf(dialog: HTMLDialogElement) {
   };
 }
 
-/** The lowest stacking level of the windows (gallery.css); each one in front is one higher. */
+/** The lowest stacking level of the windows (styles/folder-window.css); each one in front is one higher. */
 export const BASE_Z = 10;
 /**
  * How many windows in front have a level of their own (061): the levels stop under the top bar's (40,
- * gallery.css), which stays over every window with the settings in it.
+ * styles/top-bar.css), which stays over every window with the settings in it.
  */
 export const LEVELS = 30;
 
@@ -117,6 +115,7 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
     restack();
   };
 
+  /** Makes the gallery the active one (the windows stay, dimmed). */
   const lower = () => {
     if (active === undefined) return;
     active = undefined;
@@ -269,7 +268,6 @@ export function startFolderWindows(primaryDialog: HTMLDialogElement, hooks: Fold
     showing: (id) => order.find((win) => win.folderId === id),
     open,
     raise,
-    lower,
     close,
   };
 }

@@ -9,27 +9,27 @@
 // a revision id repeated in every chunk, so a reader can tell when chunks from one save have
 // not all arrived yet.
 
-export const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 1;
 export const QUOTA_BYTES = 102_400;
 export const QUOTA_BYTES_PER_ITEM = 8_192;
 export const MAX_ITEMS = 512;
 /** Bytes left for a chunk's text after its key and the {"r":…,"s":…} wrapper. */
 export const CHUNK_TEXT_BYTES = QUOTA_BYTES_PER_ITEM - 128;
 export const MANIFEST_KEY = 'm';
-export const CHUNK_PREFIX = 'c';
+const CHUNK_PREFIX = 'c';
 
 /** In-memory metadata: tags per URL key, in the order the user gave them. */
 export interface Metadata {
   tags: Map<string, string[]>;
 }
 
-export interface Manifest {
+interface Manifest {
   v: number;
   r: string;
   n: number;
 }
 
-export interface Chunk {
+interface Chunk {
   r: string;
   s: string;
 }
@@ -111,7 +111,7 @@ export function splitText(text: string, maxBytes = CHUNK_TEXT_BYTES): string[] {
 
 export const CHUNK_KEY = new RegExp(`^${CHUNK_PREFIX}(\\d+)$`);
 
-export function chunkKey(index: number): string {
+function chunkKey(index: number): string {
   return `${CHUNK_PREFIX}${index}`;
 }
 
@@ -133,9 +133,9 @@ export function toItems(text: string, revision: string, slots = 0): Record<strin
 }
 
 /** Value left in a chunk slot that a smaller save no longer uses (3 bytes instead of up to 8 KB). */
-export const UNUSED_CHUNK = 0;
+const UNUSED_CHUNK = 0;
 
-export type Assembled =
+type Assembled =
   | { state: 'empty' }
   | { state: 'incomplete' }
   /** The manifest is damaged or from a newer format version. */

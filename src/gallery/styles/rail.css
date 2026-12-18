@@ -1,0 +1,176 @@
+/* The rail (rail.ts): the tag wheel (the categories went into the search pill in 059, and beside it,
+   보여 줄 것, in 078); the pressed tag is bright, underlined with a glow, the others dim, like a
+   console menu. */
+.tag-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 4px 20px;
+  /* At the top of the tiles' column since 052, beside the dock's top. */
+  margin-bottom: 18px;
+}
+
+.tag-bar[hidden] {
+  display: none;
+}
+
+.tag-wheel-window {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px 22px;
+}
+
+/* Every tag of the wheel as wide as the others (050): the wheel keeps its width and its ‹ › stay put
+   while it turns; a long name is cut (the whole one is the chip's title). */
+.tag-wheel-window .tag-chip {
+  width: 112px;
+  min-width: 0;
+  /* One height too, whatever the letters (an emoji's line is taller): the rail does not move. Not
+     clipped, so the pressed chip's glowing underline shows whole (the name cuts itself). */
+  height: 38px;
+  line-height: 20px;
+}
+
+.tag-wheel-window .tag-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-wheel-window .tag-chip-count {
+  flex: none;
+}
+
+/* A narrow window: narrower tags and gaps, so the wheel stays on the screen (still all one width). */
+@media (max-width: 720px) {
+  .tag-wheel-window {
+    gap: 4px 10px;
+  }
+
+  .tag-wheel-window .tag-chip {
+    width: clamp(40px, calc((100vw - 150px) / 4 - 10px), 112px);
+  }
+}
+
+.tag-chip {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 0 12px;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.tag-chip::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background 160ms ease, box-shadow 160ms ease;
+}
+
+.tag-chip:hover {
+  color: var(--text);
+}
+
+/* Bolder than 500 (079): on a picture every tag is in the text color, so its weight and line set it apart. */
+.tag-chip[aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tag-chip[aria-pressed='true']::after {
+  background: var(--ring);
+  box-shadow: 0 0 12px var(--ring-glow);
+}
+
+.tag-chip[hidden] {
+  display: none;
+}
+
+.tag-chip-count {
+  color: var(--text-faint);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The tag wheel: four tags at a time; ‹ and › turn it, and it slides as it turns. */
+.tag-wheel {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.tag-wheel-turn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tag-wheel-turn::before {
+  content: '‹';
+  font-size: 16px;
+  line-height: 1;
+}
+
+.tag-wheel-turn[data-turn='1']::before {
+  content: '›';
+}
+
+.tag-wheel-turn:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.tag-wheel-turn[hidden] {
+  display: none;
+}
+
+.tag-wheel--next .tag-wheel-window {
+  animation: wheel-next 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tag-wheel--back .tag-wheel-window {
+  animation: wheel-back 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes wheel-next {
+  from {
+    opacity: 0.3;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes wheel-back {
+  from {
+    opacity: 0.3;
+    transform: translateX(-24px);
+  }
+}
+
+.tag-chip:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}

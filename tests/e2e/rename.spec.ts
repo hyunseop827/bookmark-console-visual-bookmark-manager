@@ -20,6 +20,23 @@ async function openGallery(page: Page, extensionId: string) {
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
 }
 
+/**
+ * Makes the names saved in Chrome from `page` slow: Chrome answers once the function returned is
+ * called, so a save stays under way for as long as the test needs (079: not a set time, which a slow
+ * machine could outlast).
+ */
+async function holdSaves(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(() => {
+    const update = chrome.bookmarks.update.bind(chrome.bookmarks);
+    const answered = new Promise<void>((resolve) => Object.assign(window, { answerSaves: resolve }));
+    chrome.bookmarks.update = (async (id: string, changes: chrome.bookmarks.UpdateChanges) => {
+      await answered;
+      return update(id, changes);
+    }) as typeof chrome.bookmarks.update;
+  });
+  return () => page.evaluate(() => (window as unknown as { answerSaves: () => void }).answerSaves());
+}
+
 test('renames a bookmark in Chrome with Enter and shows the new name', async ({ context, extensionId, serviceWorker }) => {
   const { ids } = await seed(serviceWorker, [{ title: '옛 이름', url: 'https://a.example/' }]);
   const page = await context.newPage();
@@ -287,13 +304,7 @@ test('when several other cards are pressed during a slow save, the last one open
   ]);
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  await page.evaluate(() => {
-    const update = chrome.bookmarks.update.bind(chrome.bookmarks);
-    chrome.bookmarks.update = (async (id: string, changes: chrome.bookmarks.UpdateChanges) => {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      return update(id, changes);
-    }) as typeof chrome.bookmarks.update;
-  });
+  const finishSave = await holdSaves(page);
   const cards = page.locator('.card');
   await cards.nth(0).locator('.card-edit').click();
   await cards.nth(0).locator('.card-rename-input').fill('A 새 이름');
@@ -301,6 +312,7 @@ test('when several other cards are pressed during a slow save, the last one open
   await cards.nth(1).locator('.card-edit').click();
   await cards.nth(2).hover();
   await cards.nth(2).locator('.card-edit').click();
+  await finishSave();
 
   await expect(cards.nth(2).locator('.card-rename-input')).toBeFocused();
   await expect(page.locator('.card-rename-input')).toHaveCount(1);
@@ -319,13 +331,7 @@ test('during a slow save the saving card’s button stays disabled and the last 
   ]);
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  await page.evaluate(() => {
-    const update = chrome.bookmarks.update.bind(chrome.bookmarks);
-    chrome.bookmarks.update = (async (id: string, changes: chrome.bookmarks.UpdateChanges) => {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      return update(id, changes);
-    }) as typeof chrome.bookmarks.update;
-  });
+  const finishSave = await holdSaves(page);
   const cards = page.locator('.card');
   await cards.nth(0).locator('.card-edit').click();
   await cards.nth(0).locator('.card-rename-input').fill('A2');
@@ -336,6 +342,7 @@ test('during a slow save the saving card’s button stays disabled and the last 
   await expect(cards.nth(0).locator('.card-edit')).toBeDisabled();
   await mousePress(page, cards.nth(0).locator('.card-edit'));
   await cards.nth(0).locator('.card-edit').evaluate((el: HTMLButtonElement) => el.click());
+  await finishSave();
 
   await expect(cards.nth(1).locator('.card-rename-input')).toBeFocused();
   await expect(page.locator('.card-rename-input')).toHaveCount(1);

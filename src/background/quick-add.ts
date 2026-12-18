@@ -10,7 +10,7 @@
 import { topLevel, trimBlank } from '../gallery/bookmarks';
 // The words follow Chrome's language (i18n.ts: no choice is kept where the worker runs).
 import { t } from '../gallery/i18n';
-import { QUICK_ADD_FOLDER_KEY } from '../gallery/move-picker';
+import { QUICK_ADD_CHOICE_KEY, QUICK_ADD_FOLDER_KEY } from '../gallery/move-picker';
 import { showBadge } from './badge';
 import { findPageBookmark, isCapturable } from './capture';
 import { isGalleryUrl } from './open-gallery';
@@ -19,7 +19,7 @@ import { isGalleryUrl } from './open-gallery';
 export const QUICK_ADD_COMMAND = 'quick-add';
 
 /** The small window's page within the extension. */
-export const QUICK_ADD_PATH = 'gallery/quick-add.html';
+const QUICK_ADD_PATH = 'gallery/quick-add.html';
 
 /** The size of the small window when it opens as a window of its own, not as the toolbar's popup. */
 export const WINDOW_WIDTH = 380;
@@ -40,12 +40,12 @@ export interface QuickAddTab {
  * What a quick add did: the bookmark (`created` now, or the page's already), and how the small window
  * showed (none when it could not open), or why nothing was bookmarked.
  */
-export type QuickAddResult =
+type QuickAddResult =
   | { ok: true; id: string; created: boolean; shown: 'popup' | 'window' | 'none' }
   | { ok: false; reason: string };
 
 /** Opens the toolbar button's popup in window `windowId`; fails where Chrome cannot (before 127). */
-export type OpenPopup = (windowId: number) => Promise<void>;
+type OpenPopup = (windowId: number) => Promise<void>;
 
 const openPopup: OpenPopup = async (windowId) => {
   if (typeof chrome.action.openPopup !== 'function') throw new Error('action.openPopup is not available');
@@ -68,6 +68,23 @@ export function defaultFolder(tree: chrome.bookmarks.BookmarkTreeNode[], kept: u
   const isFolder = (node: chrome.bookmarks.BookmarkTreeNode): boolean =>
     node.id === kept ? node.url === undefined && node.id !== rootId : (node.children ?? []).some(isFolder);
   return tree.some(isFolder) ? kept : bar;
+}
+
+/** How long after a choice in the small window a move of its bookmark there is taken for it (079). */
+const CHOICE_MS = 60_000;
+
+/**
+ * Keeps folder `parentId` for the next quick add when bookmark `movedId` went there as the small window
+ * last asked, within a minute (onMoved, 079): so too when the window closed before Chrome answered it,
+ * and never for a move that failed, as Chrome tells nothing then. A move made elsewhere later (the
+ * gallery, Chrome's bookmark manager, another PC) is not a choice: once the window chose again, or a
+ * minute on, it changes nothing.
+ */
+export async function keepChosenFolder(movedId: string, parentId: string, now = Date.now()): Promise<void> {
+  const { [QUICK_ADD_CHOICE_KEY]: choice } = await chrome.storage.local.get(QUICK_ADD_CHOICE_KEY);
+  const { id, folderId, at } = (choice ?? {}) as { id?: unknown; folderId?: unknown; at?: unknown };
+  if (id !== movedId || folderId !== parentId || typeof at !== 'number' || now - at >= CHOICE_MS) return;
+  await chrome.storage.local.set({ [QUICK_ADD_FOLDER_KEY]: parentId });
 }
 
 /** The small window's page for bookmark `id` (`created`: by this quick add; `inWindow`: a window of its own), within the extension. */

@@ -1,6 +1,6 @@
 // YouTube thumbnails (004) and playlist thumbnails (019), shown while previews are on (061): each test
 // starts with them on.
-import { expect, grantPreviews, test } from './fixtures';
+import { expect, grantPreviews, passSaveDelay, test } from './fixtures';
 import { solidPng } from './png';
 
 const REAL = 'aaaaaaaaaaa';
@@ -109,6 +109,7 @@ test('playlist cards show the thumbnail YouTube gives for the playlist, cached f
   });
 
   const page = await context.newPage();
+  await page.clock.install();
   await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
   const card = (title: string) => page.locator('.card').filter({ has: page.locator('.card-title', { hasText: new RegExp(`^${title}$`) }) });
   await expect(card('재생목록').locator('.card-thumb')).toHaveClass(/card-thumb--image/);
@@ -132,6 +133,7 @@ test('playlist cards show the thumbnail YouTube gives for the playlist, cached f
 
   // Next visit: from the cache (076: written together, a moment after the answers came in), without
   // asking YouTube again.
+  await passSaveDelay(page);
   await expect
     .poll(async () => Object.keys(await serviceWorker.evaluate(() => chrome.storage.local.get(null))).filter((key) => key.startsWith('ytpl:')).sort())
     .toEqual(['ytpl:PLgood', 'ytpl:PLodd']);

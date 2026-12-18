@@ -28,7 +28,7 @@ import { MAX_THUMBNAIL_TEXT, normalizeLook, normalizeThumbnailUrl, textCharacter
 import { MESSAGES } from './messages';
 import { languageFor, t } from './i18n';
 
-export interface ThumbnailEditorOptions {
+interface ThumbnailEditorOptions {
   /** True for a folder's look (064) rather than a bookmark's thumbnail. */
   folder?: boolean;
   /** The address chosen now (synced), if any. */
@@ -69,7 +69,7 @@ export interface ThumbnailEditorOptions {
    * Shows a look being chosen on the dock's copy of the card's picture (063): `draw` draws it on each
    * copy the dock shows, undefined shows the picture as it is again. The editor also shows it on a
    * copy of the picture (`picture`) of its own beside the text field, which shows without a dock and
-   * in a low dock only (gallery.css).
+   * in a low dock only (styles/thumbnail-editor.css).
    */
   showPreview?(draw: ((picture: HTMLElement) => void) | undefined): void;
   /** Called once the editor is gone, before focus goes back and `end` (063: the dock shows its buttons again). */
@@ -124,7 +124,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
   title.textContent = name;
   const close = doc.createElement('button');
   close.type = 'button';
-  close.className = 'card-thumb-close editor-close';
+  close.className = 'editor-close';
   close.textContent = t('common.close');
   head.append(title, close);
 
@@ -241,7 +241,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
   text.spellcheck = false;
   text.value = options.currentLook?.text ?? '';
   // A copy of the picture of its own, to show the look on (063): without the dock, and in a dock too
-  // low to show its own picture large (gallery.css shows it only then).
+  // low to show its own picture large (styles/thumbnail-editor.css shows it only then).
   const ownPreview = doc.createElement('span');
   ownPreview.className = 'card-thumb-look-preview';
   ownPreview.setAttribute('aria-hidden', 'true');
@@ -392,7 +392,6 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
     if (focus) tabOf[part].focus();
     preview();
   };
-  // The part of the way chosen now.
   // A folder's 폴더 설정 starts on 모양 (069); a bookmark's editor on the part of the way chosen now.
   const first: Part = PARTS.includes('shape')
     ? 'shape'
@@ -538,7 +537,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
     const swatch = (event.target as Element | null)?.closest<HTMLElement>('.card-thumb-swatch');
     if (swatch && !busy) chooseColor(swatch);
   });
-  // As the folder color dialog (057): the arrow keys move and choose.
+  // As in a radio group: the arrow keys move and choose.
   swatches.addEventListener('keydown', (event) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (step === undefined || busy) return;

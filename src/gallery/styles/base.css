@@ -1,0 +1,71 @@
+* {
+  box-sizing: border-box;
+}
+
+/* A column, so the outer tile list fills the page below the header and its empty space takes drops. */
+body {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  min-height: 100vh;
+  /* A lifted tile at the edge of a narrow window may reach past it; that is no reason to scroll
+     sideways (clip, unlike hidden, keeps the sticky header working). */
+  overflow-x: clip;
+  font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  color: var(--text);
+  background: var(--backdrop-color, var(--bg));
+}
+
+/* Every field's hint (079: Chrome's own grey is 4.3:1 on a dark field). */
+::placeholder {
+  color: var(--text-dim);
+}
+
+/* Scrolled into view (a new folder, a tile Tab reaches), a thing of the page stops below the top bar
+   that stays over it (061, --bar-height from gallery.ts), not under it. On the page's own things
+   only, not as the page's scroll-padding: the search field or 설정 in the bar would then count as
+   out of view, and focusing them would scroll the page. */
+.home-main * {
+  scroll-margin-top: calc(var(--bar-height, 0px) + 8px);
+}
+
+/* The backdrop (backdrop.ts): its color (--backdrop-color, per theme) and a layer over it, by
+   <html data-backdrop-layer>. The picture layer (041): an image of the extension (--backdrop-image)
+   drifting slowly, under a veil of the theme's color (--backdrop-veil) so text keeps its contrast. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--backdrop-color, var(--bg));
+  pointer-events: none;
+}
+
+:root[data-backdrop-layer='picture'] .backdrop::before {
+  content: '';
+  position: absolute;
+  inset: -4%;
+  background: var(--backdrop-image) center / cover no-repeat;
+  animation: backdrop-drift 60s ease-in-out infinite alternate;
+}
+
+:root[data-backdrop-layer='picture'] .backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--backdrop-veil);
+}
+
+/* While nobody is at the page (restBackdrop, 079) it stays where it is, and goes on from there. */
+:root[data-backdrop-layer='picture'] .backdrop[data-still]::before {
+  animation-play-state: paused;
+}
+
+@keyframes backdrop-drift {
+  from {
+    transform: scale(1) translate(0, 0);
+  }
+  to {
+    transform: scale(1.05) translate(-1.5%, -1%);
+  }
+}

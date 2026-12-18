@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageBookmark } from '../../src/background/capture';
 import { onMenuClicked, registerMenus } from '../../src/background/menus';
-import { WINDOW_HEIGHT, WINDOW_WIDTH, bookmarkTitle, defaultFolder, quickAdd, quickAddPage, windowPlace } from '../../src/background/quick-add';
+import { WINDOW_HEIGHT, WINDOW_WIDTH, bookmarkTitle, defaultFolder, keepChosenFolder, quickAdd, quickAddPage, windowPlace } from '../../src/background/quick-add';
 
 type Node = chrome.bookmarks.BookmarkTreeNode;
 
@@ -64,6 +64,39 @@ describe('quick add helpers', () => {
   });
 });
 
+describe('keepChosenFolder (079)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps the folder the small window last chose for the bookmark, once it is there within a minute, and nothing else', async () => {
+    const stored: Record<string, unknown> = {};
+    vi.stubGlobal('chrome', {
+      storage: {
+        local: {
+          get: vi.fn(async (key: string) => (key in stored ? { [key]: stored[key] } : {})),
+          set: vi.fn(async (entry: Record<string, unknown>) => void Object.assign(stored, entry)),
+        },
+      },
+    });
+    const at = 1_800_000_000_000;
+    // Nothing chosen; another folder or bookmark than the one chosen; a minute on or later; a choice not
+    // as the window writes it.
+    await keepChosenFolder('7', '21', at);
+    stored.quickAddChoice = { id: '7', folderId: '21', at };
+    await keepChosenFolder('7', '20', at);
+    await keepChosenFolder('8', '21', at);
+    await keepChosenFolder('7', '21', at + 60_000);
+    await keepChosenFolder('7', '21', at + 86_400_000);
+    for (const choice of [null, 'x', 7, [], { id: 7, folderId: 21, at }, { id: '7', at }, { id: '7', folderId: '21' }, { id: '7', folderId: '21', at: String(at) }]) {
+      stored.quickAddChoice = choice;
+      await keepChosenFolder('7', '21', at);
+    }
+    expect(stored.quickAddFolder).toBeUndefined();
+    stored.quickAddChoice = { id: '7', folderId: '21', at };
+    await keepChosenFolder('7', '21', at + 59_999);
+    expect(stored.quickAddFolder).toBe('21');
+  });
+});
+
 describe('quickAdd', () => {
   /** The bookmarks Chrome has, made by create, and every call that matters, in order. */
   let tree: Node[];
@@ -84,10 +117,10 @@ describe('quickAdd', () => {
     bookmarks: { search: ReturnType<typeof vi.fn>; getTree: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn> };
     storage: { local: { get: ReturnType<typeof vi.fn> } };
     action: Record<string, ReturnType<typeof vi.fn>>;
-    runtime: { getURL: (path: string) => string; getContexts: ReturnType<typeof vi.fn>; ContextType: { TAB: string } };
+    runtime: { getURL: (path: string) => string; getContexts: ReturnType<typeof vi.fn>; ContextType: { TAB: string }; lastError?: { message: string } };
     tabs: { update: ReturnType<typeof vi.fn> };
     windows: { get: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
-    contextMenus: { removeAll: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn> };
+    contextMenus: { removeAll: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
   };
 
   beforeEach(() => {
@@ -128,7 +161,7 @@ describe('quickAdd', () => {
         create: vi.fn(async () => ({ id: 77 })),
         update: vi.fn(async (id: number) => void log.push(`windows.update:${id}`)),
       },
-      contextMenus: { removeAll: vi.fn((done: () => void) => done()), create: vi.fn() },
+      contextMenus: { removeAll: vi.fn((done: () => void) => done()), create: vi.fn(), update: vi.fn() },
     };
     vi.stubGlobal('chrome', chromeMock);
   });
@@ -270,6 +303,66 @@ describe('quickAdd', () => {
       { id: 'capture-thumbnail', parentId: 'console', title: '이 화면을 북마크 썸네일로 쓰기', contexts: ['page'], documentUrlPatterns: web },
       { id: 'quick-add-action', title: '이 페이지 북마크 추가…', contexts: ['action'] },
     ]);
+  });
+
+  it('ends with the items as made now when Chrome brings back the ones it kept, or they are made twice in one start (079)', () => {
+    // Chrome's rules, small: it refuses to make an item of an id it has (lastError), update changes
+    // what it is given, and the callbacks come when Chrome has done what was asked.
+    const items = new Map<string, object>();
+    const later: (() => void)[] = [];
+    const answer = (error: string | undefined, done: () => void) => {
+      chromeMock.runtime.lastError = error === undefined ? undefined : { message: error };
+      done();
+      chromeMock.runtime.lastError = undefined;
+    };
+    let keptComeBack = true;
+    chromeMock.contextMenus.removeAll.mockImplementation((done: () => void) => {
+      items.clear();
+      later.push(() => {
+        // The items Chrome kept, in the words of its language before a restart, back from its storage.
+        if (keptComeBack) for (const id of ['console', 'quick-add', 'capture-thumbnail', 'quick-add-action']) items.set(id, { title: 'old' });
+        done();
+      });
+    });
+    chromeMock.contextMenus.create.mockImplementation(({ id, ...properties }: { id: string }, done: () => void) => {
+      const there = items.has(id);
+      if (!there) items.set(id, properties);
+      later.push(() => answer(there ? `Cannot create item with duplicate id ${id}` : undefined, done));
+    });
+    chromeMock.contextMenus.update.mockImplementation((id: string, properties: object, done: () => void) => {
+      const there = items.has(id);
+      if (there) items.set(id, { ...items.get(id), ...properties });
+      later.push(() => answer(there ? undefined : `Cannot find menu item with id ${id}`, done));
+    });
+    const settle = () => {
+      while (later.length > 0) later.shift()!();
+    };
+    const web = ['http://*/*', 'https://*/*'];
+    const onPage = { contexts: ['page', 'selection', 'image', 'video', 'audio'], documentUrlPatterns: web };
+    const asMade = {
+      console: { title: '북마크 콘솔', ...onPage },
+      'quick-add': { parentId: 'console', title: '북마크 추가…', ...onPage },
+      'capture-thumbnail': { parentId: 'console', title: '이 화면을 북마크 썸네일로 쓰기', contexts: ['page'], documentUrlPatterns: web },
+      'quick-add-action': { title: '이 페이지 북마크 추가…', contexts: ['action'] },
+    };
+    registerMenus();
+    settle();
+    expect(Object.fromEntries(items)).toEqual(asMade);
+    expect(chromeMock.contextMenus.update).toHaveBeenCalledTimes(4);
+    // onInstalled (an update of Chrome) and onStartup in one start.
+    keptComeBack = false;
+    chromeMock.contextMenus.update.mockClear();
+    registerMenus();
+    registerMenus();
+    settle();
+    expect(Object.fromEntries(items)).toEqual(asMade);
+    expect(chromeMock.contextMenus.update).toHaveBeenCalledTimes(4);
+    // Made once, nothing is made over.
+    chromeMock.contextMenus.update.mockClear();
+    registerMenus();
+    settle();
+    expect(Object.fromEntries(items)).toEqual(asMade);
+    expect(chromeMock.contextMenus.update).not.toHaveBeenCalled();
   });
 
   it('runs a quick add for both of its menu items, and nothing for other items or without a tab', async () => {

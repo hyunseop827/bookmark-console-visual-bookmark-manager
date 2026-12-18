@@ -6,7 +6,7 @@ import { BACKUP_PARTS, isBackupPart, parseBackupText, partCounts, type BackupPar
 import { locale, num, t } from './i18n';
 import type { MessageKey } from './messages';
 
-export interface BackupWindowHooks {
+interface BackupWindowHooks {
   /** How much of each part this extension keeps now. */
   counts(): Promise<Record<BackupPart, number>>;
   /** Saves `parts` to a file (the page says how it went). */
@@ -16,6 +16,12 @@ export interface BackupWindowHooks {
   /** Says `message` on the page's status line. */
   say(message: string, kind?: 'info' | 'error'): void;
 }
+
+/**
+ * The largest file read (079). A JavaScript string holds about 537 million characters, so a larger file
+ * could not be read as text, and 내보내기 cannot make one.
+ */
+const MAX_BACKUP_BYTES = 512 * 1024 * 1024;
 
 /** What each part's box says it holds. */
 const COUNT_KEYS: Record<BackupPart, MessageKey> = {
@@ -79,6 +85,11 @@ export function startBackupWindow(hooks: BackupWindowHooks): void {
 
   /** Reads the file chosen: 가져오기 for a backup, else why not. */
   async function read(file: File): Promise<void> {
+    if (file.size > MAX_BACKUP_BYTES) {
+      dialog.close();
+      hooks.say(t('backup.tooBig'), 'error');
+      return;
+    }
     let text: string | undefined;
     try {
       text = await file.text();

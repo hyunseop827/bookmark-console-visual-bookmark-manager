@@ -5,9 +5,9 @@
 // put in the page (drawn again, a folder window opened) until they are taken out of it.
 
 /** How far above and below the screen (or a folder window's list) a tile counts as about to show: a screen's height. */
-export const NEAR_MARGIN = '100% 0px';
+const NEAR_MARGIN = '100% 0px';
 
-export interface PreviewWatchOptions {
+interface PreviewWatchOptions {
   /** The elements watched coming near: tiles, and papers outside a tile (the dock's picture of a folder). */
   watch: string;
   /** The elements a picture fetched goes on, found by name: cards and papers. */
@@ -20,7 +20,7 @@ export interface PreviewWatchOptions {
   cameNear: (element: HTMLElement) => void;
 }
 
-export interface PreviewWatch {
+interface PreviewWatch {
   /** The elements of `watch` on or near the screen now. */
   near: () => HTMLElement[];
   /** The elements of `shows` in the page found by `name`. */
@@ -111,7 +111,7 @@ export function watchPreviews(root: HTMLElement, options: PreviewWatchOptions): 
       // Put in (and not taken out again since).
       for (const node of record.addedNodes) {
         if (!node.isConnected) continue;
-        // Moved within its list (the search's order puts every tile again): watched and indexed already,
+        // Moved within its list (put in the search's order, 047): watched and indexed already,
         // with what is under it, which changes only by changes of its own.
         const before = node instanceof HTMLElement ? watched.get(node) : undefined;
         if (before !== undefined && before === observers.get(options.scroller(node as HTMLElement))) continue;

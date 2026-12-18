@@ -1,0 +1,161 @@
+.confirm-dialog::backdrop {
+  background: var(--backdrop);
+  backdrop-filter: blur(3px);
+}
+
+.confirm-message {
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirm-actions button {
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.confirm-actions button:hover {
+  background: var(--surface-hover);
+}
+
+.confirm-actions .confirm-delete {
+  border-color: transparent;
+  background: var(--warning);
+  color: var(--warning-text);
+}
+
+.confirm-actions .confirm-create {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.confirm-actions .confirm-delete:hover,
+.confirm-actions .confirm-create:hover {
+  filter: brightness(1.08);
+}
+
+.confirm-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The reset window (066): a title, a note, a box for each part (its name over what it holds and where
+   it is removed), the warning, then 모두 초기화 apart on the left and the chosen reset on the right. */
+.reset-dialog {
+  width: min(480px, 92vw);
+}
+
+.reset-title {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.reset-note,
+.reset-warning {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.reset-parts {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.reset-part {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.reset-part:hover {
+  background: var(--surface-hover);
+}
+
+.reset-part:has(input:checked) {
+  border-color: var(--warning);
+}
+
+.reset-part input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--warning);
+}
+
+.reset-part span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.reset-part b {
+  font-weight: 600;
+}
+
+.reset-part small {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.reset-actions {
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+.confirm-actions .reset-all {
+  margin-right: auto;
+  border-color: var(--warning);
+  background: transparent;
+  color: var(--warning);
+}
+
+/* The backup windows (073), in the reset window's frame (066): nothing is removed, so the parts chosen
+   show in the accent; 가져오기 leaves out the parts its file does not have; 파일에서 가져오기 stands
+   apart on the left, and the day the file was made goes above the note. */
+.backup-part:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.backup-part input {
+  accent-color: var(--accent);
+}
+
+.backup-part[hidden] {
+  display: none;
+}
+
+.confirm-actions .backup-import {
+  margin-right: auto;
+}
+
+.reset-note.import-from {
+  margin-bottom: 4px;
+  color: var(--text);
+  font-weight: 500;
+}

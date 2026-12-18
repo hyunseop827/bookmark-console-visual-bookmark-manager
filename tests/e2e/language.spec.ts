@@ -138,10 +138,9 @@ test('a long English date keeps the clock and the settings in one row, right of 
   // The sync warning (shown only when saving has a problem, 051) goes under the clock when there is
   // no room beside it: never over it.
   await page.evaluate(() => {
-    const line = document.querySelector<HTMLElement>('.home-sync')!;
-    line.hidden = false;
-    document.getElementById('sync-state')!.textContent = 'Check saving';
+    document.querySelector<HTMLElement>('.home-sync')!.hidden = false;
   });
+  await expect(page.locator('.home-sync')).toHaveText('Check saving');
   for (const width of [1440, 721, 360]) {
     await page.setViewportSize({ width, height: 900 });
     const time = (await page.locator('#clock').boundingBox())!;

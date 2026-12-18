@@ -1,0 +1,90 @@
+/* The move dialog (047): the folders to move to, narrowed by the field above them. In the quick add's
+   window too (078), where the folder the bookmark is in now comes first, marked 지금 폴더. */
+.move-list {
+  max-height: min(320px, 50vh);
+  margin: 10px 0 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  list-style: none;
+}
+
+.move-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.move-option-name,
+.move-option-path {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+
+.move-option-current {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.move-option:hover,
+.move-option[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.move-option-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.move-option-path {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.move-empty {
+  padding: 12px 10px;
+  color: var(--text-dim);
+}
+
+/* Tags in use offered under the tag field (047). */
+.card-tags-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.card-tags-suggestions[hidden] {
+  display: none;
+}
+
+.card-tags-suggestion {
+  padding: 2px 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.card-tags-suggestion:hover,
+.card-tags-suggestion[aria-selected='true'] {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}

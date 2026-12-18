@@ -1,5 +1,5 @@
 // Keyboard shortcuts of the gallery page: which key runs which action, changeable in the shortcuts
-// window (opened by its header button or by its own shortcut, ? at first) and kept on this PC.
+// window (opened from the settings, 051, or by its own shortcut, ? at first) and kept on this PC.
 // The functions here only decide; the gallery runs the actions.
 import { t } from './i18n';
 
@@ -27,6 +27,8 @@ export const FIXED_KEYS: readonly { keys: string; label: string }[] = [
 
 /** Where this PC keeps the keys (localStorage of the gallery page). */
 export const SHORTCUTS_KEY = 'gallery.shortcuts';
+/** Where this PC keeps that the hint offering a key to open the gallery was shown (049). */
+export const SHORTCUT_HINT_KEY = 'gallery.shortcutHint';
 
 /** Each action's key; '' when it has none. */
 export type Shortcuts = Record<ShortcutAction, string>;
@@ -88,7 +90,7 @@ export function isReserved(name: string): boolean {
  * a key of the named shape (F2, Space, PageUp), then the key: of the named shape, or typed text in
  * upper case (T, ?, ㅅ, क्ष, ԵՒ); never blank, and never a modifier, Dead or Process.
  */
-export function isKeyName(name: string): boolean {
+function isKeyName(name: string): boolean {
   const match = /^(Ctrl\+)?(Alt\+)?(Cmd\+)?(Shift\+)?(.+)$/su.exec(name);
   if (!match) return false;
   const shift = match[4];

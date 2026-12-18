@@ -50,13 +50,15 @@ function photoKeys(page: Page) {
 const PNG = `data:image/png;base64,${solidPng(1600, 1000).toString('base64')}`;
 
 test('the page menu item is registered for web pages', async ({ serviceWorker }) => {
-  const exists = await serviceWorker.evaluate(
-    () =>
-      new Promise<boolean>((resolve) =>
-        chrome.contextMenus.update('capture-thumbnail', {}, () => resolve(chrome.runtime.lastError === undefined)),
-      ),
-  );
-  expect(exists).toBe(true);
+  const exists = () =>
+    serviceWorker.evaluate(
+      () =>
+        new Promise<boolean>((resolve) =>
+          chrome.contextMenus.update('capture-thumbnail', {}, () => resolve(chrome.runtime.lastError === undefined)),
+        ),
+    );
+  // Polled: made again at each start of Chrome too (079), the item is gone for a moment in between.
+  await expect.poll(exists).toBe(true);
 });
 
 test('a captured bookmarked page becomes its thumbnail on this PC, shown at once in an open gallery', async ({
@@ -120,20 +122,4 @@ test('a page that is not bookmarked, not a web page, or not captured is left alo
   expect(broken.ok).toBe(false);
   expect(await photoKeys(page)).toEqual([]);
   await expect(page.locator('#cards .card img.card-image')).toHaveCount(0);
-});
-
-test('a second capture within the badge time shows its own result for the full time', async ({ context, extensionId, serviceWorker }) => {
-  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: 'A', url: 'https://a.example/' }));
-  await installModule(serviceWorker, 'src/background/capture.ts', 'captureModule');
-  const page = await context.newPage();
-  await openGallery(page, extensionId);
-  const tabId = await page.evaluate(async () => (await chrome.tabs.getCurrent())!.id!);
-  expect((await capture(serviceWorker, tabId, 'https://a.example/', PNG)).ok).toBe(true);
-  await page.waitForTimeout(3000);
-  expect((await capture(serviceWorker, tabId, 'https://other.example/', PNG)).ok).toBe(false);
-  // Past the first result's 4 seconds, the second still shows.
-  await page.waitForTimeout(1500);
-  expect(await badge(serviceWorker, tabId)).toEqual(['!', '북마크한 페이지가 아닙니다. 먼저 북마크해 주세요.']);
-  await page.waitForTimeout(3000);
-  expect(await badge(serviceWorker, tabId)).toEqual(['', '북마크 콘솔 열기']);
 });

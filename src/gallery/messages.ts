@@ -1,5 +1,6 @@
-// Every word the gallery page shows, in Korean and English (053, i18n.ts). `{name}` parts are
-// filled in by t(). Keys are grouped by where the words show.
+// Every word the gallery page and the quick add's window show, and the right-click menus and the
+// toolbar button's notes, in Korean and English (053, i18n.ts). `{name}` parts are filled in by t().
+// Keys are grouped by where the words show.
 
 /** `enOne` is the English words when `{n}` is 1. */
 const m = <T extends Record<string, { ko: string; en: string; enOne?: string }>>(messages: T) => messages;
@@ -15,14 +16,13 @@ export const MESSAGES = m({
   'filter.label': { ko: '북마크 거르기', en: 'Filter bookmarks' },
   // Not 'All' in English: 보여 줄 것's 전체 shows above it (078).
   'filter.all': { ko: '모두', en: 'All bookmarks' },
-  'sync.ok': { ko: '동기화됨', en: 'Synced' },
   'sync.problem': { ko: '저장 확인 필요', en: 'Check saving' },
   'settings.button': { ko: '설정', en: 'Settings' },
   'settings.title': { ko: '설정: 테마 {theme}', en: 'Settings: theme {theme}' },
   'settings.theme': { ko: '테마', en: 'Theme' },
   'settings.backdrop': { ko: '배경', en: 'Backdrop' },
   'settings.language': { ko: '언어 · Language', en: 'Language · 언어' },
-  // How every folder is drawn (064, folder-shape.ts).
+  // The shapes a folder can be drawn in (064; each folder's own, 067, 069; folder-shape.ts).
   'shape.classic': { ko: '기본', en: 'Classic' },
   'shape.stack': { ko: '카드', en: 'Cards' },
   'shape.grid': { ko: '격자', en: 'Grid' },
@@ -119,8 +119,10 @@ export const MESSAGES = m({
     enOne: 'Remove #{tag} from 1 bookmark? The bookmark stays.',
   },
   'tagView.renamed': { ko: '#{from}을(를) #{to}(으)로 바꿨습니다.', en: 'Renamed #{from} to #{to}.' },
+  'tagView.respelled': { ko: '#{to}의 철자를 하나로 맞췄습니다.', en: 'Spelled #{to} the same everywhere.' },
   'tagView.merged': { ko: '#{from}을(를) #{to}에 합쳤습니다.', en: 'Merged #{from} into #{to}.' },
   'tagView.deleted': { ko: '#{tag}을(를) 북마크 {n}개에서 뗐습니다.', en: 'Removed #{tag} from {n} bookmarks.', enOne: 'Removed #{tag} from 1 bookmark.' },
+  'tagView.undoNothing': { ko: '그 뒤에 다시 바뀌어 되돌릴 것이 없습니다.', en: 'Changed again since, so there is nothing to undo.' },
   'tagView.gone': { ko: '#{tag} 태그가 없어져 닫았습니다.', en: '#{tag} is gone, so it was closed.' },
   'tagView.notReady': { ko: '태그를 아직 읽지 못해 바꾸지 않았습니다.', en: 'The tags couldn’t be read yet, so nothing was changed.' },
   'tagView.showUntagged': { ko: '태그 없는 북마크 보기', en: 'Show bookmarks without tags' },
@@ -309,6 +311,7 @@ export const MESSAGES = m({
   'backup.exported': { ko: '백업 파일을 내보냈습니다.', en: 'Backup file exported.' },
   'backup.exportFailed': { ko: '백업 파일을 만들지 못했습니다: {message}', en: 'Couldn’t make the backup file: {message}' },
   'backup.notBackup': { ko: '이 확장의 백업 파일이 아닙니다.', en: 'This isn’t a backup file of this extension.' },
+  'backup.tooBig': { ko: '512MB가 넘는 파일은 읽을 수 없습니다.', en: 'Files over 512 MB can’t be read.' },
   'backup.newer': {
     ko: '더 새 버전에서 만든 백업이라 가져올 수 없습니다. 확장을 업데이트한 뒤 다시 해 보세요.',
     en: 'This backup was made by a newer version. Update the extension, then try again.',
@@ -414,7 +417,8 @@ export const MESSAGES = m({
   'thumb.urlTooLong': { ko: '주소가 너무 깁니다({n}자까지).', en: 'The address is too long (up to {n} characters).' },
   'thumb.urlScheme': { ko: 'http:// 또는 https:// 이미지 주소를 넣어 주세요.', en: 'Enter an http:// or https:// image address.' },
   'thumb.quota': { ko: '썸네일을 저장할 공간이 없습니다.', en: 'There is no room left to save thumbnails.' },
-  // The thumbnail editor's three parts (063), in the dock or floating over the tile.
+  // The thumbnail editor's parts (063: three; a folder's has 모양 too, 067), in the dock or floating
+  // over the tile.
   'thumb.parts': { ko: '썸네일 고르는 방법', en: 'Ways to choose the thumbnail' },
   'thumb.partAuto': { ko: '자동', en: 'Automatic' },
   'thumb.partImage': { ko: '이미지', en: 'Image' },
@@ -519,7 +523,7 @@ export const MESSAGES = m({
   'shortcut.newFolderLegend': { ko: '새 폴더', en: 'New folder' },
   'shortcut.help': { ko: '단축키 보기·바꾸기', en: 'View and change shortcuts' },
   'shortcut.helpLegend': { ko: '단축키', en: 'Shortcuts' },
-  'fixed.move': { ko: '타일·카테고리 사이 옮기기', en: 'Move between tiles and categories' },
+  'fixed.move': { ko: '타일·태그 사이 옮기기', en: 'Move between tiles and tags' },
   'fixed.open': { ko: '타일 열기', en: 'Open a tile' },
   'fixed.close': { ko: '패널·창 닫기, 검색 지우기', en: 'Close panels and windows, clear the search' },
   'fixed.tab': { ko: '다음 단추로', en: 'Next control' },

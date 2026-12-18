@@ -7,7 +7,7 @@
 export const SAVE_DELAY_MS = 1000;
 
 /** The part of chrome.storage.local written (a fake implements it in unit tests). */
-export interface WritableArea {
+interface WritableArea {
   set(items: Record<string, unknown>): Promise<void>;
 }
 

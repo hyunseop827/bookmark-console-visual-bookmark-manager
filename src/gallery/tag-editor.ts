@@ -5,15 +5,15 @@
 // MAX_TAGS tags of up to MAX_TAG_LENGTH characters: a longer word stays in the field to be fixed,
 // tags beyond MAX_TAGS are dropped, and a bubble above the box says why. There is nothing to
 // cancel: Enter in the empty field, Escape and leaving the field all close the editor, keeping any
-// text still in the field as tags (when they fit).
+// text still in the field as tags (when they fit). The page shows tags changed elsewhere meanwhile in
+// its chips (show: 078 on its own, 079 on a card).
 // In the dock (063, a wide window), the editor is drawn there instead of on the card, which keeps
 // showing its text: it has a heading and 완료, its bubble is under the box (the suggestions move down
 // while it shows), and it closes with 완료, Escape or Enter in the empty field (focus going back to the
 // button that opened it) or when focus leaves it.
 // On its own (078, startTagField: the quick add's window), there is no card: its bubble is under the
-// box as in the dock, the suggestions can come once worked out, the page shows tags changed elsewhere
-// in its chips, and it closes only when the page says so, or with Enter in the empty field (the page's
-// 완료); Escape and leaving it are the page's.
+// box as in the dock, the suggestions can come once worked out, and it closes only when the page says
+// so, or with Enter in the empty field (the page's 완료); Escape and leaving it are the page's.
 import { MAX_TAG_LENGTH, MAX_TAGS, isTooLong, uniqueTags } from '../storage/metadata-store';
 import { lockCard, returnFocus, type FocusReturn } from './inline-edit';
 import { fold, splitTypedTags, tagOfWord, tagWords } from './tags';
@@ -25,7 +25,7 @@ const WARNING_MS = 3000;
 /** Keys usually held for a shortcut; pressing them keeps the last chip marked. */
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 
-export interface TagEditOptions {
+interface TagEditOptions {
   /** The card's current tags. */
   tags: readonly string[];
   /** Tags already in use, most used first: offered while typing (047). */
@@ -43,10 +43,12 @@ export interface TagEditOptions {
   end(result: { committed: boolean }): void;
 }
 
-/** The tag field on its own (078, startTagField). */
+/** A tag editor that is open: a card's (startTagEdit), or the tag field on its own (078, startTagField). */
 export interface TagField {
   /** Closes it as leaving it does (the text still typed becomes tags, when they fit), without moving focus. */
   stop(): void;
+  /** Makes tags of the text still typed, as closing it does, but stays open (079: the page is going away). */
+  keepTyped(): void;
   /** Offers `tags` (most used first) from now on: they are worked out once the page shows. */
   suggest(tags: readonly string[]): void;
   /** Shows `tags` as its chips, saving nothing (078: they were changed elsewhere); what is typed stays. */
@@ -57,11 +59,10 @@ export interface TagField {
 
 /**
  * Edits the tags of `card` in `host`: the card itself (the editor laid over its text), or (063) the
- * dock's place for an editor. Returns a function that closes the editor as leaving it does (the
- * dock moved on to something else), without moving focus.
+ * dock's place for an editor (closed with `stop` when the dock moves on to something else).
  */
-export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagEditOptions): () => void {
-  return openTagEditor(host, card, options).stop;
+export function startTagEdit(host: HTMLElement, card: HTMLElement, options: TagEditOptions): TagField {
+  return openTagEditor(host, card, options);
 }
 
 /**
@@ -404,13 +405,17 @@ function openTagEditor(host: HTMLElement, card: HTMLElement | null, options: Tag
   const stop = () => finish(false);
   const editor: TagField = {
     stop,
+    keepTyped() {
+      input.value = addWords(tagWords(input.value), false).join(' ');
+    },
     suggest(next) {
       suggestions = next;
       if (!finished) drawSuggestions();
     },
     show(next) {
-      mark(false);
+      // The same tags (the gallery tells it every change to any bookmark's, 079): a chip marked stays so.
       if (next.join('\n') === tags.join('\n')) return;
+      mark(false);
       tags = [...next];
       drawChips();
       if (!finished) drawSuggestions();

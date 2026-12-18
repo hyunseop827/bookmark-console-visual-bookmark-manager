@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
-import { LANGUAGE_CHOICES, isLanguageChoice, lang, languageFor, locale, num, setLang, t } from '../../src/gallery/i18n';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LANGUAGE_CHOICES, isLanguageChoice, languageFor, locale, localeFor, num, setLang, t } from '../../src/gallery/i18n';
 import { MESSAGES, type MessageKey } from '../../src/gallery/messages';
 import { VIEWS } from '../../src/gallery/view';
 import { BOOKMARK_FILTERS, CATEGORIES } from '../../src/gallery/rail';
@@ -69,7 +69,7 @@ describe('i18n', () => {
   });
 
   it('fills {parts}, and says one in English in the singular', () => {
-    expect(lang()).toBe('ko');
+    expect(locale()).toBe('ko-KR');
     expect(t('count.bookmarks', { n: num(1234) })).toBe('북마크 1,234개');
     expect(t('move.done', { name: 'a', folder: 'b' })).toBe('‘a’을(를) ‘b’ 폴더로 옮겼습니다.');
     setLang('en');
@@ -79,6 +79,40 @@ describe('i18n', () => {
     expect(t('rail.wheel', { n: 1 })).toBe('1 tag');
     expect(t('count.found', { n: 1, total: 1 })).toBe('Bookmarks: 1 of 1');
     expect(t('move.done', { name: 'a', folder: 'b' })).toBe('Moved “a” to “b”.');
+  });
+
+  it('writes numbers and dates in English as Chrome’s own English does, else as in America (079)', () => {
+    expect(localeFor('ko', 'en-GB')).toBe('ko-KR');
+    expect(localeFor('ko', undefined)).toBe('ko-KR');
+    expect(localeFor('en', 'en-GB')).toBe('en-GB');
+    expect(localeFor('en', 'en-AU')).toBe('en-AU');
+    for (const browser of ['en-US', 'ja', 'ko', undefined]) expect(localeFor('en', browser), browser).toBe('en-US');
+    // One Intl cannot read is no reason to stop the clock.
+    expect(localeFor('en', 'en_GB')).toBe('en-US');
+    // As the clock writes them (gallery.ts): British English without AM or PM, the day before the month.
+    const parts = (browser: string, options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat(localeFor('en', browser), options).formatToParts(new Date(2026, 11, 17, 19, 5)).map((part) => part.type);
+    expect(parts('en-GB', { hour: 'numeric', minute: '2-digit' })).not.toContain('dayPeriod');
+    expect(parts('en-US', { hour: 'numeric', minute: '2-digit' })).toContain('dayPeriod');
+    const date = { month: 'long', day: 'numeric', weekday: 'long' } as const;
+    expect(parts('en-GB', date).indexOf('day')).toBeLessThan(parts('en-GB', date).indexOf('month'));
+    expect(parts('en-US', date).indexOf('day')).toBeGreaterThan(parts('en-US', date).indexOf('month'));
+  });
+
+  it('takes the English for numbers and dates from Chrome itself, as the page opens (079)', async () => {
+    // Chrome in British English, read once when the module loads: a fresh one.
+    vi.stubGlobal('chrome', { i18n: { getUILanguage: () => 'en-GB' } });
+    try {
+      vi.resetModules();
+      const fresh = await import('../../src/gallery/i18n');
+      expect(fresh.locale()).toBe('en-GB');
+      // As the clock writes the time with it (gallery.ts): no AM or PM.
+      expect(new Intl.DateTimeFormat(fresh.locale(), { hour: 'numeric', minute: '2-digit' }).format(new Date(2026, 11, 17, 19, 5))).toBe('19:05');
+      fresh.setLang('ko');
+      expect(fresh.locale()).toBe('ko-KR');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('gives the menus, categories, backdrops and shortcuts in the language shown now', () => {

@@ -1,7 +1,7 @@
 // Editing in the dock (063): a bookmark's tags and thumbnail are edited in the dock while it shows (a
 // window wider than 1000px), from its button or the tile's; thumbnails take typed text and a color
 // too (synced as the image address is); without a dock, the thumbnail editor floats by its tile.
-import type { BrowserContext, Locator, Page, Worker } from '@playwright/test';
+import type { Locator, Page, Worker } from '@playwright/test';
 import { blockInternet, chooseTheme, expect, fakePermissions, installModule, placeFolderWindow, test } from './fixtures';
 import { solidPng } from './png';
 
@@ -569,7 +569,7 @@ test('typed text fits its picture in every view, on folders’ papers and in the
     );
   for (const view of ['small', 'medium', 'large', 'list']) {
     await page.locator('#view').selectOption(view);
-    await expect(page.locator('body')).toHaveAttribute('data-view', view);
+    await expect(page.locator('#cards')).toHaveAttribute('data-view', view);
     expect(await fits(), view).toEqual([]);
   }
   await expect(tile(page, 'Papers').locator('.folder-paper .card-text-art')).toHaveCount(3);

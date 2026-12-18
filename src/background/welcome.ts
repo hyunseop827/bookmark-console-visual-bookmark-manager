@@ -3,7 +3,7 @@
 import { GALLERY_PATH } from './open-gallery';
 
 /** The welcome's address within the extension. */
-export const WELCOME_PATH = `${GALLERY_PATH}#welcome`;
+const WELCOME_PATH = `${GALLERY_PATH}#welcome`;
 
 /** Opens the gallery on its welcome, in a new tab. */
 export async function openWelcome(): Promise<void> {

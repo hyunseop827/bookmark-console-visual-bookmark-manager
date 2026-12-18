@@ -9,7 +9,7 @@
 //   thumbnails: { <url key>: { url } | { text?, color? } }
 //   folders:    { <folder key>: { color?, shape?, text? | url? } }
 //   photos:     { bookmarks: { <url key>: data URL }, folders: { <folder key>: data URL } }
-//   settings:   { theme?, backdrop?, view?, folderViews?: { <folder key>: view }, sort?, tagSort?, shortcuts?, language? }
+//   settings:   { <setting>?: value } (settings.ts SettingsEntry; folderViews: { <folder key>: view })
 // A part is in the file when its name is, with an object (a part that is not one is taken as not in it).
 // Folders' photos and own views are kept on this PC by folder
 // id, which differs on every PC: the file has them by folder key (folder-colors.ts, as colors), so they
@@ -29,18 +29,14 @@ import {
   toItems,
 } from '../storage/codec';
 import { normalizeTags } from '../storage/metadata-store';
-import { TAG_ITEMS_RESERVED, normalizeLook, normalizeThumbnailUrl, storedChoice, toStored } from '../storage/thumbnail-store';
+import { TAG_ITEMS_RESERVED } from '../storage/quota';
+import { normalizeLook, normalizeThumbnailUrl, storedChoice, toStored } from '../storage/thumbnail-store';
 import { FOLDER_COLORS_ITEM, FOLDER_SHAPES_ITEM, parseFolderValues } from '../storage/folder-color-store';
 import { storedFolderLook } from '../storage/folder-look-store';
-import { BACKDROP_KEY, isBackdropId } from './backdrop';
-import { isFolderColor, type FolderColor } from './folder-colors';
+import { FOLDER_KEY, isFolderColor, type FolderColor } from './folder-colors';
 import { isFolderShape, isRetiredFolderShape, type FolderShape } from './folder-shape';
-import { LANGUAGE_KEY, isLanguageChoice, type LanguageChoice } from './i18n';
-import { SHORTCUTS_KEY, parseShortcuts, type Shortcuts } from './shortcuts';
-import { SORT_KEY, isSortOrder, type SortOrder } from './sort';
-import { TAG_SORT_KEY, isTagOrder, type TagOrder } from './tag-index';
-import { THEME_KEY, isThemeChoice, type ThemeChoice } from './theme';
-import { FOLDER_VIEWS_KEY, VIEW_KEY, isView, parseFolderViews, type View } from './view';
+import { SETTINGS_ROWS, isRecord, type Setting, type SettingsEntry } from './settings';
+import type { View } from './view';
 
 export type BackupPart = 'tags' | 'thumbnails' | 'folders' | 'photos' | 'settings';
 /** The parts, in the order the windows list them. */
@@ -50,9 +46,9 @@ export function isBackupPart(value: unknown): value is BackupPart {
   return BACKUP_PARTS.includes(value as BackupPart);
 }
 
-export const BACKUP_APP = 'bookmark-gallery';
-export const BACKUP_KIND = 'backup';
-export const BACKUP_VERSION = 1;
+const BACKUP_APP = 'bookmark-gallery';
+const BACKUP_KIND = 'backup';
+const BACKUP_VERSION = 1;
 /** Where the page notes, just before opening again after an import, how many were skipped (sessionStorage). */
 export const IMPORT_DONE_KEY = 'gallery.importDone';
 /** How this PC keeps a folder's photo (photo-store.ts): "f:<its id>". */
@@ -60,40 +56,24 @@ export const FOLDER_PHOTO_PREFIX = 'f:';
 
 /** A bookmark's metadata key (url-key.ts): 8 base64url characters. */
 const URL_KEY = /^[A-Za-z0-9_-]{8}$/;
-/** A folder's key (folder-colors.ts folderKey): 8 hex digits. */
-const FOLDER_KEY = /^[0-9a-f]{8}$/;
 const THUMBNAIL_PREFIX = 'th.';
 const FOLDER_LOOK_PREFIX = 'fl.';
 /** A photo in the file: an image, in base64. */
 const DATA_URL = /^data:(image\/[A-Za-z0-9.+-]+);base64,([A-Za-z0-9+/]*={0,2})$/;
 
 /** A bookmark's chosen thumbnail: the address of an image, or a look (063: text and color). */
-export type ThumbnailEntry = { url: string } | { text?: string; color?: FolderColor };
+type ThumbnailEntry = { url: string } | { text?: string; color?: FolderColor };
 
 /** What a folder has: its color (057), shape (067), and text or image address (064). */
-export interface FolderEntry {
+interface FolderEntry {
   color?: FolderColor;
   shape?: FolderShape;
   text?: string;
   url?: string;
 }
 
-/** This PC's display settings that are saved (each left out when it is not). */
-export interface SettingsEntry {
-  theme?: ThemeChoice;
-  backdrop?: string;
-  view?: View;
-  /** The folders' own views (065), by folder key. */
-  folderViews?: Record<string, View>;
-  sort?: SortOrder;
-  /** The tag view's order (078). */
-  tagSort?: TagOrder;
-  shortcuts?: Shortcuts;
-  language?: LanguageChoice;
-}
-
 /** Photos as data URLs: bookmarks' by url key, folders' by folder key. */
-export interface PhotoEntries {
+interface PhotoEntries {
   bookmarks: Map<string, string>;
   folders: Map<string, string>;
 }
@@ -105,10 +85,6 @@ export interface BackupData {
   folders?: Map<string, FolderEntry>;
   photos?: PhotoEntries;
   settings?: SettingsEntry;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** The tags kept in storage.sync (`items`: all it holds), or why they cannot be read now. */
@@ -167,28 +143,17 @@ export function readFolders(items: Record<string, unknown>): Map<string, FolderE
  * the folders' own views by folder key (`keyOf`: the key of a folder id, none for a folder not here).
  */
 export function readSettings(read: (item: string) => string | null, keyOf: (id: string) => string | undefined): SettingsEntry {
-  const settings: SettingsEntry = {};
-  const theme = read(THEME_KEY);
-  if (isThemeChoice(theme)) settings.theme = theme;
-  const backdrop = read(BACKDROP_KEY);
-  if (isBackdropId(backdrop)) settings.backdrop = backdrop;
-  const view = read(VIEW_KEY);
-  if (isView(view)) settings.view = view;
-  const views: Record<string, View> = {};
-  for (const [id, folderView] of parseFolderViews(read(FOLDER_VIEWS_KEY))) {
-    const key = keyOf(id);
-    if (key !== undefined && !(key in views)) views[key] = folderView;
+  return settingsOf((_name, row) => row.read(read(row.key), keyOf));
+}
+
+/** The settings `valueOf` gives a value for, in the table's order (079, settings.ts). */
+function settingsOf(valueOf: (name: string, row: Setting<unknown>) => unknown): SettingsEntry {
+  const settings: Partial<Record<keyof SettingsEntry, unknown>> = {};
+  for (const [name, row] of SETTINGS_ROWS) {
+    const value = valueOf(name, row);
+    if (value !== undefined) settings[name] = value;
   }
-  if (Object.keys(views).length > 0) settings.folderViews = views;
-  const sort = read(SORT_KEY);
-  if (isSortOrder(sort)) settings.sort = sort;
-  const tagSort = read(TAG_SORT_KEY);
-  if (isTagOrder(tagSort)) settings.tagSort = tagSort;
-  const shortcuts = read(SHORTCUTS_KEY);
-  if (shortcuts !== null) settings.shortcuts = parseShortcuts(shortcuts);
-  const language = read(LANGUAGE_KEY);
-  if (isLanguageChoice(language)) settings.language = language;
-  return settings;
+  return settings as SettingsEntry;
 }
 
 /** How many settings `settings` has. */
@@ -245,7 +210,7 @@ export interface ParsedBackup {
   skipped: Record<BackupPart, number>;
 }
 
-export type BackupReadResult = { ok: true; backup: ParsedBackup } | { ok: false; reason: 'notBackup' | 'newer' };
+type BackupReadResult = { ok: true; backup: ParsedBackup } | { ok: false; reason: 'notBackup' | 'newer' };
 
 /**
  * Reads a backup file's text. Not a backup (not JSON, not this extension's) or from a newer version:
@@ -346,43 +311,7 @@ function parsePhoto(value: unknown): string | undefined {
 
 /** The settings that pass the checks they are read with; one that does not is skipped. */
 function parseSettings(value: Record<string, unknown>, skip: () => void): SettingsEntry {
-  const settings: SettingsEntry = {};
-  const has = (name: string) => Object.hasOwn(value, name);
-  if (has('theme')) {
-    if (isThemeChoice(value.theme)) settings.theme = value.theme;
-    else skip();
-  }
-  if (has('backdrop')) {
-    if (isBackdropId(value.backdrop)) settings.backdrop = value.backdrop;
-    else skip();
-  }
-  if (has('view')) {
-    if (isView(value.view)) settings.view = value.view;
-    else skip();
-  }
-  if (has('folderViews')) {
-    if (isRecord(value.folderViews)) {
-      const views = parseEntries(value.folderViews, FOLDER_KEY, (view) => (isView(view) ? view : undefined), skip);
-      if (views.size > 0) settings.folderViews = Object.fromEntries(views);
-    } else skip();
-  }
-  if (has('sort')) {
-    if (isSortOrder(value.sort)) settings.sort = value.sort;
-    else skip();
-  }
-  if (has('tagSort')) {
-    if (isTagOrder(value.tagSort)) settings.tagSort = value.tagSort;
-    else skip();
-  }
-  if (has('shortcuts')) {
-    if (isRecord(value.shortcuts)) settings.shortcuts = parseShortcuts(JSON.stringify(value.shortcuts));
-    else skip();
-  }
-  if (has('language')) {
-    if (isLanguageChoice(value.language)) settings.language = value.language;
-    else skip();
-  }
-  return settings;
+  return settingsOf((name, row) => (Object.hasOwn(value, name) ? row.parse(value[name], skip) : undefined));
 }
 
 const encoder = new TextEncoder();
@@ -446,7 +375,7 @@ function chromeNumberText(value: number): string {
  */
 export const EMPTY_ITEM = 0;
 
-export type SyncPlan =
+type SyncPlan =
   | { ok: true; set: Record<string, unknown>; remove: string[] }
   | { ok: false; reason: 'quota' | 'tagsUnreadable' | 'tagsIncomplete' };
 
@@ -531,7 +460,7 @@ export function planSyncImport(current: Record<string, unknown>, data: BackupDat
 }
 
 /** The parts of chrome.storage.sync an import writes with (a fake implements it in unit tests). */
-export interface SyncWriter {
+interface SyncWriter {
   get(keys: string[]): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
   remove(keys: string[]): Promise<void>;
@@ -570,22 +499,11 @@ export function settingsItems(
 ): { items: Record<string, string>; skipped: number } {
   const items: Record<string, string> = {};
   let skipped = 0;
-  if (settings.theme !== undefined) items[THEME_KEY] = settings.theme;
-  if (settings.backdrop !== undefined) items[BACKDROP_KEY] = settings.backdrop;
-  if (settings.view !== undefined) items[VIEW_KEY] = settings.view;
-  if (settings.folderViews !== undefined) {
-    const next = new Map(views);
-    for (const [key, view] of Object.entries(settings.folderViews)) {
-      const ids = idsByKey.get(key) ?? [];
-      if (ids.length === 0) skipped += 1;
-      for (const id of ids) next.set(id, view);
-    }
-    if (next.size > 0) items[FOLDER_VIEWS_KEY] = JSON.stringify(Object.fromEntries(next));
+  for (const [name, row] of SETTINGS_ROWS) {
+    const value = settings[name];
+    const text = value === undefined ? undefined : row.write(value, { idsByKey, views }, () => (skipped += 1));
+    if (text !== undefined) items[row.key] = text;
   }
-  if (settings.sort !== undefined) items[SORT_KEY] = settings.sort;
-  if (settings.tagSort !== undefined) items[TAG_SORT_KEY] = settings.tagSort;
-  if (settings.shortcuts !== undefined) items[SHORTCUTS_KEY] = JSON.stringify(settings.shortcuts);
-  if (settings.language !== undefined) items[LANGUAGE_KEY] = settings.language;
   return { items, skipped };
 }
 

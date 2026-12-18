@@ -1,14 +1,16 @@
 // Gallery page script: shows the bookmark bar's folders and bookmarks as tiles (other folders open
-// in a folder panel beside them), all bookmarks while searching by tag, keeps tags in sync through the
-// metadata store, and reloads when bookmarks or tags change in Chrome (including changes synced
-// from other PCs). Folders and bookmarks are Chrome's own: creating, renaming, deleting and moving
-// (dragging) here changes Chrome's bookmarks. Sorting only changes the view.
+// in folder windows over them, 044, 056) or what 보여 줄 것 chooses (078), every bookmark found while
+// searching (in 태그, the tags), keeps tags in sync through the metadata store, and reloads when
+// bookmarks or tags change in Chrome (including changes synced from other PCs). Folders and
+// bookmarks are Chrome's own: creating, renaming, deleting and moving (dragging) here changes
+// Chrome's bookmarks. Sorting only changes the view.
 import { MAX_TAG_LENGTH, MetadataStore, newRevision, tagKey, type StoreError, type TagChange, type TagEdit } from '../storage/metadata-store';
 import { ThumbnailStore } from '../storage/thumbnail-store';
 import { FolderColorStore, FolderShapeStore } from '../storage/folder-color-store';
 import { DEFAULT_FOLDER_SHAPE, type FolderShape } from './folder-shape';
 import { FolderLookStore } from '../storage/folder-look-store';
-import { colorMoves, folderKey, hueOf, type FolderColor } from './folder-colors';
+import { folderKey, hueOf, type FolderColor } from './folder-colors';
+import { FolderCarrier } from './folder-carry';
 import { urlKey } from '../storage/url-key';
 import {
   countContents,
@@ -43,6 +45,7 @@ import {
 } from './rail';
 import { startDock } from './dock';
 import { check, moveInGroup, startPalette } from './palette';
+import { SHORTCUT_HINT_KEY } from './shortcuts';
 import { openGalleryKey, startShortcuts } from './shortcuts-window';
 import { startWelcome } from './welcome';
 import { PhotoStore, importedPhoto, preparePhoto } from './photo-store';
@@ -94,7 +97,7 @@ import {
 } from './render';
 import { SORT_KEY, SORT_ORDERS, isSortOrder, sortEntries, type SortKey, type SortOrder } from './sort';
 import { RESET_DONE_KEY, isResetPart, resetSettings, type ResetPart } from './reset';
-import { startTagEdit } from './tag-editor';
+import { startTagEdit, type TagField } from './tag-editor';
 import { TERM_SEPARATORS, parseTagName } from './tags';
 import {
   TAG_ORDERS,
@@ -110,9 +113,10 @@ import {
 } from './tag-index';
 import { startThumbnailEditor, type ThumbnailEditor } from './thumbnail-editor';
 import { BOTTOM_EDGE, GUIDE_ROOM } from './folder-window';
+import { restBackdrop } from './backdrop';
 import { startFolderWindows, type FolderWin } from './folder-windows';
 import { VIEWS, alongTile, isView, readFolderViews, readView, saveFolderViews, saveView, type View } from './view';
-import { isTagQuery, matchesSearch, parseSearch, searchScore, type Searchable } from './search';
+import { isTagQuery, parseSearch, ranked, searchText, type SearchText, type Searchable } from './search';
 import { RECENT_FOLDERS_KEY, folderChoices, readRecent, startFolderPicker, withRecent, type FolderChoice } from './move-picker';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
 import { parseYouTubeUrl, playlistOnlyId, youtubeThumbnailUrl } from './youtube';
@@ -134,7 +138,6 @@ const USAGE_CHECK_DELAY_MS = 2500;
 const TAG_ENTRANCE_STEPS = 12;
 /** The open tag's folders shown at first (078): about two rows; 폴더 N곳 더 보기 shows the rest. */
 const TAG_FOLDERS_SHOWN = 8;
-/** Where this PC keeps the chosen sort order (localStorage of the gallery page). */
 /** Shown when a tile is dropped before or after another of its folder while the view is sorted. */
 const SORTED_REORDER_MESSAGE = t('sort.reorderSorted');
 
@@ -210,12 +213,11 @@ const sectionCount = document.getElementById('section-count')!;
 /** 중복's rule of what counts as the same page, and its 모두 정리 (062). */
 const duplicateRule = document.getElementById('duplicate-rule')!;
 const cleanAllButton = document.getElementById('duplicates-clean') as HTMLButtonElement;
-const syncDot = document.getElementById('sync-dot')!;
-const syncState = document.getElementById('sync-state')!;
+const syncLine = document.querySelector<HTMLElement>('.home-sync')!;
 
 /** The part of a tile that takes focus: a card's link, or a folder tile's open button. */
 const TILE_FOCUS = 'a.card-link, .folder-open';
-/** Keys that move between tiles or categories (the page does not scroll by them there). */
+/** Keys that move between tiles or tags (the page does not scroll by them there). */
 const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
 let importing = false;
@@ -244,6 +246,11 @@ let editingId: string | undefined;
 let editingApart = false;
 /** The thumbnail editor open, if one is (063): told when previews go on or off. */
 let thumbEditor: ThumbnailEditor | undefined;
+/**
+ * The tag editor open, if one is, and the URL key of the bookmark it edits (079): what is typed in it is
+ * kept when the page goes away, and its chips show the tags changed elsewhere meanwhile (onTagsChanged).
+ */
+let tagEditor: { field: TagField; key: string } | undefined;
 /** The card action pressed last; only it opens once the previous edit ends. */
 let requested: EditAction | undefined;
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
@@ -277,6 +284,11 @@ let wheelStart = 0;
  * the tags or the bookmarks change (onTagsChanged, loadAndDraw).
  */
 let tagGroupCache: TagGroup[] | undefined;
+/**
+ * The texts each tile was searched by (079: made once, not at every letter typed), by its bookmark's or its
+ * folder's id: until the bookmarks are loaded again, a name is saved here or a tag changes.
+ */
+const searchTexts = new Map<string, SearchText>();
 /** The order 태그 lists the tags in (078), kept on this PC. */
 let tagOrder: TagOrder = readTagOrder();
 /**
@@ -350,63 +362,19 @@ setWebPreview((url) => {
 });
 const thumbnailStore = await opening(ThumbnailStore.open());
 const photos = await opening(PhotoStore.open());
-/** Folder colors (057), synced; and the key of each folder's color by its id, from the last load. */
+/** Folder colors (057), synced, under each folder's key. */
 const folderColors = await opening(FolderColorStore.open());
 /** Folder looks (064): the text or image address typed for a folder, synced, under the same keys. */
 const folderLooks = await opening(FolderLookStore.open());
-/** Folder shapes of their own (067), synced, under the same keys; the others take the settings'. */
+/** Folder shapes of their own (067), synced, under the same keys; without one, 기본 (069). */
 const folderShapes = await opening(FolderShapeStore.open());
+/** The key of each folder by its id (its place), from the last load. */
 const folderKeys = new Map<string, string>();
-/**
- * Carrying a folder's color (057) or look (064) over when it is renamed or moved (folder-colors.ts
- * colorMoves): what this PC keeps of its folders with one, by id, and the key it was under. One record
- * per store, so that each carries its own: when one fails, only it tries again at the next load (the
- * other has done its part, and doing it again would move what another folder has there now).
- */
-interface Carrier {
-  /** Where the record is kept in storage.local: for colors 057's, so what this PC kept then counts. */
-  readonly item: string;
-  /** Folder id → the key its value was under. */
-  kept: Record<string, string>;
-  /** Folders being carried now: id → the key carried from, kept until it is done, whatever comes meanwhile. */
-  readonly carrying: Map<string, string>;
-  /** Whether the store has something under a key (for looks, an item this version cannot read too). */
-  readonly has: (key: string) => boolean;
-  readonly move: (moves: readonly { from: string; to: string }[]) => Promise<void>;
-}
-/** The record kept in storage.local under `item`, or none. */
-async function keptFolders(item: string): Promise<Record<string, string>> {
-  try {
-    const kept = (await chrome.storage.local.get(item))[item] as unknown;
-    if (typeof kept === 'object' && kept !== null && !Array.isArray(kept)) {
-      return Object.fromEntries(Object.entries(kept).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
-    }
-  } catch {
-    // Without it, values of folders renamed or moved while the gallery was closed are not carried over.
-  }
-  return {};
-}
-const colorCarrier: Carrier = {
-  item: 'folderColorIds',
-  kept: await keptFolders('folderColorIds'),
-  carrying: new Map(),
-  has: (key) => folderColors.has(key),
-  move: (moves) => folderColors.move(moves),
-};
-const lookCarrier: Carrier = {
-  item: 'folderLookIds',
-  kept: await keptFolders('folderLookIds'),
-  carrying: new Map(),
-  has: (key) => folderLooks.has(key),
-  move: (moves) => folderLooks.move(moves),
-};
-const shapeCarrier: Carrier = {
-  item: 'folderShapeIds',
-  kept: await keptFolders('folderShapeIds'),
-  carrying: new Map(),
-  has: (key) => folderShapes.has(key),
-  move: (moves) => folderShapes.move(moves),
-};
+// What a folder has goes with it when it is renamed or moved (folder-carry.ts): its color, its look and its
+// shape, each by a record of its own on this PC. Colors keep 057's item, so what this PC kept then counts.
+const colorCarrier = await FolderCarrier.open('folderColorIds', folderColors, folderKeys);
+const lookCarrier = await FolderCarrier.open('folderLookIds', folderLooks, folderKeys);
+const shapeCarrier = await FolderCarrier.open('folderShapeIds', folderShapes, folderKeys);
 /** The last load's carrying, which the next waits for, so that each reckons with what the last moved. */
 let carrying: Promise<void> = Promise.resolve();
 /** URL keys whose chosen thumbnail changed elsewhere while a card was edited; shown once it ends. */
@@ -487,13 +455,6 @@ const dock = startDock({
   },
 });
 
-/** Where this PC keeps that the shortcut hint was shown (049). */
-const SHORTCUT_HINT_KEY = 'gallery.shortcutHint';
-
-/**
- * Once on this PC, when no key opens the gallery from anywhere (049): a toast offering to set one,
- * whose button opens the shortcuts window with the steps.
- */
 /** Keeps on this PC that the gallery's shortcut was shown (068: by the welcome's settings), so it is not offered again. */
 function markShortcutOffered(): void {
   try {
@@ -503,6 +464,10 @@ function markShortcutOffered(): void {
   }
 }
 
+/**
+ * Once on this PC, when no key opens the gallery from anywhere (049): a toast offering to set one,
+ * whose button opens the shortcuts window with the steps.
+ */
 function offerShortcut(): void {
   try {
     if (localStorage.getItem(SHORTCUT_HINT_KEY) !== null) return;
@@ -592,6 +557,7 @@ async function loadAndDraw(): Promise<void> {
   if (seq !== loadSeq) return;
   items = loaded;
   tagGroupCache = undefined;
+  searchTexts.clear();
   itemsById.clear();
   for (const item of items) itemsById.set(item.id, item);
   nodesById.clear();
@@ -602,14 +568,15 @@ async function loadAndDraw(): Promise<void> {
   for (const node of tree) index(node);
   rootId = tree[0]?.id;
   barId = topLevel(tree).bar?.id;
-  // Each folder's color key (its place), and colors carried over to folders renamed or moved (057).
+  // Each folder's key (its place), under which its color, look and shape are kept (057, 064, 067).
   folderKeys.clear();
   for (const node of nodesById.values()) {
     if (node.url !== undefined) continue;
     const key = folderKey(nodesById, node.id);
     if (key !== undefined) folderKeys.set(node.id, key);
   }
-  // Colors and looks (064) carried over to the folders renamed or moved, one load's after another's.
+  // Colors, looks (064) and shapes (067) carried over to the folders renamed or moved, one load's
+  // after another's.
   carrying = carrying.then(carryFolderLooks).catch(() => undefined);
   forgetFolderPhotos();
   buildOuterTiles();
@@ -691,96 +658,15 @@ function forgetFolderPhotos(): void {
 }
 
 /**
- * Colors and looks (064) carried over, each store by its own record (a move from a key with nothing left
- * under it does nothing). One failing says so on the status line.
+ * Colors, looks (064) and shapes (067) carried over, each store by its own record (a move from a key
+ * with nothing left under it does nothing). One failing says so on the status line.
  */
 async function carryFolderLooks(): Promise<void> {
-  const [colors, looks, shapes] = await Promise.all([carryFolders(colorCarrier), carryFolders(lookCarrier), carryFolders(shapeCarrier)]);
+  const [colors, looks, shapes] = await Promise.all([colorCarrier.carry(), lookCarrier.carry(), shapeCarrier.carry()]);
   const failed = colors ?? looks ?? shapes;
   if (failed !== undefined) {
     showStatus(t('color.moveFailed', { error: failed.error instanceof Error ? failed.error.message : String(failed.error) }), 'error');
   }
-}
-
-/**
- * Carries over what `carrier`'s store has for the folders renamed or moved since it last saw them. A
- * folder carried is remembered under the key it went to (the keys may have changed again since, for the
- * next load to carry it on); one whose carrying failed stays under the key it came from, for the next
- * load to try again. The error when it failed.
- */
-async function carryFolders(carrier: Carrier): Promise<{ error: unknown } | undefined> {
-  const moves = colorMoves(carrier.kept, folderKeys, carrier.has);
-  if (moves.length === 0) {
-    rememberFolders(carrier);
-    return undefined;
-  }
-  // The folder each move is for, by the keys as they are now.
-  const going = new Map<string, string>();
-  for (const [id, from] of Object.entries(carrier.kept)) {
-    const to = folderKeys.get(id);
-    if (to !== undefined && moves.some((move) => move.from === from && move.to === to)) {
-      going.set(id, to);
-      carrier.carrying.set(id, from);
-    }
-  }
-  let failed: { error: unknown } | undefined;
-  try {
-    await carrier.move(moves);
-  } catch (error) {
-    failed = { error };
-  }
-  const carried = new Map<string, string>();
-  for (const [id, to] of going) {
-    // Not when its look was applied here meanwhile (settleFolder): that one stands.
-    if (!carrier.carrying.delete(id)) continue;
-    if (failed === undefined) carried.set(id, to);
-  }
-  rememberFolders(carrier, carried);
-  return failed;
-}
-
-/**
- * A folder's color or look applied here (064), in `carrier`'s store: it stands. What was left to carry
- * over to the folder (a carrying that failed) is not carried any more, nor is what was left under its key
- * to carry to another folder (this folder's value is there now): each is remembered under its key now.
- */
-function settleFolder(carrier: Carrier, id: string): void {
-  const key = folderKeys.get(id);
-  carrier.carrying.delete(id);
-  const at = new Map<string, string>();
-  if (key !== undefined) {
-    at.set(id, key);
-    for (const [other, was] of Object.entries(carrier.kept)) {
-      const now = folderKeys.get(other);
-      if (other === id || was !== key || now === undefined || now === key) continue;
-      carrier.carrying.delete(other);
-      at.set(other, now);
-    }
-  }
-  rememberFolders(carrier, at);
-}
-
-/**
- * Keeps on this PC which folders (by id) have something in `carrier`'s store under which key, for
- * colorMoves. `at`: folders known to be under a key now (carried there, or settled), in place of what
- * was kept. A folder being carried stays under the key it comes from; so does one whose carrying is
- * still due (it has another key now, and something is left under the key it had: a carrying that failed,
- * one held back by another folder under the same key (colorMoves), or one that the next load makes).
- */
-function rememberFolders(carrier: Carrier, at: ReadonlyMap<string, string> = new Map()): void {
-  const next: Record<string, string> = {};
-  for (const [id, key] of folderKeys) {
-    const from = carrier.carrying.get(id);
-    const was = at.get(id) ?? carrier.kept[id];
-    if (from !== undefined) next[id] = from;
-    else if (was !== undefined && was !== key && carrier.has(was)) next[id] = was;
-    else if (carrier.has(key)) next[id] = key;
-  }
-  if (JSON.stringify(next) === JSON.stringify(carrier.kept)) return;
-  carrier.kept = next;
-  chrome.storage.local.set({ [carrier.item]: next }).catch(() => {
-    // Not kept: colors and looks still show; only carrying them over after a rename elsewhere needs it.
-  });
 }
 
 /** Tiles for bookmark tree nodes, in their order. */
@@ -929,6 +815,18 @@ function searchTargetOf(tile: HTMLElement): Searchable | undefined {
   return item ? searchableOf(item) : undefined;
 }
 
+/** searchTargetOf's texts, kept for the next letter typed (searchTexts). */
+function searchTextOf(tile: HTMLElement): SearchText | undefined {
+  const id = tile.dataset.folderId ?? tile.dataset.id ?? '';
+  const known = searchTexts.get(id);
+  if (known) return known;
+  const target = searchTargetOf(tile);
+  if (!target) return undefined;
+  const text = searchText(target);
+  searchTexts.set(id, text);
+  return text;
+}
+
 /** The sort order this PC chose last (bookmark order when none, or when storage is unavailable). */
 function readSortOrder(): SortOrder {
   try {
@@ -1042,7 +940,8 @@ function dropPlacement(id: string, target: HTMLElement, event: DragEvent, onTile
   if (placement === 'into' && (isInside(node.id, id) || node.unmodifiable !== undefined || dragged.parentId === node.id)) {
     return undefined;
   }
-  // Beside a tile of the dragged folder itself or of one inside it (the panel showing it) is into itself too.
+  // Beside a tile of the dragged folder itself or of one inside it (a folder window showing it) is
+  // into itself too.
   if (placement !== 'into' && node.parentId !== undefined && isInside(node.parentId, id)) return undefined;
   return placement;
 }
@@ -1219,7 +1118,7 @@ function rememberFocus(): () => void {
     // From the dock, focus may still be on its button, which is hidden now that the tile is gone.
     const lost = document.activeElement === document.body || document.activeElement === null || (inDock && dockAside.contains(document.activeElement));
     if (id === undefined || !lost) return;
-    // In its own list: the same item can show in the gallery and in the folder window. Gone (deleted,
+    // In its own list: the same item can show in the gallery and in a folder window. Gone (deleted,
     // or out of 태그 없음 once tagged): the tile now in its place.
     const target = focusTarget(list, index, id, kind);
     // In 태그 (078), none left in its place: the open tag went with it (its last bookmark untagged or
@@ -1245,9 +1144,9 @@ function rememberFocus(): () => void {
 let barHeight = 0;
 
 /**
- * How tall the top bar is (061, --bar-height: where the dock sticks, gallery.css, and where scrolling
+ * How tall the top bar is (061, --bar-height: where the dock sticks, styles/dock.css, and where scrolling
  * while dragging starts, drag.ts), and where the dock starts on the page (below the bar), for its
- * height (gallery.css, 045): kept while scrolling, so it does not change size then.
+ * height (styles/dock.css, 045): kept while scrolling, so it does not change size then.
  */
 function syncDockTop(): void {
   // Rounded up, so the dock sticking 16px below it never reaches under its bottom edge.
@@ -1594,7 +1493,7 @@ function renderTagCloud(groups: readonly TagGroup[]): void {
     most = Math.max(most, uses);
   }
   tagCloud.hidden = groups.length === 0;
-  // With a tag open, the tags scroll within a part of the window, its details under them (gallery.css).
+  // With a tag open, the tags scroll within a part of the window, its details under them (styles/tag-view.css).
   tagCloud.toggleAttribute('data-open', openTagKey !== undefined);
   tagCloud.toggleAttribute('data-enter', entering);
   tagCloud.replaceChildren(
@@ -1806,7 +1705,7 @@ function tagTileKeys(event: KeyboardEvent): void {
     const shown = shownTagTiles();
     const at = shown.indexOf(tile);
     if (at < 0) return;
-    // Where the tiles are laid out: each stands in an item as high as its row (gallery.css).
+    // Where the tiles are laid out: each stands in an item as high as its row (styles/tag-view.css).
     const boxes = shown.map((entry) => {
       const item = entry.parentElement!;
       return { left: item.offsetLeft, top: item.offsetTop, width: item.offsetWidth };
@@ -1921,8 +1820,9 @@ function joinTagChanges(first: readonly TagChange[], second: readonly TagChange[
  * dialog, which says why a name cannot be one (tags.ts parseTagName). A tag editor open is saved and
  * closed first (pressing here took focus from it), and nothing is done while one is open. The name of
  * another tag joins the two, after asking; the tag joined takes the name typed too, every spelling of
- * it, so the tag is named as typed. One save for all of it (metadata-store.ts); the details show the
- * tag under its new name (the one joined), and 되돌리기 is offered for a while.
+ * it, so the tag is named as typed. The name it has brings its other spellings together (079). One save
+ * for all of it (metadata-store.ts); the details show the tag under its new name (the one joined), and
+ * 되돌리기 is offered for a while.
  */
 async function renameTagNamed(key: string): Promise<void> {
   const end = await tagEditTurn();
@@ -1943,8 +1843,6 @@ async function renameTagNamed(key: string): Promise<void> {
       return;
     }
     const to = tagKey(name);
-    // The same name, spelled so everywhere: nothing to change.
-    if (to === from.key && from.name === name && from.spellings.length === 1) return;
     const into = to === from.key ? undefined : tagGroupOf(to);
     if (into) {
       const mine = new Set(from.bookmarkIds);
@@ -1975,6 +1873,9 @@ async function renameTagNamed(key: string): Promise<void> {
       showStatus(t('tagView.notReady'), 'error');
       return;
     }
+    // The same name, spelled so everywhere: nothing changed. The store tells (079): it knows the tags of
+    // pages this PC has no bookmark of too.
+    if (edit.changes.length === 0) return;
     // The tag under its new name (or the one it joined) shows open; its tile, focused (F2) or with
     // focus lost, takes it again. Its new name hidden by the search words, the tags' Tab stop, else
     // the search field, as after a delete.
@@ -1985,9 +1886,9 @@ async function renameTagNamed(key: string): Promise<void> {
     }
     refreshTags();
     if (focusTag) (tagTileOf(to) ?? cloudTabStop() ?? search).focus();
-    if (edit.changes.length === 0) return;
     const { changes } = edit;
-    showStatus(t(into ? 'tagView.merged' : 'tagView.renamed', { from: from.name, to: name }), 'info', {
+    const done = into ? 'tagView.merged' : name === from.name ? 'tagView.respelled' : 'tagView.renamed';
+    showStatus(t(done, { from: from.name, to: name }), 'info', {
       label: t('common.undo'),
       run: () => void undoTagEdit(changes, from.key, to, true),
     });
@@ -2052,10 +1953,12 @@ function sayTagGone(key: string, name: string, said: typeof tagGoneSaid): void {
 
 /**
  * Focus lost as a rename or delete of a tag ends (078: its dialog closed, the button or tile that opened
- * it gone meanwhile with the tag, on another PC): to the tags' Tab stop, else the search field.
+ * it gone meanwhile with the tag, on another PC), or with the toast of a 되돌리기 that changed nothing
+ * (079: nothing left to undo, the tags not read; pressed in 태그 or after leaving it): to the tags' Tab
+ * stop in 태그, else the search field.
  */
 function keepTagFocus(): void {
-  if (scope === 'tags' && focusLost()) (cloudTabStop() ?? search).focus();
+  if (focusLost()) ((scope === 'tags' ? cloudTabStop() : undefined) ?? search).focus();
 }
 
 /**
@@ -2086,6 +1989,7 @@ function focusOnTagOrLost(): boolean {
  * (metadata-store.ts revertTagEdit), in one save. In 태그, tag `back` opens again (`reopen`: after a
  * rename, or a delete of the tag open) when the tag open now is still the one the change left
  * (`after`: the new name's, none after a delete); focus, gone with the 되돌리기 pressed, goes to its tile.
+ * With every key changed again since, it says there is nothing to undo, what is open as it is (079).
  */
 async function undoTagEdit(changes: readonly TagChange[], back: string, after: string | undefined, reopen: boolean): Promise<void> {
   await editDone;
@@ -2093,6 +1997,12 @@ async function undoTagEdit(changes: readonly TagChange[], back: string, after: s
   const edit = changeTags(() => store.revertTagEdit(changes));
   if (!edit.ok) {
     showStatus(t('tagView.notReady'), 'error');
+    keepTagFocus();
+    return;
+  }
+  if (edit.changes.length === 0) {
+    showStatus(t('tagView.undoNothing'));
+    keepTagFocus();
     return;
   }
   const focusTag = scope === 'tags' && focusOnTagOrLost();
@@ -2119,27 +2029,24 @@ function applyFilter(): void {
     filterTags(terms);
     return;
   }
-  let shown = 0;
-  const scored: { card: HTMLElement; score: number; at: number }[] = [];
   const all = searching ? [...cards.querySelectorAll<HTMLElement>('.card, .folder-card')] : [];
-  all.forEach((card, at) => {
-    const target = searchTargetOf(card);
-    const visible = target !== undefined && matchesSearch(target, terms);
-    card.hidden = !visible;
-    if (visible) {
-      shown += 1;
-      scored.push({ card, score: searchScore(target, terms), at: Number(card.dataset.searchOrder ?? at) });
-    }
-  });
-  // The best matches first (047), the chosen sort among equals; hidden tiles after, as they were. 중복
-  // keeps its order, each page's copies side by side under its header (059, 062): only hidden there.
-  if (searching && scope !== 'duplicates') {
-    const ordered = [
-      ...scored.sort((a, b) => b.score - a.score || a.at - b.at).map((entry) => entry.card),
-      ...all.filter((card) => card.hidden).sort((a, b) => Number(a.dataset.searchOrder) - Number(b.dataset.searchOrder)),
-    ];
-    if (ordered.some((card, index) => all[index] !== card)) cards.append(...ordered);
+  // 중복 keeps its order, each page's copies side by side under its header (059, 062): only hidden there.
+  const ordering = searching && scope !== 'duplicates';
+  holdPage(ordering);
+  // The best matches first (047), the chosen sort among equals (each tile's place in it, from render).
+  const results = ranked(
+    all.flatMap((card, at) => {
+      const text = searchTextOf(card);
+      return text ? [{ card, text, at: Number(card.dataset.searchOrder ?? at) }] : [];
+    }),
+    terms,
+  ).map(({ card }) => card);
+  const shown = results.length;
+  const visible = new Set(results);
+  for (const card of all) {
+    if (card.hidden === visible.has(card)) card.hidden = !card.hidden;
   }
+  if (ordering) orderResults(results);
   // A page's header goes with its last card shown (062).
   if (scope === 'duplicates') {
     const pagesShown = new Set([...cards.querySelectorAll<HTMLElement>('.card:not([hidden])')].map((card) => card.dataset.group));
@@ -2167,6 +2074,38 @@ function applyFilter(): void {
   }
   showSection(terms, shown);
   dock.refresh();
+}
+
+/** The frame in which the page is let go again (holdPage). */
+let holdFrame = 0;
+
+/**
+ * Keeps the page where it is scrolled to while the results change places (079): Chrome would go along with a
+ * tile on the screen to its new place, thousands of pixels away (scroll anchoring). Only until they are drawn,
+ * the frame after the next: scrolled up into tiles not drawn yet, whose heights Chrome does not know, the page
+ * needs it.
+ */
+function holdPage(hold: boolean): void {
+  cancelAnimationFrame(holdFrame);
+  cards.style.overflowAnchor = hold ? 'none' : '';
+  if (!hold) return;
+  holdFrame = requestAnimationFrame(() => {
+    holdFrame = requestAnimationFrame(() => holdPage(false));
+  });
+}
+
+/**
+ * Puts the tiles found in the order of `results`, moving only those out of their place among the tiles shown
+ * (079: putting every tile back at each letter drew thousands again). The hidden ones stay where they are;
+ * the drawing that ends the search puts all in order.
+ */
+function orderResults(results: readonly HTMLElement[]): void {
+  let next = cards.firstElementChild as HTMLElement | null;
+  for (const card of results) {
+    while (next?.hidden) next = next.nextElementSibling as HTMLElement | null;
+    if (next === card) next = card.nextElementSibling as HTMLElement | null;
+    else cards.insertBefore(card, next);
+  }
 }
 
 let announceTimer = 0;
@@ -2273,10 +2212,15 @@ async function changeTogether(change: () => Promise<void>): Promise<void> {
 
 /** Tags changed (here or on another PC): show them now, or after the current edit. */
 function onTagsChanged(): void {
-  // Whatever lists the tags meanwhile (an editor's suggestions) works them out again (078).
+  // Whatever lists the tags meanwhile (an editor's suggestions) works them out again (078), and so does a search.
   tagGroupCache = undefined;
+  searchTexts.clear();
   clearTimeout(usageTimer);
   usageTimer = setTimeout(() => void checkUsage(), USAGE_CHECK_DELAY_MS);
+  // The tag editor open shows its bookmark's tags as they are now (a tag renamed or deleted on another PC,
+  // in another tab), so that what is given or typed next is saved with that change rather than over it, the
+  // old name coming back (079, as the quick add's window does: 078). Its own changes are what it shows.
+  tagEditor?.field.show(store.getTags(tagEditor.key));
   // A rename or delete of a tag made here (078) is drawn once, when it is done (changeTags).
   if (changingTags) return;
   if (editing) tagsPending = true;
@@ -2323,19 +2267,18 @@ function showStorageWarnings(): void {
   const messages = [...storageProblems.values()];
   storageWarning.hidden = messages.length === 0;
   storageWarning.textContent = messages.join(' ');
-  // The header's sync line: fine, or a problem the warning above explains.
-  syncState.textContent = t(messages.length === 0 ? 'sync.ok' : 'sync.problem');
-  syncDot.classList.toggle('home-sync-dot--warning', messages.length > 0);
-  // Shown only when something is wrong (051): fine, the header keeps just the time and date.
-  syncState.closest<HTMLElement>('.home-sync')!.hidden = messages.length === 0;
+  // The header's sync line shows only while something is wrong (051), which the warning above explains.
+  syncLine.hidden = messages.length === 0;
 }
 
 async function checkUsage(): Promise<void> {
-  const usage = await store.usage();
-  if (usage.nearLimit) {
+  // Its size not told (storage.sync did not answer, as a save may not either: 079), the warning about it
+  // stays as it was; nobody waits for this check, so nothing is left to reject.
+  const usage = await store.usage().catch(() => undefined);
+  if (usage?.nearLimit) {
     const percent = Math.floor(usage.ratio * 100);
     storageProblems.set('nearLimit', t('storage.nearLimit', { percent }));
-  } else {
+  } else if (usage) {
     storageProblems.delete('nearLimit');
   }
   if (store.isReady()) storageProblems.delete('unreadable');
@@ -2548,6 +2491,17 @@ async function syncPreviewPermission(): Promise<void> {
 }
 
 /**
+ * Puts `rebuilt`, the same tile drawn anew, in the place of `tile`: hidden by the search or not as that was,
+ * with its place in the search's order and the page it is listed under in 중복 (062).
+ */
+function putInPlaceOf(tile: HTMLElement, rebuilt: HTMLElement): void {
+  rebuilt.hidden = tile.hidden;
+  if (tile.dataset.searchOrder !== undefined) rebuilt.dataset.searchOrder = tile.dataset.searchOrder;
+  if (tile.dataset.group !== undefined) rebuilt.dataset.group = tile.dataset.group;
+  tile.replaceWith(rebuilt);
+}
+
+/**
  * Rebuilds the cards of the bookmarks whose URL key is in `keys`, and the folder tiles showing one of
  * them on their papers (061), so they show the thumbnail chosen now, with or without previews (tiles
  * keep their tags, whether the search hides them and their place in its order, and the focused
@@ -2564,11 +2518,7 @@ function refreshThumbnails(keys: Iterable<string>): void {
       if (rebuilt.dataset.signature !== undefined) tile.dataset.signature = rebuilt.dataset.signature;
       return;
     }
-    rebuilt.hidden = tile.hidden;
-    if (tile.dataset.searchOrder !== undefined) rebuilt.dataset.searchOrder = tile.dataset.searchOrder;
-    // The page it is listed under in 중복 (062).
-    if (tile.dataset.group !== undefined) rebuilt.dataset.group = tile.dataset.group;
-    tile.replaceWith(rebuilt);
+    putInPlaceOf(tile, rebuilt);
   };
   for (const card of document.querySelectorAll<HTMLElement>('.card')) {
     const item = itemsById.get(card.dataset.id ?? '');
@@ -2617,7 +2567,7 @@ function actionFromEvent(event: Event): EditAction | undefined {
 }
 
 /** An edit asked for from a tile's button: the tile pressed (the same bookmark or folder can show
-    in the gallery and in the folder panel at once, 043), or else the first one shown; and the dock's
+    in the gallery and in a folder window at once, 043), or else the first one shown; and the dock's
     button (its action) when that pressed the tile's (063). A folder's look (064) may be asked for from
     the dock showing a folder window's folder (`window`): edited in the dock without a tile. */
 type EditAction = { id: string; kind: EditKind; tile?: HTMLElement; fromDock?: string; window?: HTMLDialogElement };
@@ -2685,9 +2635,10 @@ function floatingPanel(tile: HTMLElement): { panel: HTMLElement; remove: () => v
 }
 
 /**
- * Opens the rename or tag field on a card. Pressing another card's button while a field is open
- * first saves and closes that field (it loses focus), then opens the new one. If several buttons
- * are pressed while a save is still running, the last one pressed opens.
+ * Opens an editor on a tile: its name or tag field, or its thumbnail editor (a folder's 폴더 설정,
+ * 064, 069); tags and thumbnails in the dock while it shows (063). Pressing another card's button
+ * while a field is open first saves and closes that field (it loses focus), then opens the new one.
+ * If several buttons are pressed while a save is still running, the last one pressed opens.
  */
 async function openEditor(action: EditAction): Promise<void> {
   requested = action;
@@ -2747,6 +2698,7 @@ async function openEditor(action: EditAction): Promise<void> {
       editingId = undefined;
       editingApart = false;
       stopApart = undefined;
+      tagEditor = undefined;
       // Focus put back on the dock's button (063), which drawing the tiles again below may take away.
       const active = document.activeElement;
       const dockBack = dockHost && active instanceof HTMLElement && dockAside.contains(active) ? active.dataset.action : undefined;
@@ -2760,6 +2712,8 @@ async function openEditor(action: EditAction): Promise<void> {
         };
         showStatus(t(failed[kind], { error: error instanceof Error ? error.message : String(error) }), 'error');
       }
+      // The search looks for the name saved from now on, not the one before (079).
+      if (savedTitle !== undefined) searchTexts.clear();
       if (committed && forFolder && savedTitle !== undefined) {
         // Show the new name right away; the onChanged reload may wait for another edit.
         // The next edit, which may open before that reload, starts from the saved name too.
@@ -2776,12 +2730,7 @@ async function openEditor(action: EditAction): Promise<void> {
         const renamed = { ...item, title: savedTitle };
         itemsById.set(id, renamed);
         items = items.map((other) => (other.id === id ? renamed : other));
-        if (card?.isConnected) {
-          const rebuilt = createCard(renamed, tagsOf(renamed));
-          // Still under its page's header in 중복 (062).
-          if (card.dataset.group !== undefined) rebuilt.dataset.group = card.dataset.group;
-          card.replaceWith(rebuilt);
-        }
+        if (card?.isConnected) putInPlaceOf(card, createCard(renamed, tagsOf(renamed)));
         showStatus('');
       }
       if (tagsPending) {
@@ -2903,7 +2852,7 @@ async function openEditor(action: EditAction): Promise<void> {
       stopApart = editor.stop;
     } else if (item && card) {
       const key = keysByUrl.get(item.url)!;
-      stopApart = startTagEdit(dockHost ?? card, card, {
+      const field = startTagEdit(dockHost ?? card, card, {
         tags: store.getTags(key),
         suggestions: suggestedTags(),
         returnFocusTo: back,
@@ -2915,7 +2864,8 @@ async function openEditor(action: EditAction): Promise<void> {
         ...(dockHost && { closed: () => dock.endEdit() }),
         end,
       });
-      if (!dockHost) stopApart = undefined;
+      tagEditor = { field, key };
+      if (dockHost) stopApart = field.stop;
     }
   });
 }
@@ -2958,7 +2908,7 @@ function startFolderEditor(
     // Its own shape (067), or none (기본): apart from its picture, which stays as it is.
     setShape: async (chosen) => {
       await folderShapes.set(key, chosen);
-      settleFolder(shapeCarrier, node.id);
+      shapeCarrier.settle(node.id);
     },
     // Drawn again in the shape being chosen (069: the shapes show different numbers of its items).
     drawShape: (copy, chosen) => {
@@ -2968,7 +2918,7 @@ function startFolderEditor(
     },
     setUrl: async (url) => {
       await folderLooks.set(key, { url });
-      settleFolder(lookCarrier, node.id);
+      lookCarrier.settle(node.id);
       // This PC's photo would hide the address just chosen (as for a bookmark, 020).
       await photos.delete(photoKey);
     },
@@ -2979,16 +2929,16 @@ function startFolderEditor(
     // so the folder never shows half of what was applied.
     setLook: async ({ text, color: chosen }) => {
       const textChanged = await folderLooks.setText(key, text, () => folderColors.set(key, chosen));
-      if (textChanged) settleFolder(lookCarrier, node.id);
-      settleFolder(colorCarrier, node.id);
+      if (textChanged) lookCarrier.settle(node.id);
+      colorCarrier.settle(node.id);
       if (text !== undefined) await photos.delete(photoKey);
     },
     reset: async () => {
       await photos.delete(photoKey);
       await folderLooks.set(key, undefined);
       await folderColors.set(key, undefined);
-      settleFolder(lookCarrier, node.id);
-      settleFolder(colorCarrier, node.id);
+      lookCarrier.settle(node.id);
+      colorCarrier.settle(node.id);
     },
     picture,
     drawLook: (copy, chosen) => previewFolderLook(copy, node.title, chosen),
@@ -3685,8 +3635,8 @@ function focusableTiles(container: HTMLElement): HTMLElement[] {
 }
 
 /**
- * Focuses `tile` (its link or open button) and scrolls it into view: within the folder panel, or in
- * the page below the header that stays on top. False when there is no such tile.
+ * Focuses `tile` (its link or open button) and scrolls it into view: within a folder window's
+ * list, or in the page below the header that stays on top. False when there is no such tile.
  */
 function focusTile(tile: HTMLElement | undefined): boolean {
   const target = tile?.querySelector<HTMLElement>(TILE_FOCUS);
@@ -4045,18 +3995,16 @@ viewSelect.replaceChildren(
   }),
 );
 viewSelect.value = view;
-document.body.dataset.view = view;
 cards.dataset.view = view;
 viewSelect.addEventListener('change', () => {
   if (!isView(viewSelect.value)) return;
   view = viewSelect.value;
   saveView(view);
-  document.body.dataset.view = view;
   cards.dataset.view = view;
   // Folder windows without a view of their own follow it (065).
   for (const win of windows.all()) showWindowView(win);
 });
-// The palette: choosing the theme and the backdrop while seeing them (palette.ts).
+// The palette (palette.ts): the theme and the backdrop, chosen while seeing them, and the language.
 startPalette();
 // Keyboard shortcuts of the page, changeable in their window (shortcuts.ts).
 const shortcutsWindow = startShortcuts({
@@ -4160,16 +4108,16 @@ store.onChange(onTagsChanged);
 // A color chosen here or on another PC: folder tiles and windows drawn again with it (057); so with a
 // folder's text or image address (064).
 folderColors.onChange(() => {
-  rememberFolders(colorCarrier);
+  colorCarrier.remember();
   showColors();
 });
 folderLooks.onChange(() => {
-  rememberFolders(lookCarrier);
+  lookCarrier.remember();
   showColors();
 });
 // So with a folder's own shape (067).
 folderShapes.onChange(() => {
-  rememberFolders(shapeCarrier);
+  shapeCarrier.remember();
   showColors();
 });
 thumbnailStore.onChange(onThumbnailsChanged);
@@ -4188,6 +4136,8 @@ tagBar.addEventListener(
   { passive: false },
 );
 startClock();
+// The picture behind stops while nobody is at the page (079).
+restBackdrop(document.querySelector<HTMLElement>('.backdrop')!);
 // Where the dock starts on the page, again when it may have moved.
 window.addEventListener('resize', syncDockTop);
 // The header grows once the bookmarks and tags are in; the page grows and shrinks with the tiles.
@@ -4214,11 +4164,18 @@ chrome.permissions.onRemoved.addListener(() => {
   void holdPreviews(syncPreviewPermission).then(requestPreviewsNear);
 });
 store.onError(onStoreError);
-// Save pending tag edits before the tab goes away or into the background.
+// Save pending tag edits as the tab goes into the background.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') void store.flush();
 });
-window.addEventListener('pagehide', () => void store.flush());
+// As the tab is closed or loaded again (079): what is still typed in the tag field becomes tags, and what
+// is not saved yet is written now, in this turn, as the quick add's window does: nothing the page waits for
+// comes back once it is gone (storage.sync's sizes, which a save measures first). The field stays open, as
+// closing it draws the page again first (0.4 s with 3,000 bookmarks shown), and Chrome waits only so long.
+window.addEventListener('pagehide', () => {
+  tagEditor?.field.keepTyped();
+  store.saveNow();
+});
 // The previews fetched and not written to their cache yet (076: written together), as the tab goes away.
 window.addEventListener('pagehide', () => {
   void webPreviews.flush();

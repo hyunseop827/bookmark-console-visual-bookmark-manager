@@ -49,7 +49,7 @@ export function saveTheme(choice: ThemeChoice): void {
 }
 
 /** Shows `choice` (the saved one by default) on the page. */
-export function applyTheme(choice: ThemeChoice = readTheme()): void {
+function applyTheme(choice: ThemeChoice = readTheme()): void {
   document.documentElement.dataset.theme = choice;
 }
 
