@@ -171,3 +171,51 @@ export function startBackdrop(): void {
     applyBackdrop();
   });
 }
+
+/** How long after the last touch of the page its picture stops (079). */
+export const REST_AFTER_MS = 10_000;
+
+/** What counts as somebody at the page. */
+const SIGNS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'dragover', 'focusin'];
+
+/**
+ * Stops the picture's drift while nobody is at the page (079): the window is not in front, a window
+ * of ours is over the page (its backdrop blurs all of it), or nothing has moved for REST_AFTER_MS.
+ * Drawn again, with every glass over it, at each frame of the screen, it kept a laptop busy for
+ * nothing. It goes on from where it stopped (data-still only pauses the animation, gallery.css).
+ */
+export function restBackdrop(backdrop: HTMLElement, page: Window = window): void {
+  let last = 0;
+  let timer: number | undefined;
+  const rest = () => {
+    page.clearTimeout(timer);
+    timer = undefined;
+    backdrop.toggleAttribute('data-still', true);
+  };
+  const check = () => {
+    const left = last + REST_AFTER_MS - page.performance.now();
+    if (left > 0) timer = page.setTimeout(check, left);
+    else rest();
+  };
+  const move = () => {
+    if (!page.document.hasFocus()) return;
+    last = page.performance.now();
+    // Only the time is noted while it moves: this runs at every move of the pointer.
+    if (timer !== undefined) return;
+    // Not from rest while a window of ours is open: what moves behind it (the page, scrolled by the
+    // wheel over the window's backdrop) is nobody at the page.
+    if (page.document.querySelector('dialog:modal')) {
+      rest();
+      return;
+    }
+    backdrop.toggleAttribute('data-still', false);
+    timer = page.setTimeout(check, REST_AFTER_MS);
+  };
+  // A sign inside a window of ours (or on its backdrop, which is the window's) is somebody at it.
+  const seen = (event: Event) => ((event.target as Element | null)?.closest?.('dialog:modal') ? rest() : move());
+  for (const sign of SIGNS) page.addEventListener(sign, seen, { capture: true, passive: true });
+  page.addEventListener('focus', move);
+  page.addEventListener('blur', rest);
+  if (page.document.hasFocus()) move();
+  else rest();
+}

@@ -153,6 +153,11 @@ body {
   background: var(--backdrop-veil);
 }
 
+/* While nobody is at the page (restBackdrop, 079) it stays where it is, and goes on from there. */
+:root[data-backdrop-layer='picture'] .backdrop[data-still]::before {
+  animation-play-state: paused;
+}
+
 @keyframes backdrop-drift {
   from {
     transform: scale(1) translate(0, 0);

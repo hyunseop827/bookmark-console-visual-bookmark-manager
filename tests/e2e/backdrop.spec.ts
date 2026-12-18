@@ -117,11 +117,27 @@ test('another gallery tab changing the backdrop is followed; an unknown or old k
   }
 });
 
-test('with reduced motion the picture stays still', async ({ context, extensionId }) => {
+test('with reduced motion the picture stays still; else it stops while nobody is at the page, and goes on', async ({ context, extensionId }) => {
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const animation = () => page.evaluate(() => getComputedStyle(document.querySelector('.backdrop')!, '::before').animationName);
   expect(await animation()).toBe('none');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect.poll(animation).toBe('backdrop-drift');
+
+  // At rest (079): the window behind another, or a window of ours over the page (10 s without a sign: the unit test).
+  const playing = () => page.evaluate(() => getComputedStyle(document.querySelector('.backdrop')!, '::before').animationPlayState);
+  await page.mouse.move(400, 300);
+  await expect.poll(playing).toBe('running');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect.poll(playing).toBe('paused');
+  expect(await animation()).toBe('backdrop-drift');
+  await page.mouse.move(420, 320);
+  await expect.poll(playing).toBe('running');
+  await page.keyboard.press('?');
+  await expect(page.locator('#shortcuts-dialog')).toBeVisible();
+  await expect.poll(playing).toBe('paused');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#shortcuts-dialog')).toBeHidden();
+  await expect.poll(playing).toBe('running');
 });

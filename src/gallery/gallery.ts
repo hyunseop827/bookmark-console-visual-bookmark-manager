@@ -112,6 +112,7 @@ import {
 } from './tag-index';
 import { startThumbnailEditor, type ThumbnailEditor } from './thumbnail-editor';
 import { BOTTOM_EDGE, GUIDE_ROOM } from './folder-window';
+import { restBackdrop } from './backdrop';
 import { startFolderWindows, type FolderWin } from './folder-windows';
 import { VIEWS, alongTile, isView, readFolderViews, readView, saveFolderViews, saveView, type View } from './view';
 import { isTagQuery, parseSearch, ranked, searchText, type SearchText, type Searchable } from './search';
@@ -4119,6 +4120,8 @@ tagBar.addEventListener(
   { passive: false },
 );
 startClock();
+// The picture behind stops while nobody is at the page (079).
+restBackdrop(document.querySelector<HTMLElement>('.backdrop')!);
 // Where the dock starts on the page, again when it may have moved.
 window.addEventListener('resize', syncDockTop);
 // The header grows once the bookmarks and tags are in; the page grows and shrinks with the tiles.
