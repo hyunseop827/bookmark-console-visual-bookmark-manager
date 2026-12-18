@@ -5,15 +5,20 @@ name: check
 on:
   push:
     branches: ['**']
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - 'branches/**'
-      - 'design/**'
-      - '.workflow/**'
-      - 'LICENSE'
-      - 'workflow'
-      - 'workflow.cmd'
+    # Every file, then the documents left out; a pattern below one that left a file out puts it back in.
+    paths:
+      - '**'
+      - '.github/**'
+      - '!**/*.md'
+      - '!docs/**'
+      - '!branches/**'
+      - '!design/**'
+      - '!.workflow/**'
+      - '!LICENSE'
+      - '!workflow'
+      - '!workflow.cmd'
+      # A document, but the version test reads it (tests/unit/manifest.test.ts).
+      - 'CHANGELOG.md'
   # By hand too: `gh workflow run check --ref <branch>`, or the button on the Actions page.
   workflow_dispatch:
 
