@@ -101,7 +101,7 @@
 |---|---|---|
 | 북마크 제목 / URL / 폴더 | 크롬 북마크 (`chrome.bookmarks`) | 크롬 북마크 동기화 |
 | 태그(`m`, `c0`…), 북마크 썸네일(`th.<URL 키>`: 이미지 주소, 또는 글자와 색), 폴더 색 `fc`·모양 `fs`·글자나 이미지 주소 `fl.<폴더 키>` | `chrome.storage.sync` | 크롬 계정으로 PC 간 동기화 |
-| 미리보기 캐시(웹 `og:<URL 키>`, 재생목록 `ytpl:<ID>`), 이름이 바뀌거나 옮겨진 폴더로 꾸미기를 따라 옮기는 기록(`folderColorIds`·`folderLookIds`·`folderShapeIds`), 빠른 북마크 추가의 기본 폴더(`quickAddFolder`, 078) | `chrome.storage.local` | PC별 |
+| 미리보기 캐시(웹 `og:<URL 키>`, 재생목록 `ytpl:<ID>`), 이름이 바뀌거나 옮겨진 폴더로 꾸미기를 따라 옮기는 기록(`folderColorIds`·`folderLookIds`·`folderShapeIds`), 빠른 북마크 추가의 기본 폴더(`quickAddFolder`, 078)와 작은 창이 마지막으로 옮긴 북마크와 그 폴더(`quickAddChoice`, 079) | `chrome.storage.local` | PC별 |
 | 고른 사진과 캡처한 화면(줄인 WebP. 북마크는 URL 키, 폴더는 `f:<이 PC 폴더 번호>`) | IndexedDB `bookmark-gallery`/`photos` + `unlimitedStorage` | 동기화 안 됨(백업 파일로 옮김, 073) |
 | 화면 설정(`gallery.`으로 시작: `view`·`folderViews`·`sort`·`tagSort`·`theme`·`backdrop`·`shortcuts`·`language`), 폴더 창 자리(`folderWindow`), 최근 고른 폴더(`recentFolders`), 단축키 안내 표시(`shortcutHint`) | 확장 페이지의 `localStorage` | PC별 |
 
@@ -255,7 +255,7 @@
 - 시험(단위): `npm test` — Vitest, `tests/unit/`
 - 시험(브라우저): `npm run test:e2e` — 빌드한 뒤 Playwright가 `dist/`를 Chromium에 확장으로 올려 `tests/e2e/`를 하나씩 실행한다
 - 전체 확인: `npm run check` — 타입 검사 + 단위 시험 + 빌드 + 브라우저 시험
-- GitHub의 확인(`.github/workflows/check.yml`, 079): 어느 브랜치든 문서 밖의 파일을 바꾼 push마다 저절로 돈다. `*.md`, `docs/`, `branches/`, `design/`, `.workflow/`, `LICENSE`, `workflow`, `workflow.cmd`만 바꾼 push에는 돌지 않는다. 손으로도 돌린다(`gh workflow run check --ref <브랜치>` 또는 Actions 페이지의 단추). ubuntu-24.04와 Node 26에서 `npm ci`, Chromium과 그 라이브러리, 한글 글꼴(나눔고딕)을 받은 뒤 `npm run check`를 한다(크롬 언어 한국어 `LANGUAGE=ko`, 시간대 서울). 거기서는 실패한 브라우저 시험을 한 번 더 하고, 두 번째에 통과하면 실패가 아니라 flaky로 적는다. 확인이 실패하면 실패한 시험의 화면(`test-results/`)을 7일 동안 남긴다. 같은 브랜치에 새로 push하면 앞의 확인은 멈춘다. 한 번에 13분쯤 걸린다(43c817d에서 12분 46초)
+- GitHub의 확인(`.github/workflows/check.yml`, 079): 어느 브랜치든 문서 밖의 파일을 바꾼 push마다 저절로 돈다. `*.md`(버전 시험이 읽는 `CHANGELOG.md`는 빼고), `docs/`, `branches/`, `design/`, `.workflow/`, `LICENSE`, `workflow`, `workflow.cmd`만 바꾼 push에는 돌지 않는다. 손으로도 돌린다(`gh workflow run check --ref <브랜치>` 또는 Actions 페이지의 단추). ubuntu-24.04와 Node 26에서 `npm ci`, Chromium과 그 라이브러리, 한글 글꼴(나눔고딕)을 받은 뒤 `npm run check`를 한다(크롬 언어 한국어 `LANGUAGE=ko`, 시간대 서울). 거기서는 실패한 브라우저 시험을 한 번 더 하고, 두 번째에 통과하면 실패가 아니라 flaky로 적는다. 확인이 실패하면 실패한 시험의 화면(`test-results/`)을 7일 동안 남긴다. 같은 브랜치에 새로 push하면 앞의 확인은 멈춘다. 한 번에 13분쯤 걸린다(43c817d에서 12분 46초)
 - 실제 실행: `npm run build` 뒤 크롬 `chrome://extensions`에서 개발자 모드를 켜고 "압축해제된 확장 프로그램 로드"로 `dist/`를 고른다. 자동 확인은 브라우저 시험으로 한다
 - 아이콘: `npm run icons` — `scripts/icons.mjs`가 Playwright의 Chromium으로 `src/icons/icon.svg`(48·128px)와 `icon-small.svg`(16·32px)에서 `src/icons/icon-{16,32,48,128}.png`를 다시 그린다(결과는 커밋)
 - 배포 패키지: `npm run package` — source map 없이 `dist/`를 다시 빌드하고 `release/bookmark-console-<버전>.zip`을 만든다(웹스토어 업로드용). 버전은 빌드한 `manifest.json`에서 읽고, 숨은 파일과 확장에 들지 않는 파일(`scripts/shipped.mjs`)은 넣지 않는다(079). 들어가는 파일 목록은 `tests/unit/release.test.ts`가 지킨다
