@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LANGUAGE_CHOICES, isLanguageChoice, languageFor, locale, localeFor, num, setLang, t } from '../../src/gallery/i18n';
 import { MESSAGES, type MessageKey } from '../../src/gallery/messages';
 import { VIEWS } from '../../src/gallery/view';
@@ -97,6 +97,22 @@ describe('i18n', () => {
     const date = { month: 'long', day: 'numeric', weekday: 'long' } as const;
     expect(parts('en-GB', date).indexOf('day')).toBeLessThan(parts('en-GB', date).indexOf('month'));
     expect(parts('en-US', date).indexOf('day')).toBeGreaterThan(parts('en-US', date).indexOf('month'));
+  });
+
+  it('takes the English for numbers and dates from Chrome itself, as the page opens (079)', async () => {
+    // Chrome in British English, read once when the module loads: a fresh one.
+    vi.stubGlobal('chrome', { i18n: { getUILanguage: () => 'en-GB' } });
+    try {
+      vi.resetModules();
+      const fresh = await import('../../src/gallery/i18n');
+      expect(fresh.locale()).toBe('en-GB');
+      // As the clock writes the time with it (gallery.ts): no AM or PM.
+      expect(new Intl.DateTimeFormat(fresh.locale(), { hour: 'numeric', minute: '2-digit' }).format(new Date(2026, 11, 17, 19, 5))).toBe('19:05');
+      fresh.setLang('ko');
+      expect(fresh.locale()).toBe('ko-KR');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('gives the menus, categories, backdrops and shortcuts in the language shown now', () => {
