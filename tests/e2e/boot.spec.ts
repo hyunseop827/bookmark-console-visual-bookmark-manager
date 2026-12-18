@@ -152,10 +152,11 @@ test('this PC’s photos that cannot be read are left out: the gallery opens wit
   await expect(status).toHaveClass(/gallery-status--error/);
 
   // Once: gone after its time (6 s, passed on the page's clock), it does not come again when the
-  // gallery is drawn again.
+  // gallery is drawn again. Looked at once, as B shows: it would come in the same drawing, and go by
+  // itself while a check waited for that (on GitHub, 15 s).
   await page.clock.runFor(6_100);
   await expect(status).toBeEmpty();
   await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: 'B', url: 'https://b.example/' }));
   await expect(card(page, 'B')).toBeVisible();
-  await expect(status).toBeEmpty();
+  expect(await status.textContent()).toBe('');
 });
