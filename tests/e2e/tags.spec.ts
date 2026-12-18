@@ -401,6 +401,29 @@ test('warns when the sync space is nearly full and when a save does not fit', as
   expect((await chipTexts(page, 0)).length).toBe(10);
 });
 
+test('storage.sync not telling how much it holds leaves no error uncaught, as the page opens or a while after a tag is given (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    const sync = (globalThis as { chrome?: typeof chrome }).chrome?.storage?.sync;
+    if (sync) sync.getBytesInUse = (() => Promise.reject(new Error('no answer'))) as typeof sync.getBytesInUse;
+  });
+  await page.clock.install();
+  await openGallery(page, extensionId);
+  await setTags(page, 0, 'lofi');
+  // The save cannot measure storage either, and says so; the space is checked 2.5 s after the change.
+  await page.clock.runFor(2_600);
+  await expect(page.locator('#status')).toHaveText('태그를 저장하지 못했습니다. 잠시 뒤 다시 저장합니다. (no answer)');
+  await page.waitForTimeout(300);
+  expect(errors).toEqual([]);
+});
+
 test('Escape and Enter in the tag field during input-method composition do not end editing', async ({
   context,
   extensionId,

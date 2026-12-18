@@ -2269,11 +2269,13 @@ function showStorageWarnings(): void {
 }
 
 async function checkUsage(): Promise<void> {
-  const usage = await store.usage();
-  if (usage.nearLimit) {
+  // Its size not told (storage.sync did not answer, as a save may not either: 079), the warning about it
+  // stays as it was; nobody waits for this check, so nothing is left to reject.
+  const usage = await store.usage().catch(() => undefined);
+  if (usage?.nearLimit) {
     const percent = Math.floor(usage.ratio * 100);
     storageProblems.set('nearLimit', t('storage.nearLimit', { percent }));
-  } else {
+  } else if (usage) {
     storageProblems.delete('nearLimit');
   }
   if (store.isReady()) storageProblems.delete('unreadable');
