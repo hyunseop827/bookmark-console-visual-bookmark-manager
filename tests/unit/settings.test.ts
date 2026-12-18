@@ -7,14 +7,21 @@ import { OTHER_KEYS, SETTINGS } from '../../src/gallery/settings';
 
 /** Kept in sessionStorage, by a tab while it opens again: no settings. */
 const SESSION_KEYS = ['gallery.importDone', 'gallery.languageReopen', 'gallery.resetDone'];
+/** The extension's sources, in folders too (079). */
+const sources = readdirSync('src', { recursive: true, encoding: 'utf8' })
+  .filter((file) => file.endsWith('.ts'))
+  .map((file) => ({ file, text: readFileSync(`src/${file}`, 'utf8') }));
 
 describe('the table of this PC’s display settings (079)', () => {
   it('has every key the gallery keeps something under, so that none is forgotten by a reset or a backup', () => {
-    const used = readdirSync('src/gallery')
-      .filter((file) => file.endsWith('.ts'))
-      .flatMap((file) => [...readFileSync(`src/gallery/${file}`, 'utf8').matchAll(/(['"`])(gallery\.\w+)\1/g)].map((match) => match[2]!));
+    const used = sources.flatMap(({ text }) => [...text.matchAll(/(['"`])(gallery\.[\w.-]+)\1/g)].map((match) => match[2]!));
     const known = [...Object.values(SETTINGS), ...OTHER_KEYS].map(({ key }) => key);
     expect([...new Set(used)].sort()).toEqual([...known, ...SESSION_KEYS].sort());
+  });
+
+  it('sees every key whole: none is put together from parts, which the look above would miss (079)', () => {
+    const parts = sources.flatMap(({ file, text }) => [...text.matchAll(/(['"`])gallery\.\1|`gallery\.[^`]*\$\{/g)].map((match) => `${file}: ${match[0]}`));
+    expect(parts).toEqual([]);
   });
 
   it('is told whole by the notes of 초기화 and 백업: as many names as there are settings', () => {
