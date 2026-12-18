@@ -124,7 +124,7 @@
 | `tests/e2e/reset.spec.ts` | 수정 | 지운 이름 대신 | R22 |
 | `tests/e2e/shortcuts.spec.ts` | 수정 | 맥 밖에서는 대역 키라는 주석, 지운 이름 대신 | R6, R22 |
 | `tests/e2e/show-switch.spec.ts` | 수정 | 시간 상한을 `THOUSANDS_MS`로 | R6 |
-| `tests/e2e/tag-view.spec.ts` | 수정 | 철자 맞추기, 되돌릴 것 없음과 포커스(태그 밖, 읽지 못함), 다크 그림 위 도구·개수의 대비, 페이지 시계, 시간 상한을 `THOUSANDS_MS`로 | R2, R3, R6, R7, R12 |
+| `tests/e2e/tag-view.spec.ts` | 수정 | 철자 맞추기(이름 창이 열린 뒤에 Enter), 되돌릴 것 없음과 포커스(태그 밖, 읽지 못함), 다크 그림 위 도구·개수의 대비, 페이지 시계, 시간 상한을 `THOUSANDS_MS`로 | R2, R3, R6, R7, R12 |
 | `tests/e2e/tags.spec.ts` | 수정 | 닫는 순간의 저장, 열린 편집기가 바뀐 태그를 보임, 크기를 읽지 못할 때, 말풍선을 한 번에 확인, 예전 규칙 태그를 저장소에서 읽음, 페이지 시계, '저장 확인 필요' | R1, R5, R7, R20 |
 | `tests/e2e/top-bar.spec.ts` | 수정 | '동기화됨' 대신 | R20 |
 | `tests/e2e/views.spec.ts` | 수정 | body `data-view` 대신 목록의 것 | R22 |
@@ -166,4 +166,5 @@
 - R22: 계획의 약 70개 대신 다시 세어 84개다. 그 뒤 쓰이게 된 `BADGE_MS`·`SettingsEntry`는 남기고, 079에 새로 생긴 `CarriedStore`·`MeasuredArea`를 더했다. 내보낸 함수의 형식에 쓰인 타입도 다른 파일이 가져다 쓰지 않으면 뗐다(선언 파일을 만들지 않아 tsc가 받아들임).
 - R23: 넣지 않는 파일의 규칙을 `scripts/build.mjs` 안에서 `scripts/shipped.mjs`로 옮겨 zip 만들기도 쓴다(설계에는 빌드만 적었음).
 - R26: `package-lock.json`의 `version`도 지웠다.
+- GitHub에서 tag-view.spec.ts의 '제 이름으로 바꾸기' 시험이 두 번 한 번씩 실패한 뒤 다시 해서 통과했다(flaky). 이름 창의 입력칸은 창이 닫혀 있어도 페이지에 있고 `press`는 보일 때까지 기다리지 않아, F2 뒤 창이 열리기 전에 Enter가 갈 수 있었다. 창이 열리고 이름이 든 것을 본 뒤 누르게 했다(창을 0.2초 늦게 열면 옛 시험은 실패, 새 시험은 통과).
 - R7: 0.1~0.5초의 짧은 대기 62개(대부분 '더 일어나지 않음'을 보는 것)는 R7의 범위 밖이라 그대로다.
