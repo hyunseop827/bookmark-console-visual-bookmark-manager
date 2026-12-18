@@ -1124,7 +1124,8 @@ body {
 }
 
 /* On a problem's warning color (079): the accent on glass would not read there (1.1:1 in the dark
-   theme), so a solid button in the words' color, with a ring in the toast's own words' color. */
+   theme), so a solid button in the colors of any other toast (its box, its words), with a ring in the
+   warning's words' color. */
 .gallery-status--error .gallery-status-action,
 .gallery-status--error .gallery-status-action:hover,
 .gallery-status--error .gallery-status-action:focus-visible {
