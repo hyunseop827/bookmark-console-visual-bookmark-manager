@@ -4004,7 +4004,7 @@ viewSelect.addEventListener('change', () => {
   // Folder windows without a view of their own follow it (065).
   for (const win of windows.all()) showWindowView(win);
 });
-// The palette: choosing the theme and the backdrop while seeing them (palette.ts).
+// The palette (palette.ts): the theme and the backdrop, chosen while seeing them, and the language.
 startPalette();
 // Keyboard shortcuts of the page, changeable in their window (shortcuts.ts).
 const shortcutsWindow = startShortcuts({
