@@ -114,7 +114,8 @@ test('the menus: 북마크 콘솔 with 북마크 추가… and the capture under
 }) => {
   const exists = (id: string) =>
     serviceWorker.evaluate((id) => new Promise<boolean>((resolve) => chrome.contextMenus.update(id, {}, () => resolve(chrome.runtime.lastError === undefined))), id);
-  for (const id of ['console', 'quick-add', 'capture-thumbnail', 'quick-add-action']) expect(await exists(id), id).toBe(true);
+  // Polled: made again at each start of Chrome too (079), the items are gone for a moment in between.
+  for (const id of ['console', 'quick-add', 'capture-thumbnail', 'quick-add-action']) await expect.poll(() => exists(id), { message: id }).toBe(true);
   expect(await exists('not-an-item')).toBe(false);
 });
 

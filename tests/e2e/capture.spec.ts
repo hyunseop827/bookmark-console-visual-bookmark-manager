@@ -50,13 +50,15 @@ function photoKeys(page: Page) {
 const PNG = `data:image/png;base64,${solidPng(1600, 1000).toString('base64')}`;
 
 test('the page menu item is registered for web pages', async ({ serviceWorker }) => {
-  const exists = await serviceWorker.evaluate(
-    () =>
-      new Promise<boolean>((resolve) =>
-        chrome.contextMenus.update('capture-thumbnail', {}, () => resolve(chrome.runtime.lastError === undefined)),
-      ),
-  );
-  expect(exists).toBe(true);
+  const exists = () =>
+    serviceWorker.evaluate(
+      () =>
+        new Promise<boolean>((resolve) =>
+          chrome.contextMenus.update('capture-thumbnail', {}, () => resolve(chrome.runtime.lastError === undefined)),
+        ),
+    );
+  // Polled: made again at each start of Chrome too (079), the item is gone for a moment in between.
+  await expect.poll(exists).toBe(true);
 });
 
 test('a captured bookmarked page becomes its thumbnail on this PC, shown at once in an open gallery', async ({

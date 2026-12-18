@@ -10,11 +10,13 @@ chrome.action.onClicked.addListener(() => {
 
 // The right-click menus (menus.ts): on a web page, 북마크 추가… and the capture of the page as its
 // bookmark's thumbnail (037; its shortcut went in 049); on the toolbar button, 이 페이지 북마크 추가… (078).
-// A first install opens the welcome (068).
+// A first install opens the welcome (068). The menus are made again at each start of Chrome too (079):
+// they keep the words of Chrome's language when they were made.
 chrome.runtime.onInstalled.addListener((details) => {
   registerMenus();
   welcomeOnInstall(details);
 });
+chrome.runtime.onStartup.addListener(registerMenus);
 chrome.contextMenus.onClicked.addListener(onMenuClicked);
 // Chrome's shortcut for a quick add (078), on the tab in front when Chrome does not say which (without
 // the activeTab grant then: quick-add.ts says the address could not be read).
