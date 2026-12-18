@@ -40,12 +40,27 @@ function contrast(one: Color, other: Color): number {
 // is hardest to read on below the top bar of a 1440x900 window (079), a dark one of 성운 in the light
 // theme and the moon of 바다 in the dark theme (a little brighter, for the picture's drift). The search
 // pill brightens when focused in the light theme only: in the dark theme its hint would drop to 3.7:1.
+// The section's tools lie on the picture itself and the folders of an open tag on its box, as glass
+// (pointed at or not): in the dark theme, which lets the moon through it, the tools have a box like the
+// tiles' and the folders' numbers the words' color (gallery.css).
 const PAGES = [
-  { theme: 'light', start: ":root,\n.palette-scope[data-preview='light']", page: [144, 146, 157, 1] as Color, pills: ['surface', 'surface-hover'] },
-  { theme: 'dark', start: ":root[data-theme='dark'],\n.palette-scope[data-preview='dark']", page: [119, 123, 135, 1] as Color, pills: ['surface'] },
+  {
+    theme: 'light',
+    start: ":root,\n.palette-scope[data-preview='light']",
+    page: [144, 146, 157, 1] as Color,
+    pills: ['surface', 'surface-hover'],
+    glass: [['text', 'surface'], ['text', 'surface-hover'], ['text-dim', 'tile-bg', 'surface'], ['text-dim', 'tile-bg', 'surface-hover']],
+  },
+  {
+    theme: 'dark',
+    start: ":root[data-theme='dark'],\n.palette-scope[data-preview='dark']",
+    page: [119, 123, 135, 1] as Color,
+    pills: ['surface'],
+    glass: [['text', 'tile-bg'], ['text', 'tile-bg', 'surface'], ['text', 'tile-bg', 'surface-hover']],
+  },
 ];
 
-describe.each(PAGES)('the small words of the $theme theme', ({ start, page, pills }) => {
+describe.each(PAGES)('the small words of the $theme theme', ({ start, page, pills, glass }) => {
   it('have a contrast of 4.5:1 or more on what they lie on, over every backdrop (079)', () => {
     const token = tokens(start);
     const of = (name: string) => {
@@ -62,6 +77,7 @@ describe.each(PAGES)('the small words of the $theme theme', ({ start, page, pill
     for (const pill of pills) check('text-dim', 'header-bg', pill);
     // Every other field's hint.
     check('text-dim', 'panel-bg', 'field');
+    for (const [words, ...layers] of glass) check(words!, ...layers);
     for (const box of ['tile-bg', 'surface-strong', 'panel-bg']) check('accent-ink', box, 'accent-soft');
     check('accent-text', 'accent');
     check('warning-text', 'warning');

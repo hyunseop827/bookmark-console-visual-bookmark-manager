@@ -4849,6 +4849,22 @@ body #cards:not([data-view='list']) > :is(.card, .folder-card) {
   color: var(--text);
 }
 
+/* The dark theme's glass lets the brightest of a picture through (079: the moon of 바다, where the words
+   on it would be 3.4:1). The section's tools, on the picture itself, stand on a box like the tiles' (a
+   little lighter under the pointer, as glass is); the folders of an open tag, glass on its box, which
+   scrolls over the picture, give their numbers in the words' color. */
+:root[data-theme='dark'][data-backdrop-layer='picture'] .section-tools :is(.tool-button, .gallery-sort):not([aria-pressed='true']) {
+  background: var(--tile-bg);
+}
+
+:root[data-theme='dark'][data-backdrop-layer='picture'] .section-tools :is(.tool-button, .gallery-sort):not([aria-pressed='true']):hover {
+  background: linear-gradient(var(--surface-hover), var(--surface-hover)), var(--tile-bg);
+}
+
+:root[data-theme='dark'][data-backdrop-layer='picture'] .tag-folder-count {
+  color: var(--text);
+}
+
 :root {
   --text-halo: rgba(237, 241, 248, 0.9);
 }

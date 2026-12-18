@@ -2,8 +2,8 @@
 // searched by name; a tag opened shows its bookmarks and their folders under the tags, and can be
 // renamed (joined to a tag of that name, after asking) or deleted, each with 되돌리기. Changes from
 // another PC draw it again; a tag editor open is saved and closed before a rename or delete.
-import type { Page, Worker } from '@playwright/test';
-import { chooseShow, expect, installModule, passSaveDelay, shownChoice, test, THOUSANDS_MS } from './fixtures';
+import type { Locator, Page, Worker } from '@playwright/test';
+import { HARDEST_PIXEL, chooseShow, contrastOver, expect, installModule, passSaveDelay, shownChoice, test, THOUSANDS_MS } from './fixtures';
 
 /** Bookmark bar: A, B, C, 음악/[M1, 재즈/[J1]]. Other bookmarks: O1. */
 async function seed(worker: Worker) {
@@ -765,6 +765,44 @@ test('a tag in many folders shows the ones holding most of its bookmarks first, 
   await expect(more).toHaveCount(0);
   await expect(page.locator('.tag-folder').last()).toHaveText('폴더4 · 4');
   await expect(page.locator('.tag-folder').last()).toBeFocused();
+});
+
+test('in the dark theme over a picture, the tools and an open tag’s folders read at 4.5:1 on its brightest part, pointed at or not (079)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  await setTags(serviceWorker, TAGS);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openGallery(page, extensionId);
+  // As a first start opens: the dark theme, over a picture.
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-backdrop-layer', 'picture');
+  /** The contrast of `locator`'s words, then with the pointer on `target` (it, or the box it is in). */
+  const both = async (locator: Locator, target = locator) => {
+    await page.mouse.move(0, 0);
+    const still = await contrastOver(locator, HARDEST_PIXEL.dark);
+    await target.hover();
+    return [still, await contrastOver(locator, HARDEST_PIXEL.dark)];
+  };
+
+  // The section's tools lie on the picture itself.
+  const tools = page.locator('.section-tools').locator('.tool-button, .gallery-sort').filter({ visible: true });
+  expect(await tools.count()).toBeGreaterThan(1);
+  for (const tool of await tools.all()) for (const value of await both(tool)) expect(value, await tool.evaluate((element) => element.id)).toBeGreaterThanOrEqual(4.5);
+
+  // An open tag's folders: glass on its box, which scrolls over the picture.
+  await chooseShow(page, 'tags');
+  await tagTile(page, 'ai').click();
+  const folders = page.locator('.tag-folder');
+  await expect(folders).toHaveText(['맨 위 · 3', '음악 · 1']);
+  for (const folder of await folders.all()) {
+    for (const part of [folder.locator('.tag-folder-name'), folder.locator('.tag-folder-count')]) {
+      for (const value of await both(part, folder)) expect(value, (await part.textContent()) ?? '').toBeGreaterThanOrEqual(4.5);
+    }
+  }
 });
 
 test('태그 chosen, its tiles come in one after another as the tiles do; drawn again, or with less motion, at once', async ({
