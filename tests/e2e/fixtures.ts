@@ -79,6 +79,15 @@ export const expect = test.expect;
 export const THOUSANDS_MS = process.env.CI ? 15_000 : 5000;
 
 /**
+ * Lets the gallery's late writes happen now, not seconds later (079): tags are saved 1 to 2 s after an
+ * edit (metadata-store.ts), the previews' cache 1 s after an answer (cache-writer.ts). It moves the
+ * pages' clock on, which `page.clock.install()` must have put in before the gallery opened (in every
+ * page of the test, those opened later too; otherwise it keeps time with the real one). The write
+ * itself still takes a moment: poll what it writes, or wait a little before finding nothing written.
+ */
+export const passSaveDelay = (page: Page): Promise<void> => page.clock.runFor(2_100);
+
+/**
  * Cuts off every http(s) request that no route of the test answers, so tests never reach real sites.
  * Call it before the test's own routes: Playwright tries the route added last first, so those come
  * before this one.

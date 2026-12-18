@@ -1,7 +1,7 @@
 // Previews (021): web previews, and since 061 YouTube thumbnails too, behind one switch that is the
 // access to websites the user grants.
 import type { BrowserContext, Locator, Page, Route, Worker } from '@playwright/test';
-import { blockInternet, expect, fakePermissions, installModule, placeFolderWindow, test } from './fixtures';
+import { blockInternet, expect, fakePermissions, installModule, passSaveDelay, placeFolderWindow, test } from './fixtures';
 import { solidPng } from './png';
 
 const IMAGE = 'https://img.example/a.png';
@@ -120,6 +120,7 @@ test('turning previews on asks for websites, then shows each page image and YouT
   const { asked, youtube } = await serveSites(context);
   await seed(serviceWorker);
   const page = await context.newPage();
+  await page.clock.install();
   await fakePermissions(page);
   await openGallery(page, extensionId);
   const button = page.locator('#web-previews');
@@ -159,6 +160,7 @@ test('turning previews on asks for websites, then shows each page image and YouT
 
   // Cached: shown on the next visit without fetching again (076: written together, a moment after
   // they came in).
+  await passSaveDelay(page);
   await expect.poll(async () => (await cachedKeys(serviceWorker)).length).toBe(4);
   asked.length = 0;
   youtube.length = 0;
@@ -369,6 +371,7 @@ test('turning previews off stops the pages asked for, waiting or under way, and 
     for (const path of paths) await chrome.bookmarks.create({ parentId: '1', title: path.slice(1), url: `https://site.example${path}` });
   }, paths);
   const page = await context.newPage();
+  await page.clock.install();
   const cutOff: string[] = [];
   page.on('requestfailed', (request) => {
     if (request.url().startsWith('https://site.example/')) cutOff.push(new URL(request.url()).pathname);
@@ -389,7 +392,8 @@ test('turning previews off stops the pages asked for, waiting or under way, and 
   // An answer coming now is too late (the request is gone), and none of them is cached, even once the
   // cache has been written.
   await Promise.all(held.map((route) => answer(route).catch(() => {})));
-  await page.waitForTimeout(1500);
+  await passSaveDelay(page);
+  await page.waitForTimeout(300);
   expect(asked).toHaveLength(4);
   expect(await cachedKeys(serviceWorker)).toEqual([]);
   for (const path of paths) await expect(card(page, path.slice(1)).locator('img')).toHaveCount(0);
@@ -400,6 +404,7 @@ test('turning previews off stops the pages asked for, waiting or under way, and 
   await expect(button).toHaveText('미리보기 끄기');
   for (const path of paths) await expect(card(page, path.slice(1)).locator('img.card-image')).toHaveAttribute('src', IMAGE);
   expect(asked.slice(4).sort()).toEqual([...paths].sort());
+  await passSaveDelay(page);
   await expect.poll(async () => (await cachedKeys(serviceWorker)).length).toBe(paths.length);
 });
 

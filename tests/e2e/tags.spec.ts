@@ -1,5 +1,5 @@
 import type { Page, Worker } from '@playwright/test';
-import { chooseShow, expect, grantPreviews, installModule, shownChoice, test } from './fixtures';
+import { chooseShow, expect, grantPreviews, installModule, passSaveDelay, shownChoice, test } from './fixtures';
 import { solidPng } from './png';
 
 async function seed(worker: Worker, items: { title: string; url: string }[]) {
@@ -94,6 +94,7 @@ test('adds tags to a card, shows them, and keeps them in storage.sync across rel
     { title: '재즈', url: 'https://jazz.example/' },
   ]);
   const page = await context.newPage();
+  await page.clock.install();
   await openGallery(page, extensionId);
 
   await setTags(page, 0, '#힙합, lofi , 힙합');
@@ -110,6 +111,7 @@ test('adds tags to a card, shows them, and keeps them in storage.sync across rel
   await expect(card.locator('.card-tags-edit')).toBeFocused();
 
   // Saved to storage.sync (after the debounce) and shown again after a reload.
+  await passSaveDelay(page);
   await expect
     .poll(() => serviceWorker.evaluate(async () => Object.keys(await chrome.storage.sync.get(null)).sort()))
     .toEqual(['c0', 'm']);
@@ -156,6 +158,7 @@ test('tags that differ only in letter case are one tag on the rail and in the su
   const revision = () => serviceWorker.evaluate(async () => ((await chrome.storage.sync.get('m')).m as { r: string }).r);
   const saved = await revision();
   const page = await context.newPage();
+  await page.clock.install();
   await openGallery(page, extensionId);
 
   // One chip, named by the spelling more bookmarks have, counting the bookmarks of both.
@@ -163,9 +166,11 @@ test('tags that differ only in letter case are one tag on the rail and in the su
   await expect(chips).toHaveText(['#AI 3', '#재즈 1']);
   await expect(chips.first()).toHaveAttribute('data-tag-key', 'ai');
   await expect(chips.first()).toHaveAttribute('data-tag', 'AI');
-  // Each bookmark keeps its own spelling: opening the gallery saved nothing.
+  // Each bookmark keeps its own spelling: opening the gallery saved nothing, nor later (the time a save
+  // waits passed, and a moment for its write).
   expect(await chipTexts(page, 1)).toEqual(['#ai']);
-  await page.waitForTimeout(1500);
+  await passSaveDelay(page);
+  await page.waitForTimeout(300);
   expect(await revision()).toBe(saved);
   expect(await storedTags(serviceWorker, 'https://b.example/')).toEqual(['ai']);
 
@@ -382,6 +387,7 @@ test('warns when the sync space is nearly full and when a save does not fit', as
     await chrome.storage.sync.set(filler);
   });
   const page = await context.newPage();
+  await page.clock.install();
   await openGallery(page, extensionId);
   await expect(page.locator('#storage-warning')).toContainText('태그 저장 공간을 9');
   // The header's line says so too (hidden while all is well, 051: home.spec.ts).
@@ -389,6 +395,7 @@ test('warns when the sync space is nearly full and when a save does not fit', as
   await expect(page.locator('.home-sync')).toHaveText('저장 확인 필요');
 
   await setTags(page, 0, Array.from({ length: 10 }, (_, i) => `${i}${'가'.repeat(24)}`).join(', '));
+  await passSaveDelay(page);
   await expect(page.locator('#storage-warning')).toContainText('태그 저장 공간이 가득 차');
   // The tags stay on screen even though they could not be saved.
   expect((await chipTexts(page, 0)).length).toBe(10);
@@ -444,6 +451,7 @@ test('space, comma and Enter turn typed text into chips, saved at once', async (
   await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
   await installStore(serviceWorker);
   const page = await context.newPage();
+  await page.clock.install();
   await openGallery(page, extensionId);
   const input = await openTags(page, 0);
 
@@ -456,6 +464,7 @@ test('space, comma and Enter turn typed text into chips, saved at once', async (
   await expect(input).toBeFocused();
 
   // Saved while the editor is still open.
+  await passSaveDelay(page);
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(['힙합', '재즈', 'Lo-Fi']);
 
   // A tag already there (in any letter case) is not added again; the typed text is cleared.
@@ -473,6 +482,7 @@ test('space, comma and Enter turn typed text into chips, saved at once', async (
   await input.press('Enter');
   await expect(page.locator('.card-tags-form')).toHaveCount(0);
   expect(await chipTexts(page, 0)).toEqual(['#힙합', '#재즈', '#Lo-Fi', '#a', '#b', '#c', '#d']);
+  await passSaveDelay(page);
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(['힙합', '재즈', 'Lo-Fi', 'a', 'b', 'c', 'd']);
 });
 
@@ -484,6 +494,7 @@ test('Backspace in the empty field marks the last chip and removes it on a secon
   await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
   await installStore(serviceWorker);
   const page = await context.newPage();
+  await page.clock.install();
   await openGallery(page, extensionId);
   await setTags(page, 0, 'a b c d');
 
@@ -501,6 +512,7 @@ test('Backspace in the empty field marks the last chip and removes it on a secon
   expect(await editorChips(page, 0)).toEqual(['#a', '#b', '#c']);
   await input.press('Backspace');
   expect(await editorChips(page, 0)).toEqual(['#a', '#b']);
+  await passSaveDelay(page);
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(['a', 'b']);
 
   // Backspace with text in the field edits the text only.
@@ -516,6 +528,7 @@ test('Backspace in the empty field marks the last chip and removes it on a secon
   expect(await editorChips(page, 0)).toEqual(['#b']);
   await expect(input).toBeFocused();
   await expect(card.locator('.card-tags-form')).toHaveCount(1);
+  await passSaveDelay(page);
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(['b']);
 
   // Removing the last chip leaves no tags.
@@ -527,6 +540,7 @@ test('Backspace in the empty field marks the last chip and removes it on a secon
   await input.press('Enter');
   expect(await chipTexts(page, 0)).toEqual([]);
   await expect(page.locator('#tag-bar .tag-chip')).toHaveCount(0);
+  await passSaveDelay(page);
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual([]);
 });
 
@@ -534,6 +548,7 @@ test('anything but Backspace unmarks the last chip without removing it', async (
   await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
   await installStore(serviceWorker);
   const page = await context.newPage();
+  await page.clock.install();
   await openGallery(page, extensionId);
   await setTags(page, 0, 'a b c');
   const input = await openTags(page, 0);
@@ -584,6 +599,7 @@ test('anything but Backspace unmarks the last chip without removing it', async (
   await input.press('Escape');
   await expect(page.locator('.card-tags-form')).toHaveCount(0);
   expect(await chipTexts(page, 0)).toEqual(['#b']);
+  await passSaveDelay(page);
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(['b']);
 });
 
@@ -724,10 +740,13 @@ test('a bookmark takes up to ten tags: more are dropped from the field, and a bu
   await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
   await installStore(serviceWorker);
   const page = await context.newPage();
+  await page.clock.install();
   await openGallery(page, extensionId);
   const input = await openTags(page, 0);
   const bubble = page.locator('.card-tags-bubble');
   const box = page.locator('.card-tags-form-field');
+  /** The time the bubble shows (tag-editor.ts), passed on the page's clock. */
+  const bubbleTime = () => page.clock.runFor(3_100);
   const nine = Array.from({ length: 9 }, (_, i) => `t${i + 1}`);
 
   // Pasting eleven: the first ten become chips, the eleventh is cleared from the field.
@@ -737,7 +756,8 @@ test('a bookmark takes up to ten tags: more are dropped from the field, and a bu
   await expect(bubble).toHaveText(LIMIT_NOTE);
   await expect(bubble).toHaveAttribute('role', 'status');
   await expect(box).toHaveClass(/card-tags-form-field--warning/);
-  await expect(bubble).toBeHidden({ timeout: 5000 });
+  await bubbleTime();
+  await expect(bubble).toBeHidden();
   await expect(box).not.toHaveClass(/card-tags-form-field--warning/);
 
   // Enter, space and comma clear the text too.
@@ -750,7 +770,8 @@ test('a bookmark takes up to ten tags: more are dropped from the field, and a bu
   }
 
   // A tag already there is no new tag, so no bubble.
-  await expect(bubble).toBeHidden({ timeout: 5000 });
+  await bubbleTime();
+  await expect(bubble).toBeHidden();
   await input.fill('T1 ');
   await expect(input).toHaveValue('');
   await expect(bubble).toBeHidden();
@@ -766,6 +787,7 @@ test('a bookmark takes up to ten tags: more are dropped from the field, and a bu
   await input.press('Escape');
   await expect(bubble).toHaveCount(0);
   expect((await chipTexts(page, 0)).length).toBe(10);
+  await passSaveDelay(page);
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual([...nine, '새것']);
 });
 
@@ -777,6 +799,7 @@ test('a tag takes up to 25 characters: a longer word stays in the field as typed
   await seed(serviceWorker, [{ title: 'A', url: 'https://a.example/' }]);
   await installStore(serviceWorker);
   const page = await context.newPage();
+  await page.clock.install();
   await openGallery(page, extensionId);
   const input = await openTags(page, 0);
   const bubble = page.locator('.card-tags-bubble');
@@ -808,6 +831,7 @@ test('a tag takes up to 25 characters: a longer word stays in the field as typed
   // Closing drops it.
   await page.locator('#search').click();
   expect(await chipTexts(page, 0)).toEqual([`#${'가'.repeat(25)}`, '#a', '#b']);
+  await passSaveDelay(page);
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(['가'.repeat(25), 'a', 'b']);
 });
 
