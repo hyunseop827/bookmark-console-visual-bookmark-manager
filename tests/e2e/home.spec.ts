@@ -390,7 +390,7 @@ test('the chosen tile stands out: lifted with a ring, the others of its list dim
   await expect.poll(async () => (await look(a)).transform).toBe('none');
 });
 
-test('the dock goes back to the library when its tile is gone', async ({ context, extensionId, serviceWorker }) => {
+test('the dock goes back to the library when its tile is gone, the others no longer dim (079)', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
@@ -399,6 +399,20 @@ test('the dock goes back to the library when its tile is gone', async ({ context
   // A search that hides it.
   await page.locator('#search').fill('없는 말');
   await expect(page.locator('#dock-library')).toBeVisible();
+
+  // Hidden by a search that still shows another: that one is not dim, as beside a chosen tile (079).
+  const tile = (title: string) => page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: new RegExp(`^${title}$`) }) });
+  const opacity = (title: string) => tile(title).evaluate((element) => getComputedStyle(element).opacity);
+  await page.locator('#search').fill('youtube');
+  await tile('영상').locator('.card-link').click();
+  await expect(tile('영상')).toHaveClass(/tile--selected/);
+  await page.mouse.move(5, 990);
+  await expect.poll(() => opacity('재즈 라디오')).toBe('0.72');
+  await page.locator('#search').fill('youtube 재즈');
+  await expect(tile('영상')).toBeHidden();
+  await expect(page.locator('#dock-library')).toBeVisible();
+  await expect(page.locator('.tile--selected')).toHaveCount(0);
+  await expect.poll(() => opacity('재즈 라디오')).toBe('1');
 });
 
 test('the key guide lists the keys at the bottom of the dock (along the bottom without a dock), and follows a changed shortcut', async ({

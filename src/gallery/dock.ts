@@ -291,6 +291,8 @@ export function startDock(hooks: DockHooks): Dock {
     }
     const info = tile && !tile.hidden ? hooks.describe(tile) : undefined;
     if (!tile || !info) {
+      // Hidden (a search) or not one to show: not chosen any more, so its list dims none of the others (079).
+      tile?.classList.remove('tile--selected');
       leave();
       showLibrary();
       return;
