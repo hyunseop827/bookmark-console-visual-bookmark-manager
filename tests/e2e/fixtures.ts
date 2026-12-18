@@ -99,8 +99,9 @@ export const HARDEST_PIXEL = { light: [144, 146, 157], dark: [119, 123, 135] } a
 
 /**
  * The contrast (WCAG's) of the words of `locator` with what they lie on (079): its background and those of
- * the elements it is in, drawn over `under`, which stands for the backdrop (HARDEST_PIXEL). Colors only:
- * a background image (a gradient) is not counted.
+ * the elements it is in, drawn over `under`, which stands for the backdrop (HARDEST_PIXEL). Colors only,
+ * with the gradients of one color the sheet lays over a background as one more (a glass under the
+ * pointer); any other background image is not counted.
  */
 export function contrastOver(locator: Locator, under: readonly number[]): Promise<number> {
   return locator.evaluate((element, under) => {
@@ -110,7 +111,12 @@ export function contrastOver(locator: Locator, under: readonly number[]): Promis
     };
     const drawn = (below: number[], color: number[]) => color.map((part, at) => (at === 3 ? 1 : part * color[3]! + below[at]! * (1 - color[3]!)));
     const layers: number[][] = [];
-    for (let at: Element | null = element; at && at !== document.body; at = at.parentElement) layers.unshift(rgba(getComputedStyle(at).backgroundColor));
+    for (let at: Element | null = element; at && at !== document.body; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      // The first image is drawn on top, the color under them all.
+      const glass = [...style.backgroundImage.matchAll(/linear-gradient\((rgba?\([^)]*\)), \1\)/g)].map((match) => rgba(match[1]!));
+      layers.unshift(rgba(style.backgroundColor), ...glass.reverse());
+    }
     const back = layers.reduce(drawn, [...under, 1]);
     const words = drawn(back, rgba(getComputedStyle(element).color));
     const luminance = (color: number[]) => {
