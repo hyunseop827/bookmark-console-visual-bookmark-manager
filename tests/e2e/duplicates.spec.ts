@@ -469,7 +469,7 @@ test('tidying works on the bookmarks as they are when confirmed: a page always k
   await expect(status).toContainText('중복 1개를 지웠습니다.');
   await expect(status).not.toHaveClass(/gallery-status--error/);
 
-  // While a tidy-up runs (its deletes slowed here), another press asks nothing and does nothing.
+  // While a tidy-up runs (its deletes held here until let go), another press asks nothing and does nothing.
   await serviceWorker.evaluate(async () => {
     await chrome.bookmarks.create({ parentId: '1', title: 'K4', url: 'https://k.example/' });
     await chrome.bookmarks.create({ parentId: '1', title: 'Q4', url: 'https://q.example/' });
@@ -477,8 +477,9 @@ test('tidying works on the bookmarks as they are when confirmed: a page always k
   await expect(page.locator('#cards .dup-group')).toHaveCount(2);
   await page.evaluate(() => {
     const remove = chrome.bookmarks.remove.bind(chrome.bookmarks) as (id: string) => Promise<void>;
+    const letGo = new Promise<void>((resolve) => Object.assign(window, { letDeletesGo: resolve }));
     (chrome.bookmarks as unknown as { remove: unknown }).remove = async (id: string) => {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await letGo;
       return remove(id);
     };
   });
@@ -487,6 +488,7 @@ test('tidying works on the bookmarks as they are when confirmed: a page always k
   await header(page, 'q.example').locator('.dup-keep-one').click();
   await page.locator('#duplicates-clean').click();
   await expect(page.locator('#confirm')).toBeHidden();
+  await page.evaluate(() => (window as unknown as { letDeletesGo: () => void }).letDeletesGo());
   await expect.poll(() => titlesOf(serviceWorker, 'k.example')).toEqual(['K2']);
   // The first one's message, with its 되돌리기, is the one shown; the other page is untouched.
   await expect(status).toContainText('중복 1개를 지웠습니다.');

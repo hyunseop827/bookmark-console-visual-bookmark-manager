@@ -660,12 +660,15 @@ test('resting on a folder while dragging does not open it; dropped in its middle
 }) => {
   const { a, music } = await seed(serviceWorker);
   const page = await context.newPage();
+  await page.clock.install();
   await page.setViewportSize({ width: 1400, height: 900 });
   await openGallery(page, extensionId);
   const boxM = (await tile(page, music).boundingBox())!;
   await pickUp(page, tile(page, a), boxM.x + boxM.width / 2, boxM.y + boxM.height / 3);
   await expect(tile(page, music)).toHaveClass(/drop-into/);
-  await page.waitForTimeout(1200);
+  // Resting there more than a second, on the page's clock (079), and a moment for what it would open.
+  await page.clock.runFor(1_200);
+  await page.waitForTimeout(300);
   await expect(page.locator('#folder-window')).toBeHidden();
   await page.mouse.up();
   await expect.poll(() => childTitles(serviceWorker, music)).toEqual(['M1', '재즈', 'A']);

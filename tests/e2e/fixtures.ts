@@ -54,9 +54,10 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
       locale: 'ko-KR',
       args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`, '--lang=ko'],
     });
-    // By its page (the welcome takes #welcome from its address once shown).
+    // By its page (the welcome takes #welcome from its address once shown). Looked for often, as every
+    // test waits for it and it comes about 0.1 s after the launch (079).
     const isWelcome = (page: Page) => page.url().includes('/gallery/index.html');
-    for (let tries = 0; tries < 100 && !context.pages().some(isWelcome); tries++) await new Promise((done) => setTimeout(done, 50));
+    for (let tries = 0; tries < 500 && !context.pages().some(isWelcome); tries++) await new Promise((done) => setTimeout(done, 10));
     if (!keepWelcome) await Promise.all(context.pages().filter(isWelcome).map((page) => page.close()));
     // Alt+Shift+B is Chrome's own key on Linux and Windows (it focuses the bookmark bar), so Chrome gives
     // the gallery none there, and a toast offering to set one (049) would lie over what tests press.
@@ -86,6 +87,17 @@ export const THOUSANDS_MS = process.env.CI ? 15_000 : 5000;
  * itself still takes a moment: poll what it writes, or wait a little before finding nothing written.
  */
 export const passSaveDelay = (page: Page): Promise<void> => page.clock.runFor(2_100);
+
+/**
+ * Waits until the gallery has been drawn again for every change made in Chrome's bookmarks so far (079):
+ * a bookmark made after them in Other bookmarks is counted in the header. For checks that something
+ * outlasts that redraw, in place of a wait as long as it might take; Other bookmarks has one more.
+ */
+export async function redrawnSince(page: Page, worker: Worker): Promise<void> {
+  const before = (await page.locator('#count').textContent()) ?? '';
+  await worker.evaluate(() => chrome.bookmarks.create({ parentId: '2', title: 'Z', url: 'https://z.example/' }));
+  await expect(page.locator('#count')).not.toHaveText(before);
+}
 
 /**
  * Cuts off every http(s) request that no route of the test answers, so tests never reach real sites.

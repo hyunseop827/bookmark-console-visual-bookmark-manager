@@ -1,7 +1,7 @@
 // The editing flow (046): messages as a toast that can undo a delete, focus kept on the tiles after
 // an edit or a delete, and keys for the chosen tile (F2, Delete, Shift+F10 to the dock).
 import type { Page, Worker } from '@playwright/test';
-import { chooseShow, expect, passSaveDelay, test } from './fixtures';
+import { chooseShow, expect, passSaveDelay, redrawnSince, test } from './fixtures';
 
 async function seed(worker: Worker) {
   return worker.evaluate(async () => {
@@ -187,7 +187,7 @@ test('a folder renamed in the folder window keeps focus there, even once redrawn
   await expect(renamed.locator('.folder-open')).toBeFocused();
   // Chrome's change comes back and the tiles are drawn again.
   await expect(tile(page, '블루스')).toHaveCount(1);
-  await page.waitForTimeout(1200);
+  await redrawnSince(page, serviceWorker);
   await expect(renamed.locator('.folder-open')).toBeFocused();
 });
 

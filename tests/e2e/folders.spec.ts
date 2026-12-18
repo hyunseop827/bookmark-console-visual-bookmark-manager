@@ -1,5 +1,5 @@
 import type { Locator, Page, Worker } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, redrawnSince, test } from './fixtures';
 
 /**
  * Bookmark bar: A, 음악/[힙합 영상, 재즈/[J1]]. Other bookmarks: O1. Mobile bookmarks stays empty.
@@ -158,7 +158,7 @@ test('new folder asks for a name first, then makes it in the bar or in the open 
   await expect(dialog).toBeHidden();
   await expect(folderTile(page, '공부').locator('.folder-open')).toBeFocused();
   // Chrome's onCreated redraws the tiles a moment later; focus stays on the new tile.
-  await page.waitForTimeout(1000);
+  await redrawnSince(page, serviceWorker);
   await expect(folderTile(page, '공부').locator('.folder-open')).toBeFocused();
   expect(await bookmarkTitles(serviceWorker, '1')).toEqual(['A', '음악', '공부']);
 
@@ -169,7 +169,7 @@ test('new folder asks for a name first, then makes it in the bar or in the open 
   await expect(page.locator('#folder-window')).toBeVisible();
   await expect(folderTile(page.locator('#folder-cards'), '새 폴더')).toBeVisible();
   expect(await bookmarkTitles(serviceWorker, music)).toEqual(['힙합 영상', '재즈', '새 폴더']);
-  await page.waitForTimeout(1000);
+  await redrawnSince(page, serviceWorker);
   await expect(folderTile(page.locator('#folder-cards'), '새 폴더').locator('.folder-open')).toBeFocused();
   // Escape in the name dialog closes only the name dialog.
   await page.locator('#folder-new').click();
@@ -418,21 +418,24 @@ test('a folder with many bookmarks shows every card at full height, text rows in
   /**
    * Titles of the cards shown in the list (off-screen cards skip layout: content-visibility), each
    * with whether its text rows end below the card (cut off). Measured once cards scrolled into view
-   * have been laid out.
+   * have been laid out: none of them has its contents skipped any more (079: a frame or two, not 1 s).
    */
   const shownCards = () =>
     page.locator('#folder-cards').evaluate(async (list) => {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      const view = list.getBoundingClientRect();
-      return [...list.querySelectorAll('.card')]
-        .filter((card) => {
+      const shown = () => {
+        const view = list.getBoundingClientRect();
+        return [...list.querySelectorAll('.card')].filter((card) => {
           const box = card.getBoundingClientRect();
           return box.bottom > view.top && box.top < view.bottom;
-        })
-        .map((card) => {
-          const cut = card.querySelector('.card-body')!.getBoundingClientRect().bottom > card.getBoundingClientRect().bottom + 1;
-          return `${card.querySelector('.card-title')!.textContent}${cut ? ' (cut)' : ''}`;
         });
+      };
+      const skipped = () => shown().some((card) => !card.querySelector('.card-body')!.checkVisibility({ contentVisibilityAuto: true }));
+      // At most a second of frames: then measured as they are.
+      for (let frames = 0; frames < 60 && skipped(); frames++) await new Promise((drawn) => requestAnimationFrame(drawn));
+      return shown().map((card) => {
+        const cut = card.querySelector('.card-body')!.getBoundingClientRect().bottom > card.getBoundingClientRect().bottom + 1;
+        return `${card.querySelector('.card-title')!.textContent}${cut ? ' (cut)' : ''}`;
+      });
     });
   const top = await shownCards();
   expect(top.length).toBeGreaterThan(0);

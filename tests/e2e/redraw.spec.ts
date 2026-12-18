@@ -139,11 +139,11 @@ test('switching between the search view and the outer view keeps the cards and s
 
 test('a change while thousands of bookmarks are shown rebuilds one card', async ({ context, extensionId, serviceWorker }) => {
   const first = await serviceWorker.evaluate(async () => {
-    let id = '';
-    for (let i = 0; i < 2000; i++) {
-      const node = await chrome.bookmarks.create({ parentId: '1', title: `B${i}`, url: `https://b${i}.example/` });
-      if (i === 0) id = node.id;
-    }
+    // B0 first, then the others all at once (079: one by one, they took seconds).
+    const { id } = await chrome.bookmarks.create({ parentId: '1', title: 'B0', url: 'https://b0.example/' });
+    await Promise.all(
+      Array.from({ length: 1999 }, (_, i) => chrome.bookmarks.create({ parentId: '1', title: `B${i + 1}`, url: `https://b${i + 1}.example/` })),
+    );
     return id;
   });
   const page = await context.newPage();

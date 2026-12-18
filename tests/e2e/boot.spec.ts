@@ -79,19 +79,20 @@ test('a first drawing that fails says so too, in English when the page is', asyn
 
 test('a first drawing overtaken by a load for a change: that load failing says so too', async ({ context, extensionId, serviceWorker }) => {
   const page = await context.newPage();
-  // The first read of the bookmarks is slow and the later ones fail.
+  // The first read of the bookmarks is slow (answered when the test says so: answerFirstTree) and the
+  // later ones fail.
   await page.addInitScript(() => {
     const api = (globalThis as { chrome?: typeof chrome }).chrome;
     if (!api?.bookmarks) return;
     const getTree = api.bookmarks.getTree.bind(api.bookmarks);
-    const flags = globalThis as unknown as { firstTreeAsked?: boolean; firstTreeDone?: boolean };
+    const flags = globalThis as unknown as { firstTreeAsked?: boolean; firstTreeDone?: boolean; answerFirstTree?: () => void };
     let asked = 0;
     Object.assign(api.bookmarks, {
       getTree: async () => {
         asked += 1;
         if (asked > 1) throw new Error('Bookmarks are broken');
         flags.firstTreeAsked = true;
-        await new Promise((resolve) => setTimeout(resolve, 2000));
+        await new Promise<void>((resolve) => (flags.answerFirstTree = resolve));
         const tree = await getTree();
         flags.firstTreeDone = true;
         return tree;
@@ -107,6 +108,7 @@ test('a first drawing overtaken by a load for a change: that load failing says s
   await expect(guide).toBeVisible();
   await expect(guide).toHaveAccessibleDescription('Bookmarks are broken');
   // The load overtaken draws nothing when it ends.
+  await page.evaluate(() => (globalThis as unknown as { answerFirstTree: () => void }).answerFirstTree());
   await page.waitForFunction(() => (globalThis as { firstTreeDone?: boolean }).firstTreeDone === true);
   await expect(page.locator('body')).not.toHaveAttribute('data-ready', 'true');
   await expect(guide).toBeVisible();
@@ -126,6 +128,7 @@ test('this PC’s photos that cannot be read are left out: the gallery opens wit
     await g.photoModule.storePhoto(await g.urlKeyModule.urlKey('https://a.example/'), new Blob([bytes], { type: 'image/png' }));
   }, solidPng(32, 18).toString('base64'));
   const page = await context.newPage();
+  await page.clock.install();
   await page.goto(galleryUrl(extensionId));
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();
   const photoOfA = card(page, 'A').locator('img.card-image[src^="blob:"]');
@@ -148,8 +151,10 @@ test('this PC’s photos that cannot be read are left out: the gallery opens wit
   await expect(status).toHaveText('이 PC의 사진을 읽지 못해 사진 없이 열었습니다.');
   await expect(status).toHaveClass(/gallery-status--error/);
 
-  // Once: gone after its time, it does not come again when the gallery is drawn again.
-  await expect(status).toBeEmpty({ timeout: 10_000 });
+  // Once: gone after its time (6 s, passed on the page's clock), it does not come again when the
+  // gallery is drawn again.
+  await page.clock.runFor(6_100);
+  await expect(status).toBeEmpty();
   await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: 'B', url: 'https://b.example/' }));
   await expect(card(page, 'B')).toBeVisible();
   await expect(status).toBeEmpty();
