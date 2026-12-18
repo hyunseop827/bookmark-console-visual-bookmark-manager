@@ -112,17 +112,27 @@ describe('nearestInRows', () => {
     expect(nearestInRows(0, () => rects[0]!, 0, 0)).toBe(-1);
   });
 
-  it('finds the same tile among thousands as a look at every one, measuring only the rows around the point', () => {
-    // 3,000 tiles, seven to a row; each row as tall as its tallest, as the grid draws them.
-    const tiles = Array.from({ length: 3000 }, (_, index) => ({ left: (index % 7) * 228, top: Math.floor(index / 7) * 232, width: 216, height: 220 }));
-    tiles[705]!.top -= 4; // the chosen tile, lifted
-    // Tiles still sliding to their new places (079), half way from the start of the row below and from
-    // the end of the row above.
-    Object.assign(tiles[1406]!, { left: tiles[1406]!.left - 684, top: tiles[1406]!.top + 116 });
-    Object.assign(tiles[2107]!, { left: tiles[2107]!.left + 684, top: tiles[2107]!.top - 116 });
-    const points = Array.from({ length: 300 }, (_, step) => [(step * 397) % 1800 - 100, (step * 7919) % 99_400 - 60] as const);
+  // A narrow window and the widest (079): what is measured grows with the tiles in a row, not with the rows.
+  it.each([
+    [7, 40],
+    [28, 100],
+  ])('finds the same tile among thousands as a look at every one, measuring only the rows around the point (%i to a row: fewer than %i)', (perRow, most) => {
+    // 3,000 tiles; each row as tall as its tallest, as the grid draws them.
+    const tiles = Array.from({ length: 3000 }, (_, index) => ({ left: (index % perRow) * 228, top: Math.floor(index / perRow) * 232, width: 216, height: 220 }));
+    const rows = Math.ceil(tiles.length / perRow);
+    const lifted = Math.floor(rows / 4) * perRow + 5;
+    const toNextRow = Math.floor(rows / 2) * perRow + perRow - 1;
+    const toRowAbove = Math.floor((rows * 3) / 4) * perRow;
+    tiles[lifted]!.top -= 4; // the chosen tile, lifted
+    // Tiles still sliding to their new places (079): the last of a row half way to the start of the row
+    // below, the first of a row half way to the end of the row above.
+    const half = ((perRow - 1) / 2) * 228;
+    Object.assign(tiles[toNextRow]!, { left: tiles[toNextRow]!.left - half, top: tiles[toNextRow]!.top + 116 });
+    Object.assign(tiles[toRowAbove]!, { left: tiles[toRowAbove]!.left + half, top: tiles[toRowAbove]!.top - 116 });
+    // Over the tiles, between them and beside them, down to the end of the last row (below it: -1, above).
+    const points = Array.from({ length: 300 }, (_, step) => [(step * 397) % (perRow * 228 + 200) - 100, (step * 7919) % ((rows - 1) * 232 + 280) - 60] as const);
     // And around the tiles out of their rows.
-    for (const index of [705, 1406, 2107]) {
+    for (const index of [lifted, toNextRow, toRowAbove]) {
       const { left, top, width, height } = tiles[index]!;
       for (let dx = -60; dx <= width + 60; dx += 40) for (let dy = -60; dy <= height + 60; dy += 40) points.push([left + dx, top + dy]);
     }
@@ -131,7 +141,7 @@ describe('nearestInRows', () => {
       let measured = 0;
       const found = nearestInRows(tiles.length, (index) => ((measured += 1), tiles[index]!), x, y);
       expect(found).toBe(distances.indexOf(Math.min(...distances)));
-      expect(measured).toBeLessThan(60);
+      expect(measured).toBeLessThan(most);
     }
   });
 });
