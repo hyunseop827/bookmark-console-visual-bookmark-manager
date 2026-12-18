@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EDGE_ZONE, edgeStep, gapPlacement, nearestIndex, placementAt } from '../../src/gallery/drag';
+import { EDGE_ZONE, edgeStep, gapPlacement, nearestInRows, placementAt } from '../../src/gallery/drag';
 import { SORT_ORDERS, isSortOrder, sortEntries, type SortKey } from '../../src/gallery/sort';
 
 /** Chrome's order: folder 나, bookmark b10, folder 가, bookmark b2, bookmark B1. */
@@ -83,31 +83,56 @@ describe('gapPlacement', () => {
   });
 });
 
-describe('nearestIndex', () => {
+describe('nearestInRows', () => {
   // Two tiles in a row with a 20px gap, and one in the next row.
   const rects = [
     { left: 0, top: 0, width: 100, height: 100 },
     { left: 120, top: 0, width: 100, height: 100 },
     { left: 0, top: 120, width: 100, height: 100 },
   ];
+  const nearest = (x: number, y: number) => nearestInRows(rects.length, (index) => rects[index]!, x, y);
 
   it('is the tile under the point', () => {
-    expect(nearestIndex(rects, 50, 50)).toBe(0);
-    expect(nearestIndex(rects, 150, 50)).toBe(1);
-    expect(nearestIndex(rects, 50, 150)).toBe(2);
+    expect(nearest(50, 50)).toBe(0);
+    expect(nearest(150, 50)).toBe(1);
+    expect(nearest(50, 150)).toBe(2);
   });
 
-  it('is the closest tile for a point in a gap or beyond the tiles', () => {
-    expect(nearestIndex(rects, 105, 50)).toBe(0);
-    expect(nearestIndex(rects, 116, 50)).toBe(1);
-    expect(nearestIndex(rects, 50, 115)).toBe(2);
-    expect(nearestIndex(rects, 400, 40)).toBe(1);
-    expect(nearestIndex(rects, -30, 300)).toBe(2);
+  it('is the closest tile for a point in a gap or beside the tiles', () => {
+    expect(nearest(105, 50)).toBe(0);
+    expect(nearest(116, 50)).toBe(1);
+    expect(nearest(50, 115)).toBe(2);
+    expect(nearest(400, 40)).toBe(1);
+    expect(nearest(-30, 200)).toBe(2);
   });
 
-  it('takes the first of equally near tiles, and is -1 without tiles', () => {
-    expect(nearestIndex(rects, 110, 50)).toBe(0);
-    expect(nearestIndex([], 0, 0)).toBe(-1);
+  it('takes the first of equally near tiles, and is -1 below the last row and without tiles', () => {
+    expect(nearest(110, 50)).toBe(0);
+    expect(nearest(50, 230)).toBe(-1);
+    expect(nearestInRows(0, () => rects[0]!, 0, 0)).toBe(-1);
+  });
+
+  it('finds the same tile among thousands as a look at every one, measuring only the rows around the point', () => {
+    // 3,000 tiles, seven to a row; each row as tall as its tallest, as the grid draws them.
+    const tiles = Array.from({ length: 3000 }, (_, index) => ({ left: (index % 7) * 228, top: Math.floor(index / 7) * 232, width: 216, height: 220 }));
+    tiles[705]!.top -= 4; // the chosen tile, lifted
+    // Tiles still sliding to their new places (079), half way from the start of the row below and from
+    // the end of the row above.
+    Object.assign(tiles[1406]!, { left: tiles[1406]!.left - 684, top: tiles[1406]!.top + 116 });
+    Object.assign(tiles[2107]!, { left: tiles[2107]!.left + 684, top: tiles[2107]!.top - 116 });
+    const points = Array.from({ length: 300 }, (_, step) => [(step * 397) % 1800 - 100, (step * 7919) % 99_400 - 60] as const);
+    // And around the tiles out of their rows.
+    for (const index of [705, 1406, 2107]) {
+      const { left, top, width, height } = tiles[index]!;
+      for (let dx = -60; dx <= width + 60; dx += 40) for (let dy = -60; dy <= height + 60; dy += 40) points.push([left + dx, top + dy]);
+    }
+    for (const [x, y] of points) {
+      const distances = tiles.map(({ left, top, width, height }) => Math.hypot(Math.max(left - x, 0, x - left - width), Math.max(top - y, 0, y - top - height)));
+      let measured = 0;
+      const found = nearestInRows(tiles.length, (index) => ((measured += 1), tiles[index]!), x, y);
+      expect(found).toBe(distances.indexOf(Math.min(...distances)));
+      expect(measured).toBeLessThan(60);
+    }
   });
 });
 

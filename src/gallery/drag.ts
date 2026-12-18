@@ -39,20 +39,52 @@ export function gapPlacement(x: number, rect: { left: number; width: number }): 
   return x < rect.left + rect.width / 2 ? 'before' : 'after';
 }
 
-/** Index of the rect nearest to (`x`, `y`) (distance 0 inside it; the first of equals), or -1 when there are none. */
-export function nearestIndex(rects: readonly Rect[], x: number, y: number): number {
+/**
+ * How much farther than the nearest tile so far the rows are still searched: a lifted tile, or one
+ * still sliding to its new place, stands out of its row.
+ */
+const OUT_OF_ROW = 60;
+
+/** Index of the first of `count` rects, in rows from top to bottom, that ends at `y` or below; `count` when none does. */
+function firstEndingAt(count: number, rectOf: (index: number) => Rect, y: number): number {
+  let low = 0;
+  let high = count;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    const rect = rectOf(middle);
+    if (rect.top + rect.height < y) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+/**
+ * Index of the rect nearest to (`x`, `y`) among `count` in rows from top to bottom (distance 0 inside
+ * it; the first of equals), or -1 below the last row and when there are none. Only the rows around `y`
+ * are measured (079): this runs at every move of a drag, over thousands of tiles.
+ */
+export function nearestInRows(count: number, rectOf: (index: number) => Rect, x: number, y: number): number {
   let best = -1;
   let bestDistance = Infinity;
-  rects.forEach((rect, index) => {
+  let below = true;
+  /** Takes the rect at `index` if it is nearer; false once its row is farther than the nearest rect so far. */
+  const look = (index: number): boolean => {
+    const rect = rectOf(index);
+    const bottom = rect.top + rect.height;
+    if (y <= bottom) below = false;
     const dx = Math.max(rect.left - x, 0, x - (rect.left + rect.width));
-    const dy = Math.max(rect.top - y, 0, y - (rect.top + rect.height));
+    const dy = Math.max(rect.top - y, 0, y - bottom);
     const distance = Math.hypot(dx, dy);
-    if (distance < bestDistance) {
+    if (distance < bestDistance || (distance === bestDistance && index < best)) {
       best = index;
       bestDistance = distance;
     }
-  });
-  return best;
+    return dy <= bestDistance + OUT_OF_ROW;
+  };
+  const start = firstEndingAt(count, rectOf, y);
+  for (let index = start; index < count && look(index); index += 1);
+  for (let index = start - 1; index >= 0 && look(index); index -= 1);
+  return below ? -1 : best;
 }
 
 /** Pointer within this many pixels of a scroll area's top or bottom edge scrolls it while dragging. */
@@ -106,9 +138,21 @@ let draggedTile: HTMLElement | undefined;
 let origin: { parent: Node; next: Node | null } | undefined;
 let anchor: { target: HTMLElement; placement: 'before' | 'after' } | undefined;
 let dropped = false;
+/** The element marked as where the drop goes. */
+let marked: Element | undefined;
 
 /** How long the other tiles take to slide to their new places. */
 export const SLIDE_MS = 300;
+
+/** The tiles shown in `list`, in order: rows from top to bottom. */
+function tilesIn(list: Element): HTMLElement[] {
+  return [...list.children].filter((child): child is HTMLElement => child.matches(TILES) && !(child as HTMLElement).hidden);
+}
+
+/** The tile of `tiles` (one list's) nearest to the pointer; none below the last row, which is the end of the list. */
+function nearestTile(tiles: readonly HTMLElement[], event: DragEvent): HTMLElement | undefined {
+  return tiles[nearestInRows(tiles.length, (index) => tiles[index]!.getBoundingClientRect(), event.clientX, event.clientY)];
+}
 
 /**
  * Runs `change` (which moves tiles in the page) and slides the tiles on screen from where they
@@ -118,12 +162,19 @@ function slide(doc: Document, change: () => void): void {
   const view = doc.defaultView;
   const still = view?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? true;
   const height = view?.innerHeight ?? 0;
-  const onScreen = (rect: DOMRect) => rect.bottom > -200 && rect.top < height + 200;
   const before = new Map<HTMLElement, DOMRect>();
   if (!still) {
-    for (const tile of doc.querySelectorAll<HTMLElement>(TILES)) {
-      const rect = tile.getBoundingClientRect();
-      if (tile !== draggedTile && onScreen(rect)) before.set(tile, rect);
+    // Only the rows on the screen, and a little more (079), of the gallery's list and each open folder
+    // window's (a closed one's tiles have no place).
+    for (const list of doc.querySelectorAll('.cards')) {
+      if (list.getClientRects().length === 0) continue;
+      const tiles = tilesIn(list).filter((tile) => tile !== draggedTile);
+      const rectOf = (index: number) => tiles[index]!.getBoundingClientRect();
+      for (let index = firstEndingAt(tiles.length, rectOf, -200); index < tiles.length; index += 1) {
+        const rect = rectOf(index);
+        if (rect.top > height + 200) break;
+        before.set(tiles[index]!, rect);
+      }
     }
   }
   change();
@@ -161,10 +212,10 @@ function slotMoved(): boolean {
   return draggedTile !== undefined && origin !== undefined && (draggedTile.parentNode !== origin.parent || draggedTile.nextSibling !== origin.next);
 }
 
-function clearMarks(doc: Document): void {
-  for (const marked of doc.querySelectorAll(MARKS.map((mark) => `.${mark}`).join(', '))) {
-    marked.classList.remove(...MARKS);
-  }
+/** Takes the mark off where the drop was to go: one element, kept (079), not looked for in the whole page. */
+function clearMark(): void {
+  marked?.classList.remove(...MARKS);
+  marked = undefined;
 }
 
 /**
@@ -211,10 +262,7 @@ export function enableDrag(root: HTMLElement, targets: string, options: DragOpti
     const under = (event.target as Element | null)?.closest<HTMLElement>(TILES);
     if (under) return under === draggedTile;
     if (!listTarget) return false;
-    const tiles = [...root.querySelectorAll<HTMLElement>(TILES)].filter((tile) => tile.parentElement === root && !tile.hidden);
-    const rects = tiles.map((tile) => tile.getBoundingClientRect());
-    if (rects.every((rect) => event.clientY > rect.bottom)) return false;
-    return tiles[nearestIndex(rects, event.clientX, event.clientY)] === draggedTile;
+    return nearestTile(tilesIn(root), event) === draggedTile;
   };
 
   /** The target of a drop of `id` at the event's pointer and where it lands, or undefined. */
@@ -226,13 +274,7 @@ export function enableDrag(root: HTMLElement, targets: string, options: DragOpti
     }
     if (!listTarget) return undefined;
     // The slot is not a place beside which to drop.
-    const tiles = [...root.querySelectorAll<HTMLElement>(TILES)].filter(
-      (tile) => tile.parentElement === root && !tile.hidden && tile !== draggedTile,
-    );
-    const rects = tiles.map((tile) => tile.getBoundingClientRect());
-    // Below the last row is the end of the list, not beside a tile of that row.
-    const belowAll = rects.every((rect) => event.clientY > rect.bottom);
-    const nearest = belowAll ? undefined : tiles[nearestIndex(rects, event.clientX, event.clientY)];
+    const nearest = nearestTile(tilesIn(root).filter((tile) => tile !== draggedTile), event);
     const besideTile = nearest ? options.placement(id, nearest, event, false) : undefined;
     if (nearest && besideTile) return { target: nearest, placement: besideTile };
     const intoList = options.placement(id, root, event, false);
@@ -250,7 +292,7 @@ export function enableDrag(root: HTMLElement, targets: string, options: DragOpti
     const from = origin;
     const putBack = !dropped && slotMoved();
     draggingId = undefined;
-    clearMarks(doc);
+    clearMark();
     for (const dragged of doc.querySelectorAll('.tile--dragging')) dragged.classList.remove('tile--dragging');
     tile?.classList.remove('tile--dragging');
     draggedTile = undefined;
@@ -297,7 +339,7 @@ export function enableDrag(root: HTMLElement, targets: string, options: DragOpti
    */
   const over = (event: DragEvent) => {
     if (draggingId === undefined) return;
-    clearMarks(doc);
+    clearMark();
     if ((options.live?.() ?? false) && onSlot(event)) {
       // On the slot: the drop stays there.
       event.preventDefault();
@@ -309,16 +351,19 @@ export function enableDrag(root: HTMLElement, targets: string, options: DragOpti
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     if (slotsBeside(found)) moveSlot(found.target, found.placement);
-    else found.target.classList.add(`drop-${found.placement}`);
+    else {
+      marked = found.target;
+      marked.classList.add(`drop-${found.placement}`);
+    }
   };
   root.addEventListener('dragenter', over);
   root.addEventListener('dragover', over);
   root.addEventListener('dragleave', (event) => {
-    if (!root.contains(event.relatedTarget as Node | null)) clearMarks(doc);
+    if (!root.contains(event.relatedTarget as Node | null)) clearMark();
   });
   root.addEventListener('drop', (event) => {
     const id = draggingId;
-    clearMarks(doc);
+    clearMark();
     if (id === undefined) return;
     if ((options.live?.() ?? false) && onSlot(event)) {
       event.preventDefault();
