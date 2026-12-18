@@ -1,5 +1,5 @@
 // Launches Chromium with dist/ loaded as an unpacked extension.
-import { chromium, test as base, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { chromium, test as base, type BrowserContext, type Locator, type Page, type Worker } from '@playwright/test';
 import { build } from 'esbuild';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,6 +90,37 @@ export const THOUSANDS_MS = process.env.CI ? 15_000 : 5000;
  * itself still takes a moment: poll what it writes, or wait a little before finding nothing written.
  */
 export const passSaveDelay = (page: Page): Promise<void> => page.clock.runFor(2_100);
+
+/**
+ * What lies under the page for contrastOver: in each theme, the pixel of the backdrop pictures hardest to
+ * read on, under their veil (as tests/unit/contrast.test.ts, 079).
+ */
+export const HARDEST_PIXEL = { light: [144, 146, 157], dark: [119, 123, 135] } as const;
+
+/**
+ * The contrast (WCAG's) of the words of `locator` with what they lie on (079): its background and those of
+ * the elements it is in, drawn over `under`, which stands for the backdrop (HARDEST_PIXEL). Colors only:
+ * a background image (a gradient) is not counted.
+ */
+export function contrastOver(locator: Locator, under: readonly number[]): Promise<number> {
+  return locator.evaluate((element, under) => {
+    const rgba = (value: string) => {
+      const [red = 0, green = 0, blue = 0, alpha = 1] = (value.match(/[\d.]+/g) ?? []).map(Number);
+      return [red, green, blue, alpha];
+    };
+    const drawn = (below: number[], color: number[]) => color.map((part, at) => (at === 3 ? 1 : part * color[3]! + below[at]! * (1 - color[3]!)));
+    const layers: number[][] = [];
+    for (let at: Element | null = element; at && at !== document.body; at = at.parentElement) layers.unshift(rgba(getComputedStyle(at).backgroundColor));
+    const back = layers.reduce(drawn, [...under, 1]);
+    const words = drawn(back, rgba(getComputedStyle(element).color));
+    const luminance = (color: number[]) => {
+      const [red, green, blue] = color.slice(0, 3).map((part) => (part <= 10.31475 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+    };
+    const [dark, bright] = [luminance(words), luminance(back)].sort((one, other) => one - other);
+    return (bright! + 0.05) / (dark! + 0.05);
+  }, under);
+}
 
 /**
  * Waits until the gallery has been drawn again for every change made in Chrome's bookmarks so far (079):

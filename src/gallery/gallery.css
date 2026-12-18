@@ -1123,6 +1123,17 @@ body {
   outline-offset: 2px;
 }
 
+/* On a problem's warning color (079): the accent on glass would not read there (1.1:1 in the dark
+   theme), so a solid button in the words' color, with a ring in the toast's own words' color. */
+.gallery-status--error .gallery-status-action,
+.gallery-status--error .gallery-status-action:hover,
+.gallery-status--error .gallery-status-action:focus-visible {
+  border-color: transparent;
+  background: var(--surface-strong);
+  color: var(--text);
+  outline-color: var(--warning-text);
+}
+
 .gallery-warning {
   margin: 0;
   padding: 7px 11px;

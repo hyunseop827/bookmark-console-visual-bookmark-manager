@@ -65,6 +65,8 @@ describe.each(PAGES)('the small words of the $theme theme', ({ start, page, pill
     for (const box of ['tile-bg', 'surface-strong', 'panel-bg']) check('accent-ink', box, 'accent-soft');
     check('accent-text', 'accent');
     check('warning-text', 'warning');
+    // The 되돌리기 of a problem's toast: a solid button on the warning color (079).
+    check('text', 'warning', 'surface-strong');
     expect(low).toEqual([]);
   });
 });
