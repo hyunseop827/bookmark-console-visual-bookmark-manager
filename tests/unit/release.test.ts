@@ -93,7 +93,7 @@ describe('release build and package', () => {
     // In a copy of the project, so that its own src/ is left alone.
     const copy = path.join(temp, 'copy');
     cpSync('src', path.join(copy, 'src'), { recursive: true });
-    cpSync('scripts/build.mjs', path.join(copy, 'scripts', 'build.mjs'));
+    for (const script of ['build.mjs', 'shipped.mjs']) cpSync(path.join('scripts', script), path.join(copy, 'scripts', script));
     symlinkSync(path.resolve('node_modules'), path.join(copy, 'node_modules'), 'junction');
     writeFileSync(path.join(copy, 'src', 'icons', '.DS_Store'), '');
     mkdirSync(path.join(copy, 'src', '.hidden'));
@@ -130,15 +130,21 @@ describe('release build and package', () => {
     expect(() => execFileSync('node', ['scripts/build.mjs', '--relase'], { stdio: 'pipe' })).toThrow(/ERR_PARSE_ARGS_UNKNOWN_OPTION/);
   });
 
-  it('packs every file of the build, except maps, at the root of the zip, the same every time', () => {
+  it('packs every file of the build, except maps, hidden files and what is not shipped (079), at the root of the zip, the same every time', () => {
     const build = path.join(temp, 'dev-for-zip');
     execFileSync('node', ['scripts/build.mjs', '--out', build]);
+    // What may be left in a build after it was made (a .DS_Store from Finder, an older build's drawing):
+    // the package leaves it out, as the build does under src/ (079).
+    writeFileSync(path.join(build, '.DS_Store'), '');
+    writeFileSync(path.join(build, 'icons', '.DS_Store'), '');
+    mkdirSync(path.join(build, '.hidden'));
+    writeFileSync(path.join(build, '.hidden', 'notes.json'), '{}');
+    writeFileSync(path.join(build, 'icons', 'icon-small.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
     const zip = path.join(temp, 'a.zip');
     execFileSync('node', ['scripts/package.mjs', '--from', build, '--out', zip]);
     const entries = unzip(readFileSync(zip));
-    const expected = files(build).filter((file) => !file.endsWith('.map'));
-    expect([...entries.keys()]).toEqual(expected);
-    for (const file of expected) expect(entries.get(file)!.equals(readFileSync(path.join(build, file)))).toBe(true);
+    expect([...entries.keys()]).toEqual(SHIPPED);
+    for (const file of SHIPPED) expect(entries.get(file)!.equals(readFileSync(path.join(build, file)))).toBe(true);
     const again = path.join(temp, 'b.zip');
     execFileSync('node', ['scripts/package.mjs', '--from', build, '--out', again]);
     expect(readFileSync(again).equals(readFileSync(zip))).toBe(true);

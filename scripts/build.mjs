@@ -1,6 +1,6 @@
 // Builds the unpacked extension into dist/.
 // TypeScript entry points are bundled with esbuild; every other file under src/ is copied as is, but
-// for hidden ones and those that are not part of the extension (NOT_SHIPPED).
+// for hidden ones and those that are not part of the extension (scripts/shipped.mjs).
 // --release leaves out source maps (the package for the Chrome Web Store, npm run package);
 // --out <dir> builds into another folder, for tests only: it must be inside the system temporary
 // folder and outside the project (the output folder is deleted first). Unknown options are an error.
@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { shipped } from './shipped.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = path.join(root, 'src');
@@ -58,16 +59,11 @@ await build({
   logLevel: 'warning',
 });
 
-/** Under src/ but not part of the extension (079): the drawing only `npm run icons` reads (071). */
-const NOT_SHIPPED = new Set([path.join('icons', 'icon-small.svg')]);
-
 for (const entry of await readdir(src, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile() || entry.name.endsWith('.ts')) continue;
   const from = path.join(entry.parentPath, entry.name);
   const name = path.relative(src, from);
-  // Hidden files, or in a hidden folder: a .DS_Store from Finder, which git does not show either (079).
-  const hidden = name.split(path.sep).some((part) => part.startsWith('.'));
-  if (hidden || NOT_SHIPPED.has(name)) continue;
+  if (!shipped(name)) continue;
   await cp(from, path.join(dist, name));
 }
 
