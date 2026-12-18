@@ -1,5 +1,5 @@
 # 079 로드맵 정리와 078 남은 고침
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -110,14 +110,42 @@ ISSUE-002(차단)·ISSUE-004(권고) 다시 열림, ISSUE-006(차단)·ISSUE-007
 
 ISSUE-002(차단) 다시 열림, ISSUE-008(권고) 새로. ISSUE-004·006·007 확인됨.
 
+## A 4차
+
+대상 커밋: 86163d3 (리뷰: 서브 에이전트, 다시 하는 리뷰: 이전 대상 909dad4, 볼 것: ISSUE-002·008)
+
+### R별 판정
+
+| R | 판정 | 근거 |
+| --- | --- | --- |
+| R1~R5, R7~R10, R12~R15, R17~R24, R26~R28 | 참 | 909dad4→86163d3에서 바뀐 것은 `tests/unit/sort.test.ts`, `tests/unit/settings.test.ts`, `docs/DECISIONS.md`(710줄)와 기록 문서뿐이다. 제품 코드는 그대로이고 `npm run check`가 통과했다 |
+| R6 | 참 | GitHub 실행 50249413788(b490036)이 success. b490036은 86163d3과 기록 폴더 밖이 같다 |
+| R11 | 참 | ISSUE-008의 꼴이 모두 잡힘. 다만 템플릿 문자열 안에 줄바꿈이 든 열쇠는 이번 고침으로 놓치게 됨(권고 1 → ISSUE-009) |
+| R16 | 참 | ISSUE-002 고쳐짐: 실제 Chromium에서 제자리 최대 49(7개)·153(28개), 미끄러질 때 62(크게, 일곱 줄)·182, 놓이는 자리가 다른 점 0. 실제 크기로 맞춘 이론 상한: 여덟 줄은 가까운 타일이 410.5·480·567px보다 멀어야 하는데 미끄러질 때 가장 먼 값은 337·417·517px |
+| R25 | 참 | `DECISIONS.md:710`이 실제 동작·잰 값(제자리 49·154, 미끄러질 때 62)과 맞음 |
+
+### 실행한 확인
+
+- 다시 읽기: Read 도구로 DESIGN·IMPLEMENTATION·ISSUES·FIXES(지금 작업 트리), `git status --short && git log --oneline -12 && ls branches/079-fix-roadmap-cleanup/` → 깨끗, HEAD b490036. `grep -n "실행·검증 명령" -A 30 .workflow/PROJECT_CONTEXT.md | head -60` → 17절. `git diff --stat 86163d3 HEAD && git diff 86163d3 HEAD --stat -- . ':!branches'` → 대상 뒤로는 기록 문서 5개만(폴더 밖 변경 없음). `git diff --name-status main...86163d3`의 경로와 IMPLEMENTATION 표의 경로를 `comm`으로 비교 → 양쪽 차이 없음, 151=151. 구조 읽기(`sed`·`grep`·`cat`으로 `drag.ts`, `styles/*.css`, `tests/e2e/fixtures.ts`·`drag-sort.spec.ts`·`views.spec.ts`·`folder-windows.spec.ts`, `folder-windows.ts`, `render.ts`, 설정 파일; 결과는 읽기만).
+- diff: `git diff --stat 909dad4...86163d3 && git diff 909dad4...86163d3` → 8 files, +160 −47(기록 5개, DECISIONS 1줄, settings.test 4줄, sort.test 76줄). `git show 86163d3 --stat && git log --format='%h %s' 909dad4..86163d3` → 0ed022b, 86163d3.
+- 빌드·시험: `(time npm run check) > …/scratchpad/check.log 2>&1` → exit=0, 9분 42초. tsc 통과, 단위 41파일 552개 통과, 빌드, 브라우저 305개 통과. `gh run view 50249413788 --json headSha,conclusion,status,jobs` → b490036 success.
+- 경계 값: A. R16 실제 Chromium(폴더 창 3,000개: 하위 폴더 70, 북마크 2,930, 마지막 칸 오른쪽 빈 곳 가장 넓게, 움직임 켬, 실제 끌기로 칸을 옮긴 뒤 slide 전환을 0~295ms에 멈추거나 여러 번 옮긴 그대로, 목록의 6px(28개는 8px)마다 onSlot·resolve가 잰 수; 기대 미끄러질 때 <70·<220, 줄 ≤7, 제자리 <50·<160, 줄 ≤5, 놓이는 자리 같음) → 미끄러질 때 최대(onSlot/resolve) 작게 7개 북마크·폴더 줄 56/55, 보통 56/55, 크게 북마크 줄 56/62(일곱 줄+양끝 1·1), 크게 폴더 줄 56/61, 작게 28개(빈 곳 161) 182/181, (빈 곳 102) 182/181; 제자리 최대 42/47, 42/48, 49/48, 126/153(다섯 줄), 126/126; 찾은 타일이 전체 찾기와 모두 같음(다른 점 0); 미끄러질 때 가까운 타일이 가장 먼 값 303·373·476px. B. 문턱(진짜 `nearestInRows`, 고른 줄 7개×3,000개, 마지막 칸 오른쪽 D, 한 줄 높이를 0.25px씩; 기대 DESIGN:112 여섯 줄 두 배 반쯤, 여덟 줄 세 배 반쯤) → 작게(154.75) 255.5/410.5, 보통(178) 302/480, 크게(207) 360/567, 곧 2×간격−54, 3×간격−54(ISSUE-010). 높이(`geom.spec.ts`): 작게 폴더 147·북마크 143·줄 간격 154~159, 보통 168·166·178~180, 크게 195·196·207~209. C. R11 사본 `view.ts`에 심음(기대 모두 실패) → `"gallery.a'b"`, `'gallery.a"b'`, `` `gallery.a"b` ``, `` `gallery.a'b` ``, `'gallery.a\'b'`, `"gallery.a\"b"`, `'gallery.a`b'`, `` `gallery.a\`b` ``, `'gallery.a:b'`, `'gallery.설정'`, `const P = "gallery"; `${P}.x`` 모두 1 failed, 줄바꿈이 든 `` `gallery.a⏎b` ``는 3 passed(놓침, ISSUE-009), 대조 3 passed. 식 비교: 909dad4는 1~4번을 못 찾고 9번은 찾음, 86163d3은 1~4번을 찾고 9번은 못 찾음. `[\s\S]` 식도 지금 코드에서 같은 열쇠 15개. 작업 밖 원인으로 막힌 확인 없음(28개 실험은 화면 폭 5,400px로 다시 함).
+- 실행·검증 명령: 없음(다시 하는 리뷰의 볼 것 밖).
+
+A 확인: `git diff --name-only 86163d3 HEAD -- . ':!branches/'` → 비어 있음(HEAD b490036).
+
+### 발행한 ISSUE
+
+ISSUE-009(권고)·ISSUE-010(권고) 새로. ISSUE-002·008 확인됨.
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 86163d3
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
