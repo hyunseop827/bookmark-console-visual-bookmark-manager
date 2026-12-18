@@ -44,6 +44,19 @@ async function setTags(worker: Worker, tags: Record<string, string[]>) {
 
 const titles = (page: Page) => page.locator('#cards :is(.card, .folder-card):not([hidden]) .card-title').allTextContents();
 
+/** The system's color `name` (Highlight, ButtonFace…) on `page` now, written as getComputedStyle writes colors. */
+function systemColor(page: Page, name: string): Promise<string> {
+  return page.evaluate((name) => {
+    const probe = document.createElement('span');
+    probe.style.forcedColorAdjust = 'none';
+    probe.style.color = name;
+    document.body.append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, name);
+}
+
 test('the header shows only the time, large, and the date under it, in the text color, then one 설정 button', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker);
   const page = await context.newPage();
@@ -885,13 +898,21 @@ test('a tile the pointer is on gets a light edge; the chosen one keeps its ring 
   expect(title).toBe(probe);
   await expect(page.locator('.dock-hint')).toContainText('한 번 더 누르면 열립니다');
 
-  // In forced colors (Windows' contrast themes) the ring, a shadow, is not drawn: an outline shows the
-  // chosen tile, and another the search field that has the focus (079).
+  // In forced colors (Windows' contrast themes) the thumb keeps its own colors, its ring included; an
+  // outline in the system's Highlight marks the chosen tile, another the search field that has the focus
+  // (079). The tile is looked at with the focus gone from it: the outline of a tile with the focus would
+  // pass for the choice's.
   await page.emulateMedia({ forcedColors: 'active' });
-  const outline = (selector: string) => page.locator(selector).first().evaluate((element) => getComputedStyle(element).outlineStyle);
-  expect(await outline('#cards .card.tile--selected .card-thumb')).toBe('solid');
   await page.locator('#search').focus();
-  expect(await outline('.gallery-search-box')).toBe('solid');
+  await expect(tiles.nth(0)).toHaveClass(/tile--selected/);
+  const highlight = await systemColor(page, 'Highlight');
+  const outline = (selector: string) =>
+    page.locator(selector).first().evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.outlineStyle, style.outlineWidth, style.outlineColor];
+    });
+  expect(await outline('#cards .card.tile--selected .card-thumb')).toEqual(['solid', '4px', highlight]);
+  expect(await outline('.gallery-search-box')).toEqual(['solid', '2px', highlight]);
 });
 
 test('search results show at once, and their number is said once typing pauses, not the tiles', async ({ context, extensionId, serviceWorker }) => {
