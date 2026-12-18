@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageBookmark } from '../../src/background/capture';
 import { onMenuClicked, registerMenus } from '../../src/background/menus';
-import { WINDOW_HEIGHT, WINDOW_WIDTH, bookmarkTitle, defaultFolder, quickAdd, quickAddPage, windowPlace } from '../../src/background/quick-add';
+import { WINDOW_HEIGHT, WINDOW_WIDTH, bookmarkTitle, defaultFolder, keepChosenFolder, quickAdd, quickAddPage, windowPlace } from '../../src/background/quick-add';
 
 type Node = chrome.bookmarks.BookmarkTreeNode;
 
@@ -61,6 +61,35 @@ describe('quick add helpers', () => {
     expect(pageBookmark(bookmarks, 'https://a.example/page')?.id).toBe('2');
     expect(pageBookmark(bookmarks, 'http://a.example/page')).toBeUndefined();
     expect(pageBookmark(bookmarks, 'https://a.example/other')).toBeUndefined();
+  });
+});
+
+describe('keepChosenFolder (079)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps the folder the small window moved the bookmark to, once it is there, and nothing else', async () => {
+    const stored: Record<string, unknown> = {};
+    vi.stubGlobal('chrome', {
+      storage: {
+        local: {
+          get: vi.fn(async (key: string) => (key in stored ? { [key]: stored[key] } : {})),
+          set: vi.fn(async (entry: Record<string, unknown>) => void Object.assign(stored, entry)),
+        },
+      },
+    });
+    // Nothing chosen; another folder or bookmark than the one chosen; a choice not as the window writes it.
+    await keepChosenFolder('7', '21');
+    stored.quickAddChoice = { id: '7', folderId: '21' };
+    await keepChosenFolder('7', '20');
+    await keepChosenFolder('8', '21');
+    for (const choice of [null, 'x', 7, [], { id: 7, folderId: 21 }, { id: '7' }]) {
+      stored.quickAddChoice = choice;
+      await keepChosenFolder('7', '21');
+    }
+    expect(stored.quickAddFolder).toBeUndefined();
+    stored.quickAddChoice = { id: '7', folderId: '21' };
+    await keepChosenFolder('7', '21');
+    expect(stored.quickAddFolder).toBe('21');
   });
 });
 

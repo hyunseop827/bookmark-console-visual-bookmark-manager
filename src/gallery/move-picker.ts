@@ -25,6 +25,11 @@ export const RECENT_FOLDERS_KEY = 'gallery.recentFolders';
 export const RECENT_FOLDERS = 5;
 /** Where this PC keeps the folder quick add puts new bookmarks in (078, storage.local: the service worker reads it). */
 export const QUICK_ADD_FOLDER_KEY = 'quickAddFolder';
+/**
+ * The bookmark the small window moved last and the folder it moved it to (storage.local): the service
+ * worker keeps that folder for the next quick add once Chrome says the bookmark is there (079).
+ */
+export const QUICK_ADD_CHOICE_KEY = 'quickAddChoice';
 
 /**
  * The folders `movingId` can be moved to, in the order of the tree (each folder before what is in

@@ -317,8 +317,9 @@ test('the small window: the name, the folder (the one it is in, the last ones, t
   // Offered first next time, here and in the gallery's move dialog.
   expect(await small.evaluate(() => JSON.parse(localStorage.getItem('gallery.recentFolders') ?? '[]'))).toEqual([ids.study, ids.jazz]);
 
-  // The folder chosen last is where the next quick add puts a page; once gone, the bookmark bar.
-  expect(await serviceWorker.evaluate(() => chrome.storage.local.get('quickAddFolder'))).toEqual({ quickAddFolder: ids.study });
+  // The folder chosen last is where the next quick add puts a page (kept by the service worker once the
+  // bookmark is there, 079); once gone, the bookmark bar.
+  await expect.poll(() => serviceWorker.evaluate(() => chrome.storage.local.get('quickAddFolder'))).toEqual({ quickAddFolder: ids.study });
   const tab = await tabOf(gallery);
   const next = await quickAdd(serviceWorker, { ...tab, url: 'https://second.example/', title: 'Second' });
   expect(await parentOf(serviceWorker, (next as { id: string }).id)).toBe(ids.study);
@@ -330,7 +331,7 @@ test('the small window: the name, the folder (the one it is in, the last ones, t
   expect(await parentOf(serviceWorker, (third as { id: string }).id)).toBe('1');
 });
 
-test('a folder chosen just before the window closes is kept for the next page; two at once, the last; a move that fails, the one before, its folder pressed again meanwhile too (079)', async ({
+test('a folder chosen just before the window closes is kept for the next page; two at once, the last; a move that fails, the one before, its folder pressed again meanwhile too, the window closed before the answer too (079)', async ({
   context,
   extensionId,
   serviceWorker,
@@ -363,7 +364,7 @@ test('a folder chosen just before the window closes is kept for the next page; t
   await press(small, [ids.jazz, ids.study]);
   const status = small.locator('#quick-add-status');
   await expect(status).toHaveText('‘Page’을(를) ‘공부’ 폴더로 옮겼습니다.');
-  expect(await next()).toBe(ids.study);
+  await expect.poll(next).toBe(ids.study);
   expect(await parentOf(serviceWorker, ids.page)).toBe(ids.study);
   expect(await last(small)).toEqual([ids.study, ids.jazz]);
 
@@ -392,6 +393,23 @@ test('a folder chosen just before the window closes is kept for the next page; t
   await expect(status).toHaveText('옮기지 못했습니다: refused');
   await expect.poll(next).toBe(ids.study);
   expect(await last(small)).toEqual([ids.study, ids.jazz]);
+
+  // A move Chrome refuses (재즈 deleted after the window listed it), the window closed in the same turn,
+  // before the answer: 공부 stays the folder of the next quick add.
+  small = await openSmall(context, extensionId, ids.page, true);
+  await Promise.all([
+    small.waitForEvent('close'),
+    small
+      .evaluate(async (jazz) => {
+        await chrome.bookmarks.removeTree(jazz);
+        document.querySelector<HTMLElement>(`#quick-add-folders .move-option[data-folder-id="${jazz}"]`)!.click();
+        window.close();
+      }, ids.jazz)
+      .catch(() => {}),
+  ]);
+  expect(await serviceWorker.evaluate((jazz) => chrome.bookmarks.get(jazz).catch(() => 'gone'), ids.jazz)).toBe('gone');
+  expect(await parentOf(serviceWorker, ids.page)).toBe(ids.study);
+  expect(await next()).toBe(ids.study);
 });
 
 test('⌘/Ctrl+Enter and Escape close the small window, keeping what was typed; not while an input method composes', async ({

@@ -10,7 +10,7 @@
 import { topLevel, trimBlank } from '../gallery/bookmarks';
 // The words follow Chrome's language (i18n.ts: no choice is kept where the worker runs).
 import { t } from '../gallery/i18n';
-import { QUICK_ADD_FOLDER_KEY } from '../gallery/move-picker';
+import { QUICK_ADD_CHOICE_KEY, QUICK_ADD_FOLDER_KEY } from '../gallery/move-picker';
 import { showBadge } from './badge';
 import { findPageBookmark, isCapturable } from './capture';
 import { isGalleryUrl } from './open-gallery';
@@ -68,6 +68,17 @@ export function defaultFolder(tree: chrome.bookmarks.BookmarkTreeNode[], kept: u
   const isFolder = (node: chrome.bookmarks.BookmarkTreeNode): boolean =>
     node.id === kept ? node.url === undefined && node.id !== rootId : (node.children ?? []).some(isFolder);
   return tree.some(isFolder) ? kept : bar;
+}
+
+/**
+ * Keeps folder `parentId` for the next quick add when bookmark `movedId` went there as the small window
+ * asked (onMoved, 079): so too when the window closed before Chrome answered it, and never for a move
+ * that failed, as Chrome tells nothing then.
+ */
+export async function keepChosenFolder(movedId: string, parentId: string): Promise<void> {
+  const { [QUICK_ADD_CHOICE_KEY]: choice } = await chrome.storage.local.get(QUICK_ADD_CHOICE_KEY);
+  const { id, folderId } = (choice ?? {}) as { id?: unknown; folderId?: unknown };
+  if (id === movedId && folderId === parentId) await chrome.storage.local.set({ [QUICK_ADD_FOLDER_KEY]: parentId });
 }
 
 /** The small window's page for bookmark `id` (`created`: by this quick add; `inWindow`: a window of its own), within the extension. */

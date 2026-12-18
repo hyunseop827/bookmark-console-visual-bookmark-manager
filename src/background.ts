@@ -1,7 +1,7 @@
 // Extension service worker.
 import { onMenuClicked, registerMenus } from './background/menus';
 import { openGallery } from './background/open-gallery';
-import { QUICK_ADD_COMMAND, quickAdd } from './background/quick-add';
+import { QUICK_ADD_COMMAND, keepChosenFolder, quickAdd } from './background/quick-add';
 import { welcomeOnInstall } from './background/welcome';
 
 chrome.action.onClicked.addListener(() => {
@@ -24,4 +24,9 @@ chrome.commands.onCommand.addListener((command, tab) => {
   if (command !== QUICK_ADD_COMMAND) return;
   const target = tab ? Promise.resolve(tab) : chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([active]) => active);
   void target.then((found) => (found ? quickAdd(found) : undefined));
+});
+// A folder chosen in the small window is where the next quick add puts a page, once the bookmark is
+// there (079): told here, as the window may be closed by then.
+chrome.bookmarks.onMoved.addListener((movedId, { parentId }) => {
+  void keepChosenFolder(movedId, parentId).catch(() => {});
 });
