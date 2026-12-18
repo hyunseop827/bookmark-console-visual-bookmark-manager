@@ -50,7 +50,10 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
       // most tests press. Tests of the dock make the window wider.
       viewport: { width: 1000, height: 800 },
       // Korean, as the page's words are checked in Korean (053: the page follows the browser's
-      // language); --lang reaches the service worker where the platform honors it.
+      // language). This sets the pages' language only. Chrome's own, which the service worker has,
+      // does not come from --lang on a Mac or on Linux (measured, 079): a Mac's comes from its system
+      // settings, Linux's from LANGUAGE (.github/workflows/check.yml). --lang is kept for Windows,
+      // where Chrome reads it.
       locale: 'ko-KR',
       args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`, '--lang=ko'],
     });
