@@ -133,14 +133,18 @@ describe('readBackdrop', () => {
 describe('restBackdrop (079)', () => {
   afterEach(() => vi.useRealTimers());
 
-  /** A page in front with the picture, started; `send` gives it a sign, from inside a modal window or not. */
+  /**
+   * A page in front with the picture, started; `send` gives it a sign, from inside a modal window or not;
+   * `timersSet` counts the page's timers set so far.
+   */
   function start() {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const listeners = new Map<string, ((event: Event) => void)[]>();
     const state = { front: true, modal: false, still: false };
+    const setTimeouts = vi.fn((run: () => void, ms: number) => setTimeout(run, ms));
     const page = {
       addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, [...(listeners.get(type) ?? []), listener]),
-      setTimeout: (run: () => void, ms: number) => setTimeout(run, ms),
+      setTimeout: setTimeouts,
       clearTimeout: (timer: number | undefined) => clearTimeout(timer),
       performance: { now: () => Date.now() },
       document: { hasFocus: () => state.front, querySelector: (selector: string) => (selector === 'dialog:modal' && state.modal ? {} : null) },
@@ -151,15 +155,18 @@ describe('restBackdrop (079)', () => {
       const target = { closest: (selector: string) => (selector === 'dialog:modal' && inModal ? {} : null) };
       for (const listener of listeners.get(type) ?? []) listener({ type, target } as unknown as Event);
     };
-    return { state, send };
+    return { state, send, timersSet: () => setTimeouts.mock.calls.length };
   }
 
   it('stops the picture once nothing has moved for 10 s, counted from the last sign', () => {
-    const { state, send } = start();
+    const { state, send, timersSet } = start();
     expect(state.still).toBe(false);
     vi.advanceTimersByTime(6_000);
-    // A pointer moving all the while sets no more than its one timer.
+    // A pointer moving all the while keeps its one timer: none is set again at each move, not even one
+    // cleared first.
+    const set = timersSet();
     for (let move = 0; move < 1_000; move++) send('pointermove');
+    expect(timersSet()).toBe(set);
     expect(vi.getTimerCount()).toBe(1);
     vi.advanceTimersByTime(REST_AFTER_MS - 1);
     expect(state.still).toBe(false);
