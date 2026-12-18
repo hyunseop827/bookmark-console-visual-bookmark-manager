@@ -445,6 +445,10 @@ test('a tag renamed to its own name is spelled so everywhere, on pages this PC h
   const renameToItself = async (key: string) => {
     await tagTile(page, key).focus();
     await page.keyboard.press('F2');
+    // The dialog opens once the edits running have ended, a turn after F2, and its field is in the page
+    // all the while: press() does not wait for it to show, so Enter could go to the closed dialog (079).
+    await expect(page.locator('#folder-name-dialog')).toBeVisible();
+    await expect(page.locator('#folder-name-input')).toHaveValue(key);
     await page.locator('#folder-name-input').press('Enter');
     await expect(page.locator('#folder-name-dialog')).toBeHidden();
   };
