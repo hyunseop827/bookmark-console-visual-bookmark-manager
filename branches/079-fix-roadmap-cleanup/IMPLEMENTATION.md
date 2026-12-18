@@ -5,17 +5,17 @@
 | 경로 | 생성·수정·삭제 | 내용 | R |
 | --- | --- | --- | --- |
 | `.github/workflows/check.yml` | 생성 | 문서만 바꾼 것이 아닌 push마다와 손으로: Ubuntu 24.04·Node 26에서 `npm ci`, 크롬과 그 라이브러리, NanumGothic, `LANGUAGE: ko`, `npm run check`. 같은 브랜치의 새 push가 앞 실행을 멈춤, 권한 `contents: read`, 실패한 시험의 화면을 7일 보관, 문서 빼기를 `paths`로 하고 버전 시험이 읽는 `CHANGELOG.md`는 다시 넣음(리뷰 1차) | R6, R26 |
-| `.workflow/PROJECT_CONTEXT.md` | 수정 | 지금 코드에 맞춤(저장 열쇠 전부, 90%에 이르면 경고, 권한, 배경 쉬기와 접근성), 17절에 GitHub 확인·스타일 부분·zip에 들지 않는 파일, 작업 번호와 금방 틀리는 시험 수를 뺌, `quickAddChoice`와 GitHub 확인의 CHANGELOG 예외(리뷰 1차) | R25, R4, R6 |
+| `.workflow/PROJECT_CONTEXT.md` | 수정 | 지금 코드에 맞춤(저장 열쇠 전부, 90%에 이르면 경고, 권한, 배경 쉬기와 접근성), 17절에 GitHub 확인·스타일 부분·zip에 들지 않는 파일, 작업 번호와 금방 틀리는 시험 수를 뺌, `quickAddChoice`와 GitHub 확인의 CHANGELOG 예외(리뷰 1차), `quickAddChoice`에 고른 시각(리뷰 2차) | R25, R4, R6 |
 | `CHANGELOG.md` | 생성 | 쓰는 사람이 알아챌 변경만, 적는 법, 0.1.0(아직 올리지 않음)에 든 것과 올리기 전에 고친 것 | R26 |
-| `README.md` | 수정 | 한국어·영어 부분에 CHANGELOG를 가리키는 줄, 저장 표의 바로 북마크 기본 폴더에 그때 옮긴 북마크(리뷰 1차) | R26, R4 |
+| `README.md` | 수정 | 한국어·영어 부분에 CHANGELOG를 가리키는 줄, 저장 표의 바로 북마크 기본 폴더에 그때 고른 북마크(리뷰 1차)와 고른 시각(리뷰 2차) | R26, R4 |
 | `branches/079-fix-roadmap-cleanup/DESIGN.md` | 생성 | 이 작업의 설계 | - |
 | `branches/079-fix-roadmap-cleanup/FIXES.md` | 생성 | 리뷰 ISSUE의 고침 | - |
 | `branches/079-fix-roadmap-cleanup/IMPLEMENTATION.md` | 생성 | 이 문서 | - |
 | `branches/079-fix-roadmap-cleanup/ISSUES.md` | 생성 | 리뷰가 낸 ISSUE | - |
 | `branches/079-fix-roadmap-cleanup/REVIEW.md` | 생성 | 리뷰 기록 | - |
-| `docs/DECISIONS.md` | 수정 | 맨 앞에 차례 표와 '나중에 바뀐 것' 칸, 철회한 것을 맨 끝 절로, 079 절(남긴 것, 저장 고침, 작은 창의 폴더, 한도 검사와 설정 표, 검색·끌기 잰 값, 대비 예외, 강제 색, 움직임 줄이기, 배경 쉬기, 언어, 보안에서 하지 않은 것의 이유, CSS 나누기, export 규칙, 개발 흐름, 버전과 문서의 몫), 작은 창의 기본 폴더를 워커가 씀, 끌기에서 재는 수(리뷰 1차) | R18, R25, R4, R16 |
+| `docs/DECISIONS.md` | 수정 | 맨 앞에 차례 표와 '나중에 바뀐 것' 칸, 철회한 것을 맨 끝 절로, 079 절(남긴 것, 저장 고침, 작은 창의 폴더, 한도 검사와 설정 표, 검색·끌기 잰 값, 대비 예외, 강제 색, 움직임 줄이기, 배경 쉬기, 언어, 보안에서 하지 않은 것의 이유, CSS 나누기, export 규칙, 개발 흐름, 버전과 문서의 몫), 작은 창의 기본 폴더를 워커가 씀, 끌기에서 재는 수(리뷰 1차), 작은 창의 기록은 마지막 고른 것만 1분 동안, 끌기는 많아야 다섯 줄(리뷰 2차) | R18, R25, R4, R16 |
 | `docs/HANDOFF.md` | 수정 | 지난 기록 대신 화면과 코드의 지도, 새 코드를 넣을 때 지킬 것, 브라우저 시험 메모, 남은 일 가리킴, 함정 | R25 |
-| `docs/PRIVACY.md` | 수정 | 저장하는 것에 작은 창이 마지막으로 옮긴 북마크, 시행일 2026-12-18(한국어·영어)(리뷰 1차) | R4 |
+| `docs/PRIVACY.md` | 수정 | 저장하는 것에 작은 창이 마지막으로 고른 북마크(리뷰 1차)와 고른 시각(리뷰 2차), 시행일 2026-12-18(한국어·영어)(리뷰 1차) | R4 |
 | `docs/PUBLISH_GUIDE.md` | 수정 | 등록 순서는 여기에만, 버전은 manifest에만, 방침 주소, 첫 출시와 업데이트의 CHANGELOG 단계 | R25, R26 |
 | `docs/ROADMAP.md` | 수정 | 079에서 끝낸 것 `[x]`(079), 일부만 한 것을 나눔, 이 작업에서 찾고 고치지 않은 것, 열린 줄의 근거를 줄 번호 대신 파일·함수 이름으로 | R28 |
 | `docs/STORE.md` | 수정 | 붙여 넣을 글만 남기고 제출 순서를 뺌, 이름을 바꿀 때의 점검표를 끝 절로(실제로 이름이 든 파일로 고침) | R25 |
@@ -29,13 +29,13 @@
 | `src/background/badge.ts` | 수정 | export 떼기 | R22 |
 | `src/background/capture.ts` | 수정 | export 떼기 | R22 |
 | `src/background/menus.ts` | 수정 | `make()`: 크롬이 남긴 같은 id의 항목은 지금의 이름·설정으로 고침. export 떼기 | R17, R22 |
-| `src/background/quick-add.ts` | 수정 | export 떼기, `keepChosenFolder`: 적힌 북마크가 적힌 폴더로 옮겨졌을 때만 기본 폴더를 씀(리뷰 1차) | R22, R4 |
+| `src/background/quick-add.ts` | 수정 | export 떼기, `keepChosenFolder`: 적힌 북마크가 적힌 폴더로 옮겨졌을 때만(리뷰 1차), 고른 지 1분 안일 때만(`CHOICE_MS`, 리뷰 2차) 기본 폴더를 씀 | R22, R4 |
 | `src/background/welcome.ts` | 수정 | export 떼기 | R22 |
 | `src/gallery/backdrop.ts` | 수정 | `restBackdrop`: 창이 뒤에 있거나, 대화상자가 떠 있거나, 10초 동안 쓰지 않으면 `.backdrop`에 `data-still`. 타이머 하나, 움직임은 시각만 적음. 주석, export 떼기, 주석이 `styles/base.css`를 가리킴(리뷰 1차) | R15, R22, R24 |
 | `src/gallery/backup-window.ts` | 수정 | 512MB가 넘는 파일은 읽지 않고 `backup.tooBig`. export 떼기 | R18, R22 |
 | `src/gallery/backup.ts` | 수정 | 이 PC의 화면 설정을 `settings.ts`의 표로 읽고 씀, 한도는 `quota.ts`. export 떼기 | R10, R11, R22 |
 | `src/gallery/cache-writer.ts` | 수정 | export 떼기 | R22 |
-| `src/gallery/dock.ts` | 수정 | `draw()`: 고른 타일이 숨었거나 보일 것이 없으면 `tile--selected`를 뗌. export 떼기, 주석이 `styles/dock.css`를 가리킴(리뷰 1차) | R9, R22, R24 |
+| `src/gallery/dock.ts` | 수정 | `draw()`: 고른 타일이 숨었거나 보일 것이 없으면 `tile--selected`를 뗌. export 떼기, 주석이 숨기는 규칙이 있는 `styles/tiles.css`를 가리킴(리뷰 1·2차) | R9, R22, R24 |
 | `src/gallery/drag.ts` | 수정 | `nearestInRows`(줄을 반씩 나눠 찾고 그 둘레만, 60px 여유, 마지막 줄 아래는 -1), `slide()`는 화면과 위아래 200px만 재고 닫힌 창은 건너뜀, 놓을 자리 표시 하나를 다시 씀. export 떼기 | R16, R22 |
 | `src/gallery/folder-carry.ts` | 생성 | 폴더의 색·글자·모양을 이름 바꾸기·옮기기에 따라 옮기는 `FolderCarrier`를 gallery.ts에서 그대로 옮김 | R8 |
 | `src/gallery/folder-colors.ts` | 수정 | 폴더 열쇠 모양 `FOLDER_KEY`(설정 표가 폴더 보기의 열쇠를 가려낼 때 씀) | R11 |
@@ -43,18 +43,18 @@
 | `src/gallery/folder-window.ts` | 수정 | 시험에서만 쓰던 `toggleMaximized` 멤버 지움, export 떼기 | R22 |
 | `src/gallery/folder-windows.ts` | 수정 | 밖에서 쓰지 않는 `lower` 멤버 지움(안에서는 그대로), export 떼기, 주석이 `styles/folder-window.css`·`top-bar.css`를 가리킴(리뷰 1차) | R22, R24 |
 | `src/gallery/gallery.css` | 수정 | 29개 `@import`만 남김. 079에서 바꾼 규칙(대비, 강제 색, 움직임 줄이기, 배경 쉬기, 검색의 `:has`)은 옮긴 부분에, 지운 변수·class·동기화 표시는 나누기 전에 지움 | R12-R15, R9, R19-R21 |
-| `src/gallery/gallery.ts` | 수정 | `pagehide`에서 `tagEditor.field.keepTyped()`와 `store.saveNow()`(R1), 열린 태그 편집기가 다른 곳에서 바뀐 태그를 보임(`onTagsChanged`), 같은 이름 바꾸기의 `tagView.respelled`(R2), 되돌릴 것 없음과 `keepTagFocus`(R3), `checkUsage`가 크기를 읽지 못해도 오류를 남기지 않음(R5), 검색이 찾을 글자를 한 번 만들고 자리가 바뀐 것만 옮김(`searchTexts`, `orderResults`, `putInPlaceOf`, `holdPage`, R9), 폴더 값 옮기기와 설정 열쇠를 다른 파일로(R8, R11), 배경 쉬기 연결(R15), 주석, 주석 넷이 나눈 스타일 파일을 가리킴(리뷰 1차) | R1-R3, R5, R8, R9, R11, R15, R24 |
+| `src/gallery/gallery.ts` | 수정 | `pagehide`에서 `tagEditor.field.keepTyped()`와 `store.saveNow()`(R1), 열린 태그 편집기가 다른 곳에서 바뀐 태그를 보임(`onTagsChanged`), 같은 이름 바꾸기의 `tagView.respelled`(R2), 되돌릴 것 없음과 `keepTagFocus`(R3), `checkUsage`가 크기를 읽지 못해도 오류를 남기지 않음(R5), 검색이 찾을 글자를 한 번 만들고 자리가 바뀐 것만 옮김(`searchTexts`, `orderResults`, `putInPlaceOf`, `holdPage`, R9), 폴더 값 옮기기와 설정 열쇠를 다른 파일로(R8, R11), 배경 쉬기 연결(R15), 주석, 주석 넷이 나눈 스타일 파일을 가리킴(리뷰 1차, 하나는 2차에 `styles/tag-view.css`로) | R1-R3, R5, R8, R9, R11, R15, R24 |
 | `src/gallery/i18n.ts` | 수정 | `localeFor`(영어는 크롬의 영어, 읽지 못하면 en-US), `locale()`이 그것을 씀, 시험에서만 쓰던 `lang()` 지움, `setLang` 주석, export 떼기 | R17, R22, R24 |
 | `src/gallery/index.html` | 수정 | '동기화됨'과 그 id 지움('저장 확인 필요'만), 아무도 읽지 않는 class 셋 지움 | R20, R21 |
 | `src/gallery/inline-edit.ts` | 수정 | export 떼기 | R22 |
 | `src/gallery/keyboard-nav.ts` | 수정 | 카테고리 대신 태그로 주석 고침 | R24 |
 | `src/gallery/messages.ts` | 수정 | `tagView.respelled`, `tagView.undoNothing`, `backup.tooBig` 더함, `sync.ok` 지움, `fixed.move`를 '타일·태그 사이 옮기기'로, 주석 | R2, R3, R18, R20, R24 |
-| `src/gallery/move-picker.ts` | 수정 | export 떼기, `QUICK_ADD_CHOICE_KEY`(리뷰 1차) | R22, R4 |
+| `src/gallery/move-picker.ts` | 수정 | export 떼기, `QUICK_ADD_CHOICE_KEY`(리뷰 1차, 2차에 고른 시각) | R22, R4 |
 | `src/gallery/palette.ts` | 수정 | 설정 패널의 언어와 창을 여는 줄을 적은 주석 | R24 |
 | `src/gallery/photo-store.ts` | 수정 | export 떼기 | R22 |
 | `src/gallery/preview-watch.ts` | 수정 | 검색 순서로 옮겨진 타일의 주석, export 떼기 | R9, R22 |
 | `src/gallery/quick-add.html` | 수정 | 아무도 읽지 않는 class 지움 | R21 |
-| `src/gallery/quick-add.ts` | 수정 | `moveTo`가 최근 폴더를 옮기기와 같은 차례에 쓰고(`keepRecent`), 실패하면 마지막 고른 것일 때만 앞의 것으로(`choices`, `settledRecent`). 기본 폴더는 옮기기 전에 `quickAddChoice`를 적어 워커가 쓰게 하고, 이미 그 폴더에 있으면 바로 씀(리뷰 1차, 앞에는 창이 써서 그 순간 닫히면 실패를 되돌리지 못함). 가는 곳은 `lastMove`로 기억해, 거절된 폴더를 답 전에 다시 눌러도 같은 답을 기다림 | R4 |
+| `src/gallery/quick-add.ts` | 수정 | `moveTo`가 최근 폴더를 옮기기와 같은 차례에 쓰고(`keepRecent`), 실패하면 마지막 고른 것일 때만 앞의 것으로(`choices`, `settledRecent`). 기본 폴더는 옮기기 전에 `quickAddChoice`를 적어 워커가 쓰게 하고, 이미 그 폴더에 있으면 바로 씀(리뷰 1차, 앞에는 창이 써서 그 순간 닫히면 실패를 되돌리지 못함). 가는 곳은 `lastMove`로 기억해, 거절된 폴더를 답 전에 다시 눌러도 같은 답을 기다림. 기록에 고른 시각을 넣고(`choiceOf`), 이미 그 폴더일 때도 기록을 바꾸며, 마지막 고른 것의 옮기기가 실패하면 기록을 지움(리뷰 2차) | R4 |
 | `src/gallery/rail.ts` | 수정 | 시험에서만 쓰던 `duplicatesOf` 지움, export 떼기 | R22 |
 | `src/gallery/render.ts` | 수정 | 아무도 읽지 않는 폴더 카드의 `data-color` 지움, 주석(폴더 설정, 모양이 없으면 기본, 미리보기 수), export 떼기, 주석 넷이 나눈 스타일 파일을 가리킴(리뷰 1차) | R21, R22, R24 |
 | `src/gallery/reset.ts` | 수정 | 화면 설정 열쇠를 `settings.ts`의 표에서 | R11 |
@@ -122,7 +122,7 @@
 | `tests/e2e/folders.spec.ts` | 수정 | 고정 대기를 조건 대기로 | R7 |
 | `tests/e2e/home.spec.ts` | 수정 | '저장 확인 필요'만, 대비·강제 색·움직임 줄이기, 고른 타일을 포커스를 뗀 채 확인, 가리킨 단추와 환영 점, 검색이 숨긴 고른 타일 | R9, R12-R14, R20 |
 | `tests/e2e/language.spec.ts` | 수정 | '동기화됨' 대신 | R20 |
-| `tests/e2e/quick-add.spec.ts` | 수정 | 고르자마자 닫기, 옮기기 실패, 거절된 폴더 두 번 누르기, 메뉴를 기다림, 지운 폴더를 누르고 같은 차례에 닫아도 앞의 기본 폴더, 기본 폴더는 워커가 쓰므로 기다려 읽음(리뷰 1차) | R4, R17 |
+| `tests/e2e/quick-add.spec.ts` | 수정 | 고르자마자 닫기, 옮기기 실패, 거절된 폴더 두 번 누르기, 메뉴를 기다림, 지운 폴더를 누르고 같은 차례에 닫아도 앞의 기본 폴더, 기본 폴더는 워커가 쓰므로 기다려 읽음(리뷰 1차), 실패하면 기록이 지워짐, 작은 창에서 고른 뒤 다른 북마크의 창에서 지금 폴더를 누르고 처음 북마크를 창 밖에서 옮겨도 기본 폴더 그대로(리뷰 2차) | R4, R17 |
 | `tests/e2e/redraw.spec.ts` | 수정 | 북마크를 한꺼번에 만들고 다시 그린 것을 기다림 | R7 |
 | `tests/e2e/rename.spec.ts` | 수정 | 고정 대기를 조건 대기로 | R7 |
 | `tests/e2e/reset.spec.ts` | 수정 | 지운 이름 대신 | R22 |
@@ -136,7 +136,7 @@
 | `tests/e2e/window-dock.spec.ts` | 수정 | 지운 class 대신 | R21 |
 | `tests/e2e/youtube.spec.ts` | 수정 | 저장 지연을 페이지 시계로 | R7 |
 | `tests/unit/backdrop.test.ts` | 수정 | 배경 쉬기, 움직이는 동안 `setTimeout`을 다시 부르지 않음 | R15 |
-| `tests/unit/background.test.ts` | 생성 | 서비스 워커를 불러오면 아무것도 만들지 않고, `onStartup`·`onInstalled`에서 메뉴 넷을 다시 만듦, `bookmarks.onMoved`가 적힌 북마크·폴더일 때만 기본 폴더를 씀(리뷰 1차) | R17, R4 |
+| `tests/unit/background.test.ts` | 생성 | 서비스 워커를 불러오면 아무것도 만들지 않고, `onStartup`·`onInstalled`에서 메뉴 넷을 다시 만듦, `bookmarks.onMoved`가 적힌 북마크·폴더일 때만 기본 폴더를 씀(리뷰 1차, 2차에 기록에 고른 시각) | R17, R4 |
 | `tests/unit/badge.test.ts` | 생성 | 배지가 남는 시간 | R8 |
 | `tests/unit/contrast.test.ts` | 생성 | `styles/tokens.css`의 색으로 두 테마의 작은 글자 대비(그림의 밝은 점, 유리 층, 경고색 위 단추), 주석이 `styles/over-picture.css`를 가리킴(리뷰 1차) | R12, R24 |
 | `tests/unit/folder-carry.test.ts` | 생성 | 폴더 값 옮기기 | R8 |
@@ -146,12 +146,12 @@
 | `tests/unit/manifest.test.ts` | 수정 | 버전은 manifest에만 있고 CHANGELOG의 맨 위 버전과 같음 | R26 |
 | `tests/unit/metadata-store.test.ts` | 수정 | 크기 재기·읽기 실패 뒤에도 저장이 이어짐, 지운 이름 대신 | R5, R22 |
 | `tests/unit/palette.test.ts` | 수정 | `styles/tokens.css`를 읽음 | R19 |
-| `tests/unit/quick-add.test.ts` | 수정 | 메뉴를 두 번 만들어도 항목이 고쳐짐, `keepChosenFolder`의 다른 북마크·폴더·모양이 다른 기록(리뷰 1차) | R17, R4 |
+| `tests/unit/quick-add.test.ts` | 수정 | 메뉴를 두 번 만들어도 항목이 고쳐짐, `keepChosenFolder`의 다른 북마크·폴더·모양이 다른 기록(리뷰 1차), 1분 지난 기록과 시각이 없거나 숫자가 아닌 기록(리뷰 2차) | R17, R4 |
 | `tests/unit/rail.test.ts` | 수정 | 지운 `duplicatesOf`의 시험 지움 | R22 |
 | `tests/unit/release.test.ts` | 수정 | 배포 빌드의 파일 목록 `SHIPPED`(20개), 숨김 파일을 심은 빌드의 zip, 개발 빌드의 `gallery.css.map` | R19, R23 |
 | `tests/unit/search.test.ts` | 수정 | 검색 순위(`ranked`)와 찾을 글자 | R8, R9 |
-| `tests/unit/settings.test.ts` | 생성 | 표에 없는 설정 열쇠를 찾음, `src` 아래 모든 .ts, `gallery.` 뒤 `-`·`.`, 조각으로 이어 붙인 열쇠가 없는지(리뷰 1차) | R11 |
-| `tests/unit/sort.test.ts` | 수정 | `nearestInRows`가 전체 찾기와 같고, 3,000개에서 한 줄 7개면 40개 미만, 28개면 100개 미만을 잼(리뷰 1차에 28개를 더함) | R16 |
+| `tests/unit/settings.test.ts` | 생성 | 표에 없는 설정 열쇠를 찾음, `src` 아래 모든 .ts, `gallery.` 뒤 `-`·`.`, 조각으로 이어 붙인 열쇠가 없는지(리뷰 1차), 열쇠는 닫는 따옴표까지, 홀로 둔 'gallery'는 data-front 하나뿐(리뷰 2차) | R11 |
+| `tests/unit/sort.test.ts` | 수정 | `nearestInRows`가 전체 찾기와 같고, 3,000개에서 한 줄 7개면 50개 미만, 28개면 160개 미만을 잼(리뷰 1차에 28개를 더함, 2차에 폴더 창의 작은 타일 150x140과 마지막 칸 오른쪽 빈 곳의 끝까지) | R16 |
 | `tests/unit/tags.test.ts` | 수정 | 지운 `parseTagInput` 대신 | R22 |
 | `tests/unit/thumbnail-store.test.ts` | 수정 | `quota.ts`로 | R10 |
 | `tests/unit/url-key.test.ts` | 수정 | 지운 `KEY_LENGTH` 대신 | R22 |
@@ -176,4 +176,8 @@
   - R16을 다시 고쳤다: '60개 미만'은 한 줄 23개 이상인 아주 넓은 창에서 거짓이라, 셈은 그대로 두고 문장을 잰 수(한 줄 7개 35개, 28개 98개)에 맞췄다.
   - CHANGELOG.md만 바꾼 push도 GitHub 확인을 돌리고, 낡은 '(gallery.css)' 주석 16곳을 나눈 파일로, 설정 열쇠 시험을 `src` 전체와 이어 붙인 열쇠로 넓혔다.
   - 방침(PRIVACY)의 저장하는 것에 옮긴 북마크를 더해 시행일을 2026-12-18로 바꿨다(설계에 없던 문서).
+- 정식 리뷰 2차(대상 30b1c7d)의 ISSUE 넷을 고쳤다(ISSUES.md, FIXES.md):
+  - R4: 작은 창의 기록(`quickAddChoice`)이 남아 나중에 다른 곳에서 그 북마크를 옮기면 기본 폴더가 바뀌던 것을, 기록을 마지막 고른 것 하나로(이미 그 폴더일 때도 바꿈) 하고 고른 시각을 넣어 1분 안의 옮김만 받게 했다. 실패하면 지운다. R4에 '작은 창 밖에서 옮겨도 기본 폴더는 바뀌지 않는다'를 더했다.
+  - R16을 또 고쳤다: 폴더 창은 타일 너비가 그대로라 마지막 칸 오른쪽에 빈 곳이 남고, 그 끝에서는 다섯 줄을 잰다(실제 크기에서 한 줄 7개 49개, 28개 154개). 셈은 그대로 두고 문장을 '많아야 다섯 줄, 50개·160개 미만'으로 바꾸고, 단위 시험을 그 배치로 바꿨다.
+  - 틀린 가리킴 주석 둘을 고치고, 설정 열쇠 시험이 닫는 따옴표까지를 열쇠로 보고 홀로 둔 'gallery'도 찾게 했다.
 - R7: 0.1~0.5초의 짧은 대기 62개(대부분 '더 일어나지 않음'을 보는 것)는 R7의 범위 밖이라 그대로다.
