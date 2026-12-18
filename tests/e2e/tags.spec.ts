@@ -60,6 +60,8 @@ async function installStore(serviceWorker: Worker) {
 type StoreGlobals = {
   storeModule: typeof import('../../src/storage/metadata-store');
   urlKeyModule: typeof import('../../src/storage/url-key');
+  /** Where a test installs it too (savedTags). */
+  codecModule: typeof import('../../src/storage/codec');
 };
 
 /** Saves tags for `url` from the service worker, as another PC would (needs installStore). */
@@ -81,6 +83,19 @@ function storedTags(serviceWorker: Worker, url: string) {
     const g = globalThis as unknown as StoreGlobals;
     const store = await g.storeModule.MetadataStore.open();
     return store.getTags(await g.urlKeyModule.urlKey(url));
+  }, url);
+}
+
+/**
+ * The tags of `url` just as storage.sync holds them (079), read without a store, which would clean
+ * tags against the rules on the way (needs installStore and src/storage/codec.ts as codecModule).
+ */
+function savedTags(serviceWorker: Worker, url: string) {
+  return serviceWorker.evaluate(async (url) => {
+    const g = globalThis as unknown as StoreGlobals;
+    const saved = g.codecModule.assemble(await chrome.storage.sync.get(null));
+    if (saved.state !== 'ready') return saved.state;
+    return g.codecModule.decodeMetadata(saved.text).tags.get(await g.urlKeyModule.urlKey(url)) ?? [];
   }, url);
 }
 
@@ -937,6 +952,7 @@ test('tags saved by an older version against the rules are cleaned for every PC'
     { title: 'B', url: 'https://b.example/' },
   ]);
   await installStore(serviceWorker);
+  await installModule(serviceWorker, 'src/storage/codec.ts', 'codecModule');
   const twelve = Array.from({ length: 12 }, (_, i) => `t${i + 1}`);
   const long = 'z'.repeat(30);
   // Written straight into storage.sync, as an older version would have.
@@ -951,12 +967,16 @@ test('tags saved by an older version against the rules are cleaned for every PC'
     },
     { twelve, long },
   );
+  expect(await savedTags(serviceWorker, 'https://a.example/')).toEqual(twelve);
   const page = await context.newPage();
+  await page.clock.install();
   await openGallery(page, extensionId);
   expect((await chipTexts(page, 0)).length).toBe(10);
   expect(await chipTexts(page, 1)).toEqual(['#짧은']);
-  await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(twelve.slice(0, 10));
-  await expect.poll(() => storedTags(serviceWorker, 'https://b.example/')).toEqual(['짧은']);
+  // Saved so by the page itself, for the other PCs to read.
+  await passSaveDelay(page);
+  await expect.poll(() => savedTags(serviceWorker, 'https://a.example/')).toEqual(twelve.slice(0, 10));
+  await expect.poll(() => savedTags(serviceWorker, 'https://b.example/')).toEqual(['짧은']);
 });
 
 test('holding Backspace stops at the chips: a repeated press only marks', async ({ context, extensionId, serviceWorker }) => {
