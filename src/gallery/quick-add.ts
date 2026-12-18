@@ -71,6 +71,11 @@ try {
 /** How many folders were chosen here: a choice whose move fails puts nothing back once another followed it (079). */
 let choices = 0;
 /**
+ * The move asked for last, until a reading of the tree asked for after it shows how it went: where the
+ * bookmark is going meanwhile, and the answer a press of that folder again waits for (079).
+ */
+let lastMove: { folderId: string; moved: Promise<unknown> } | undefined;
+/**
  * The folder of the next quick add and the ones moved to last, as they were when the window opened, then
  * as the last choice whose move went through left them: one whose move fails puts them back (079).
  */
@@ -109,6 +114,7 @@ function storeErrorText(error: StoreError): string {
 
 /** Reads the bookmark tree again (it changed: the bookmark moved). */
 async function readTree(): Promise<BookmarkNode[]> {
+  const asked = lastMove;
   const tree = await chrome.bookmarks.getTree();
   nodesById = new Map();
   const index = (node: BookmarkNode) => {
@@ -118,6 +124,8 @@ async function readTree(): Promise<BookmarkNode[]> {
   for (const node of tree) index(node);
   rootId = tree[0]?.id;
   barId = topLevel(tree).bar?.id;
+  // Chrome answers in turn: the tree shows how the last move went, unless another was asked for while it was read (079).
+  if (lastMove === asked) lastMove = undefined;
   return tree;
 }
 
@@ -152,9 +160,10 @@ async function moveTo(folderId: string): Promise<void> {
   if (!node || closing) return;
   const choice = (choices += 1);
   try {
-    const moved = folderId === node.parentId ? undefined : chrome.bookmarks.move(id, { parentId: folderId });
-    // Where it is going: what another folder pressed before the tree is read again is compared with.
-    node.parentId = folderId;
+    // Compared with where it is going, else where it is: a folder pressed again before the tree shows how
+    // its move went is not taken to be there, but waits for that move's answer (079).
+    if (folderId !== (lastMove?.folderId ?? node.parentId)) lastMove = { folderId, moved: chrome.bookmarks.move(id, { parentId: folderId }) };
+    const moved = lastMove?.moved;
     keepFolders(folderId, withRecent(recent, folderId));
     await moved;
     settled = { next: folderId, recent: withRecent(settled.recent, folderId) };

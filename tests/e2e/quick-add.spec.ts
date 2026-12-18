@@ -330,7 +330,7 @@ test('the small window: the name, the folder (the one it is in, the last ones, t
   expect(await parentOf(serviceWorker, (third as { id: string }).id)).toBe('1');
 });
 
-test('a folder chosen just before the window closes is kept for the next page; two at once, the last; a move that fails, the one before (079)', async ({
+test('a folder chosen just before the window closes is kept for the next page; two at once, the last; a move that fails, the one before, its folder pressed again meanwhile too (079)', async ({
   context,
   extensionId,
   serviceWorker,
@@ -339,10 +339,11 @@ test('a folder chosen just before the window closes is kept for the next page; t
     const make = async (details: chrome.bookmarks.CreateDetails) => (await chrome.bookmarks.create({ parentId: '1', ...details })).id;
     return { study: await make({ title: '공부' }), jazz: await make({ title: '재즈' }), page: await make({ title: 'Page', url: 'https://page.example/' }) };
   });
-  /** Presses the folders one right after another, and closes the window in the same turn. */
+  /** Presses the folders one right after another (the status line emptied first), and closes the window in the same turn. */
   const press = (small: Page, folders: string[], close = false) =>
     small.evaluate(
       ({ folders, close }) => {
+        document.getElementById('quick-add-status')!.textContent = '';
         for (const id of folders) document.querySelector<HTMLElement>(`#quick-add-folders .move-option[data-folder-id="${id}"]`)!.click();
         if (close) window.close();
       },
@@ -372,6 +373,24 @@ test('a folder chosen just before the window closes is kept for the next page; t
   await press(small, [ids.jazz]);
   await expect(status).toHaveText('옮기지 못했습니다: refused');
   expect(await next()).toBe(ids.study);
+  expect(await last(small)).toEqual([ids.study, ids.jazz]);
+
+  // Pressed again before that move is answered, or once it is but before the folders are read again: 재즈
+  // is not taken to be where the bookmark is, 공부 stays.
+  await press(small, [ids.jazz, ids.jazz]);
+  await expect(status).toHaveText('옮기지 못했습니다: refused');
+  await expect.poll(next).toBe(ids.study);
+  expect(await last(small)).toEqual([ids.study, ids.jazz]);
+  await small.evaluate(async (jazz) => {
+    document.getElementById('quick-add-status')!.textContent = '';
+    const option = document.querySelector<HTMLElement>(`#quick-add-folders .move-option[data-folder-id="${jazz}"]`)!;
+    option.click();
+    // The failure answered and the folders put back, in this turn: the tree is not read again before a task.
+    for (let tick = 0; tick < 10; tick += 1) await null;
+    option.click();
+  }, ids.jazz);
+  await expect(status).toHaveText('옮기지 못했습니다: refused');
+  await expect.poll(next).toBe(ids.study);
   expect(await last(small)).toEqual([ids.study, ids.jazz]);
 });
 
