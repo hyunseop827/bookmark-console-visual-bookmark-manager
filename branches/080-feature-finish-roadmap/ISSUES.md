@@ -360,7 +360,7 @@
 
 ## ISSUE-038 (차단) 검색 결과에서 포커스가 있던 타일이 ⌘Z로 빠지면, 그 자리에 온 타일이 아니라 검색칸으로 감
 
-- 상태: 미해결
+- 상태: 수정됨
 - 영향: 작음
 - **관련 R:** R6의 설계(`DESIGN.md:76`). ISSUE-029에서 이어집니다. R6의 글 자체는 참입니다.
 - **위치:** `src/gallery/gallery.ts:1154~1155`(`rememberFocus` 타일 갈래의 `lost`), `:2008~2019`(`keepTagFocus`, `focusLost`), `:2067~2070`(`undoTagEdit`)

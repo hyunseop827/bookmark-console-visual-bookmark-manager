@@ -151,3 +151,7 @@
 ## ISSUE-037
 
 수정(58dc518): 문장에 두 경우를 더했다(`DESIGN.md` '되돌리기'와 '북마크바 고르기', `docs/DECISIONS.md` 080). `gallery.ts`의 `undoTagEdit` 주석도 맞췄다.
+
+## ISSUE-038
+
+수정(ecfd426): `src/gallery/gallery.ts`의 `rememberFocus`. 포커스를 잃었는지를 `focusLost`로 본다. 검색은 타일을 숨기기만 하고 크롬은 숨은 것의 포커스를 조금 뒤에 놓으므로, 숨은 타일에 있는 포커스도 잃은 것이다. 리뷰가 참고로 적은 경우(검색 결과에서 타일의 편집기로 태그를 뗌, main에도 있던 것)와 다른 PC가 태그를 바꾼 경우도 같은 곳이라 함께 고쳐졌다. 시험: `undo.spec.ts`(세 경우 모두 고치기 전 코드에서는 실패함).
