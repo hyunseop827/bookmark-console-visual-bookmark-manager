@@ -1151,10 +1151,11 @@ function rememberFocus(): () => void {
   const index = list ? focusableTiles(list).indexOf(tile) : -1;
   return () => {
     // From the dock, focus may still be on its button, which is hidden now that the tile is gone.
-    const lost = document.activeElement === document.body || document.activeElement === null || (inDock && dockAside.contains(document.activeElement));
+    const lost = focusLost() || (inDock && dockAside.contains(document.activeElement));
     if (id === undefined || !lost) return;
     // In its own list: the same item can show in the gallery and in a folder window. Gone (deleted,
-    // or out of 태그 없음 once tagged): the tile now in its place.
+    // out of 태그 없음 once tagged, or found no more by the search, which only hides it: 080): the
+    // tile now in its place.
     const target = focusTarget(list, index, id, kind);
     // In 태그 (078), none left in its place: the open tag went with it (its last bookmark untagged or
     // deleted) and its details closed, so to the tags' Tab stop, not to nowhere.

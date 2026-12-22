@@ -28,6 +28,21 @@ const inFolder = (worker: Worker, parentId: string) =>
 
 const tile = (page: Page, id: string) => page.locator(`#cards [data-id="${id}"], #cards [data-folder-id="${id}"]`).first();
 
+/** Another PC gives the bookmark of `url` its tags. */
+async function tagElsewhere(worker: Worker, url: string, tags: string[]) {
+  await installModule(worker, 'src/storage/metadata-store.ts', 'storeModule');
+  await installModule(worker, 'src/storage/url-key.ts', 'urlKeyModule');
+  await worker.evaluate(
+    async ({ url, tags }) => {
+      const g = globalThis as unknown as { storeModule: typeof import('../../src/storage/metadata-store'); urlKeyModule: typeof import('../../src/storage/url-key') };
+      const store = await g.storeModule.MetadataStore.open();
+      store.setTags(await g.urlKeyModule.urlKey(url), tags);
+      await store.flush();
+    },
+    { url, tags },
+  );
+}
+
 test('the keys undo a delete long after its toast is gone, then have nothing to undo', async ({ context, extensionId, serviceWorker }) => {
   const { B } = await seed(serviceWorker);
   const page = await context.newPage();
@@ -162,16 +177,7 @@ test('the keys undo a move by dragging, a new name, tags and a new folder', asyn
 
 test('tags changed elsewhere while a tag editor is open are not what the keys undo', async ({ context, extensionId, serviceWorker }) => {
   const { A, B } = await seed(serviceWorker);
-  await installModule(serviceWorker, 'src/storage/metadata-store.ts', 'storeModule');
-  await installModule(serviceWorker, 'src/storage/url-key.ts', 'urlKeyModule');
-  /** Another PC gives A its tags. */
-  const elsewhere = (tags: string[]) =>
-    serviceWorker.evaluate(async (tags) => {
-      const g = globalThis as unknown as { storeModule: typeof import('../../src/storage/metadata-store'); urlKeyModule: typeof import('../../src/storage/url-key') };
-      const store = await g.storeModule.MetadataStore.open();
-      store.setTags(await g.urlKeyModule.urlKey('https://a.example/'), tags);
-      await store.flush();
-    }, tags);
+  const elsewhere = (tags: string[]) => tagElsewhere(serviceWorker, 'https://a.example/', tags);
   const page = await context.newPage();
   await openGallery(page, extensionId, 1440);
   const status = page.locator('#status');
@@ -230,6 +236,52 @@ test('the open tag gone with the edit undone, what was undone is said, and focus
   await expect(page.locator('#status')).toHaveText('되돌렸습니다: ‘A’ 태그 편집');
   // The last tag: none is left to have the focus.
   await expect(page.locator('#search')).toBeFocused();
+});
+
+test('a tile the search finds no more, undone, edited or changed elsewhere, leaves its focus to the one in its place', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { A, B, C, M1 } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const found = page.locator('#cards .card:not([hidden]) .card-title');
+  const tagEditor = async (id: string) => {
+    await tile(page, id).hover();
+    await tile(page, id).locator('.card-tags-edit').click();
+    return tile(page, id).locator('.card-tags-form-input');
+  };
+  for (const id of [A, B, C]) {
+    await (await tagEditor(id)).fill('재즈 ');
+    await page.keyboard.press('Escape');
+    await expect(tile(page, id).locator('.card-tag')).toHaveText(['#재즈']);
+  }
+  await page.locator('#search').fill('재즈');
+  await expect(found).toHaveText(['A', 'B', 'C']);
+  await tile(page, C).locator('.card-link').focus();
+  await page.keyboard.press(UNDO);
+  await expect(found).toHaveText(['A', 'B']);
+  await expect(page.locator('#status')).toHaveText('되돌렸습니다: ‘C’ 태그 편집');
+  // The last one went: the one before it. The keys go on from there, not in the search field.
+  await expect(tile(page, B).locator('.card-link')).toBeFocused();
+  await page.keyboard.press(UNDO);
+  await expect(page.locator('#status')).toHaveText('되돌릴 것이 없습니다.');
+  await expect(page.locator('#search')).toHaveValue('재즈');
+
+  const input = await tagEditor(A);
+  await input.press('Backspace');
+  await input.press('Backspace');
+  await page.keyboard.press('Escape');
+  await expect(found).toHaveText(['B']);
+  await expect(tile(page, B).locator('.card-link')).toBeFocused();
+
+  await tagElsewhere(serviceWorker, 'https://m1.example/', ['재즈']);
+  await expect(found).toHaveText(['B', 'M1']);
+  await tile(page, M1).locator('.card-link').focus();
+  await tagElsewhere(serviceWorker, 'https://m1.example/', []);
+  await expect(found).toHaveText(['B']);
+  await expect(tile(page, B).locator('.card-link')).toBeFocused();
 });
 
 test('a change that cannot be undone keeps the keys from undoing the one before it', async ({ context, extensionId, serviceWorker }) => {
