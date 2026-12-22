@@ -420,6 +420,86 @@ test('the toast stays while focus or the pointer is on it; pressed by the keyboa
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
 });
 
+test('the toast’s 되돌리기 pressed with an editor open undoes the change, and focus goes to the tile edited', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { A, music, M1 } = await seed(serviceWorker);
+  const page = await context.newPage();
+  const status = page.locator('#status');
+  const undo = status.getByRole('button', { name: '되돌리기' });
+  const link = (id: string) => tile(page, id).locator('.card-link');
+  /** B deleted, then put back by the toast's button, pressed for as long as a finger does once `edit` opened an editor. */
+  const undone = async (edit: () => Promise<void>, now: string[], pressed = async () => {}) => {
+    // Put back, B has another id.
+    await page.locator('#cards .card').nth(1).locator('.card-link').focus();
+    await page.keyboard.press('Delete');
+    await page.locator('#confirm .confirm-delete').click();
+    await expect(undo).toBeVisible();
+    await expect(page.locator('#cards .card')).toHaveCount(2);
+    await edit();
+    await undo.hover();
+    await page.mouse.down();
+    await page.waitForTimeout(90);
+    await pressed();
+    await page.mouse.up();
+    await expect(status).toHaveText('되돌렸습니다.');
+    await expect.poll(() => inFolder(serviceWorker, '1')).toEqual(now);
+    await expect(page.locator('#cards .card-title')).toHaveText(now);
+  };
+  const rename = async (typed = '') => {
+    await link(A).focus();
+    await page.keyboard.press('F2');
+    await page.keyboard.type(typed);
+  };
+
+  await openGallery(page, extensionId);
+  await undone(rename, ['A', 'B', 'C', '음악', '공부']);
+  await expect(link(A)).toBeFocused();
+  // A new name is saved, and does not take the toast from under the press.
+  await undone(() => rename('A2'), ['A2', 'B', 'C', '음악', '공부']);
+  await expect(link(A)).toBeFocused();
+  await undone(async () => {
+    await tile(page, A).hover();
+    await tile(page, A).locator('.card-tags-edit').click();
+    await page.keyboard.type('재즈');
+  }, ['A2', 'B', 'C', '음악', '공부']);
+  await expect(tile(page, A).locator('.card-tag')).toHaveText(['#재즈']);
+  await expect(link(A)).toBeFocused();
+  // The editors apart from the tile, floating by it and in the dock.
+  await undone(async () => {
+    await tile(page, A).hover();
+    await tile(page, A).locator('.card-thumb-edit').click();
+    await expect(page.locator('.editor-float')).toBeVisible();
+  }, ['A2', 'B', 'C', '음악', '공부']);
+  await expect(link(A)).toBeFocused();
+  await expect(page.locator('.editor-float')).toHaveCount(0);
+  await openGallery(page, extensionId, 1440);
+  await undone(async () => {
+    await tile(page, A).locator('.card-title').click();
+    await page.locator('#dock-actions .dock-action[data-action="tags"]').click();
+    await expect(page.locator('#dock-editor .card-tags-form-input')).toBeFocused();
+  }, ['A2', 'B', 'C', '음악', '공부']);
+  await expect(link(A)).toBeFocused();
+  // Drawn again under the press (renamed on another PC), the same tile.
+  await undone(() => link(A).focus(), ['A3', 'B', 'C', '음악', '공부'], async () => {
+    await serviceWorker.evaluate((id) => chrome.bookmarks.update(id, { title: 'A3' }), A);
+    await expect(tile(page, A).locator('.card-title')).toHaveText('A3');
+  });
+  await expect(link(A)).toBeFocused();
+  // In a folder window, the tile there.
+  const inWindow = page.locator(`#folder-cards [data-id="${M1}"]`);
+  await undone(async () => {
+    await tile(page, music).locator('.folder-open').focus();
+    await page.keyboard.press('Enter');
+    await inWindow.locator('.card-link').focus();
+    await page.keyboard.press('F2');
+    await expect(inWindow.locator('.card-rename-input')).toBeFocused();
+  }, ['A3', 'B', 'C', '음악', '공부']);
+  await expect(inWindow.locator('.card-link')).toBeFocused();
+});
+
 test('from the search field, the keys undo a cleanup that left focus there, and the text typed otherwise', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker);
   await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '2', title: 'A 다시', url: 'https://a.example/#top' }));

@@ -632,6 +632,39 @@ test('focus stays in 태그 when what had it goes: a tag renamed out of the sear
   await expect(tagTile(page, 'ai')).toBeFocused();
 });
 
+test('Shift+Tab from a tag’s first tile, its tags changed, goes to the folder before it, drawn again with them (080)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  await setTags(serviceWorker, TAGS);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await openGallery(page, extensionId);
+  await chooseShow(page, 'tags');
+  await tagTile(page, 'ai').click();
+  await expect(titles(page)).toHaveText(['A', 'B', 'C', 'M1']);
+  const folder = page.locator('#tag-folders .tag-folder').last();
+  const first = page.locator('#cards .card:not([hidden])').first();
+  const editTags = async () => {
+    await first.hover();
+    await first.locator('.card-tags-edit').click();
+    await expect(first.locator('.card-tags-form-input')).toBeFocused();
+  };
+  await editTags();
+  await page.keyboard.type('소설');
+  await page.keyboard.press('Shift+Tab');
+  await expect(first.locator('.card-tag')).toHaveText(['#AI', '#메모', '#소설']);
+  await expect(folder).toBeFocused();
+  // The tag itself taken off: the tile leaves the list, the folders stay.
+  await editTags();
+  await first.locator('.card-tags-form-remove').first().click();
+  await page.keyboard.press('Shift+Tab');
+  await expect(titles(page)).toHaveText(['B', 'C', 'M1']);
+  await expect(folder).toBeFocused();
+});
+
 test('a tag gone on another PC while its dialog is open is said once, and focus stays in 태그', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker);
   await setTags(serviceWorker, TAGS);

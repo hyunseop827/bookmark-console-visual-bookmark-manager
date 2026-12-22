@@ -40,10 +40,10 @@ interface TagEditOptions {
   /** Called once the editor is gone, before focus goes back and `end` (063: the dock shows its buttons again). */
   closed?(): void;
   /**
-   * Called once when the editor closes; `committed` is true when any change was saved, `left` (080) when focus
-   * is on its way from the card's field to something else, pressed or reached by Tab.
+   * Called once when the editor closes; `committed` is true when any change was saved, `left` (080) what focus
+   * is on its way to from the card's field, pressed or reached by Tab.
    */
-  end(result: { committed: boolean; left: boolean }): void;
+  end(result: { committed: boolean; left?: HTMLElement }): void;
 }
 
 /** A tag editor that is open: a card's (startTagEdit), or the tag field on its own (078, startTagField). */
@@ -339,7 +339,7 @@ function openTagEditor(host: HTMLElement, card: HTMLElement | null, options: Tag
   });
 
   let finished = false;
-  const finish = (focusBack: boolean, left = false) => {
+  const finish = (focusBack: boolean, left: EventTarget | null = null) => {
     if (finished) return;
     finished = true;
     clearTimeout(warningTimer);
@@ -353,7 +353,7 @@ function openTagEditor(host: HTMLElement, card: HTMLElement | null, options: Tag
     unlock();
     options.closed?.();
     if (focusBack) returnFocus(options.returnFocusTo);
-    options.end({ committed, left });
+    options.end({ committed, ...(left instanceof HTMLElement && { left }) });
   };
 
   form.addEventListener('submit', (event) => {
@@ -427,7 +427,7 @@ function openTagEditor(host: HTMLElement, card: HTMLElement | null, options: Tag
   };
   if (alone) return editor;
   if (!panel || !done) {
-    input.addEventListener('blur', (event) => finish(false, event.relatedTarget !== null));
+    input.addEventListener('blur', (event) => finish(false, event.relatedTarget));
     return editor;
   }
   // In the dock (063): presses in the editor keep focus in the field (its chips' ×, the suggestions,

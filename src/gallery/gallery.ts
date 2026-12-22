@@ -1088,11 +1088,10 @@ function focusTarget(list: HTMLElement | null, index: number, id: string, kind: 
 }
 
 /**
- * Notes which tile button has focus, and returns a function that puts focus back on the same
+ * Notes which tile button has focus (`active`), and returns a function that puts focus back on the same
  * button of the redrawn tile, so a redraw (a change made here or elsewhere) does not drop it.
  */
-function rememberFocus(): () => void {
-  const active = document.activeElement;
+function rememberFocus(active: Element | null = document.activeElement): () => void {
   // Focus on a dock button stands for the tile the dock shows (046).
   const inDock = active !== null && dockAside.contains(active);
   // Or for the window it shows (060): the same button again, or (that window closed: its folder gone)
@@ -1422,8 +1421,7 @@ function isChipActive(tag: string, terms: ReturnType<typeof parseSearch>): boole
  */
 function renderTagBar(): void {
   // The tag with focus (a press, or a move by the keyboard) keeps it in the new row.
-  const active = document.activeElement;
-  const focused = active instanceof HTMLElement && tagBar.contains(active) ? { key: active.dataset.tagKey, turn: active.dataset.turn } : undefined;
+  const restoreFocus = rememberRail(document.activeElement);
   // 태그 (078) shows every tag itself: no rail over it.
   if (scope === 'tags') {
     tagBar.hidden = true;
@@ -1478,14 +1476,24 @@ function renderTagBar(): void {
     parts.push(wheel);
   }
   tagBar.replaceChildren(...parts);
-  if (focused === undefined) return;
-  // A press on ‹ or › leaves focus on that button, so the next press turns the wheel again.
-  const again =
-    focused.turn !== undefined
-      ? tagBar.querySelector<HTMLElement>(`.tag-wheel-turn[data-turn="${focused.turn}"]:not([hidden])`)
-      : [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tagKey === focused.key && !chip.hidden);
-  // A tag no longer listed (or turned out of the wheel) hands focus to the first tag shown, else the search field.
-  (again ?? tagBar.querySelector<HTMLElement>('.tag-chip:not([hidden])') ?? search).focus({ preventScroll: true });
+  restoreFocus?.();
+}
+
+/**
+ * As rememberFocus, for the rail (`active` in it): the same tag's again, or ‹ or › (a press leaves focus on that
+ * button, so the next press turns the wheel again). A tag no longer listed (or turned out of the wheel) hands
+ * focus to the first tag shown, else the search field.
+ */
+function rememberRail(active: Element | null): (() => void) | undefined {
+  if (!(active instanceof HTMLElement) || !tagBar.contains(active)) return undefined;
+  const { tagKey: key, turn } = active.dataset;
+  return () => {
+    const again =
+      turn !== undefined
+        ? tagBar.querySelector<HTMLElement>(`.tag-wheel-turn[data-turn="${turn}"]:not([hidden])`)
+        : [...tagBar.querySelectorAll<HTMLElement>('.tag-chip')].find((chip) => chip.dataset.tagKey === key && !chip.hidden);
+    (again ?? tagBar.querySelector<HTMLElement>('.tag-chip:not([hidden])') ?? search).focus({ preventScroll: true });
+  };
 }
 
 /** Turns the tag wheel by `steps` tags. */
@@ -2451,16 +2459,30 @@ function startStatusTimer(): void {
   statusTimer = setTimeout(() => showStatus(''), statusMs);
 }
 
-/** Where focus was before it came to the toast's button (080); none when it came from nowhere. */
-let beforeToast: HTMLElement | undefined;
+/** How focus goes back where it was before it came to the toast's button (080); none when it came from nowhere. */
+let backFromToast: (() => void) | undefined;
 
 /**
- * Focus gone with the toast whose 되돌리기 was pressed (080): back where it was before it came there, if that
- * still shows, so the keys go on from the same tile.
+ * Focus gone with the toast whose 되돌리기 was pressed (080): back where it was before it came there, so the
+ * keys go on from the same tile.
  */
 function focusBeforeToast(): void {
-  if (focusLost() && beforeToast?.isConnected && beforeToast.checkVisibility()) beforeToast.focus({ preventScroll: true });
-  beforeToast = undefined;
+  if (focusLost()) backFromToast?.();
+  backFromToast = undefined;
+}
+
+/**
+ * How focus gets to `to` later on, which it left for the toast's button or was going to as an editor closed
+ * (080): to it while it shows, else as any drawing has it (drawn anew or gone meanwhile). An editor (on a tile,
+ * in the dock, floating) closes as focus leaves it, one on a tile with its field gone by now: to what was edited.
+ */
+function wayTo(to: HTMLElement): (() => void) | undefined {
+  if (!to.isConnected || to.closest('.card--editing, .dock-editor, .editor-float')) return focusEdited;
+  const drawn = rememberRail(to) ?? rememberFocus(to);
+  return () => {
+    if (to.isConnected && to.checkVisibility()) to.focus({ preventScroll: true });
+    else drawn();
+  };
 }
 
 function showStorageWarnings(): void {
@@ -2851,6 +2873,14 @@ function floatingPanel(tile: HTMLElement): { panel: HTMLElement; remove: () => v
   };
 }
 
+/** Puts focus on what was edited last (080): its tile, else the one now in its place; a window's folder, into that window. */
+let focusEdited: (() => void) | undefined;
+
+/** Takes the toast away as a new name is saved, unless its 되돌리기 is being pressed: that left the field, and is still to come (080). */
+function clearStatus(): void {
+  if (!status.contains(document.activeElement)) showStatus('');
+}
+
 /**
  * Opens an editor on a tile: its name or tag field, or its thumbnail editor (a folder's 폴더 설정,
  * 064, 069); tags and thumbnails in the dock while it shows (063). Pressing another card's button
@@ -2889,6 +2919,21 @@ async function openEditor(action: EditAction): Promise<void> {
   // Where the tile is, for focus once the edit ends and the tile may be gone (046).
   const list = card?.parentElement ?? null;
   const place = list && card ? placeIn(list, card) : -1;
+  /** Whether the tile was in sight as the editor closed: scrolled away from it (080), the page stays where it is. */
+  let seen: boolean | undefined;
+  const toEdited = () => {
+    if (card) {
+      // The tile edited, else (redrawn or gone) the one for it in its list.
+      const again = card.isConnected && !card.hidden ? card : focusTarget(list, place, id, kind);
+      if (again && !again.hidden) focusTile(again, seen ?? inSight(again));
+    } else if (inWindow) {
+      // A window's folder (064) has no tile: into the window still showing it, as when it is opened
+      // from the keyboard (its first tile, else its close button).
+      const win = windows.of(action.window!);
+      if (win?.folderId === id && !focusTile(focusableTiles(win.cards)[0])) win.close.focus();
+    }
+  };
+  focusEdited = toEdited;
   // Tags and thumbnails (and 064 folders' looks) are edited in the dock while it shows (063), from its
   // button or the tile's (pressed by a script: the tile's bar is hidden beside the dock); focus goes
   // back to that button. Without a dock, tags on the card as before and the thumbnail in a panel
@@ -2914,14 +2959,14 @@ async function openEditor(action: EditAction): Promise<void> {
   editingApart = editingApartHere;
 
   editDone = new Promise((resolve) => {
-    const end = ({ committed, error, left = false }: { committed: boolean; error?: unknown; left?: boolean }) => {
+    const end = ({ committed, error, left }: { committed: boolean; error?: unknown; left?: HTMLElement }) => {
       editing = false;
       editingId = undefined;
       editingApart = false;
       stopApart = undefined;
       tagEditor = undefined;
-      // Scrolled away from the tile (080), the page stays where it is as focus goes back to it.
-      const seen = card !== null && inSight(card);
+      seen = card !== null && inSight(card);
+      const goOn = left && wayTo(left);
       // Focus put back on the dock's button (063), which drawing the tiles again below may take away.
       const active = document.activeElement;
       const dockBack = dockHost && active instanceof HTMLElement && dockAside.contains(active) ? active.dataset.action : undefined;
@@ -2951,7 +2996,7 @@ async function openEditor(action: EditAction): Promise<void> {
           // Chrome's name, even if that name went back to the old one in the meantime.
           delete card.dataset.signature;
         }
-        showStatus('');
+        clearStatus();
       } else if (committed && item && savedTitle !== undefined) {
         // Show the new name right away; the onChanged reload may wait for another edit. The move dialog and the
         // way back from the next rename take it from the node (080).
@@ -2960,7 +3005,7 @@ async function openEditor(action: EditAction): Promise<void> {
         itemsById.set(id, renamed);
         items = items.map((other) => (other.id === id ? renamed : other));
         if (card?.isConnected) putInPlaceOf(card, createCard(renamed, tagsOf(renamed)));
-        showStatus('');
+        clearStatus();
       }
       if (tagsPending) {
         tagsPending = false;
@@ -2998,26 +3043,23 @@ async function openEditor(action: EditAction): Promise<void> {
       // it (the tile's, hidden beside the dock), the tile; gone with the dock (the window made
       // narrow), the tile too.
       const dropped = !editingApartHere || focusBack || (dockHost !== null && !dock.shown());
-      const toTile = () => {
+      const nowhere = () => {
         const active = document.activeElement;
         // On nothing, or on its folder window itself (a press on the window's empty part, 080).
-        const nowhere = active === null || active === document.body || active === list?.closest('.folder-window');
-        if (!dropped || !nowhere) return;
-        if (card) {
-          // The tile edited, else (redrawn or gone) the one for it in its list.
-          const again = card.isConnected && !card.hidden ? card : focusTarget(list, place, id, kind);
-          if (again && !again.hidden) focusTile(again, seen);
-        } else if (inWindow) {
-          // A window's folder (064) has no tile: into the window still showing it, as when it is opened
-          // from the keyboard (its first tile, else its close button).
-          const win = windows.of(action.window!);
-          if (win?.folderId === id && !focusTile(focusableTiles(win.cards)[0])) win.close.focus();
-        }
+        return active === null || active === document.body || active === list?.closest('.folder-window');
+      };
+      const toTile = () => {
+        if (dropped && nowhere()) toEdited();
       };
       // An editor on the tile left for something else (080: the search field pressed, Tab) lets the focus on its
-      // way there arrive: taken back meanwhile, the press was lost. Gone as the tiles were drawn, the tile after all.
-      if (left) setTimeout(toTile);
-      else toTile();
+      // way there arrive: taken back meanwhile, the press was lost. Drawn anew by now, what it was going to again;
+      // gone, the tile after all.
+      if (goOn) {
+        setTimeout(() => {
+          if (nowhere()) goOn();
+          toTile();
+        });
+      } else toTile();
       resolve();
     };
 
@@ -3766,7 +3808,7 @@ async function removeNewFolder(id: string, name: string, said: string): Promise<
 /** Ctrl+Z or ⌘Z (080): goes back from the last change made in this tab, its toast still there or not. */
 function undoLast(): void {
   // Only focus on the toast goes with it.
-  if (!status.contains(document.activeElement)) beforeToast = undefined;
+  if (!status.contains(document.activeElement)) backFromToast = undefined;
   showStatus('');
   if (!undo.run()) showStatus(t('restore.nothing'));
 }
@@ -4639,7 +4681,7 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
 // The toast stays while focus or the pointer is on it (080).
 status.addEventListener('focusin', (event) => {
   const from = event.relatedTarget;
-  if (!(from instanceof Node && status.contains(from))) beforeToast = from instanceof HTMLElement ? from : undefined;
+  if (!(from instanceof Node && status.contains(from))) backFromToast = from instanceof HTMLElement ? wayTo(from) : undefined;
   startStatusTimer();
 });
 status.addEventListener('focusout', () => setTimeout(startStatusTimer));
