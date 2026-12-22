@@ -100,6 +100,11 @@ export class FolderLookStore {
     return this.stored.has(key);
   }
 
+  /** Whether two folder keys have the same item now, one being written included (080, folder-carry.ts). */
+  same(key: string, other: string): boolean {
+    return JSON.stringify(this.stored.get(key)) === JSON.stringify(this.stored.get(other));
+  }
+
   /**
    * Sets the look of `key` (text, or an image address: each in place of the other), or with undefined
    * removes it, and writes it to storage.sync; nothing is written when it is so already. The text is

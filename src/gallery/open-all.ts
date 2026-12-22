@@ -10,7 +10,7 @@ import { MAX_WATCH_VIDEOS, videoIds, watchVideosUrl } from './youtube';
 /** From this many tabs on, 모두 열기 asks first (Chrome's own number). */
 export const ASK_FROM = 15;
 
-/** A press this soon after the last one, or after its tabs opened, does nothing (ms): pressed twice, or its key held, a button opens them once. */
+/** A press this soon after the button's last one, or after the tabs it opened, does nothing (ms): pressed twice, or its key held, it opens them once. */
 const AGAIN_MS = 1000;
 
 interface OpenAllHooks {
@@ -54,29 +54,34 @@ export function startOpenAll(hooks: OpenAllHooks): { refresh(): void } {
     return true;
   }
 
-  let opening = false;
-  let last = -Infinity;
-  /** Runs `open` on a press of its button, unless it is one more of the same press (AGAIN_MS). */
-  async function once(open: () => Promise<boolean>): Promise<void> {
-    const again = performance.now() - last < AGAIN_MS;
-    last = performance.now();
-    if (opening || again) return;
-    opening = true;
-    try {
-      last = (await open()) ? performance.now() : -Infinity;
-    } finally {
-      opening = false;
-    }
+  /** Runs `open` on a press of `button`: not while it is opening, nor for one more of the same press (AGAIN_MS), the same bookmarks shown. */
+  function onPress(button: HTMLButtonElement, open: () => Promise<boolean>): void {
+    let opening = false;
+    let last = { shown: '', at: -Infinity };
+    const press = async () => {
+      if (opening) return;
+      const shown = JSON.stringify(hooks.shown().map((item) => item.id));
+      const again = shown === last.shown && performance.now() - last.at < AGAIN_MS;
+      last = { shown, at: performance.now() };
+      if (again) return;
+      opening = true;
+      let opened = false;
+      try {
+        opened = await open();
+      } finally {
+        opening = false;
+        last.at = opened ? performance.now() : -Infinity;
+      }
+    };
+    button.addEventListener('click', () => void press());
   }
 
-  all.addEventListener('click', () => void once(openAll));
-  watch.addEventListener('click', () => void once(watchAll));
+  onPress(all, openAll);
+  onPress(watch, watchAll);
 
   return {
     // At every letter searched, over every bookmark shown: how many there are is counted when pressed.
     refresh() {
-      // Other bookmarks: a press now is a new one.
-      last = -Infinity;
       const items = hooks.shown();
       all.hidden = !items.some((item) => isOpenable(item.url));
       watch.hidden = videoIds(items.map((item) => item.url)).length < 2;

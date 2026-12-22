@@ -284,6 +284,8 @@ test('a window opened again before Chrome tells that it closed answers for itsel
   await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(before.filter((title) => title !== 'B'));
   await page.locator('#status').getByRole('button', { name: '되돌리기' }).click();
   await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(before);
+  // Back on the page too, not only in Chrome.
+  await expect(tile(page, 'B')).toBeVisible();
 
   // So the question before deleting: only the one asked about goes.
   await tile(page, 'A').locator('.card-link').focus();
@@ -489,6 +491,42 @@ test('유튜브로 이어 보기 opens the videos shown as one list, each once, 
   await watch.click();
   // In front, the videos being what is wanted now.
   await expect.poll(tabs).toEqual([{ url: 'https://www.youtube.com/watch_videos?video_ids=aaaaaaaaaaa,bbbbbbbbbbb' }]);
+});
+
+test('each button counts its own presses, and one after other bookmarks came is a new one, once the tabs before are open (080)', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(async () => {
+    for (const title of ['Live 1', 'Live 2', 'Solo 1', 'Solo 2', 'Solo 3']) await chrome.bookmarks.create({ parentId: '1', title, url: `https://youtu.be/${title.replace(' ', '').padStart(11, 'a')}` });
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId, 1000);
+  const tabs = await keepTabs(page);
+  const opened = async () => (await tabs()).length;
+  const search = page.locator('#search');
+  const press = (...ids: string[]) => page.evaluate((ids) => ids.forEach((id) => document.getElementById(id)!.click()), ids);
+  await search.fill('live');
+  await press('watch-all', 'open-all', 'watch-all', 'open-all');
+  await expect(page.locator('#status')).toContainText('새 탭 2개를 열었습니다.');
+  expect(await opened()).toBe(3);
+
+  // The tabs open slowly, until let go: other bookmarks are found meanwhile.
+  await page.evaluate(() => {
+    const create = chrome.tabs.create;
+    const waiting = new Promise<void>((resolve) => ((globalThis as unknown as { letGo: () => void }).letGo = resolve));
+    chrome.tabs.create = (async (properties: chrome.tabs.CreateProperties) => {
+      await waiting;
+      return create(properties);
+    }) as typeof chrome.tabs.create;
+  });
+  await search.fill('solo');
+  await press('open-all');
+  await search.fill('live');
+  await press('open-all');
+  expect(await opened()).toBe(3);
+  await page.evaluate(() => (globalThis as unknown as { letGo: () => void }).letGo());
+  await expect(page.locator('#status')).toContainText('새 탭 3개를 열었습니다.');
+  expect(await opened()).toBe(6);
+  await press('open-all');
+  await expect.poll(opened).toBe(8);
 });
 
 test('a held key opens the tabs once; of more than 50 videos it says how many play, until the gallery is seen again (080)', async ({ context, extensionId, serviceWorker }) => {

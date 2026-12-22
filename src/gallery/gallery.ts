@@ -380,11 +380,13 @@ const folderLooks = await opening(FolderLookStore.open());
 const folderShapes = await opening(FolderShapeStore.open());
 /** The key of each folder by its id (its place), from the last load. */
 const folderKeys = new Map<string, string>();
+/** Whether one of two folders is the account's and the other this device's (080: two sets since Chrome 134). */
+const inOtherSet = (id: string, other: string) => nodesById.get(id)?.syncing !== nodesById.get(other)?.syncing;
 // What a folder has goes with it when it is renamed or moved (folder-carry.ts): its color, its look and its
 // shape, each by a record of its own on this PC. Colors keep 057's item, so what this PC kept then counts.
-const colorCarrier = await FolderCarrier.open('folderColorIds', folderColors, folderKeys);
-const lookCarrier = await FolderCarrier.open('folderLookIds', folderLooks, folderKeys);
-const shapeCarrier = await FolderCarrier.open('folderShapeIds', folderShapes, folderKeys);
+const colorCarrier = await FolderCarrier.open('folderColorIds', folderColors, folderKeys, inOtherSet);
+const lookCarrier = await FolderCarrier.open('folderLookIds', folderLooks, folderKeys, inOtherSet);
+const shapeCarrier = await FolderCarrier.open('folderShapeIds', folderShapes, folderKeys, inOtherSet);
 /** The last load's carrying, which the next waits for, so that each reckons with what the last moved. */
 let carrying: Promise<void> = Promise.resolve();
 /** URL keys whose chosen thumbnail changed elsewhere while a card was edited; shown once it ends. */
@@ -1119,6 +1121,14 @@ function rememberFocus(): () => void {
       const shown = shownTagTiles();
       const target = tagTileOf(key) ?? chip ?? tagTileOf(openTagKey) ?? (index < 0 ? undefined : shown[Math.min(index, shown.length - 1)]) ?? cloudTabStop();
       target?.focus({ preventScroll: true });
+    };
+  }
+  // A step of a folder window's path (080), which is drawn anew: the same folder's again.
+  const step = active?.closest<HTMLElement>('.folder-path-step');
+  const path = step?.parentElement;
+  if (step && path) {
+    return () => {
+      if (focusLost()) path.querySelector<HTMLElement>(`[data-folder-id="${CSS.escape(step.dataset.folderId ?? '')}"]`)?.focus();
     };
   }
   // A page's 하나만 남기기 in 중복 (062): the same page's again, if it is still there.
@@ -1992,8 +2002,8 @@ function sayTagGone(key: string, name: string, said: typeof tagGoneSaid): void {
 /**
  * Focus lost as a rename or delete of a tag ends (078: its dialog closed, the button or tile that opened
  * it gone meanwhile with the tag, on another PC), or with the toast of its 되돌리기 (079: nothing left to
- * undo, the tags not read; 080: undone after leaving 태그): to the tags' Tab stop in 태그, else the search
- * field.
+ * undo, the tags not read; 080: undone after leaving 태그), or with the last tag there, undone with the edit
+ * that gave it (080): to the tags' Tab stop in 태그, else the search field.
  */
 function keepTagFocus(): void {
   if (focusLost()) ((scope === 'tags' ? cloudTabStop() : undefined) ?? search).focus();
@@ -2029,7 +2039,7 @@ function focusOnTagOrLost(): boolean {
  * the tag open) when the tag open now is still the one the change left (`after`: the new name's, none
  * after a delete); focus, gone with the 되돌리기 pressed, goes to its tile. With every key changed again
  * since, it says there is nothing to undo, what is open as it is (079). For a bookmark's tags (080), focus
- * stays where it was.
+ * stays where it was; gone with the tag, it goes as keepTagFocus has it.
  */
 async function undoTagEdit(
   changes: readonly TagChange[],
@@ -2051,10 +2061,13 @@ async function undoTagEdit(
     return;
   }
   if (!tag) {
-    // Focus first, on the dock's button it was on while that is there: drawn again, the same one has it.
-    showStatus(said);
+    // Focus first, on the dock's button it was on while that is there: drawn again, the same one has it. Said
+    // last, over what the drawing says: the open tag may go with the edit, and be closed.
     keepFocus();
+    const had = !focusLost();
     refreshTags();
+    showStatus(said);
+    if (had) keepTagFocus();
     return;
   }
   const focusTag = scope === 'tags' && focusOnTagOrLost();

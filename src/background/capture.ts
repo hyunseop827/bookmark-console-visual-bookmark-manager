@@ -56,7 +56,7 @@ export function pageBookmark<T extends { url: string }>(bookmarks: Iterable<T>, 
  * The bookmark of the page at `url` (078: quick add, and the capture): one with that very address
  * (bookmarks.search, quick), else the first that is the same page (pageBookmark), the tree read once
  * and compared without hashing every address; none when the page is not bookmarked. Of a page in both the
- * account's bookmarks and this device's (080), the account's.
+ * account's bookmarks and this device's (080), the account's, unless only this device's has that very address.
  */
 export async function findPageBookmark(url: string): Promise<PageBookmark | undefined> {
   const found = await chrome.bookmarks.search({ url }).catch((): chrome.bookmarks.BookmarkTreeNode[] => []);

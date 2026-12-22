@@ -1,5 +1,5 @@
 import type { Locator, Page, Worker } from '@playwright/test';
-import { expect, redrawnSince, test } from './fixtures';
+import { expect, installModule, redrawnSince, test } from './fixtures';
 
 /**
  * Bookmark bar: A, 음악/[힙합 영상, 재즈/[J1]]. Other bookmarks: O1. Mobile bookmarks stays empty.
@@ -91,6 +91,11 @@ test('a folder opens in a window over the gallery: subfolders open inside, the p
   await expect(path.locator('.folder-path-step')).toHaveText(['음악']);
   await expect(path.locator('.folder-path-current')).toHaveText('재즈');
   expect(await titlesIn(page, '#folder-cards')).toEqual(['J1']);
+  // Drawn again, the path keeps the focus (080).
+  await path.locator('.folder-path-step').focus();
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: 'New', url: 'https://new.example/' }));
+  await expect(page.locator('#cards .card-title', { hasText: 'New' })).toBeVisible();
+  await expect(path.locator('.folder-path-step')).toBeFocused();
   await path.locator('.folder-path-step', { hasText: '음악' }).click();
   expect(await titlesIn(page, '#folder-cards')).toEqual(['힙합 영상', '재즈']);
 
@@ -496,11 +501,29 @@ test('with two bookmark bars, the account’s and this device’s, the account�
   extensionId,
   serviceWorker,
 }) => {
-  const account = await serviceWorker.evaluate(async () => {
+  await installModule(serviceWorker, 'src/gallery/folder-colors.ts', 'folderColorsModule');
+  const { account, music, before, after } = await serviceWorker.evaluate(async () => {
+    const { folderKey } = (globalThis as unknown as { folderColorsModule: typeof import('../../src/gallery/folder-colors') }).folderColorsModule;
+    const keyOf = async (id: string) => {
+      const nodes = new Map<string, chrome.bookmarks.BookmarkTreeNode>();
+      const walk = (node: chrome.bookmarks.BookmarkTreeNode) => {
+        nodes.set(node.id, node);
+        node.children?.forEach(walk);
+      };
+      (await chrome.bookmarks.getTree()).forEach(walk);
+      return folderKey(nodes, id)!;
+    };
+    // This device's 음악, pink when the gallery was last open, renamed since; the account's came meanwhile.
+    const music = await chrome.bookmarks.create({ parentId: '1', title: '음악' });
+    const before = await keyOf(music.id);
+    await chrome.storage.sync.set({ fc: { [before]: 'pink' } });
+    await chrome.storage.local.set({ folderColorIds: { [music.id]: before } });
+    await chrome.bookmarks.update(music.id, { title: '노래' });
     const folder = await chrome.bookmarks.create({ parentId: '2', title: '계정' });
     await chrome.bookmarks.create({ parentId: folder.id, title: 'Synced', url: 'https://synced.example/' });
+    await chrome.bookmarks.create({ parentId: folder.id, title: '음악' });
     await chrome.bookmarks.create({ parentId: '1', title: 'Here', url: 'https://here.example/' });
-    return folder.id;
+    return { account: folder.id, music: music.id, before, after: await keyOf(music.id) };
   });
   const page = await context.newPage();
   // A test's Chrome has one set of top-level folders: folder 계정 stands for the account's bookmark bar,
@@ -514,22 +537,33 @@ test('with two bookmark bars, the account’s and this device’s, the account�
       const [device, other] = tree[0]!.children!;
       const bar = other!.children!.find((node) => node.id === account)!;
       other!.children = other!.children!.filter((node) => node !== bar);
-      Object.assign(device!, { folderType: 'bookmarks-bar', syncing: false });
-      Object.assign(bar, { folderType: 'bookmarks-bar', syncing: true, title: device!.title, parentId: tree[0]!.id });
+      const mark = (node: chrome.bookmarks.BookmarkTreeNode, syncing: boolean) => {
+        node.syncing = syncing;
+        node.children?.forEach((child) => mark(child, syncing));
+      };
+      mark(device!, false);
+      mark(bar, true);
+      Object.assign(device!, { folderType: 'bookmarks-bar' });
+      Object.assign(bar, { folderType: 'bookmarks-bar', title: device!.title, parentId: tree[0]!.id });
       tree[0]!.children!.push(bar);
       return tree;
     }) as typeof bookmarks.getTree;
   }, account);
   await openGallery(page, extensionId);
   await expect(page.locator('#cards .card .card-title')).toHaveText(['Synced']);
-  await expect(page.locator('#cards .folder-card .card-title')).toHaveText([/ \(이 기기에만\)$/]);
+  await expect(page.locator('#cards .folder-card .card-title')).toHaveText(['음악', / \(이 기기에만\)$/]);
+  // The color goes with the one renamed, and stays with the account's; renamed back, both have it as one.
+  const colors = async () => (await serviceWorker.evaluate(() => chrome.storage.sync.get('fc'))).fc;
+  await expect.poll(colors).toEqual({ [before]: 'pink', [after]: 'pink' });
+  await serviceWorker.evaluate((id) => chrome.bookmarks.update(id, { title: '음악' }), music);
+  await expect.poll(colors).toEqual({ [before]: 'pink' });
   // Opened, it is a folder like the others; a new folder goes in the home.
-  await page.locator('#cards .folder-card .folder-open').dblclick();
-  await expect(page.locator('#folder-cards .card-title')).toHaveText(['Here']);
+  await page.locator('#cards .folder-card .folder-open').last().dblclick();
+  await expect(page.locator('#folder-cards .card-title')).toHaveText(['음악', 'Here']);
   await page.locator('#folder-close').click();
   await page.locator('#new-folder').click();
   await page.locator('#folder-name-input').fill('새것');
   await page.keyboard.press('Enter');
-  await expect(page.locator('#cards .folder-card .card-title')).toHaveText(['새것', / \(이 기기에만\)$/]);
-  expect(await serviceWorker.evaluate(async (id) => (await chrome.bookmarks.getChildren(id)).map((node) => node.title), account)).toEqual(['Synced', '새것']);
+  await expect(page.locator('#cards .folder-card .card-title')).toHaveText(['음악', '새것', / \(이 기기에만\)$/]);
+  expect(await serviceWorker.evaluate(async (id) => (await chrome.bookmarks.getChildren(id)).map((node) => node.title), account)).toEqual(['Synced', '음악', '새것']);
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TagsChanged, UndoKeeper } from '../../src/gallery/undo';
+import { MAX_TAGS, normalizeTags } from '../../src/storage/metadata-store';
 
 describe('UndoKeeper (080)', () => {
   it('goes back from the change made last, once, and names it', () => {
@@ -96,5 +97,28 @@ describe('TagsChanged (080)', () => {
     tags.type('A', 'C');
     tags.elsewhere('A');
     expect(tags.edit()).toEqual({ before: ['A', 'B'], after: ['A'] });
+  });
+
+  it('has nothing to go back to when one taken off here has no room beside those given elsewhere since', () => {
+    const ten = Array.from({ length: MAX_TAGS }, (_, i) => `${i + 1}`);
+    const full = editor(...ten);
+    full.type(...ten.slice(1));
+    full.elsewhere(...ten.slice(1), '남');
+    expect(full.edit()).toEqual({ before: [...ten.slice(1), '남'], after: [...ten.slice(1), '남'] });
+    // Two taken off, one given: neither comes back alone.
+    const two = editor(...ten);
+    two.type(...ten.slice(2));
+    two.elsewhere(...ten.slice(2), '남');
+    expect(two.edit()).toEqual({ before: [...ten.slice(2), '남'], after: [...ten.slice(2), '남'] });
+    // As many as there is room for in all.
+    const room = editor(...ten.slice(1));
+    room.type(...ten.slice(2));
+    room.elsewhere(...ten.slice(2), '남');
+    expect(room.edit()).toEqual({ before: [...ten.slice(1), '남'], after: [...ten.slice(2), '남'] });
+    // One given elsewhere in another letter case is the one taken off here: no more than there were.
+    const spelled = editor('AI', ...ten.slice(1));
+    spelled.type(...ten.slice(2));
+    spelled.elsewhere(...ten.slice(2), 'ai');
+    expect(normalizeTags(spelled.edit()!.before)).toEqual(['AI', ...ten.slice(1)]);
   });
 });

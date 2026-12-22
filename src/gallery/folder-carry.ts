@@ -2,12 +2,14 @@
 // its shape (067), each in a store of its own, kept by the folder's place (folder-colors.ts folderKey).
 // This PC keeps which of its folders (by id) had something under which key, so a folder found under
 // another key is known again (colorMoves) and what it had goes with it. Out of gallery.ts in 079.
-import { colorMoves, type FolderMove } from './folder-colors';
+import { colorMoves, type FolderMove, type InOtherSet } from './folder-colors';
 
 /** What is carried, as its store keeps it (folder-color-store.ts, folder-look-store.ts). */
 interface CarriedStore {
   /** Whether the store has something under a key (for looks, an item this version cannot read too). */
   has(key: string): boolean;
+  /** Whether it has the same under two keys now (080). */
+  same(key: string, other: string): boolean;
   move(moves: readonly FolderMove[]): Promise<void>;
 }
 
@@ -46,13 +48,20 @@ export class FolderCarrier {
     private readonly store: CarriedStore,
     /** Each folder's key as of the last load, by its id (filled again at every load). */
     private readonly keys: ReadonlyMap<string, string>,
+    private readonly inOtherSet: InOtherSet,
     /** Folder id → the key its value was under. */
     private kept: Record<string, string>,
   ) {}
 
   /** Carries what `store` has for the folders of `keys`, going on from the record this PC kept under `item`. */
-  static async open(item: string, store: CarriedStore, keys: ReadonlyMap<string, string>, area: CarryArea = chrome.storage.local): Promise<FolderCarrier> {
-    return new FolderCarrier(area, item, store, keys, await keptFolders(area, item));
+  static async open(
+    item: string,
+    store: CarriedStore,
+    keys: ReadonlyMap<string, string>,
+    inOtherSet: InOtherSet,
+    area: CarryArea = chrome.storage.local,
+  ): Promise<FolderCarrier> {
+    return new FolderCarrier(area, item, store, keys, inOtherSet, await keptFolders(area, item));
   }
 
   /**
@@ -62,7 +71,13 @@ export class FolderCarrier {
    * to try again. The error when it failed.
    */
   async carry(): Promise<{ error: unknown } | undefined> {
-    const moves = colorMoves(this.kept, this.keys, (key) => this.store.has(key));
+    const moves = colorMoves(
+      this.kept,
+      this.keys,
+      (key) => this.store.has(key),
+      (key, other) => this.store.same(key, other),
+      this.inOtherSet,
+    );
     if (moves.length === 0) {
       this.remember();
       return undefined;
@@ -102,9 +117,10 @@ export class FolderCarrier {
   }
 
   /**
-   * Something was applied here to folder `id` (064), in the store: it stands. What was left to carry over
-   * to the folder (a carrying that failed) is not carried any more, nor is what was left under its key to
-   * carry to another folder (this folder's value is there now): each is remembered under its key now.
+   * Something was applied here to folder `id` (064), in the store: it stands, for the folders that share its
+   * key too (080). What was left to carry over to them (a carrying that failed, one held back) is not carried
+   * any more, nor is what was left under the key to carry to another folder (this folder's value is there
+   * now): each is remembered under its key now.
    */
   settle(id: string): void {
     const key = this.keys.get(id);
@@ -114,7 +130,7 @@ export class FolderCarrier {
       at.set(id, key);
       for (const [other, was] of Object.entries(this.kept)) {
         const now = this.keys.get(other);
-        if (other === id || was !== key || now === undefined || now === key) continue;
+        if (other === id || now === undefined || now === was || (was !== key && now !== key)) continue;
         this.carrying.delete(other);
         at.set(other, now);
       }

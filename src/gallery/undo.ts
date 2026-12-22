@@ -1,6 +1,7 @@
 // The way back from the last change made in this tab (080). Only the newest change's is kept: Ctrl+Z (⌘Z on
 // a Mac) runs it, after the toast with its 되돌리기 is gone too. Older ones are not, as bookmarks and tags
 // also change in other tabs and on other PCs: going back step by step would write over what changed there.
+import { MAX_TAGS, uniqueTags } from '../storage/metadata-store';
 import { t } from './i18n';
 
 /** Puts a change back, then says `said`, or why it could not. */
@@ -25,11 +26,15 @@ export class TagsChanged {
     this.after = now;
   }
 
-  /** From what to what they changed here, with the tags `now`; undefined when nothing did. */
+  /**
+   * From what to what they changed here, with the tags `now`; undefined when nothing did. With no room for a
+   * tag taken off here beside those given elsewhere since (MAX_TAGS), there is nothing to go back to: `now`.
+   */
   edit(now: string[]): { before: string[]; after: string[] } | undefined {
     if (this.before === undefined) return undefined;
     const before = this.withOthers(this.before, now);
-    return before.length === now.length && before.every((tag, index) => tag === now[index]) ? undefined : { before, after: now };
+    if (before.length === now.length && before.every((tag, index) => tag === now[index])) return undefined;
+    return { before: uniqueTags(before).length > MAX_TAGS ? now : before, after: now };
   }
 
   /** `tags` with what changed elsewhere since the last save here (from `after` to `now`) changed in them too. */

@@ -1,7 +1,7 @@
 // Undoing the last change with the keys (080: Ctrl+Z, ⌘Z on a Mac), its toast still there or not, the
 // toast that waits while it is pointed at or focused, and moving a tile to a folder where there is no dock.
 import type { Page, Worker } from '@playwright/test';
-import { expect, installModule, placeFolderWindow, test } from './fixtures';
+import { chooseShow, expect, installModule, placeFolderWindow, test } from './fixtures';
 
 const UNDO = 'ControlOrMeta+z';
 
@@ -211,6 +211,25 @@ test('tags changed elsewhere while a tag editor is open are not what the keys un
   await page.keyboard.press(UNDO);
   await expect(status).toHaveText('되돌렸습니다: ‘A’ 태그 편집');
   await expect(tile(page, A).locator('.card-tag')).toHaveText(['#남', '#둘']);
+});
+
+test('the open tag gone with the edit undone, what was undone is said, and focus is not lost', async ({ context, extensionId, serviceWorker }) => {
+  const { A } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await tile(page, A).hover();
+  await tile(page, A).locator('.card-tags-edit').click();
+  await tile(page, A).locator('.card-tags-form-input').fill('재즈 ');
+  await page.keyboard.press('Escape');
+  await expect(tile(page, A).locator('.card-tag')).toHaveText(['#재즈']);
+  await chooseShow(page, 'tags');
+  await page.locator('#tag-cloud .tag-tile[data-tag-key="재즈"]').click();
+  await expect(page.locator('#tag-detail-title')).toHaveText('#재즈 · 북마크 1개 · 폴더 1곳');
+  await page.keyboard.press(UNDO);
+  await expect(page.locator('#tag-detail')).toBeHidden();
+  await expect(page.locator('#status')).toHaveText('되돌렸습니다: ‘A’ 태그 편집');
+  // The last tag: none is left to have the focus.
+  await expect(page.locator('#search')).toBeFocused();
 });
 
 test('a change that cannot be undone keeps the keys from undoing the one before it', async ({ context, extensionId, serviceWorker }) => {

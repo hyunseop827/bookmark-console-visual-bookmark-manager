@@ -17,17 +17,17 @@
 | `docs/PRIVACY.md` | 수정 | 제한적 사용 문장, 업데이트한 버전, 정리(폴더 사진은 저절로 지움), 지난 캐시, 유튜브로 이어 보기, 시행일 2026-12-22(한국어·영어) | R25 |
 | `docs/ROADMAP.md` | 수정 | 끝낸 것 `[x]`(080), 브라우저 나눠 쓰기는 하지 않기로 한 것으로, 남은 것의 까닭 | R27 |
 | `docs/STORE.md` | 수정 | `storage` 사유의 버전 번호, 상세 설명에 되돌리기와 모두 열기, 크롬OS의 키(한국어·영어), 이름을 바꿀 때 고칠 글에 툴바에 고정하는 법 | R14, R15, R25, R27 |
-| `src/background/capture.ts` | 수정 | 그 페이지의 북마크를 찾을 때 두 벌에 다 있으면 계정의 것 | R24 |
+| `src/background/capture.ts` | 수정 | 그 페이지의 북마크를 찾을 때 그 주소 그대로인 것 가운데 계정의 것, 없으면 같은 페이지 가운데 계정의 것 | R24 |
 | `src/background/welcome.ts` | 수정 | 새 버전으로 바뀌면 그 번호를 적어 둠(같은 버전을 다시 읽으면 아님) | R11 |
 | `src/gallery/backdrop.ts` | 수정 | 배경의 이름과 묶음 이름을 글 대신 글의 열쇠로 | R23 |
 | `src/gallery/bookmarks.ts` | 수정 | `bookmarkBar`, `topPlace`(그 벌 안에서의 자리), `readBookmarkTree`(이 기기의 폴더 이름, 계정의 폴더가 앞), 목록과 홈이 그것을 씀 | R24 |
-| `src/gallery/folder-carry.ts` | 수정 | `waiting`: 아직 옮기지 못한 꾸미기의 옛 열쇠 | R3 |
-| `src/gallery/folder-colors.ts` | 수정 | 폴더 열쇠의 첫 자리를 `topPlace`로, 같은 열쇠의 폴더가 남아 있으면 꾸미기를 옛 자리에도 둠(`FolderMove`의 `keep`) | R24 |
-| `src/gallery/gallery.ts` | 수정 | 되돌리는 길을 쥐고 키에 잇기, 알림이 머무는 때, 모두 열기에 줄 북마크, 저장 공간 창에 줄 것과 정리, 미리보기 설명 창, 업데이트 알림, 북마크 0개 안내(폴더 타일 위에도), 조합 중의 검색, 편집 중의 태그 글, 저장하지 못한 태그가 있을 때의 백업과 자리가 난 뒤의 저장, 되돌린 뒤와 태그를 고친 뒤의 포커스, 마지막으로 옮긴 자리(`lastMoves`), 폴더 창 위에 뜬 창의 Esc, 닫자마자 다시 연 창(`onceClosed`) | R1~R3, R5~R13, R16, R21, R22, R24 |
+| `src/gallery/folder-carry.ts` | 수정 | `waiting`: 아직 옮기지 못한 꾸미기의 옛 열쇠, `settle`이 자리를 함께 쓰는 폴더도 정함, 다른 벌인지를 넘겨받음 | R3, R24 |
+| `src/gallery/folder-colors.ts` | 수정 | 폴더 열쇠의 첫 자리를 `topPlace`로, 같은 열쇠의 폴더가 남아 있으면(다른 벌이면 본 적 없는 것도) 꾸미기를 옛 자리에도 둠(`FolderMove`의 `keep`), 같은 꾸미기가 있는 자리로 가면 합침 | R24 |
+| `src/gallery/gallery.ts` | 수정 | 되돌리는 길을 쥐고 키에 잇기, 알림이 머무는 때, 모두 열기에 줄 북마크, 저장 공간 창에 줄 것과 정리, 미리보기 설명 창, 업데이트 알림, 북마크 0개 안내(폴더 타일 위에도), 조합 중의 검색, 편집 중의 태그 글, 저장하지 못한 태그가 있을 때의 백업과 자리가 난 뒤의 저장, 되돌린 뒤와 태그를 고친 뒤의 포커스, 연 태그가 되돌리기로 없어질 때의 알림, 다시 그려진 경로 단추의 포커스, 두 폴더가 다른 벌인지(`inOtherSet`), 마지막으로 옮긴 자리(`lastMoves`), 폴더 창 위에 뜬 창의 Esc, 닫자마자 다시 연 창(`onceClosed`) | R1~R3, R5~R13, R16, R21, R22, R24 |
 | `src/gallery/index.html` | 수정 | 저장 공간 창과 설정의 단추, 미리보기 설명 창, 모두 열기·이어 보기 단추, 끄는 중 안내의 자리, 단축키 안내의 예시 키(Alt+Shift+G) | R1, R9, R10, R12, R15, R20 |
 | `src/gallery/messages.ts` | 수정 | 새 글(한국어·영어), 저장할 자리가 없다는 글이 정리할 곳을 말함, 환영 화면의 미리보기 글이 읽는 범위를 맞게 말함 | R1~R3, R5, R6, R8~R15, R24 |
 | `src/gallery/move-picker.ts` | 수정 | 북마크바를 `bookmarkBar`로 찾음 | R24 |
-| `src/gallery/open-all.ts` | 생성 | 모두 열기와 유튜브로 이어 보기, 두 번 눌러도 한 번 | R9, R10 |
+| `src/gallery/open-all.ts` | 생성 | 모두 열기와 유튜브로 이어 보기, 두 번 눌러도 한 번(단추마다, 같은 북마크가 보일 때) | R9, R10 |
 | `src/gallery/palette.ts` | 수정 | 테마와 배경의 이름을 그릴 때 `t()`로, `backdropLabel`, 설정에서 연 창이 닫힌 뒤의 포커스 | R1, R23 |
 | `src/gallery/playlist-thumbnails.ts` | 수정 | 지난 캐시를 읽을 때 지움 | R4 |
 | `src/gallery/quick-add.ts` | 수정 | 트리를 `readBookmarkTree`로 읽음 | R24 |
@@ -48,13 +48,13 @@
 | `src/gallery/styles/welcome.css` | 수정 | 툴바 고정 칸 | R14 |
 | `src/gallery/theme.ts` | 수정 | 테마의 이름을 글의 열쇠로 | R23 |
 | `src/gallery/thumbnail-editor.ts` | 수정 | 미리보기 설명 창이 뜬 동안 편집기를 닫지 않음 | R12 |
-| `src/gallery/undo.ts` | 생성 | 마지막 변경의 되돌리기 하나를 쥠, 태그 편집기가 바꾼 것만 가림(`TagsChanged`) | R6 |
+| `src/gallery/undo.ts` | 생성 | 마지막 변경의 되돌리기 하나를 쥠, 태그 편집기가 바꾼 것만 가림(`TagsChanged`), 태그 10개를 넘으면 그대로 둠 | R6 |
 | `src/gallery/web-previews.ts` | 수정 | 지난 캐시를 읽을 때 지움 | R4 |
 | `src/gallery/welcome.ts` | 수정 | 툴바 고정 칸, 테마 이름을 `t()`로 | R14, R23 |
 | `src/gallery/youtube.ts` | 수정 | `videoIds`, `watchVideosUrl` | R10 |
 | `src/manifest.json` | 수정 | 갤러리 키: 맥 Alt+Shift+B, 그 밖 Alt+Shift+G. 바로 북마크: 크롬OS만 Alt+Shift+K | R15 |
-| `src/storage/folder-color-store.ts` | 수정 | `keys`, `forget`, 옮기면서 옛 자리에도 둠(`keep`) | R3, R24 |
-| `src/storage/folder-look-store.ts` | 수정 | `keys`, `forget`, 옮기면서 옛 자리에도 둠(`keep`) | R3, R24 |
+| `src/storage/folder-color-store.ts` | 수정 | `keys`, `forget`, 옮기면서 옛 자리에도 둠(`keep`), 두 자리의 것이 같은지(`same`) | R3, R24 |
+| `src/storage/folder-look-store.ts` | 수정 | `keys`, `forget`, 옮기면서 옛 자리에도 둠(`keep`), 두 자리의 것이 같은지(`same`) | R3, R24 |
 | `src/storage/metadata-store.ts` | 수정 | `usage`가 항목 수도 봄, `keys`, `forget`, 저장하지 못한 편집이 있는지 | R2, R3, R5 |
 | `src/storage/quota.ts` | 수정 | 경고와 창이 함께 쓰는 찬 정도(`fullness`, 90%) | R1, R2 |
 | `src/storage/thumbnail-store.ts` | 수정 | `keys`, `forget` | R3 |
@@ -62,10 +62,10 @@
 | `tests/e2e/backup.spec.ts` | 수정 | 저장이 거절된 태그가 있을 때 | R5 |
 | `tests/e2e/cards.spec.ts` | 수정 | 북마크 0개 안내(폴더가 있을 때도) | R13 |
 | `tests/e2e/dock-editors.spec.ts` | 수정 | 미리보기를 켤 때 설명 창을 거침, 독에서 태그를 고치고 되돌린 뒤의 포커스 | R6, R12, R21 |
-| `tests/e2e/find-sort.spec.ts` | 수정 | 모두 열기 넷, 한글 조합, 이름을 고치자마자 옮기기, 닫자마자 다시 연 창 | R6~R10, R16 |
+| `tests/e2e/find-sort.spec.ts` | 수정 | 모두 열기 다섯, 한글 조합, 이름을 고치자마자 옮기기, 닫자마자 다시 연 창 | R6~R10, R16 |
 | `tests/e2e/fixtures.ts` | 수정 | 키를 흉내 내던 것을 뺌, `contrastOver`가 포커스 테두리도 잼 | R15, R19 |
 | `tests/e2e/folder-looks.spec.ts` | 수정 | 저장 공간 글, 타일의 단추 넷 | R2, R8 |
-| `tests/e2e/folders.spec.ts` | 수정 | 북마크바가 둘일 때, 타일의 단추 넷 | R24, R8 |
+| `tests/e2e/folders.spec.ts` | 수정 | 북마크바가 둘일 때(이름을 바꾸고 되돌린 폴더의 색도), 타일의 단추 넷, 다시 그려진 경로의 포커스 | R24, R8, R6 |
 | `tests/e2e/home.spec.ts` | 수정 | 고대비, 배경 그림 위의 포커스 테두리, 두 단추가 생겨도 타일이 밀리지 않음 | R9, R10, R18, R19 |
 | `tests/e2e/palette.spec.ts` | 수정 | 설정의 Tab 차례에 저장 공간 | R1 |
 | `tests/e2e/quick-add.spec.ts` | 수정 | 저장 공간 글 | R2 |
@@ -74,14 +74,14 @@
 | `tests/e2e/tag-view.spec.ts` | 수정 | 태그 밖에서 되돌린 뒤의 포커스 | R22 |
 | `tests/e2e/tags.spec.ts` | 수정 | 편집 중의 태그 글 셋, 저장 공간 글 | R21, R2 |
 | `tests/e2e/top-bar.spec.ts` | 수정 | 설정의 끝 차례에 저장 공간 | R1 |
-| `tests/e2e/undo.spec.ts` | 생성 | 키로 되돌리기, 알림이 머무는 때, 좁은 창의 옮기기 단추 | R6~R8 |
+| `tests/e2e/undo.spec.ts` | 생성 | 키로 되돌리기, 연 태그가 없어지는 되돌리기, 알림이 머무는 때, 좁은 창의 옮기기 단추 | R6~R8 |
 | `tests/e2e/web-previews.spec.ts` | 수정 | 미리보기를 켤 때 설명 창을 거침 | R12 |
 | `tests/e2e/welcome.spec.ts` | 수정 | 업데이트 알림(다른 탭 뒤에서 열린 때도), 툴바 고정 칸 | R11, R14 |
 | `tests/unit/backdrop.test.ts` | 수정 | 배경 이름이 글의 열쇠 | R23 |
 | `tests/unit/background.test.ts` | 수정 | 처음 설치와 업데이트 | R11 |
 | `tests/unit/bookmarks.test.ts` | 수정 | 북마크바 고르기, 이 기기의 폴더 이름과 열쇠 | R24 |
 | `tests/unit/contrast.test.ts` | 수정 | 포커스 테두리 3:1 | R19 |
-| `tests/unit/folder-carry.test.ts` | 수정 | 두 벌의 같은 폴더, 아직 옮기지 못한 꾸미기 | R3, R24 |
+| `tests/unit/folder-carry.test.ts` | 수정 | 두 벌의 같은 폴더(이름을 되돌린 것, 하나에 적용한 것), 아직 옮기지 못한 꾸미기 | R3, R24 |
 | `tests/unit/folder-colors.test.ts` | 수정 | `forget`, 같은 열쇠의 폴더가 남은 때 | R3, R24 |
 | `tests/unit/folder-look-store.test.ts` | 수정 | `forget` | R3 |
 | `tests/unit/i18n.test.ts` | 수정 | 테마와 배경의 이름이 두 언어로 있음 | R23 |
@@ -94,14 +94,14 @@
 | `tests/unit/storage-space.test.ts` | 생성 | 종류별로 재기, 남은 것 찾기 | R1, R3 |
 | `tests/unit/theme.test.ts` | 수정 | 테마 이름이 글의 열쇠 | R23 |
 | `tests/unit/thumbnail-store.test.ts` | 수정 | `forget` | R3 |
-| `tests/unit/undo.test.ts` | 생성 | 마지막 하나만, 되돌릴 수 없는 변경 뒤, 다른 곳에서 바뀐 태그 | R6 |
+| `tests/unit/undo.test.ts` | 생성 | 마지막 하나만, 되돌릴 수 없는 변경 뒤, 다른 곳에서 바뀐 태그, 10개 상한 | R6 |
 | `tests/unit/update-note.test.ts` | 생성 | 한 번만 알림 | R11 |
 | `tests/unit/web-previews.test.ts` | 수정 | 지난 캐시 | R4 |
 | `tests/unit/youtube.test.ts` | 수정 | 이어 볼 영상과 주소 | R10 |
 
 ## 설계와 달라진 점
 
-화면에 보이는 것은 DESIGN.md '설계와 이유'의 해당 절에 '(구현에서 정함)'으로, 리뷰 1차 뒤에 고치며 정한 것은 '(리뷰 뒤에 정함)'으로 이유와 함께 더했다.
+화면에 보이는 것은 DESIGN.md '설계와 이유'의 해당 절에 '(구현에서 정함)'으로, 리뷰 뒤에 고치며 정한 것은 '(리뷰 뒤에 정함)'으로 이유와 함께 더했다.
 
 - 시험의 자리: 저장 공간(R1~R3)은 `storage.spec.ts`가 아니라 `storage-space.spec.ts`에, 되돌리기(R6~R8)는 `keyboard.spec.ts`가 아니라 `undo.spec.ts`에 두었다. 북마크바(R24)는 단위 시험에 브라우저 시험 하나를 더했다.
 - R17: 검증 방법에 '규칙을 뺀 빌드에서 시험이 실패하는지'라고 적었는데, 규칙이 필요 없어 뺐다. 네 보기(작은·보통·큰 타일, 목록)의 폴더 창에서 규칙이 있을 때와 없을 때의 높이가 같은 것을 쟀다.

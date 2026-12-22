@@ -79,31 +79,38 @@ export interface FolderMove {
   keep?: boolean;
 }
 
+/** Whether folders `id` and `other` are of different sets of bookmarks (080): the account's, and this device's. */
+export type InOtherSet = (id: string, other: string) => boolean;
+
 /**
  * The colors to carry over since this PC last saw its colored folders (`seen`: folder id → the key
  * its color was under): for each of them still here under another key, from the old key to the new
  * one. A color kept under the new key already stays only when another folder here has that key (a
  * folder of the same name in the same place); one left by a folder deleted since gives way. Since 064
  * the same for looks (text, image): `seen` and `hasColor` are then those of the looks' store. `keep`
- * (080): another folder seen under the old key is there still (of the same name in the same place, as in
- * the account's bookmarks and this device's), so the color stays under it as well.
+ * (080): another folder of the same name in the same place is under the old key still, so the color stays
+ * under it as well: one seen there before, or one of the other set of bookmarks (`inOtherSet`), which may
+ * have come while the gallery was closed. One of the same set made there since takes nothing over. Come
+ * back to such a folder, with the same color as is there (`same`), there is nothing to keep apart: it goes.
  */
 export function colorMoves(
   seen: Readonly<Record<string, string>>,
   keysById: ReadonlyMap<string, string>,
   hasColor: (key: string) => boolean,
+  same: (key: string, other: string) => boolean = () => false,
+  inOtherSet: InOtherSet = () => false,
 ): FolderMove[] {
   const moves: FolderMove[] = [];
   const taken = new Set<string>();
   const holders = new Map<string, number>();
   for (const key of keysById.values()) holders.set(key, (holders.get(key) ?? 0) + 1);
-  const there = new Set(Object.entries(seen).flatMap(([id, key]) => (keysById.get(id) === key ? [key] : [])));
+  const stays = (id: string, key: string) => [...keysById].some(([other, now]) => now === key && (seen[other] === key || inOtherSet(id, other)));
   for (const [id, from] of Object.entries(seen)) {
     const to = keysById.get(id);
     if (to === undefined || to === from || !hasColor(from) || taken.has(to)) continue;
-    if (hasColor(to) && (holders.get(to) ?? 0) > 1) continue;
+    if (hasColor(to) && (holders.get(to) ?? 0) > 1 && !same(from, to)) continue;
     taken.add(to);
-    moves.push({ from, to, ...(there.has(from) && { keep: true }) });
+    moves.push({ from, to, ...(stays(id, from) && { keep: true }) });
   }
   return moves;
 }

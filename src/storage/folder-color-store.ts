@@ -113,6 +113,11 @@ class FolderValueStore<V extends string> {
     return this.colors.has(key);
   }
 
+  /** Whether two folder keys have the same color now, one being written included (080, folder-carry.ts). */
+  same(key: string, other: string): boolean {
+    return this.colors.get(key) === this.colors.get(other);
+  }
+
   /** Sets (or, with undefined, takes away) the color of `key`, in one write, after the writes before it. */
   set(key: string, color: V | undefined): Promise<void> {
     return this.inTurn(async () => {
