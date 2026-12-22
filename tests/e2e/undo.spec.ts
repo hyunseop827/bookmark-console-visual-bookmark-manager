@@ -284,6 +284,69 @@ test('a tile the search finds no more, undone, edited or changed elsewhere, leav
   await expect(tile(page, B).locator('.card-link')).toBeFocused();
 });
 
+test('focus on a button of a bookmarklet’s tile, which has no link, goes to the tile in its place as well', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { A, B } = await seed(serviceWorker);
+  const J = await serviceWorker.evaluate(
+    async () => (await chrome.bookmarks.create({ parentId: '1', index: 1, title: 'J', url: 'javascript:void 0' })).id,
+  );
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const found = page.locator('#cards .card:not([hidden]) .card-title');
+  for (const id of [A, B, J]) {
+    await tile(page, id).hover();
+    await tile(page, id).locator('.card-tags-edit').click();
+    await tile(page, id).locator('.card-tags-form-input').fill('재즈 ');
+    await page.keyboard.press('Escape');
+    await expect(tile(page, id).locator('.card-tag')).toHaveText(['#재즈']);
+  }
+  await page.locator('#search').fill('재즈');
+  await expect(found).toHaveText(['A', 'J', 'B']);
+  await tile(page, J).locator('.card-tags-edit').focus();
+  await page.keyboard.press(UNDO);
+  await expect(found).toHaveText(['A', 'B']);
+  await expect(tile(page, B).locator('.card-link')).toBeFocused();
+});
+
+test('the page stays where it was scrolled to as focus moves among tiles out of sight', async ({ context, extensionId, serviceWorker }) => {
+  const ids = await serviceWorker.evaluate(async () => {
+    const made: string[] = [];
+    for (let n = 10; n < 70; n++) made.push((await chrome.bookmarks.create({ parentId: '1', title: `북 ${n}`, url: `https://n${n}.example/` })).id);
+    return made;
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#search').fill('북');
+  const link = (n: number) => tile(page, ids[n]!).locator('.card-link');
+  const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
+  const toEnd = async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const at = await scrolled();
+    expect(at).toBeGreaterThan(1000);
+    return at;
+  };
+  // Its name changed on another PC: found no more.
+  await link(4).focus();
+  let at = await toEnd();
+  await serviceWorker.evaluate((id) => chrome.bookmarks.update(id, { title: '다른 이름' }), ids[4]!);
+  await expect(link(5)).toBeFocused();
+  expect(Math.abs((await scrolled()) - at)).toBeLessThan(400);
+  // The editor on it closed by a press on the page's background, far from it.
+  await page.keyboard.press('F2');
+  await expect(tile(page, ids[5]!).locator('.card-rename-input')).toBeFocused();
+  at = await toEnd();
+  await page.mouse.click(996, 780);
+  await expect(link(5)).toBeFocused();
+  expect(await scrolled()).toBe(at);
+  // In sight again with the arrow keys.
+  await page.keyboard.press('ArrowRight');
+  await expect(link(6)).toBeFocused();
+  await expect(link(6)).toBeInViewport();
+});
+
 test('a change that cannot be undone keeps the keys from undoing the one before it', async ({ context, extensionId, serviceWorker }) => {
   const { A, B } = await seed(serviceWorker);
   const page = await context.newPage();

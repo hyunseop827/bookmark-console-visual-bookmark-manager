@@ -1148,7 +1148,9 @@ function rememberFocus(): () => void {
   const id = tile.dataset.folderId ?? tile.dataset.id;
   const kind: EditKind = tile.dataset.folderId !== undefined ? 'folder' : 'rename';
   const list = tile.parentElement;
-  const index = list ? focusableTiles(list).indexOf(tile) : -1;
+  const index = list ? placeIn(list, tile) : -1;
+  // Scrolled away from it (080), the page stays where it is: it may be changed on another PC meanwhile.
+  const seen = inSight(tile);
   return () => {
     // From the dock, focus may still be on its button, which is hidden now that the tile is gone.
     const lost = focusLost() || (inDock && dockAside.contains(document.activeElement));
@@ -1172,7 +1174,7 @@ function rememberFocus(): () => void {
     if (same && !inDock) target.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
     else if (same && dockAction !== undefined && dock.chosenTile() === target) {
       dockAside.querySelector<HTMLElement>(`.dock-action[data-action="${dockAction}"]`)?.focus();
-    } else if (!same) focusTile(target);
+    } else if (!same) focusTile(target, seen);
   };
 }
 
@@ -2886,7 +2888,7 @@ async function openEditor(action: EditAction): Promise<void> {
   const tagsChanged = new TagsChanged();
   // Where the tile is, for focus once the edit ends and the tile may be gone (046).
   const list = card?.parentElement ?? null;
-  const place = list && card ? focusableTiles(list).indexOf(card) : -1;
+  const place = list && card ? placeIn(list, card) : -1;
   // Tags and thumbnails (and 064 folders' looks) are edited in the dock while it shows (063), from its
   // button or the tile's (pressed by a script: the tile's bar is hidden beside the dock); focus goes
   // back to that button. Without a dock, tags on the card as before and the thumbnail in a panel
@@ -2912,12 +2914,14 @@ async function openEditor(action: EditAction): Promise<void> {
   editingApart = editingApartHere;
 
   editDone = new Promise((resolve) => {
-    const end = ({ committed, error }: { committed: boolean; error?: unknown }) => {
+    const end = ({ committed, error, left = false }: { committed: boolean; error?: unknown; left?: boolean }) => {
       editing = false;
       editingId = undefined;
       editingApart = false;
       stopApart = undefined;
       tagEditor = undefined;
+      // Scrolled away from the tile (080), the page stays where it is as focus goes back to it.
+      const seen = card !== null && inSight(card);
       // Focus put back on the dock's button (063), which drawing the tiles again below may take away.
       const active = document.activeElement;
       const dockBack = dockHost && active instanceof HTMLElement && dockAside.contains(active) ? active.dataset.action : undefined;
@@ -2994,16 +2998,26 @@ async function openEditor(action: EditAction): Promise<void> {
       // it (the tile's, hidden beside the dock), the tile; gone with the dock (the window made
       // narrow), the tile too.
       const dropped = !editingApartHere || focusBack || (dockHost !== null && !dock.shown());
-      if (card && dropped && (document.activeElement === document.body || document.activeElement === null)) {
-        // The tile edited, else (redrawn or gone) the one for it in its list.
-        const again = card.isConnected && !card.hidden ? card : focusTarget(list, place, id, kind);
-        if (again && !again.hidden) focusTile(again);
-      } else if (inWindow && dropped && (document.activeElement === document.body || document.activeElement === null)) {
-        // A window's folder (064) has no tile: into the window still showing it, as when it is opened
-        // from the keyboard (its first tile, else its close button).
-        const win = windows.of(action.window!);
-        if (win?.folderId === id && !focusTile(focusableTiles(win.cards)[0])) win.close.focus();
-      }
+      const toTile = () => {
+        const active = document.activeElement;
+        // On nothing, or on its folder window itself (a press on the window's empty part, 080).
+        const nowhere = active === null || active === document.body || active === list?.closest('.folder-window');
+        if (!dropped || !nowhere) return;
+        if (card) {
+          // The tile edited, else (redrawn or gone) the one for it in its list.
+          const again = card.isConnected && !card.hidden ? card : focusTarget(list, place, id, kind);
+          if (again && !again.hidden) focusTile(again, seen);
+        } else if (inWindow) {
+          // A window's folder (064) has no tile: into the window still showing it, as when it is opened
+          // from the keyboard (its first tile, else its close button).
+          const win = windows.of(action.window!);
+          if (win?.folderId === id && !focusTile(focusableTiles(win.cards)[0])) win.close.focus();
+        }
+      };
+      // An editor on the tile left for something else (080: the search field pressed, Tab) lets the focus on its
+      // way there arrive: taken back meanwhile, the press was lost. Gone as the tiles were drawn, the tile after all.
+      if (left) setTimeout(toTile);
+      else toTile();
       resolve();
     };
 
@@ -4069,21 +4083,39 @@ function openFromTile(event: MouseEvent): void {
 
 /** The tiles of `container` that are shown and can take focus (not a link that cannot open), in order. */
 function focusableTiles(container: HTMLElement): HTMLElement[] {
-  return [...container.children].filter(
-    (child): child is HTMLElement =>
-      child instanceof HTMLElement && !child.hidden && child.matches('.card, .folder-card') && child.querySelector(TILE_FOCUS) !== null,
-  );
+  return [...container.children].filter(takesFocus);
+}
+
+/** Whether `child` of a tile list is a tile shown that takes focus. */
+function takesFocus(child: Element): child is HTMLElement {
+  return child instanceof HTMLElement && !child.hidden && child.matches('.card, .folder-card') && child.querySelector(TILE_FOCUS) !== null;
 }
 
 /**
- * Focuses `tile` (its link or open button) and scrolls it into view: within a folder window's
- * list, or in the page below the header that stays on top. False when there is no such tile.
+ * The place of `tile` among the tiles of `list` that take focus: how many come before it. The tile of a bookmark
+ * that cannot be opened (a bookmarklet's) takes none itself, but its buttons do (080).
  */
-function focusTile(tile: HTMLElement | undefined): boolean {
+function placeIn(list: HTMLElement, tile: HTMLElement): number {
+  const all = [...list.children];
+  return all.slice(0, all.indexOf(tile)).filter(takesFocus).length;
+}
+
+/** Whether any of `tile` is in sight (080): in its folder window's list, or in the page below the header that stays on top. */
+function inSight(tile: HTMLElement): boolean {
+  const { top, bottom } = tile.getBoundingClientRect();
+  const list = tile.closest('.folder-window-cards')?.getBoundingClientRect();
+  return bottom > (list?.top ?? barBottom()) && top < (list?.bottom ?? window.innerHeight);
+}
+
+/**
+ * Focuses `tile` (its link or open button) and, unless told not to, scrolls it into view: within a folder
+ * window's list, or in the page below the header that stays on top. False when there is no such tile.
+ */
+function focusTile(tile: HTMLElement | undefined, scroll = true): boolean {
   const target = tile?.querySelector<HTMLElement>(TILE_FOCUS);
   if (!tile || !target) return false;
   target.focus({ preventScroll: true });
-  reveal(tile);
+  if (scroll) reveal(tile);
   return true;
 }
 

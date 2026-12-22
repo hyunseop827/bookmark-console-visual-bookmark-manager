@@ -111,6 +111,61 @@ test('F2 renames the tile with focus, and focus comes back to it once saved', as
   await expect(tile(page, '노래').locator('.folder-open')).toBeFocused();
 });
 
+test('an editor on a tile left by a press elsewhere or with Tab gives up focus, whether anything was changed or not', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const search = page.locator('#search');
+  const rename = async () => {
+    await tile(page, 'A').locator('.card-link').focus();
+    await page.keyboard.press('F2');
+    await expect(tile(page, 'A').locator('.card-rename-input')).toBeFocused();
+  };
+  await rename();
+  await search.click();
+  // What is typed then goes where the press put it.
+  await page.keyboard.type('m1');
+  await expect(search).toHaveValue('m1');
+  await search.fill('');
+  await rename();
+  await page.keyboard.press('Tab');
+  await expect(tile(page, 'B').locator('.card-link')).toBeFocused();
+  await expect(page.locator('.card-rename')).toHaveCount(0);
+
+  // The tags, edited on the tile where there is no dock.
+  await page.setViewportSize({ width: 1000, height: 1000 });
+  for (const typed of ['', '재즈']) {
+    await tile(page, 'A').hover();
+    await tile(page, 'A').locator('.card-tags-edit').click();
+    await expect(tile(page, 'A').locator('.card-tags-form-input')).toBeFocused();
+    await page.keyboard.type(typed);
+    await search.click();
+    await page.keyboard.type('m1');
+    await expect(search).toHaveValue('m1');
+    await search.fill('');
+  }
+  await expect(tile(page, 'A').locator('.card-tag')).toHaveText(['#재즈']);
+  // A press on the page's background, which takes no focus, leaves it on the tile.
+  await rename();
+  await page.mouse.click(996, 980);
+  await expect(tile(page, 'A').locator('.card-link')).toBeFocused();
+  // As one on the empty part of the tile's folder window does, though the window itself takes focus.
+  await tile(page, '음악').locator('.folder-open').focus();
+  await page.keyboard.press('Enter');
+  const inWindow = page.locator('#folder-cards .card');
+  await inWindow.locator('.card-link').focus();
+  await page.keyboard.press('F2');
+  await inWindow.locator('.card-rename-input').fill('M2');
+  const list = (await page.locator('#folder-cards').boundingBox())!;
+  await page.mouse.click(list.x + 6, list.y + list.height - 12);
+  await expect(inWindow.locator('.card-title')).toHaveText('M2');
+  await expect(inWindow.locator('.card-link')).toBeFocused();
+});
+
 test('Delete deletes the tile with focus after asking; focus goes to the tile now in its place, which the dock shows', async ({
   context,
   extensionId,

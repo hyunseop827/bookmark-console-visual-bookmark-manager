@@ -23,8 +23,9 @@
 | `src/gallery/bookmarks.ts` | 수정 | `bookmarkBar`, `topPlace`(그 벌 안에서의 자리), `readBookmarkTree`(이 기기의 폴더 이름, 계정의 폴더가 앞), 목록과 홈이 그것을 씀 | R24 |
 | `src/gallery/folder-carry.ts` | 수정 | `waiting`: 아직 옮기지 못한 꾸미기의 옛 열쇠, `settle`이 자리를 함께 쓰는 폴더도 정함, 다른 벌인지를 넘겨받음 | R3, R24 |
 | `src/gallery/folder-colors.ts` | 수정 | 폴더 열쇠의 첫 자리를 `topPlace`로, 같은 열쇠의 폴더가 남아 있으면(다른 벌이면 본 적 없는 것도) 꾸미기를 옛 자리에도 둠(`FolderMove`의 `keep`), 같은 꾸미기가 있는 자리로 가면 합침 | R24 |
-| `src/gallery/gallery.ts` | 수정 | 되돌리는 길을 쥐고 키에 잇기, 알림이 머무는 때, 모두 열기에 줄 북마크, 저장 공간 창에 줄 것과 정리, 미리보기 설명 창, 업데이트 알림, 북마크 0개 안내(폴더 타일 위에도), 조합 중의 검색, 편집 중의 태그 글, 저장하지 못한 태그가 있을 때의 백업과 자리가 난 뒤의 저장, 되돌린 뒤와 태그를 고친 뒤의 포커스(검색 결과에서 빠진 타일도), 연 태그가 되돌리기로 없어질 때의 알림, 다시 그려진 경로 단추의 포커스, 두 폴더가 다른 벌인지(`inOtherSet`), 마지막으로 옮긴 자리(`lastMoves`), 폴더 창 위에 뜬 창의 Esc, 닫자마자 다시 연 창(`onceClosed`) | R1~R3, R5~R13, R16, R21, R22, R24 |
+| `src/gallery/gallery.ts` | 수정 | 되돌리는 길을 쥐고 키에 잇기, 알림이 머무는 때, 모두 열기에 줄 북마크, 저장 공간 창에 줄 것과 정리, 미리보기 설명 창, 업데이트 알림, 북마크 0개 안내(폴더 타일 위에도), 조합 중의 검색, 편집 중의 태그 글, 저장하지 못한 태그가 있을 때의 백업과 자리가 난 뒤의 저장, 되돌린 뒤와 태그나 이름을 고친 뒤의 포커스(검색 결과에서 빠진 타일도, 화면 밖이면 스크롤 없이), 타일 위의 편집기를 두고 다른 것을 누를 때의 포커스, 연 태그가 되돌리기로 없어질 때의 알림, 다시 그려진 경로 단추의 포커스, 두 폴더가 다른 벌인지(`inOtherSet`), 마지막으로 옮긴 자리(`lastMoves`), 폴더 창 위에 뜬 창의 Esc, 닫자마자 다시 연 창(`onceClosed`) | R1~R3, R5~R13, R16, R21, R22, R24 |
 | `src/gallery/index.html` | 수정 | 저장 공간 창과 설정의 단추, 미리보기 설명 창, 모두 열기·이어 보기 단추, 끄는 중 안내의 자리, 단축키 안내의 예시 키(Alt+Shift+G) | R1, R9, R10, R12, R15, R20 |
+| `src/gallery/inline-edit.ts` | 수정 | 이름 편집기가 다른 것을 눌러 닫혔는지 알림(`left`) | 없음(설계의 '창의 Esc와 포커스') |
 | `src/gallery/messages.ts` | 수정 | 새 글(한국어·영어), 저장할 자리가 없다는 글이 정리할 곳을 말함, 환영 화면의 미리보기 글이 읽는 범위를 맞게 말함 | R1~R3, R5, R6, R8~R15, R24 |
 | `src/gallery/move-picker.ts` | 수정 | 북마크바를 `bookmarkBar`로 찾음 | R24 |
 | `src/gallery/open-all.ts` | 생성 | 모두 열기와 유튜브로 이어 보기, 두 번 눌러도 한 번(단추마다, 같은 북마크가 보일 때) | R9, R10 |
@@ -46,6 +47,7 @@
 | `src/gallery/styles/tiles.css` | 수정 | 카드 높이 규칙을 뺌 | R17 |
 | `src/gallery/styles/views.css` | 수정 | 작은 타일과 목록, 720px 이하의 좁은 단추 | R8 |
 | `src/gallery/styles/welcome.css` | 수정 | 툴바 고정 칸 | R14 |
+| `src/gallery/tag-editor.ts` | 수정 | 타일 위의 태그 편집기가 다른 것을 눌러 닫혔는지 알림(`left`) | 없음(설계의 '창의 Esc와 포커스') |
 | `src/gallery/theme.ts` | 수정 | 테마의 이름을 글의 열쇠로 | R23 |
 | `src/gallery/thumbnail-editor.ts` | 수정 | 미리보기 설명 창이 뜬 동안 편집기를 닫지 않음 | R12 |
 | `src/gallery/undo.ts` | 생성 | 마지막 변경의 되돌리기 하나를 쥠, 태그 편집기가 바꾼 것만 가림(`TagsChanged`), 태그 10개를 넘으면 그대로 둠 | R6 |
@@ -62,6 +64,7 @@
 | `tests/e2e/backup.spec.ts` | 수정 | 저장이 거절된 태그가 있을 때 | R5 |
 | `tests/e2e/cards.spec.ts` | 수정 | 북마크 0개 안내(폴더가 있을 때도) | R13 |
 | `tests/e2e/dock-editors.spec.ts` | 수정 | 미리보기를 켤 때 설명 창을 거침, 독에서 태그를 고치고 되돌린 뒤의 포커스 | R6, R12, R21 |
+| `tests/e2e/edit-flow.spec.ts` | 수정 | 타일 위의 편집기를 연 채 검색칸·빈 곳을 누르거나 Tab으로 나갈 때의 포커스 | 없음(설계의 '창의 Esc와 포커스') |
 | `tests/e2e/find-sort.spec.ts` | 수정 | 모두 열기 다섯, 한글 조합, 이름을 고치자마자 옮기기, 닫자마자 다시 연 창 | R6~R10, R16 |
 | `tests/e2e/fixtures.ts` | 수정 | 키를 흉내 내던 것을 뺌, `contrastOver`가 포커스 테두리도 잼 | R15, R19 |
 | `tests/e2e/folder-looks.spec.ts` | 수정 | 저장 공간 글, 타일의 단추 넷 | R2, R8 |
@@ -74,7 +77,7 @@
 | `tests/e2e/tag-view.spec.ts` | 수정 | 태그 밖에서 되돌린 뒤의 포커스 | R22 |
 | `tests/e2e/tags.spec.ts` | 수정 | 편집 중의 태그 글 셋, 저장 공간 글 | R21, R2 |
 | `tests/e2e/top-bar.spec.ts` | 수정 | 설정의 끝 차례에 저장 공간 | R1 |
-| `tests/e2e/undo.spec.ts` | 생성 | 키로 되돌리기, 연 태그가 없어지는 되돌리기, 검색 결과에서 빠진 타일의 포커스, 알림이 머무는 때, 좁은 창의 옮기기 단추 | R6~R8 |
+| `tests/e2e/undo.spec.ts` | 생성 | 키로 되돌리기, 연 태그가 없어지는 되돌리기, 검색 결과에서 빠진 타일의 포커스(북마클릿, 화면 밖의 타일도), 알림이 머무는 때, 좁은 창의 옮기기 단추 | R6~R8 |
 | `tests/e2e/web-previews.spec.ts` | 수정 | 미리보기를 켤 때 설명 창을 거침 | R12 |
 | `tests/e2e/welcome.spec.ts` | 수정 | 업데이트 알림(다른 탭 뒤에서 열린 때도), 툴바 고정 칸 | R11, R14 |
 | `tests/unit/backdrop.test.ts` | 수정 | 배경 이름이 글의 열쇠 | R23 |

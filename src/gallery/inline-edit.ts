@@ -14,8 +14,11 @@ interface InlineEditOptions {
   returnFocusTo?: FocusReturn;
   /** Saves the new text. Called only when the trimmed text differs from the trimmed starting text. */
   commit(value: string): Promise<void>;
-  /** Called once when editing ends: after a commit (successful or not) or a cancel. */
-  end(result: { committed: boolean; error?: unknown }): void;
+  /**
+   * Called once when editing ends: after a commit (successful or not) or a cancel. `left` (080): focus is on
+   * its way from the field to something else, pressed or reached by Tab.
+   */
+  end(result: { committed: boolean; error?: unknown; left: boolean }): void;
 }
 
 /**
@@ -93,7 +96,7 @@ export function startInlineEdit(card: HTMLElement, options: InlineEditOptions): 
   input.addEventListener('compositionend', () => (composing = false));
 
   let finished = false;
-  const finish = async (save: boolean) => {
+  const finish = async (save: boolean, left = false) => {
     if (finished) return;
     finished = true;
     const value = input.value.trim();
@@ -111,7 +114,7 @@ export function startInlineEdit(card: HTMLElement, options: InlineEditOptions): 
     form.remove();
     unlock();
     if (!save) returnFocus(options.returnFocusTo);
-    options.end({ committed, ...(error !== undefined && { error }) });
+    options.end({ committed, left, ...(error !== undefined && { error }) });
   };
 
   form.addEventListener('submit', (event) => {
@@ -124,5 +127,5 @@ export function startInlineEdit(card: HTMLElement, options: InlineEditOptions): 
       void finish(false);
     }
   });
-  input.addEventListener('blur', () => void finish(true));
+  input.addEventListener('blur', (event) => void finish(true, event.relatedTarget !== null));
 }
