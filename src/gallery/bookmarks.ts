@@ -65,22 +65,24 @@ const twoSets = (top: readonly BookmarkNode[]) => top.filter(isBar).length > 1;
 /**
  * Where top-level folder `node` stands among `top`: its position (0 the bookmark bar, 1 other bookmarks, 2
  * mobile bookmarks), the same on every PC whatever its names. Where there are two sets (080), its position
- * in its own, with this device's told apart, so that the account's folders keep the places they have on a
- * PC with one.
+ * in its own: the same place in both, so that no folder's place changes as one of the sets comes or goes
+ * (signing in and out), nor differs from a PC's with one.
  */
 export function topPlace(top: readonly BookmarkNode[], node: BookmarkNode): string {
-  if (!twoSets(top)) return String(top.indexOf(node));
-  return `${node.syncing ? '' : 'device '}${top.filter((other) => other.syncing === node.syncing).indexOf(node)}`;
+  const own = twoSets(top) ? top.filter((other) => other.syncing === node.syncing) : top;
+  return String(own.indexOf(node));
 }
 
 /**
- * Chrome's bookmarks as the pages show them. Of two sets of top-level folders (080) those on this device
- * only are named so: Chrome gives both sets the same names.
+ * Chrome's bookmarks as the pages show them. Of two sets of top-level folders (080) the account's come
+ * first, whichever Chrome lists first, so that of a page in both the account's bookmark is the one kept
+ * (중복); and those on this device only are named so, as Chrome gives both sets the same names.
  */
 export async function readBookmarkTree(): Promise<BookmarkNode[]> {
   const tree = await chrome.bookmarks.getTree();
   const top = tree[0]?.children ?? [];
   if (twoSets(top)) {
+    top.sort((a, b) => Number(b.syncing) - Number(a.syncing));
     for (const node of top) if (!node.syncing && node.unmodifiable === undefined) node.title = t('folder.deviceOnly', { name: node.title });
   }
   return tree;

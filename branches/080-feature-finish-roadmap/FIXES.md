@@ -1,0 +1,115 @@
+# 080 FIXES
+
+커밋을 따로 적지 않은 것은 모두 이 문서를 더한 커밋에 들었다. '시험'은 그 파일에 더하거나 고친 것이다.
+
+## ISSUE-001
+
+수정: `src/gallery/gallery.ts`의 `applyFilter`. 북마크가 하나도 없고 아무것도 찾지 않는 '전체'에 폴더 타일만 있으면, 그 위에 같은 안내를 보인다. 시험: `cards.spec.ts`.
+
+## ISSUE-002
+
+수정: `src/gallery/undo.ts`의 `TagsChanged`, `gallery.ts`의 `openEditor`·`keepTagsBack`. 편집기가 저장할 때마다 바꾸기 전과 뒤를 적어, 다른 곳에서 바뀐 것은 되돌릴 것에서 뺀다. 다른 곳에서만 바뀌었으면 되돌릴 것으로 치지 않아 앞선 변경이 남는다. 시험: `undo.test.ts`, `undo.spec.ts`.
+
+## ISSUE-003
+
+수정: `gallery.ts`의 `lastMoves`·`moveBack`. 크롬이 알리는 옮긴 사건에서 마지막 자리를 적어 두고, 우리가 옮긴 자리와 다르면 두어 둔다. 옆 북마크가 지워져 밀린 자리는 사건이 없어 '다시 바뀜'이 되지 않는다. 시험: `undo.spec.ts`.
+
+## ISSUE-004
+
+수정: `src/gallery/styles/controls.css`, `home.css`, `src/gallery/index.html`. 아이콘만 남기는 폭을 넓히고, 아이콘만으로도 줄이 바뀔 수 있는 폭에서는 숨은 동안에도 두 단추의 자리를 비워 둔다. 480~1800px을 5px마다, 두 언어로 main의 빌드와 견줘 쟀다: 타일이 움직이는 폭이 없고, main보다 줄이 늘어난 폭도 없다. 시험: `home.spec.ts`(폭 20곳, 두 언어).
+
+## ISSUE-005
+
+수정: `IMPLEMENTATION.md`의 세 행과, 다시 읽다 찾은 `DESIGN.md`의 '한 줄에 넷'(북마크 타일의 단추는 다섯이다).
+
+## ISSUE-006
+
+수정: `DESIGN.md`의 '창의 Esc와 포커스', `CHANGELOG.md`, `docs/DECISIONS.md` 080 절. main의 빌드로 돌려 봤다: 폴더 창에서 키보드로 단축키·백업·초기화 창을 열고 Esc를 누르면 폴더 창까지 닫혔다. 지금은 뜬 창만 닫힌다.
+
+## ISSUE-007
+
+수정: `gallery.ts`의 `cleanStorage`. 확인한 뒤 다시 세어 지울 것이 없으면 그렇다고 알리고, 되돌리기를 잊지 않는다. `DESIGN.md`에도 적었다. 시험: `storage-space.spec.ts`.
+
+## ISSUE-008
+
+수정: `src/storage/quota.ts`의 `fullness`를 경고(`metadata-store.ts`)와 창(`storage-space.ts`)이 함께 쓴다. 시험: `storage-space.spec.ts`.
+
+## ISSUE-009
+
+수정: `src/gallery/open-all.ts`의 `once`. 여는 동안과 그 뒤 1초 안에 다시 누른 것은 세지 않는다. 시험: `find-sort.spec.ts`.
+
+## ISSUE-010
+
+수정: `src/gallery/messages.ts`의 `welcome.previewsAbout`(한국어·영어).
+
+## ISSUE-011
+
+수정: `README.md`, `docs/STORE.md`(한국어·영어).
+
+## ISSUE-012
+
+수정: `messages.ts`의 백업 주석을 `settings.backup` 위로 옮겼다.
+
+## ISSUE-013
+
+수정: 마지막 코드로 다시 만든다(`npm run package`, `npm run screenshots`. 커밋하지 않는 파일이라 리뷰가 끝난 뒤에 한다).
+
+## ISSUE-014
+
+수정: `src/gallery/bookmarks.ts`의 `topPlace`. 두 벌 모두 그 벌 안에서의 자리로 세어, 한 벌이 생기거나 없어져도 열쇠가 바뀌지 않는다. 열쇠가 같은 폴더가 둘일 때 하나의 이름을 바꾸면 남은 폴더의 꾸미기를 그대로 둔다(`folder-colors.ts`의 `FolderMove`, `folder-color-store.ts`·`folder-look-store.ts`의 `move`). 시험: `bookmarks.test.ts`, `folder-carry.test.ts`, `folder-colors.test.ts`.
+
+## ISSUE-015
+
+수정: `bookmarks.ts`의 `readBookmarkTree`가 계정의 폴더를 앞에 두고, `gallery.ts`의 `deleteDuplicates`도 그것으로 읽는다. 바로 북마크와 화면 캡처가 그 페이지의 북마크를 찾을 때도 계정의 것을 고른다(`src/background/capture.ts`). 시험: `bookmarks.test.ts`, `quick-add.test.ts`.
+
+## ISSUE-016
+
+수정: `src/gallery/folder-carry.ts`의 `waiting`, `gallery.ts`의 `leftOf`. 있는 폴더로 옮길 것이 남은 옛 열쇠는 남은 것으로 세지 않는다. 시험: `folder-carry.test.ts`, `storage-space.spec.ts`.
+
+## ISSUE-017
+
+수정: `src/gallery/styles/views.css`. 720px 이하에서는 단추를 22px로 한다(다섯이 전의 넷 자리에 들어감). 시험: `undo.spec.ts`(폭 1000·720·560·480과 폴더 창).
+
+## ISSUE-018
+
+수정: `gallery.ts`의 `checkUsage`. 자리가 없어 저장하지 못한 태그가 있으면, 저장소가 바뀔 때 다시 저장해 본다. 시험: `storage-space.spec.ts`.
+
+## ISSUE-019
+
+수정: `docs/PRIVACY.md`(한국어·영어), `docs/DECISIONS.md`.
+
+## ISSUE-020
+
+수정: `gallery.ts`의 `startStatusTimer`. 탭이 보이지 않는 동안에는 알림의 시간을 세지 않는다. 시험: `find-sort.spec.ts`.
+
+## ISSUE-021
+
+수정: `messages.ts`의 `welcome.notPinned`. 한국어 글에 영어 이름을 함께 적었다. 시험: `welcome.spec.ts`.
+
+## ISSUE-022
+
+수정: `src/gallery/palette.ts`. 설정에서 연 창(단축키·백업·가져오기·저장 공간·초기화)이 닫힐 때 포커스가 갈 곳이 없으면 설정 단추로 보낸다. 시험: `storage-space.spec.ts`.
+
+## ISSUE-023
+
+수정: `docs/STORE.md`의 '이름을 바꿀 때'.
+
+## ISSUE-024
+
+수정: `gallery.ts`의 `refreshTags`·`undoTagEdit`. 독의 단추를 새로 그린 뒤 같은 단추에 포커스를 돌려준다. 시험: `dock-editors.spec.ts`.
+
+## ISSUE-025
+
+수정: `gallery.ts`의 `openEditor`. 저장한 이름을 북마크의 노드에도 적는다. 시험: `find-sort.spec.ts`.
+
+## ISSUE-026
+
+수정: `gallery.ts`의 `focusBeforeToast`·`undoLast`와 알림의 `focusin`. 적어 둔 자리는 한 번 쓰면 잊고, 포커스가 알림에 없던 되돌리기는 쓰지 않는다. 시험: `undo.spec.ts`.
+
+## ISSUE-027
+
+수정: `gallery.ts`의 `sayUpdated`. 탭이 보이지 않으면 보일 때까지 기다린 뒤 알리고, 버전 번호도 그때 지운다. 시험: `welcome.spec.ts`.
+
+## ISSUE-028
+
+수정: `gallery.ts`의 `onceClosed`. 세 창(`confirmDelete`, `askMoveTarget`, `askName`)이 이것으로 닫힘을 기다린다. 다시 열 때 앞서 묻던 쪽을 먼저 끝내고, 창이 열려 있는 동안 온 닫힘 신호는 넘긴다. 시험: `find-sort.spec.ts`(고치기 전 코드에서는 실패함).

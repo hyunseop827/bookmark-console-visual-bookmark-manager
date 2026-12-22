@@ -251,13 +251,13 @@ export const MESSAGES = m({
   'welcome.toolbar': { ko: '툴바 단추', en: 'Toolbar' },
   'welcome.pinned': { ko: '크롬 툴바에 고정돼 있습니다. 누르면 갤러리가 열립니다.', en: 'Pinned to Chrome’s toolbar: press it to open the gallery.' },
   'welcome.notPinned': {
-    ko: '크롬 오른쪽 위의 퍼즐 조각(확장 프로그램)을 누르고 ‘북마크 콘솔’ 옆의 핀을 누르면, 갤러리를 여는 단추가 툴바에 늘 보입니다.',
+    ko: '크롬 오른쪽 위의 퍼즐 조각(확장 프로그램)을 누르고 ‘북마크 콘솔’(영어 화면은 Bookmark Console) 옆의 핀을 누르면, 갤러리를 여는 단추가 툴바에 늘 보입니다.',
     en: 'Press the puzzle piece (Extensions) at the top right of Chrome, then the pin beside “Bookmark Console”: the button that opens the gallery stays on the toolbar.',
   },
   'welcome.previews': { ko: '미리보기', en: 'Previews' },
   'welcome.previewsAbout': {
-    ko: '유튜브 썸네일과 북마크한 페이지의 대표 이미지를 타일에 보입니다. 이미지를 찾으려고 페이지를 읽어야 해서 크롬이 모든 웹사이트에 접근해도 되는지 묻습니다. 화면에 보이는 북마크의 페이지만 쿠키 없이 읽고, 개발자에게는 아무것도 보내지 않습니다.',
-    en: 'Shows YouTube thumbnails and the image each bookmarked page names on the tiles. Finding it takes reading the page, so Chrome asks for access to all websites. Only the pages of bookmarks on screen are read, without cookies, and nothing is sent to the developer.',
+    ko: '유튜브 썸네일과 북마크한 페이지의 대표 이미지를 타일에 보입니다. 이미지를 찾으려고 페이지를 읽어야 해서 크롬이 모든 웹사이트에 접근해도 되는지 묻습니다. 화면에 보이거나 곧 보일 북마크의 페이지만 쿠키 없이 읽고, 개발자에게는 아무것도 보내지 않습니다.',
+    en: 'Shows YouTube thumbnails and the image each bookmarked page names on the tiles. Finding it takes reading the page, so Chrome asks for access to all websites. Only the pages of bookmarks on screen, or about to be, are read, without cookies, and nothing is sent to the developer.',
   },
   'welcome.previewsOnNow': { ko: '켜져 있음', en: 'On' },
   'welcome.back': { ko: '이전', en: 'Back' },
@@ -292,7 +292,6 @@ export const MESSAGES = m({
   'reset.done': { ko: '초기화했습니다.', en: 'Reset done.' },
   'reset.failed': { ko: '초기화하지 못했습니다: {message}', en: 'Couldn’t reset: {message}' },
   'reset.tagsFailed': { ko: '태그를 저장하지 못했습니다', en: 'the tags couldn’t be saved' },
-  // 백업 in the settings (073, backup-window.ts): what goes in the file, and 가져오기 from one.
   // 저장 공간 (080): how full storage.sync is, and what is left of bookmarks and folders gone
   'settings.storage': { ko: '저장 공간', en: 'Storage' },
   'space.title': { ko: '저장 공간', en: 'Storage' },
@@ -321,6 +320,7 @@ export const MESSAGES = m({
   },
   'space.cleaned': { ko: '정리했습니다: {what}', en: 'Cleaned up: {what}' },
   'space.cleanFailed': { ko: '정리하지 못했습니다: {message}', en: 'Couldn’t clean up: {message}' },
+  // 백업 in the settings (073, backup-window.ts): what goes in the file, and 가져오기 from one.
   'settings.backup': { ko: '백업', en: 'Backup' },
   'backup.title': { ko: '백업', en: 'Backup' },
   'backup.note': {

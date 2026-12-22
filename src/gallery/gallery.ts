@@ -122,7 +122,7 @@ import { startFolderWindows, type FolderWin } from './folder-windows';
 import { VIEWS, alongTile, isView, readFolderViews, readView, saveFolderViews, saveView, type View } from './view';
 import { isTagQuery, parseSearch, ranked, searchScore, searchText, type SearchText, type Searchable } from './search';
 import { RECENT_FOLDERS_KEY, folderChoices, readRecent, startFolderPicker, withRecent, type FolderChoice } from './move-picker';
-import { UndoKeeper } from './undo';
+import { TagsChanged, UndoKeeper } from './undo';
 import { PREVIEW_ORIGINS, WebPreviews, isPublicWebUrl } from './web-previews';
 import { parseYouTubeUrl, playlistOnlyId, youtubeThumbnailUrl } from './youtube';
 import { applyI18n, locale, num, t } from './i18n';
@@ -505,8 +505,12 @@ function sayPhotosUnread(): boolean {
   return true;
 }
 
-/** Says, once, that the extension was updated (080), with a way to what changed; whether it did. */
+/**
+ * Says, once, that the extension was updated (080), with a way to what changed; whether it did. In a tab
+ * loaded behind another (Chrome opens the last ones again as it starts) only once it is seen.
+ */
 async function sayUpdated(): Promise<boolean> {
+  if (document.hidden) await new Promise((seen) => document.addEventListener('visibilitychange', seen, { once: true }));
   const version = await takeUpdate().catch(() => undefined);
   if (version === undefined) return false;
   showStatus(t('update.done', { version }), 'info', { label: t('update.whatsNew'), run: () => void chrome.tabs.create({ url: CHANGES_URL }) });
@@ -729,8 +733,9 @@ function bookmarkTiles(list: readonly BookmarkItem[]): Tile[] {
 
 /**
  * A page more than one bookmark is of (중복, 062): its key (url-key.ts), its address as its header
- * shows it, its bookmarks in Chrome's order (the bookmark bar first), and which of them 하나만 남기기
- * keeps and which it deletes (rail.ts keepOne: by Chrome's order, whatever the sort).
+ * shows it, its bookmarks in Chrome's order (the bookmark bar first, the account's before this device's),
+ * and which of them 하나만 남기기 keeps and which it deletes (rail.ts keepOne: by that order, whatever the
+ * sort).
  */
 interface DuplicatePage {
   key: string;
@@ -1355,8 +1360,11 @@ function refreshTags(): void {
     }
     return;
   }
+  // The dock draws its buttons again: focus stays on the one it was on (080: 태그, after ⌘Z or 완료).
+  const restoreFocus = rememberFocus();
   showTagTexts();
   applyFilter();
+  restoreFocus();
 }
 
 /**
@@ -2020,7 +2028,8 @@ function focusOnTagOrLost(): boolean {
  * `said` is said. For a tag (`tag`), in 태그: `back` opens again (`reopen`: after a rename, or a delete of
  * the tag open) when the tag open now is still the one the change left (`after`: the new name's, none
  * after a delete); focus, gone with the 되돌리기 pressed, goes to its tile. With every key changed again
- * since, it says there is nothing to undo, what is open as it is (079).
+ * since, it says there is nothing to undo, what is open as it is (079). For a bookmark's tags (080), focus
+ * stays where it was.
  */
 async function undoTagEdit(
   changes: readonly TagChange[],
@@ -2029,26 +2038,34 @@ async function undoTagEdit(
 ): Promise<void> {
   await editDone;
   if (editing) return;
+  const keepFocus = tag ? keepTagFocus : focusBeforeToast;
   const edit = changeTags(() => store.revertTagEdit(changes));
   if (!edit.ok) {
     showStatus(t('tagView.notReady'), 'error');
-    keepTagFocus();
+    keepFocus();
     return;
   }
   if (edit.changes.length === 0) {
     showStatus(t('restore.changedSince'));
-    keepTagFocus();
+    keepFocus();
     return;
   }
-  const focusTag = tag !== undefined && scope === 'tags' && focusOnTagOrLost();
-  if (tag && scope === 'tags') {
+  if (!tag) {
+    // Focus first, on the dock's button it was on while that is there: drawn again, the same one has it.
+    showStatus(said);
+    keepFocus();
+    refreshTags();
+    return;
+  }
+  const focusTag = scope === 'tags' && focusOnTagOrLost();
+  if (scope === 'tags') {
     if (tag.reopen && openTagKey === tag.after) openTagKey = tag.back;
     if (tag.after === undefined || cloudFocusKey === tag.after) cloudFocusKey = tag.back;
   }
   refreshTags();
   showStatus(said);
   if (focusTag) (tagTileOf(tag.back) ?? cloudTabStop() ?? search).focus();
-  else keepTagFocus();
+  else keepFocus();
 }
 
 /**
@@ -2100,11 +2117,14 @@ function applyFilter(): void {
   // Nothing matched among the tiles searched; a scope with nothing in it says so itself (its empty
   // text), not that nothing matched. Folders are searched in 폴더 with no bookmarks at all, too (059).
   const empty = terms.length > 0 && shown === 0 && all.length > 0;
-  noResults.hidden = !empty;
   const query = search.value.trim();
   // In 폴더 it is folders that were looked for (059).
-  noResults.textContent = empty ? t(scope === 'folders' ? 'empty.noMatchFolders' : 'empty.noMatch', { query }) : '';
-  announceResult(terms.length > 0 ? (empty ? noResults.textContent : found) : '');
+  const said = empty ? t(scope === 'folders' ? 'empty.noMatchFolders' : 'empty.noMatch', { query }) : '';
+  announceResult(terms.length > 0 ? said || found : '');
+  // No bookmark at all, but folders (080): how to make one, over them.
+  const none = items.length === 0 && terms.length === 0 && scope === 'all' && cards.querySelector('.folder-card') !== null;
+  noResults.textContent = none ? t('empty.none') : said;
+  noResults.hidden = noResults.textContent === '';
   for (const chip of tagBar.querySelectorAll<HTMLElement>('.tag-chip')) {
     chip.setAttribute('aria-pressed', String(isChipActive(chip.dataset.tag ?? '', terms)));
   }
@@ -2361,7 +2381,7 @@ function endPressIn(wait: number): void {
 }
 document.addEventListener('pointerdown', () => endPressIn(PRESS_MS), true);
 // Its click comes with the pointer's release, and ends it once all that listen to it have heard it. A press
-// that makes no click (a drag, the middle button) ends right after the release.
+// that makes no click ends right after the release (the middle button), or as it turns into a drag.
 window.addEventListener('click', endPress);
 for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => endPressIn(0), true);
 
@@ -2406,15 +2426,16 @@ let statusMs = STATUS_MS;
 
 /**
  * Hides the toast after its time, counted anew from when neither focus nor the pointer is on it (080): its
- * 되돌리기 does not go from under who is about to press it.
+ * 되돌리기 does not go from under who is about to press it. Nor while the tab is not seen: 유튜브로 이어 보기
+ * says how many it plays as its own tab comes in front.
  */
 function startStatusTimer(): void {
   clearTimeout(statusTimer);
-  if (status.contains(document.activeElement) || status.matches(':hover')) return;
+  if (status.textContent === '' || document.hidden || status.contains(document.activeElement) || status.matches(':hover')) return;
   statusTimer = setTimeout(() => showStatus(''), statusMs);
 }
 
-/** Where focus was before it came to the toast's button (080). */
+/** Where focus was before it came to the toast's button (080); none when it came from nowhere. */
 let beforeToast: HTMLElement | undefined;
 
 /**
@@ -2423,6 +2444,7 @@ let beforeToast: HTMLElement | undefined;
  */
 function focusBeforeToast(): void {
   if (focusLost() && beforeToast?.isConnected && beforeToast.checkVisibility()) beforeToast.focus({ preventScroll: true });
+  beforeToast = undefined;
 }
 
 function showStorageWarnings(): void {
@@ -2444,6 +2466,9 @@ async function checkUsage(): Promise<void> {
     storageProblems.delete('nearLimit');
   }
   if (store.isReady()) storageProblems.delete('unreadable');
+  // Tags refused for want of room wait for the next edit of tags: room made by deleting anything else (080) is
+  // tried here. Still too little, it is said again.
+  if (storageProblems.has('quota') && !store.isSaved()) await store.flush().catch(() => undefined);
   if (store.isSaved()) storageProblems.delete('quota');
   showStorageWarnings();
 }
@@ -2843,8 +2868,8 @@ async function openEditor(action: EditAction): Promise<void> {
   let savedTitle: string | undefined;
   /** Its name in Chrome before a rename (080: the way back from it). */
   const named = folder && { ...folder };
-  /** The bookmark's tags before they are edited (080). */
-  const tagsBefore = kind === 'tags' && item ? store.getTags(keysByUrl.get(item.url)!) : [];
+  /** What is changed of the bookmark's tags here (080: the way back from it). */
+  const tagsChanged = new TagsChanged();
   // Where the tile is, for focus once the edit ends and the tile may be gone (046).
   const list = card?.parentElement ?? null;
   const place = list && card ? focusableTiles(list).indexOf(card) : -1;
@@ -2894,7 +2919,7 @@ async function openEditor(action: EditAction): Promise<void> {
       }
       // The way back from what was edited here (080; a new name's is kept as it is saved): the tags the
       // bookmark had, or none for a thumbnail or a folder's look.
-      if (kind === 'tags' && item) keepTagsBack(item, tagsBefore);
+      if (kind === 'tags' && item) keepTagsBack(item, tagsChanged);
       else if (committed && (kind === 'thumb' || kind === 'folderThumb')) undo.forget();
       // The search looks for the name saved from now on, not the one before (079).
       if (savedTitle !== undefined) searchTexts.clear();
@@ -2910,7 +2935,9 @@ async function openEditor(action: EditAction): Promise<void> {
         }
         showStatus('');
       } else if (committed && item && savedTitle !== undefined) {
-        // Show the new name right away; the onChanged reload may wait for another edit.
+        // Show the new name right away; the onChanged reload may wait for another edit. The move dialog and the
+        // way back from the next rename take it from the node (080).
+        if (folder) folder.title = savedTitle;
         const renamed = { ...item, title: savedTitle };
         itemsById.set(id, renamed);
         items = items.map((other) => (other.id === id ? renamed : other));
@@ -3043,7 +3070,9 @@ async function openEditor(action: EditAction): Promise<void> {
         suggestions: suggestedTags(),
         returnFocusTo: back,
         save: (tags) => {
+          tagsChanged.saving(store.getTags(key));
           store.setTags(key, tags);
+          tagsChanged.saved(store.getTags(key));
           // In the dock the tile's text shows: its tags and the dock's change at once (063).
           if (dockHost) showTagsNow(key);
         },
@@ -3056,12 +3085,11 @@ async function openEditor(action: EditAction): Promise<void> {
   });
 }
 
-/** Keeps the way back from an edit of `item`'s tags (080), which had `before`, unless they are the same. */
-function keepTagsBack(item: BookmarkItem, before: string[]): void {
+/** Keeps the way back from an edit of `item`'s tags (080), unless they are as they were. */
+function keepTagsBack(item: BookmarkItem, changed: TagsChanged): void {
   const key = keysByUrl.get(item.url)!;
-  const after = store.getTags(key);
-  if (after.length === before.length && after.every((tag, index) => tag === before[index])) return;
-  undo.keep(t('undo.tags', { name: displayTitle(item) }), (said) => void undoTagEdit([{ key, before, after }], said));
+  const edit = changed.edit(store.getTags(key));
+  if (edit) undo.keep(t('undo.tags', { name: displayTitle(item) }), (said) => void undoTagEdit([{ key, ...edit }], said));
 }
 
 /**
@@ -3478,7 +3506,8 @@ function keptKeys(): Keys {
 /**
  * What of `kept` no bookmark or folder of this Chrome has (080: 저장 공간): bookmarks as Chrome has them now
  * (one just added has its tags), folders as last drawn, once the looks of those renamed are carried over
- * (a folder renamed since is known by its old place still, and so are its looks).
+ * (a folder renamed since is known by its old place still, and so are its looks). Looks that could not be
+ * carried yet are of folders here too.
  */
 async function leftOf(kept: Keys): Promise<Keys> {
   const now = flattenBookmarks(await chrome.bookmarks.getTree());
@@ -3487,7 +3516,9 @@ async function leftOf(kept: Keys): Promise<Keys> {
   // Again when the bookmarks were read once more meanwhile: with new places, whose looks are on their way.
   do await (carried = carrying);
   while (carried !== carrying);
-  return leftOver(kept, new Set(now.map((item) => keysByUrl.get(item.url)!)), new Set(folderKeys.values()));
+  const folders = new Set(folderKeys.values());
+  for (const carrier of [colorCarrier, lookCarrier, shapeCarrier]) for (const key of carrier.waiting()) folders.add(key);
+  return leftOver(kept, new Set(now.map((item) => keysByUrl.get(item.url)!)), folders);
 }
 
 /** 정리 (080): asks, then takes away what is left of bookmarks and folders gone, those asked about that are gone still. */
@@ -3501,6 +3532,11 @@ async function cleanStorage(): Promise<void> {
     }
     if (!(await confirmDelete(t('space.confirm', { what: keysInWords(asked) }), t('space.clean')))) return;
     cleaned = await leftOf(asked);
+    // All of them came back while it was asked (another PC's sync): nothing goes, and what was done before can still be undone.
+    if (countKeys(cleaned) === 0) {
+      showStatus(t('space.leftNone'));
+      return;
+    }
     if (!store.isReady()) throw new Error(t('backup.tagsUnreadable'));
     // Not to be undone, and a deletion before it no longer comes back whole.
     undo.forget();
@@ -3531,32 +3567,52 @@ startStorageWindow({
   clean: () => void cleanStorage(),
 });
 
+/** The windows asking something (onceClosed), each with what tells who asked that it closed. */
+const asking = new Map<HTMLDialogElement, () => void>();
+
+/**
+ * Resolves what `answer` says once `dialog`, about to be opened, closes again. Chrome tells of a closing a
+ * frame late (080): opened again before that, as by keys pressed while the page was busy, the window tells
+ * who asked last first, and does not take that closing for its own.
+ */
+function onceClosed<T>(dialog: HTMLDialogElement, answer: () => T): Promise<T> {
+  asking.get(dialog)?.();
+  return new Promise((resolve) => {
+    const tell = () => {
+      dialog.removeEventListener('close', onClose);
+      asking.delete(dialog);
+      resolve(answer());
+    };
+    const onClose = () => {
+      if (!dialog.open) tell();
+    };
+    asking.set(dialog, tell);
+    dialog.addEventListener('close', onClose);
+  });
+}
+
 /**
  * Asks before deleting: resolves true only when the delete button is pressed. Focus starts on
  * cancel, and Escape cancels. `button` names the delete button for this question (078: 합치기, 태그
- * 떼기); it is 지우기 again after.
+ * 떼기) and `look` its color (080); it is 지우기, in the warning color, again after.
  */
-function confirmDelete(message: string, button?: string): Promise<boolean> {
-  if (button !== undefined) confirmYes.textContent = button;
+function confirmDelete(message: string, button = t('common.delete'), look: 'confirm-delete' | 'confirm-create' = 'confirm-delete'): Promise<boolean> {
+  const yes = onceClosed(confirmDialog, () => {
+    confirmYes.textContent = t('common.delete');
+    confirmYes.className = 'confirm-delete';
+    return confirmDialog.returnValue === 'delete';
+  });
+  confirmYes.textContent = button;
+  confirmYes.className = look;
   confirmMessage.textContent = message;
   confirmDialog.returnValue = '';
   confirmDialog.showModal();
-  return new Promise((resolve) => {
-    confirmDialog.addEventListener(
-      'close',
-      () => {
-        confirmYes.textContent = t('common.delete');
-        resolve(confirmDialog.returnValue === 'delete');
-      },
-      { once: true },
-    );
-  });
+  return yes;
 }
 
 /** Asks as confirmDelete does about something that deletes nothing (080): its `button` in the accent, not the warning color. */
 function askFirst(message: string, button: string): Promise<boolean> {
-  confirmYes.classList.replace('confirm-delete', 'confirm-create');
-  return confirmDelete(message, button).finally(() => confirmYes.classList.replace('confirm-create', 'confirm-delete'));
+  return confirmDelete(message, button, 'confirm-create');
 }
 
 /**
@@ -3611,14 +3667,21 @@ function keepMoveBack(from: BookmarkNode, moved: BookmarkNode): ReturnType<UndoK
 }
 
 /**
+ * Where each bookmark or folder moved while the page is open went last, whoever moved it (080): Chrome tells
+ * of moves and of a folder put in order, not of places that shift as others come and go.
+ */
+const lastMoves = new Map<string, { parentId: string; index: number }>();
+
+/**
  * Puts a bookmark or folder moved here back where it was (`from`), or at the end of that folder when it
- * holds fewer by now, and says `said`; moved to yet another folder since, it stays there.
+ * holds fewer by now, and says `said`; moved again since, in that folder or to another, it stays there.
  */
 async function moveBack(from: BookmarkNode, moved: BookmarkNode, said: string): Promise<void> {
   const { parentId, index = 0 } = from;
   try {
     const [now] = await chrome.bookmarks.get(from.id);
-    if (!now || now.parentId !== moved.parentId) {
+    const last = lastMoves.get(from.id) ?? moved;
+    if (!now || now.parentId !== moved.parentId || last.parentId !== moved.parentId || last.index !== moved.index) {
       showStatus(t('restore.changedSince'));
     } else {
       // Within one folder Chrome counts the place with the bookmark still in its old one.
@@ -3674,6 +3737,8 @@ async function removeNewFolder(id: string, name: string, said: string): Promise<
 
 /** Ctrl+Z or ⌘Z (080): goes back from the last change made in this tab, its toast still there or not. */
 function undoLast(): void {
+  // Only focus on the toast goes with it.
+  if (!status.contains(document.activeElement)) beforeToast = undefined;
   showStatus('');
   if (!undo.run()) showStatus(t('restore.nothing'));
 }
@@ -3687,6 +3752,10 @@ function askMoveTarget(title: string, choices: readonly FolderChoice[]): Promise
   const dialog = document.getElementById('move-dialog') as HTMLDialogElement;
   const filter = document.getElementById('move-filter') as HTMLInputElement;
   const list = document.getElementById('move-list')!;
+  const target = onceClosed(dialog, () => {
+    picker.stop();
+    return dialog.returnValue === 'move' ? picked : undefined;
+  });
   document.getElementById('move-title')!.textContent = t('move.title', { name: title });
   let picked: string | undefined;
   const picker = startFolderPicker({
@@ -3703,16 +3772,7 @@ function askMoveTarget(title: string, choices: readonly FolderChoice[]): Promise
   dialog.returnValue = '';
   dialog.showModal();
   filter.focus();
-  return new Promise((resolve) => {
-    dialog.addEventListener(
-      'close',
-      () => {
-        picker.stop();
-        resolve(dialog.returnValue === 'move' ? picked : undefined);
-      },
-      { once: true },
-    );
-  });
+  return target;
 }
 
 /**
@@ -3879,7 +3939,7 @@ async function deleteDuplicates(pages: readonly DuplicatePage[]): Promise<Set<st
   undo.forget();
   await changeTogether(async () => {
     try {
-      const tree = await chrome.bookmarks.getTree();
+      const tree = await readBookmarkTree();
       const now = flattenBookmarks(tree);
       await keyUrls(now);
       const nodes = new Map<string, BookmarkNode>();
@@ -4170,6 +4230,10 @@ let nameCheck: ((name: string) => string | undefined) | undefined;
  * (078), which shows under the field (checkName).
  */
 function askName({ label, button, value, check }: { label: string; button: string; value: string; check?: (name: string) => string | undefined }): Promise<string | undefined> {
+  const name = onceClosed(nameDialog, () => {
+    nameCheck = undefined;
+    return nameDialog.returnValue === 'create' ? nameInput.value.trim() : undefined;
+  });
   nameLabel.textContent = label;
   nameCreate.textContent = button;
   nameInput.value = value;
@@ -4178,16 +4242,7 @@ function askName({ label, button, value, check }: { label: string; button: strin
   nameDialog.returnValue = '';
   nameDialog.showModal();
   nameInput.select();
-  return new Promise((resolve) => {
-    nameDialog.addEventListener(
-      'close',
-      () => {
-        nameCheck = undefined;
-        resolve(nameDialog.returnValue === 'create' ? nameInput.value.trim() : undefined);
-      },
-      { once: true },
-    );
-  });
+  return name;
 }
 
 /** The name typed now: the dialog's button is off while it is empty or (078) not one the check takes, and why shows under it. */
@@ -4537,7 +4592,8 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
 });
 // The toast stays while focus or the pointer is on it (080).
 status.addEventListener('focusin', (event) => {
-  if (event.relatedTarget instanceof HTMLElement && !status.contains(event.relatedTarget)) beforeToast = event.relatedTarget;
+  const from = event.relatedTarget;
+  if (!(from instanceof Node && status.contains(from))) beforeToast = from instanceof HTMLElement ? from : undefined;
   startStatusTimer();
 });
 status.addEventListener('focusout', () => setTimeout(startStatusTimer));
@@ -4553,9 +4609,10 @@ chrome.permissions.onRemoved.addListener(() => {
   void holdPreviews(syncPreviewPermission).then(requestPreviewsNear);
 });
 store.onError(onStoreError);
-// Save pending tag edits as the tab goes into the background.
+// Save pending tag edits as the tab goes into the background, where the toast waits for it to come back (080).
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') void store.flush();
+  startStatusTimer();
 });
 // As the tab is closed or loaded again (079): what is still typed in the tag field becomes tags, and what
 // is not saved yet is written now, in this turn, as the quick add's window does: nothing the page waits for
@@ -4571,6 +4628,8 @@ window.addEventListener('pagehide', () => {
   void playlistThumbnails.flush();
 });
 
+chrome.bookmarks.onMoved.addListener((id, to) => lastMoves.set(id, to));
+chrome.bookmarks.onChildrenReordered.addListener((parentId, { childIds }) => childIds.forEach((id, index) => lastMoves.set(id, { parentId, index })));
 for (const event of [
   chrome.bookmarks.onCreated,
   chrome.bookmarks.onRemoved,

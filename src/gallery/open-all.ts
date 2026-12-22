@@ -10,6 +10,9 @@ import { MAX_WATCH_VIDEOS, videoIds, watchVideosUrl } from './youtube';
 /** From this many tabs on, 모두 열기 asks first (Chrome's own number). */
 export const ASK_FROM = 15;
 
+/** A press this soon after the last one, or after its tabs opened, does nothing (ms): pressed twice, or its key held, a button opens them once. */
+const AGAIN_MS = 1000;
+
 interface OpenAllHooks {
   /** The bookmarks shown now, in their order; none where the buttons have no place. */
   shown(): readonly BookmarkItem[];
@@ -28,10 +31,11 @@ export function startOpenAll(hooks: OpenAllHooks): { refresh(): void } {
   const all = document.getElementById('open-all') as HTMLButtonElement;
   const watch = document.getElementById('watch-all') as HTMLButtonElement;
 
-  async function openAll(): Promise<void> {
+  /** Whether tabs were asked for, as by watchAll: not when the question before many is answered no. */
+  async function openAll(): Promise<boolean> {
     const urls = openableUrls(hooks.shown());
-    if (urls.length === 0) return;
-    if (urls.length >= ASK_FROM && !(await hooks.ask(t('openAll.confirm', { n: num(urls.length) }), t('openAll.open')))) return;
+    if (urls.length === 0) return false;
+    if (urls.length >= ASK_FROM && !(await hooks.ask(t('openAll.confirm', { n: num(urls.length) }), t('openAll.open')))) return false;
     // Each asked for before the next, so the tabs stand in the order shown.
     let failed = 0;
     for (const url of urls) {
@@ -39,21 +43,40 @@ export function startOpenAll(hooks: OpenAllHooks): { refresh(): void } {
     }
     if (failed > 0) hooks.say(t('openAll.failed', { n: num(failed) }), 'error');
     else hooks.say(t('openAll.done', { n: num(urls.length) }));
+    return true;
   }
 
-  async function watchAll(): Promise<void> {
+  async function watchAll(): Promise<boolean> {
     const ids = videoIds(hooks.shown().map((item) => item.url));
-    if (ids.length < 2) return;
+    if (ids.length < 2) return false;
     await chrome.tabs.create({ url: watchVideosUrl(ids) });
     if (ids.length > MAX_WATCH_VIDEOS) hooks.say(t('openAll.watchFirst', { total: num(ids.length), n: num(MAX_WATCH_VIDEOS) }));
+    return true;
   }
 
-  all.addEventListener('click', () => void openAll());
-  watch.addEventListener('click', () => void watchAll());
+  let opening = false;
+  let last = -Infinity;
+  /** Runs `open` on a press of its button, unless it is one more of the same press (AGAIN_MS). */
+  async function once(open: () => Promise<boolean>): Promise<void> {
+    const again = performance.now() - last < AGAIN_MS;
+    last = performance.now();
+    if (opening || again) return;
+    opening = true;
+    try {
+      last = (await open()) ? performance.now() : -Infinity;
+    } finally {
+      opening = false;
+    }
+  }
+
+  all.addEventListener('click', () => void once(openAll));
+  watch.addEventListener('click', () => void once(watchAll));
 
   return {
     // At every letter searched, over every bookmark shown: how many there are is counted when pressed.
     refresh() {
+      // Other bookmarks: a press now is a new one.
+      last = -Infinity;
       const items = hooks.shown();
       all.hidden = !items.some((item) => isOpenable(item.url));
       watch.hidden = videoIds(items.map((item) => item.url)).length < 2;

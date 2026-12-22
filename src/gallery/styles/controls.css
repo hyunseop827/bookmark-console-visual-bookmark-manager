@@ -45,10 +45,10 @@
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5.5v13l8.5-6.5z'/%3E%3Cpath d='M12.5 5.5v13L21 12z'/%3E%3C/svg%3E");
 }
 
-/* They come and go with a search's words: where the row has no room for their names too, only their icons
-   show, so that the row does not wrap and move the tiles under the words being typed. The row's English
-   words are longer. */
-@media (max-width: 1360px) {
+/* They come and go with a search's words, and the row never wraps for them, so that the tiles below do not
+   move under the words being typed. Only their icons show where their names would leave the heading little
+   room. The row's English words are longer. */
+@media (max-width: 1460px) {
   .tool-open-all,
   .tool-watch {
     gap: 0;
@@ -59,9 +59,44 @@
   }
 }
 
-@media (max-width: 1480px) {
+@media (max-width: 1600px) {
   .tool-open-all:lang(en),
   .tool-watch:lang(en) {
+    gap: 0;
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+    font-size: 0;
+  }
+}
+
+/* Where it might wrap for their icons too (the dock takes its room from 1001px on; the words are wider in
+   some systems' fonts), their place is kept while they do not show, and 미리보기 shows only its icon, which
+   gives them that room. */
+@media (max-width: 830px), (min-width: 1001px) and (max-width: 1190px) {
+  .tool-open-all[hidden],
+  .tool-watch[hidden] {
+    display: inline-flex;
+    visibility: hidden;
+  }
+
+  .tool-previews {
+    gap: 0;
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+    font-size: 0;
+  }
+}
+
+@media (max-width: 1340px) {
+  .tool-open-all[hidden]:lang(en),
+  .tool-watch[hidden]:lang(en) {
+    display: inline-flex;
+    visibility: hidden;
+  }
+
+  .tool-previews:lang(en) {
     gap: 0;
     justify-content: center;
     width: 36px;

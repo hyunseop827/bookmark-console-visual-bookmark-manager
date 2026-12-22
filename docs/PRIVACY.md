@@ -15,7 +15,7 @@ Bookmark Console(북마크 콘솔, 이하 "확장")는 크롬 북마크를 썸�
 | 화면 설정(정렬 방식, 태그 정렬, 보기, 폴더마다 보기, 테마, 배경, 언어, 단축키), 폴더 창 위치와 크기, `폴더로 옮기기`와 바로 북마크 작은 창에서 최근 고른 폴더(이 PC 북마크 번호, 5개까지), 단축키 안내를 한 번만 보이기 위한 표시 | 확장 페이지의 localStorage | 이 PC에만 있습니다. |
 | 백업 파일(사용자가 고른 태그, 직접 지정한 썸네일, 폴더 꾸미기, 사진, 화면 설정. 폴더 사진과 폴더마다 보기는 폴더 자리를 줄인 값으로) | 사용자가 내보낸 JSON 파일 | 설정의 `백업`에서 사용자가 내보낼 때만 만들어 브라우저의 다운로드로 저장합니다. 확장이 어디로도 보내지 않으며, 사용자가 고른 파일에서만 가져옵니다. 북마크 자체는 담지 않습니다. |
 
-설정의 `초기화`로 태그, 썸네일, 화면 설정(언어는 빼고 폴더 창 위치와 크기는 함께)을 골라 지우거나 이 확장이 저장한 모든 것을 지울 수 있습니다. 태그와 썸네일은 동기화된 모든 PC에서 지워집니다. 지우기 전에 `백업`으로 파일에 담아 두었다가 다시 가져올 수 있습니다. 가져온 태그·썸네일·폴더 꾸미기는 동기화된 모든 PC에 반영됩니다. 설정의 `저장 공간`에서 `정리`를 누르면 이 PC의 크롬에 없는(지운) 북마크와 폴더에 남은 태그·썸네일·사진·꾸미기를 지웁니다. 누르지 않으면 지우지 않습니다.
+설정의 `초기화`로 태그, 썸네일, 화면 설정(언어는 빼고 폴더 창 위치와 크기는 함께)을 골라 지우거나 이 확장이 저장한 모든 것을 지울 수 있습니다. 태그와 썸네일은 동기화된 모든 PC에서 지워집니다. 지우기 전에 `백업`으로 파일에 담아 두었다가 다시 가져올 수 있습니다. 가져온 태그·썸네일·폴더 꾸미기는 동기화된 모든 PC에 반영됩니다. 설정의 `저장 공간`에서 `정리`를 누르면 이 PC의 크롬에 없는(지운) 북마크의 태그·썸네일·사진과 없는 폴더의 꾸미기를 지웁니다. 누르지 않으면 지우지 않습니다. 폴더 사진은 위 표처럼 폴더가 없어지면 저절로 지웁니다.
 
 ## 네트워크 요청
 
@@ -53,7 +53,7 @@ Bookmark Console ("the extension") shows your Chrome bookmarks as thumbnail tile
 | Display settings (sort order, tag order, view, each folder's view, theme, backdrop, language, shortcuts), the folder window's place and size, the folders last chosen in `Move to folder` or in the small window of a page you bookmark (up to five, by this computer's bookmark ids), and a mark so the shortcut tip shows only once | The extension page's localStorage | This computer only. |
 | Backup files (the tags, thumbnails you set, folder styles, photos and display settings you choose; folder photos and each folder's view by that short hash) | A JSON file you export | Made only when you export one from `Backup` in the settings, and saved through the browser's downloads. The extension sends it nowhere, and imports only from a file you choose. Your bookmarks themselves are not in it. |
 
-`Reset` in the settings deletes the tags, the thumbnails or the display settings (all but the language, the folder window's place and size among them) you choose, or everything the extension keeps. Tags and thumbnails are deleted on every synced computer. Before that, `Backup` can save them to a file to import later; imported tags, thumbnails and folder styles reach every synced computer. `Clean up` under `Storage` in the settings deletes the tags, thumbnails, photos and styles left over from bookmarks and folders this computer's Chrome no longer has; they are not deleted until you press it.
+`Reset` in the settings deletes the tags, the thumbnails or the display settings (all but the language, the folder window's place and size among them) you choose, or everything the extension keeps. Tags and thumbnails are deleted on every synced computer. Before that, `Backup` can save them to a file to import later; imported tags, thumbnails and folder styles reach every synced computer. `Clean up` under `Storage` in the settings deletes the tags, thumbnails and photos of bookmarks, and the styles of folders, that this computer's Chrome no longer has; they are not deleted until you press it. A folder's photo is removed by itself once the folder is gone, as the table says.
 
 ## Network requests
 

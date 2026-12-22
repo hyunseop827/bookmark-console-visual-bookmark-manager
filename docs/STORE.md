@@ -21,7 +21,7 @@
 > • Search titles, addresses, folders and tags at once, or search by tag to gather bookmarks like a playlist.
 > • Beside the search box, choose what to show: all, every bookmark on its own (however deep in folders), folders, or tags.
 > • See every tag at a glance, the ones used most in bigger letters. Open a tag to see its bookmarks and their folders, and rename, merge or remove a tag on every bookmark at once (with undo).
-> • Bookmark the page you are on from the right-click menu or a shortcut (Alt+Shift+S is suggested), then name it, pick its folder and tag it in a small window.
+> • Bookmark the page you are on from the right-click menu or a shortcut (Alt+Shift+S is suggested, Alt+Shift+K on ChromeOS), then name it, pick its folder and tag it in a small window.
 > • Folders show as folder tiles with their first items peeking out. Drag to reorder or to move into a folder, and sort. Give each folder its own thumbnail (text you type, an image address or a photo), color and shape (Classic, Cards, Grid, Capsule).
 > • Choose small, medium or large tiles or a list, a light or dark theme, and a backdrop (five hand-drawn scenes or a solid color).
 > • Move between tiles and tags with the arrow keys and open with Enter. Take back the last thing you did with ⌘Z or Ctrl+Z.
@@ -42,7 +42,7 @@
 > • 제목·주소·폴더·태그로 한 번에 검색하거나, 태그로만 검색해 같은 태그의 북마크를 재생목록처럼 모아 봅니다.
 > • 검색창 옆에서 전체, 모든 북마크(폴더 안 것까지 하나씩), 폴더, 태그 가운데 볼 것을 고릅니다.
 > • 모든 태그를 한눈에, 많이 쓴 태그일수록 크게 봅니다. 태그를 누르면 그 북마크와 폴더가 보이고, 태그 이름 바꾸기·합치기·지우기를 모든 북마크에 한 번에 합니다(되돌리기 가능).
-> • 보고 있는 페이지를 우클릭 메뉴나 단축키(처음 제안 Alt+Shift+S)로 바로 북마크하고, 작은 창에서 이름·폴더·태그를 넣습니다.
+> • 보고 있는 페이지를 우클릭 메뉴나 단축키(처음 제안 Alt+Shift+S, 크롬OS는 Alt+Shift+K)로 바로 북마크하고, 작은 창에서 이름·폴더·태그를 넣습니다.
 > • 폴더는 안의 항목이 삐져나온 폴더 모양 타일로 보이고, 끌어서 순서 바꾸기·폴더로 옮기기, 정렬을 지원합니다. 폴더마다 썸네일(직접 넣은 글자, 이미지 주소, 내 사진)과 색, 모양(기본·카드·격자·캡슐)을 고를 수 있습니다.
 > • 타일 크기(작은·보통·큰 타일)와 목록 보기, 테마(라이트·다크), 배경(직접 그린 그림 5장 또는 단색)을 고를 수 있습니다.
 > • 방향키로 타일과 태그 사이를 옮겨 다니고 Enter로 엽니다. 마지막에 한 일은 ⌘Z·Ctrl+Z로 되돌립니다.
@@ -105,7 +105,7 @@
 
 확장 이름(075)은 영어 `Bookmark Console – Visual Bookmark Manager`, 한국어 `북마크 콘솔 – 비주얼 북마크 매니저`입니다. 이름을 바꿀 때는 아래를 함께 바꿉니다.
 - 확장 이름과 툴바 글: `src/_locales/ko/messages.json`·`src/_locales/en/messages.json`의 `appName`·`actionTitle`(`manifest.json`은 `__MSG_appName__`·`__MSG_actionTitle__`)
-- 갤러리 글(`src/gallery/messages.ts`): 탭 제목·숨은 h1·설정 이름 칸·우클릭 메뉴의 부모 항목(078)·썸네일 편집기의 캡처 안내(078)(`app.title`), 환영 제목(`welcome.title`), 단축키 안내 2단계(`shortcuts.step2`), 캡처·빠른 추가 뒤 툴바 툴팁(`action.title`, `actionTitle`과 같게)
+- 갤러리 글(`src/gallery/messages.ts`): 탭 제목·숨은 h1·설정 이름 칸·우클릭 메뉴의 부모 항목(078)·썸네일 편집기의 캡처 안내(078)(`app.title`), 환영 제목(`welcome.title`), 툴바에 고정하는 법(`welcome.notPinned`, 080. 한국어 글에도 영어 이름이 있음), 단축키 안내 2단계(`shortcuts.step2`), 캡처·빠른 추가 뒤 툴바 툴팁(`action.title`, `actionTitle`과 같게)
 - `src/gallery/index.html`의 처음 글: `<title>`, h1, 설정 이름 칸, 단축키 안내 2단계
 - 홍보 타일 글(`scripts/screenshots.mjs`), zip 이름(`scripts/package.mjs`), 백업 파일 이름(`src/gallery/backup.ts`의 `backupFileName`)
 - 이 값들을 확인하는 시험: `tests/unit/`의 manifest·backup·badge·quick-add, `tests/e2e/`의 welcome·top-bar·shortcuts·language·entry·smoke·backup·quick-add·dock-editors

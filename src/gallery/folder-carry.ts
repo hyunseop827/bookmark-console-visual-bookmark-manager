@@ -2,13 +2,13 @@
 // its shape (067), each in a store of its own, kept by the folder's place (folder-colors.ts folderKey).
 // This PC keeps which of its folders (by id) had something under which key, so a folder found under
 // another key is known again (colorMoves) and what it had goes with it. Out of gallery.ts in 079.
-import { colorMoves } from './folder-colors';
+import { colorMoves, type FolderMove } from './folder-colors';
 
 /** What is carried, as its store keeps it (folder-color-store.ts, folder-look-store.ts). */
 interface CarriedStore {
   /** Whether the store has something under a key (for looks, an item this version cannot read too). */
   has(key: string): boolean;
-  move(moves: readonly { from: string; to: string }[]): Promise<void>;
+  move(moves: readonly FolderMove[]): Promise<void>;
 }
 
 /** The parts of chrome.storage.local used (a fake implements them in unit tests). */
@@ -90,6 +90,15 @@ export class FolderCarrier {
     }
     this.remember(carried);
     return failed;
+  }
+
+  /**
+   * The old keys of folders here whose value is still to be carried over (080): the carrying failed (no room
+   * for it), or is held back by another folder of the same name in the same place. It is theirs, not left over
+   * from a folder gone.
+   */
+  waiting(): string[] {
+    return Object.entries(this.kept).flatMap(([id, was]) => (this.keys.has(id) && this.keys.get(id) !== was ? [was] : []));
   }
 
   /**

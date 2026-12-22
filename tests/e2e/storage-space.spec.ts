@@ -132,6 +132,112 @@ test('a folder renamed while the gallery was closed keeps its looks: 정리 does
   expect(await again.locator('#cards .folder-card').first().getAttribute('style')).toBeTruthy();
 });
 
+test('looks that wait to be carried over are not left over (080)', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  // G gets the text 지, and then F's name: F's own text stands there, so G's stays under its old name.
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const g = await serviceWorker.evaluate(async () => {
+    const { id } = await chrome.bookmarks.create({ parentId: '1', title: 'G' });
+    const nodes = new Map<string, chrome.bookmarks.BookmarkTreeNode>();
+    const walk = (node: chrome.bookmarks.BookmarkTreeNode) => {
+      nodes.set(node.id, node);
+      node.children?.forEach(walk);
+    };
+    (await chrome.bookmarks.getTree()).forEach(walk);
+    const key = (globalThis as unknown as { folderColorsModule: typeof import('../../src/gallery/folder-colors') }).folderColorsModule.folderKey(nodes, id)!;
+    await chrome.storage.sync.set({ [`fl.${key}`]: { t: '지' } });
+    return { id, key };
+  });
+  const folder = page.locator(`#cards [data-folder-id="${g.id}"]`);
+  await expect(folder).toContainText('지');
+  await serviceWorker.evaluate(({ id }) => chrome.bookmarks.update(id, { title: 'F' }), g);
+  await expect(folder.locator('.folder-name')).toHaveText('F');
+  await openStorage(page);
+  await dialogOf(page).getByRole('button', { name: '정리' }).click();
+  await page.locator('#confirm').getByRole('button', { name: '정리' }).click();
+  await expect(page.locator('#status')).toHaveText('정리했습니다: 북마크 1개의 태그 · 썸네일 1개 · 사진 1장 · 폴더 1개의 꾸미기');
+  expect(await syncItems(serviceWorker)).toHaveProperty([`fl.${g.key}`]);
+  await serviceWorker.evaluate(({ id }) => chrome.bookmarks.update(id, { title: 'H' }), g);
+  await expect(folder.locator('.folder-name')).toHaveText('H');
+  await expect(folder).toContainText('지');
+});
+
+test('what is left comes back while 정리 asks: nothing goes, and the change before it can still be undone (080)', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  await serviceWorker.evaluate(async () => {
+    const { fc } = (await chrome.storage.sync.get('fc')) as { fc: Record<string, string> };
+    delete fc['00000000'];
+    await chrome.storage.sync.remove(['fs', 'fl.00000000']);
+    await chrome.storage.sync.set({ fc });
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#cards .card').first().locator('.card-link').focus();
+  await page.keyboard.press('F2');
+  await page.locator('.card-rename-input').fill('B');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#cards .card-title').first()).toHaveText('B');
+  const before = await syncItems(serviceWorker);
+  await openStorage(page);
+  await expect(dialogOf(page).locator('#space-left')).toContainText('북마크 1개의 태그 · 썸네일 1개 · 사진 1장');
+  await dialogOf(page).getByRole('button', { name: '정리' }).click();
+  await expect(page.locator('#confirm')).toBeVisible();
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: 'Gone', url: 'https://gone.example/' }));
+  await page.locator('#confirm').getByRole('button', { name: '정리' }).click();
+  await expect(page.locator('#status')).toHaveText('지운 북마크·폴더에 남은 것이 없습니다.');
+  expect(await syncItems(serviceWorker)).toEqual(before);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('#status')).toHaveText('되돌렸습니다: ‘A’ 이름 바꾸기');
+});
+
+test('tags refused for want of room are saved once a thumbnail is deleted, and it no longer says they are not (080)', async ({ context, extensionId, serviceWorker }) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await page.clock.install();
+  await openGallery(page, extensionId);
+  // All but 30 bytes taken.
+  await serviceWorker.evaluate(async () => {
+    const free = async () => chrome.storage.sync.QUOTA_BYTES - (await chrome.storage.sync.getBytesInUse(null));
+    for (let i = 0; (await free()) > 2_000; i++) await chrome.storage.sync.set({ [`th.f${String(i).padStart(7, '0')}`]: `https://i.example/${'a'.repeat(900)}` });
+    await chrome.storage.sync.set({ 'th.ffffffff': 'x'.repeat((await free()) - 43) });
+  });
+  await page.locator('#cards .card').first().hover();
+  await page.locator('#cards .card').first().locator('.card-tags-edit').click();
+  await page.locator('.card-tags-form-input').fill('긴태그이름하나 긴태그이름둘 ');
+  await page.locator('.card-tags-form-input').press('Enter');
+  const warning = page.locator('#storage-warning');
+  await page.clock.runFor(3_000);
+  await expect(warning).toContainText('가득 차 새 태그를 저장하지 못했습니다.');
+  await page.clock.runFor(10_000);
+  await expect(warning).toContainText('가득 차 새 태그를 저장하지 못했습니다.');
+  const tagsStored = () => serviceWorker.evaluate(async () => JSON.stringify(await chrome.storage.sync.get(null)).includes('긴태그이름둘'));
+  expect(await tagsStored()).toBe(false);
+  await serviceWorker.evaluate(async () => {
+    const thumbnails = Object.keys(await chrome.storage.sync.get(null)).filter((key) => key.startsWith('th.f'));
+    await chrome.storage.sync.remove(thumbnails.slice(0, 4));
+  });
+  await expect.poll(async () => {
+    await page.clock.runFor(1_000);
+    return tagsStored();
+  }).toBe(true);
+  // Nearly full still, but nothing waits to be saved.
+  await expect(warning).toHaveText(/^동기화 저장 공간\(태그·썸네일·폴더 꾸미기\)을 9\d% 쓰고 있습니다\./);
+});
+
+test('focus goes to 설정 as a window opened from there closes: 백업, 저장 공간, 초기화 (080)', async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  for (const [button, dialog] of [['backup', 'backup'], ['storage', 'storage'], ['reset', 'reset']]) {
+    await openPalette(page);
+    await page.locator(`#${button}-button`).click();
+    await expect(page.locator(`#${dialog}-dialog`)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator(`#${dialog}-dialog`)).toBeHidden();
+    await expect(page.locator('#palette-button')).toBeFocused();
+  }
+});
+
 test('nothing can be cleaned up while the tags cannot be read', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker);
   await serviceWorker.evaluate(() => chrome.storage.sync.set({ m: { v: 99, r: 'later', n: 1 } }));
@@ -155,6 +261,8 @@ test('the page warns from 90% of the items on, whatever they are, and says where
   await openStorage(page);
   // Of all 512 (the warning is by those not kept free for the tags).
   await expect(dialogOf(page).locator('#space-items .space-amount')).toHaveText('450 / 512개');
+  await expect(dialogOf(page).locator('#space-items .space-bar')).toHaveAttribute('data-near');
+  await expect(dialogOf(page).locator('#space-bytes .space-bar')).not.toHaveAttribute('data-near');
   await dialogOf(page).getByRole('button', { name: '정리' }).click();
   await page.locator('#confirm').getByRole('button', { name: '정리' }).click();
   await expect(page.locator('#status')).toHaveText('정리했습니다: 썸네일 450개');

@@ -213,6 +213,11 @@
     padding: 12px 4px 48px;
   }
 
+  /* And so do a bookmark's buttons (080), as in the small view. */
+  :where(.cards):not([data-view='list']) .card {
+    --action-width: 22px;
+  }
+
   /* The search pill and 보여 줄 것 beside it (078) on the second row. */
   .gallery-find {
     order: 3;

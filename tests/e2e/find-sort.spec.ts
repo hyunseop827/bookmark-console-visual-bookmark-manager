@@ -253,6 +253,61 @@ test('a folder is not offered itself or the folders inside it', async ({ context
   await page.keyboard.press('Escape');
 });
 
+test('a window opened again before Chrome tells that it closed answers for itself (080)', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(async () => {
+    for (const title of ['A', 'B']) await chrome.bookmarks.create({ parentId: '1', title, url: `https://${title.toLowerCase()}.example/` });
+    await chrome.bookmarks.create({ parentId: '1', title: '공부' });
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const before = await childTitles(serviceWorker, '1');
+  /** Closes the window `id` as Escape does and presses 독's `action` for the tile picked next, within one frame. */
+  const again = (id: string, action: string, next: string) =>
+    page.evaluate(
+      ({ id, action, next }) => {
+        (document.getElementById(id) as HTMLDialogElement).close();
+        [...document.querySelectorAll<HTMLElement>('#cards .card')].find((card) => card.querySelector('.card-title')?.textContent === next)!.querySelector<HTMLElement>('.card-link')!.focus();
+        [...document.querySelectorAll<HTMLElement>('#dock .dock-action')].find((button) => button.textContent!.includes(action))!.click();
+      },
+      { id, action, next },
+    );
+  const settled = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+
+  await tile(page, 'A').locator('.card-link').focus();
+  await page.locator('#dock .dock-action', { hasText: '폴더로 옮기기' }).click();
+  await expect(page.locator('#move-dialog')).toBeVisible();
+  await again('move-dialog', '폴더로 옮기기', 'B');
+  await settled();
+  await expect(page.locator('#move-title')).toHaveText('‘B’ 옮길 폴더');
+  await page.keyboard.type('공부');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(before.filter((title) => title !== 'B'));
+  await page.locator('#status').getByRole('button', { name: '되돌리기' }).click();
+  await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(before);
+
+  // So the question before deleting: only the one asked about goes.
+  await tile(page, 'A').locator('.card-link').focus();
+  await page.keyboard.press('Delete');
+  await expect(page.locator('#confirm')).toBeVisible();
+  await again('confirm', '지우기', 'B');
+  await settled();
+  await expect(page.locator('#confirm-message')).toContainText('B');
+  await page.locator('#confirm .confirm-delete').click();
+  await expect(page.locator('#confirm')).toBeHidden();
+  await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(before.filter((title) => title !== 'B'));
+});
+
+test('폴더로 옮기기 pressed as a name is typed on the tile asks by the new name (080)', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: 'A', url: 'https://a.example/' }));
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await tile(page, 'A').locator('.card-link').click();
+  await page.keyboard.press('F2');
+  await page.locator('.card-rename-input').fill('새 이름');
+  await page.locator('#dock .dock-action', { hasText: '폴더로 옮기기' }).click();
+  await expect(page.locator('#move-title')).toHaveText('‘새 이름’ 옮길 폴더');
+});
+
 test('the tag field offers tags in use, most used first, narrowed by what is typed; Tab, ↓ Enter or a press adds one', async ({
   context,
   extensionId,
@@ -371,7 +426,8 @@ test('모두 열기 opens what a search found, in the order shown, behind the ga
   await expect(all).toBeHidden();
   await page.locator('#search').fill('jazz');
 
-  await all.click();
+  // Pressed twice, once.
+  await all.dblclick();
   await expect(page.locator('#status')).toContainText('새 탭 2개를 열었습니다.');
   const opened = () => context.pages().map((tab) => tab.url()).filter((url) => url.startsWith('about:blank#'));
   await expect.poll(opened).toEqual(['about:blank#bar', 'about:blank#mine']);
@@ -433,6 +489,44 @@ test('유튜브로 이어 보기 opens the videos shown as one list, each once, 
   await watch.click();
   // In front, the videos being what is wanted now.
   await expect.poll(tabs).toEqual([{ url: 'https://www.youtube.com/watch_videos?video_ids=aaaaaaaaaaa,bbbbbbbbbbb' }]);
+});
+
+test('a held key opens the tabs once; of more than 50 videos it says how many play, until the gallery is seen again (080)', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(async () => {
+    for (let i = 1; i <= 51; i++) await chrome.bookmarks.create({ parentId: '1', title: `Live ${i}`, url: `https://youtu.be/${String(i).padStart(11, 'a')}` });
+  });
+  const page = await context.newPage();
+  await page.clock.install();
+  await openGallery(page, extensionId, 1000);
+  const tabs = await keepTabs(page);
+  await page.locator('#search').fill('live');
+  await page.locator('#watch-all').focus();
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.down('Enter');
+    await page.clock.runFor(50);
+  }
+  await page.keyboard.up('Enter');
+  expect(await tabs()).toHaveLength(1);
+  // YouTube's tab in front (here only as far as the page is told).
+  const seen = (hidden: boolean) =>
+    page.evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  const status = page.locator('#status');
+  const said = '영상 51개 가운데 앞의 50개를 이어 봅니다. 유튜브가 한 번에 50개까지 받습니다.';
+  await expect(status).toHaveText(said);
+  await seen(true);
+  await page.clock.runFor(60_000);
+  await expect(status).toHaveText(said);
+  await seen(false);
+  await page.clock.runFor(3_000);
+  await expect(status).toHaveText(said);
+  await page.clock.runFor(3_100);
+  await expect(status).toBeHidden();
+  // Let go and pressed again, they open again.
+  await page.locator('#watch-all').press('Enter');
+  await expect.poll(async () => (await tabs()).length).toBe(2);
 });
 
 test('a Korean syllable on its way leaves the results until it finds something, is done, or typing rests (080)', async ({ context, extensionId, serviceWorker }) => {

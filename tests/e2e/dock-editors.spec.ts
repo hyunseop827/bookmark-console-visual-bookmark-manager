@@ -147,6 +147,18 @@ test('tags are edited in the dock from its button or the tile’s: chips, sugges
   await dockEditor(page).locator('.editor-done').click();
   await expect(dockEditor(page)).toBeHidden();
   await expect(dockButton(page, '태그')).toBeFocused();
+  // With something changed too, drawn again as the press ends; and again as the keys undo it (080).
+  await tagInput(page).waitFor({ state: 'detached' });
+  await dockButton(page, '태그').click();
+  await dockEditor(page).locator('.card-tags-form-remove').last().click();
+  await expect(tile(page, 'A').locator('.card-tag')).toHaveCount(9);
+  await dockEditor(page).locator('.editor-done').click();
+  await expect(dockEditor(page)).toBeHidden();
+  await expect(dockButton(page, '태그')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('#status')).toHaveText('되돌렸습니다: ‘A’ 태그 편집');
+  await expect(tile(page, 'A').locator('.card-tag')).toHaveCount(10);
+  await expect(dockButton(page, '태그')).toBeFocused();
   // 완료 reached by Shift+Tab, then Escape there.
   await dockButton(page, '태그').press('Enter');
   await expect(tagInput(page)).toBeFocused();

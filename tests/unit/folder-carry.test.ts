@@ -114,8 +114,11 @@ async function pc() {
     await Promise.resolve();
   };
 
+  /** The places whose values wait to be carried, by store. */
+  const waiting = () => ({ looks: carriers.looks.waiting(), colors: carriers.colors.waiting(), shapes: carriers.shapes.waiting() });
+
   await open();
-  return { keys, local, open, load, apply, synced, kept, failWrites, writesWork, holdLooks, remote };
+  return { keys, local, open, load, apply, synced, kept, waiting, failWrites, writesWork, holdLooks, remote };
 }
 
 describe('FolderCarrier (057, 064, 067)', () => {
@@ -278,6 +281,55 @@ describe('FolderCarrier (057, 064, 067)', () => {
     keys.set('study', D);
     await load();
     expect(synced().looks).toEqual({ [B]: '노래', [D]: '책' });
+  });
+
+  it('leaves what two folders of one name in one place have to both when one is renamed (080), and takes nothing as one of them comes or goes', async () => {
+    const { keys, open, load, synced, kept } = await pc();
+    // The account's bookmarks beside this device's (bookmarks.ts topPlace), 음악 in both.
+    keys.set('its music', A);
+    expect(await open()).toEqual({});
+    expect(synced()).toEqual(allAt(A));
+    keys.set('music', B);
+    expect(await load()).toEqual({});
+    expect(synced()).toEqual({
+      looks: { [A]: '노래', [B]: '노래' },
+      colors: { [A]: 'pink', [B]: 'pink' },
+      shapes: { [A]: 'grid', [B]: 'grid' },
+    });
+    expect(kept().looks).toEqual({ 'its music': A, music: B });
+    keys.delete('its music');
+    keys.set('music', D);
+    expect(await open()).toEqual({});
+    expect(synced().looks).toEqual({ [A]: '노래', [D]: '노래' });
+  });
+
+  it('says which old places still hold what is a folder’s here (080: not left over): failed or held back, not once it has another or is gone', async () => {
+    const { keys, open, load, apply, waiting, failWrites, writesWork } = await pc();
+    const none = { looks: [], colors: [], shapes: [] };
+    expect(waiting()).toEqual(none);
+    failWrites('looks');
+    keys.set('music', B);
+    await load();
+    expect(waiting()).toEqual({ ...none, looks: [A] });
+    // Carried at the next load.
+    await open();
+    expect(waiting()).toEqual(none);
+    // Held back by a folder of the same name in the same place.
+    await apply('study', '책');
+    keys.set('study', B);
+    await load();
+    expect(waiting()).toEqual({ ...none, looks: [C] });
+    // One applied since stands: the old one is nobody's.
+    await apply('study', '글');
+    expect(waiting()).toEqual(none);
+    failWrites('looks');
+    keys.set('music', D);
+    await load();
+    expect(waiting()).toEqual({ ...none, looks: [B] });
+    writesWork();
+    keys.delete('music');
+    await load();
+    expect(waiting()).toEqual(none);
   });
 
   it('does not carry on what another folder was given at the old place meanwhile', async () => {

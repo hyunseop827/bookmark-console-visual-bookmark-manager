@@ -290,11 +290,6 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
     capturing = undefined;
     status.textContent = '';
     render();
-    // Opened from the settings panel, which is closed now: focus goes to the 설정 button (051).
-    setTimeout(() => {
-      const active = document.activeElement as HTMLElement | null;
-      if (!active || active === document.body || active.closest('[hidden]')) document.getElementById('palette-button')?.focus();
-    });
   });
 
   const open = () => {

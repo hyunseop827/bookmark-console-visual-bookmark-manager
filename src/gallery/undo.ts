@@ -6,6 +6,39 @@ import { t } from './i18n';
 /** Puts a change back, then says `said`, or why it could not. */
 type WayBack = (said: string) => void;
 
+/**
+ * What one tag editor changes of a bookmark's tags, from its first save to its last (080). What changes them
+ * meanwhile elsewhere (another PC, the quick add's window), which the open editor shows, is no part of it:
+ * going back leaves that as it is.
+ */
+export class TagsChanged {
+  private before: string[] | undefined;
+  private after: string[] = [];
+
+  /** Before each save: the tags as they are. */
+  saving(now: string[]): void {
+    this.before = this.before === undefined ? now : this.withOthers(this.before, now);
+  }
+
+  /** After each save: the tags as it left them. */
+  saved(now: string[]): void {
+    this.after = now;
+  }
+
+  /** From what to what they changed here, with the tags `now`; undefined when nothing did. */
+  edit(now: string[]): { before: string[]; after: string[] } | undefined {
+    if (this.before === undefined) return undefined;
+    const before = this.withOthers(this.before, now);
+    return before.length === now.length && before.every((tag, index) => tag === now[index]) ? undefined : { before, after: now };
+  }
+
+  /** `tags` with what changed elsewhere since the last save here (from `after` to `now`) changed in them too. */
+  private withOthers(tags: string[], now: string[]): string[] {
+    const kept = tags.filter((tag) => !this.after.includes(tag) || now.includes(tag));
+    return [...kept, ...now.filter((tag) => !this.after.includes(tag) && !kept.includes(tag))];
+  }
+}
+
 export class UndoKeeper {
   private kept: { what: string; run: WayBack } | undefined;
 

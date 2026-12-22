@@ -176,31 +176,35 @@ describe('two sets of top-level folders (080): the account’s and this device�
     expect(bookmarkBar([])).toBeUndefined();
   });
 
-  it('shows the other set beside the home, named as this device’s, in the list, the paths and the folders to move to', async () => {
+  it('shows the other set beside the home, after the account’s and named as this device’s, in the list, the paths and the folders to move to', async () => {
     vi.stubGlobal('chrome', { bookmarks: { getTree: async () => both() } });
     const tree = await readBookmarkTree();
     const { bar, others } = topLevel(tree);
     expect(bar?.id).toBe('5');
-    expect(others.map((node) => node.title)).toEqual(['북마크바 (이 기기에만)', '기타 북마크 (이 기기에만)', '기타 북마크']);
+    expect(others.map((node) => node.title)).toEqual(['기타 북마크', '북마크바 (이 기기에만)', '기타 북마크 (이 기기에만)']);
+    // The account's bookmark of a page in both is the first: the one 하나만 남기기 (rail.ts keepOne) keeps.
     expect(flattenBookmarks(tree).map((item) => item.folderPath)).toEqual([
-      ['북마크바 (이 기기에만)', '음악'],
-      ['기타 북마크 (이 기기에만)', '음악'],
       ['음악'],
       ['기타 북마크', '음악'],
+      ['북마크바 (이 기기에만)', '음악'],
+      ['기타 북마크 (이 기기에만)', '음악'],
     ]);
     // Moving the account's 음악, in the bookmark bar.
     const choices = folderChoices(index(tree), '0', '51').map(({ name, path }) => (path ? `${path} › ${name}` : name));
-    expect(choices).toEqual(['북마크바 (이 기기에만)', '북마크바 (이 기기에만) › 음악', '기타 북마크 (이 기기에만)', '기타 북마크 (이 기기에만) › 음악', '기타 북마크', '기타 북마크 › 음악']);
+    expect(choices).toEqual(['기타 북마크', '기타 북마크 › 음악', '북마크바 (이 기기에만)', '북마크바 (이 기기에만) › 음악', '기타 북마크 (이 기기에만)', '기타 북마크 (이 기기에만) › 음악']);
   });
 
-  it('keeps the account’s folders under the keys a PC with one set has for them, and the device’s under their own', () => {
-    const one = index([root([top('1', 'bookmarks-bar', true, [songs('11', '1')]), top('2', 'other', true, [songs('21', '2')])])]);
+  it('keeps the folders of both sets under the keys a PC with one set has for them, whichever set that is', () => {
     const nodes = index(both());
+    for (const syncing of [true, false]) {
+      const one = index([root([top('1', 'bookmarks-bar', syncing, [songs('11', '1')]), top('2', 'other', syncing, [songs('21', '2')])])]);
+      for (const [id, account, device] of [['1', '5', '1'], ['11', '51', '11'], ['2', '6', '2'], ['21', '61', '21']] as const) {
+        expect(folderKey(nodes, account)).toBe(folderKey(one, id));
+        expect(folderKey(nodes, device)).toBe(folderKey(one, id));
+      }
+    }
     expect(folderPlace(nodes, '51')).toEqual(['0', '음악']);
-    expect(folderKey(nodes, '51')).toBe(folderKey(one, '11'));
-    expect(folderKey(nodes, '61')).toBe(folderKey(one, '21'));
-    expect(folderPlace(nodes, '21')).toEqual(['device 1', '음악']);
-    expect(new Set(['11', '21', '51', '61', '1', '2', '5', '6'].map((id) => folderKey(nodes, id))).size).toBe(8);
+    expect(folderPlace(nodes, '21')).toEqual(['1', '음악']);
   });
 
   it('leaves the names as they are with one set', async () => {

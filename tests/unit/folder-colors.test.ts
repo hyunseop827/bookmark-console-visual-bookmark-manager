@@ -59,6 +59,18 @@ describe('folder colors (057)', () => {
     expect(colorMoves({ 9: 'k9old' }, twins, has)).toEqual([]);
   });
 
+  it('leaves the color with a folder of the same name in the same place that stays there (080), as the account’s bookmarks and this device’s may have', () => {
+    const now = new Map([
+      ['4', 'k4new'],
+      ['44', 'k4old'],
+    ]);
+    const has = (key: string) => key === 'k4old';
+    expect(colorMoves({ 4: 'k4old', 44: 'k4old' }, now, has)).toEqual([{ from: 'k4old', to: 'k4new', keep: true }]);
+    // Gone, or known under another key: nothing is left there for it.
+    expect(colorMoves({ 4: 'k4old', 5: 'k4old' }, now, has)).toEqual([{ from: 'k4old', to: 'k4new' }]);
+    expect(colorMoves({ 4: 'k4old' }, now, has)).toEqual([{ from: 'k4old', to: 'k4new' }]);
+  });
+
   it('carries a folder with a color or a look (064): the gallery asks for either', () => {
     const now = new Map([
       ['4', 'k4new'],

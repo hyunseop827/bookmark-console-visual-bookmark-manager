@@ -83,6 +83,28 @@ test('with no bookmarks, says how to make one (080), in 전체 and 북마크; th
   await expect(empty).toHaveCount(0);
 });
 
+test('with folders but no bookmark, 전체 says so over the folders too (080)', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: '빈 폴더' }));
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
+  const note = page.locator('#no-results');
+  await expect(page.locator('#cards .folder-card')).toHaveCount(1);
+  await expect(note).toHaveText('아직 북마크가 없습니다. 웹 페이지에서 주소창의 별(☆)이나 ⌘D·Ctrl+D를 누르면 여기에 타일로 나타납니다.');
+  // Searched, only bookmarks are listed: once, in their place. 폴더 lists folders alone.
+  await page.locator('#search').fill('없는');
+  await expect(page.locator('.cards-empty')).toContainText('아직 북마크가 없습니다.');
+  await expect(note).toBeHidden();
+  await page.locator('#search').fill('');
+  await expect(note).toContainText('아직 북마크가 없습니다.');
+  await chooseShow(page, 'folders');
+  await expect(note).toBeHidden();
+  await chooseShow(page, 'all');
+  await expect(note).toBeVisible();
+  await seed(serviceWorker, [{ title: '처음', url: 'https://first.example/' }]);
+  await expect(page.locator('.card')).toHaveCount(1);
+  await expect(note).toBeHidden();
+});
+
 test('updates when bookmarks change while the gallery is open', async ({ context, extensionId, serviceWorker }) => {
   const { folderId, ids } = await seed(serviceWorker, [{ title: '처음', url: 'https://first.example/' }]);
   const page = await context.newPage();

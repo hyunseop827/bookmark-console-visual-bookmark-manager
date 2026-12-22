@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { UndoKeeper } from '../../src/gallery/undo';
+import { TagsChanged, UndoKeeper } from '../../src/gallery/undo';
 
 describe('UndoKeeper (080)', () => {
   it('goes back from the change made last, once, and names it', () => {
@@ -41,5 +41,60 @@ describe('UndoKeeper (080)', () => {
     undo.forget();
     expect(undo.run()).toBe(false);
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe('TagsChanged (080)', () => {
+  /** An editor open on the tags `tags`; `type` is a save made in it, `elsewhere` a change it only shows. */
+  function editor(...tags: string[]) {
+    let now = tags;
+    const changed = new TagsChanged();
+    const type = (...next: string[]) => {
+      changed.saving(now);
+      now = next;
+      changed.saved(now);
+    };
+    const elsewhere = (...next: string[]) => (now = next);
+    return { type, elsewhere, edit: () => changed.edit(now) };
+  }
+
+  it('goes from the tags before the first save to those after the last; nothing when they are the same, or never saved', () => {
+    const one = editor('A');
+    expect(one.edit()).toBeUndefined();
+    one.type('A', 'B');
+    one.type('A', 'B', 'C');
+    expect(one.edit()).toEqual({ before: ['A'], after: ['A', 'B', 'C'] });
+    one.type('A');
+    expect(one.edit()).toBeUndefined();
+  });
+
+  it('leaves out what was changed elsewhere, before, between and after the saves here', () => {
+    const only = editor('A');
+    only.elsewhere('A', '남');
+    expect(only.edit()).toBeUndefined();
+
+    const before = editor('A');
+    before.elsewhere('A', '남');
+    before.type('A', '남', 'B');
+    expect(before.edit()).toEqual({ before: ['A', '남'], after: ['A', '남', 'B'] });
+
+    const after = editor('A', '옛');
+    after.type('A', '옛', 'B');
+    after.elsewhere('A', 'B', '남');
+    expect(after.edit()).toEqual({ before: ['A', '남'], after: ['A', 'B', '남'] });
+
+    const between = editor('A');
+    between.type('A', 'B');
+    between.elsewhere('남', 'A', 'B');
+    between.type('남', 'A', 'B', 'C');
+    between.elsewhere('남', 'B', 'C');
+    expect(between.edit()).toEqual({ before: ['남'], after: ['남', 'B', 'C'] });
+  });
+
+  it('gives back a tag taken off here, not one taken off elsewhere meanwhile', () => {
+    const tags = editor('A', 'B', 'C');
+    tags.type('A', 'C');
+    tags.elsewhere('A');
+    expect(tags.edit()).toEqual({ before: ['A', 'B'], after: ['A'] });
   });
 });

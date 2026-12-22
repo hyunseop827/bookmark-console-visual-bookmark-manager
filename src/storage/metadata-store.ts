@@ -10,7 +10,6 @@ import { trimBlank } from '../gallery/bookmarks';
 import {
   CHUNK_KEY,
   MANIFEST_KEY,
-  MAX_ITEMS,
   QUOTA_BYTES,
   assemble,
   chunkSlots,
@@ -20,13 +19,11 @@ import {
   toItems,
   type Metadata,
 } from './codec';
-import { TAG_ITEMS_RESERVED } from './quota';
+import { NEAR_LIMIT_RATIO, fullness } from './quota';
 
 export const SAVE_DELAY_MS = 1000;
 /** 2 s apart keeps a long editing session under the 1,800 writes an hour limit. */
 export const MIN_SAVE_INTERVAL_MS = 2000;
-/** Share of the sync quota at which the gallery warns that space is running out. */
-const NEAR_LIMIT_RATIO = 0.9;
 /** Longest tag, in characters (code points). Longer tags are dropped, not cut. */
 export const MAX_TAG_LENGTH = 25;
 /** Most tags a bookmark keeps; the ones after the first MAX_TAGS are dropped. */
@@ -292,10 +289,9 @@ export class MetadataStore {
 
   async usage(): Promise<Usage> {
     const bytes = await this.area.getBytesInUse(null);
-    // Each thumbnail and folder look is an item of its own: they may run out of items first (080), at the
-    // number past which quota.ts takes no new one.
-    const items = Object.keys(await this.area.get(null)).length;
-    const ratio = Math.max(bytes / QUOTA_BYTES, items / (MAX_ITEMS - TAG_ITEMS_RESERVED));
+    // Each thumbnail and folder look is an item of its own: they may run out of items first (080).
+    const full = fullness({ bytes, items: Object.keys(await this.area.get(null)).length });
+    const ratio = Math.max(full.bytes, full.items);
     return { bytes, quota: QUOTA_BYTES, ratio, nearLimit: ratio >= NEAR_LIMIT_RATIO };
   }
 

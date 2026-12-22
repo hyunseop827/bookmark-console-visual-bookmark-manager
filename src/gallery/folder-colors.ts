@@ -72,28 +72,38 @@ export function folderKey(nodesById: ReadonlyMap<string, BookmarkNode>, id: stri
   return place === undefined ? undefined : hashText(JSON.stringify(place));
 }
 
+/** What a folder has goes from the key it was under to the one it has now; `keep`: it stays under the old one as well (colorMoves). */
+export interface FolderMove {
+  from: string;
+  to: string;
+  keep?: boolean;
+}
+
 /**
  * The colors to carry over since this PC last saw its colored folders (`seen`: folder id → the key
  * its color was under): for each of them still here under another key, from the old key to the new
  * one. A color kept under the new key already stays only when another folder here has that key (a
  * folder of the same name in the same place); one left by a folder deleted since gives way. Since 064
- * the same for looks (text, image): `seen` and `hasColor` are then those of the looks' store.
+ * the same for looks (text, image): `seen` and `hasColor` are then those of the looks' store. `keep`
+ * (080): another folder seen under the old key is there still (of the same name in the same place, as in
+ * the account's bookmarks and this device's), so the color stays under it as well.
  */
 export function colorMoves(
   seen: Readonly<Record<string, string>>,
   keysById: ReadonlyMap<string, string>,
   hasColor: (key: string) => boolean,
-): { from: string; to: string }[] {
-  const moves: { from: string; to: string }[] = [];
+): FolderMove[] {
+  const moves: FolderMove[] = [];
   const taken = new Set<string>();
   const holders = new Map<string, number>();
   for (const key of keysById.values()) holders.set(key, (holders.get(key) ?? 0) + 1);
+  const there = new Set(Object.entries(seen).flatMap(([id, key]) => (keysById.get(id) === key ? [key] : [])));
   for (const [id, from] of Object.entries(seen)) {
     const to = keysById.get(id);
     if (to === undefined || to === from || !hasColor(from) || taken.has(to)) continue;
     if (hasColor(to) && (holders.get(to) ?? 0) > 1) continue;
     taken.add(to);
-    moves.push({ from, to });
+    moves.push({ from, to, ...(there.has(from) && { keep: true }) });
   }
   return moves;
 }

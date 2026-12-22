@@ -94,7 +94,7 @@ test('the welcome: thanks and what to know, then the first settings, shown once'
   // The button on Chrome's toolbar (080): how to pin it, as nothing but the user can; pinned meanwhile (told
   // here, as no test can press Chrome's own menu), it says so once back.
   const toolbar = welcome.locator('.welcome-toolbar');
-  await expect(toolbar).toContainText('퍼즐 조각(확장 프로그램)을 누르고 ‘북마크 콘솔’ 옆의 핀을 누르면');
+  await expect(toolbar).toContainText('퍼즐 조각(확장 프로그램)을 누르고 ‘북마크 콘솔’(영어 화면은 Bookmark Console) 옆의 핀을 누르면');
   await page.evaluate(() => {
     chrome.action.getUserSettings = (async () => ({ isOnToolbar: true })) as typeof chrome.action.getUserSettings;
     window.dispatchEvent(new Event('focus'));
@@ -181,6 +181,23 @@ test('after an update, the next gallery says so once, with a way to what changed
   await expect.poll(kept).toEqual({ updatedTo: version });
   // No tab opens for it: it waits for the gallery.
   expect(context.pages().filter((each) => each.url().includes('/gallery/'))).toHaveLength(1);
+  // One loaded behind the tab in front (here only as far as the page is told) says it once it is seen.
+  const behind = await context.newPage();
+  await behind.addInitScript(() => Object.defineProperty(document, 'hidden', { get: () => !('seen' in window) }));
+  await behind.goto(`chrome-extension://${extensionId}/gallery/index.html`);
+  await expect(behind.locator('body[data-ready="true"]')).toBeVisible();
+  await behind.waitForTimeout(300);
+  await expect(behind.locator('#status')).toHaveText('');
+  expect(await kept()).toEqual({ updatedTo: version });
+  await behind.evaluate(() => {
+    Object.assign(window, { seen: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(behind.locator('#status')).toContainText(`새 버전(${version})으로 업데이트됐습니다.`);
+  expect(await kept()).toEqual({});
+  await behind.close();
+
+  await updated('0.0.1');
   await open();
   await expect(page.locator('#status')).toContainText(`새 버전(${version})으로 업데이트됐습니다.`);
   const tabs = await keepTabs(page);

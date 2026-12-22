@@ -9,7 +9,7 @@
 // The same store keeps folder shapes (067) in their own item "fs" ({ folder key: shape }), carried over
 // to renamed or moved folders the same way (FolderShapeStore): older versions do not know the item.
 import { fitsInSync } from './quota';
-import { FOLDER_KEY, isFolderColor, type FolderColor } from '../gallery/folder-colors';
+import { FOLDER_KEY, isFolderColor, type FolderColor, type FolderMove } from '../gallery/folder-colors';
 import { isFolderShape, type FolderShape } from '../gallery/folder-shape';
 import { t } from '../gallery/i18n';
 
@@ -132,15 +132,15 @@ class FolderValueStore<V extends string> {
    * the colors are read again as stored and said changed. After the writes before it; a color set
    * meanwhile is written after it.
    */
-  move(moves: readonly { from: string; to: string }[]): Promise<void> {
+  move(moves: readonly FolderMove[]): Promise<void> {
     return this.inTurn(async () => {
-      const carried = moves.flatMap(({ from, to }) => {
+      const carried = moves.flatMap(({ from, to, keep }) => {
         const color = this.colors.get(from);
-        return color === undefined ? [] : [{ from, to, color }];
+        return color === undefined ? [] : [{ from, to, keep, color }];
       });
       if (carried.length === 0) return;
       const next = new Map(this.colors);
-      for (const { from } of carried) next.delete(from);
+      for (const { from, keep } of carried) if (!keep) next.delete(from);
       for (const { to, color } of carried) next.set(to, color);
       try {
         await this.write(next);

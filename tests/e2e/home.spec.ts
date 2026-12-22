@@ -1261,3 +1261,32 @@ test('a Korean or a Latin search word does not move the tiles: the heading keeps
     expect(await top()).toBe(first);
   }
 });
+
+test('모두 열기 and 유튜브로 이어 보기 come and go with the words without moving the tiles, in any window and language (080)', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(async () => {
+    for (const [title, url] of [
+      ['Jazz one', 'https://youtu.be/aaaaaaaaaaa'],
+      ['Jazz two', 'https://youtu.be/bbbbbbbbbbb'],
+      ['Solo', 'https://solo.example/'],
+    ]) await chrome.bookmarks.create({ parentId: '1', title, url });
+  });
+  const page = await context.newPage();
+  for (const language of ['ko', 'en']) {
+    await openGallery(page, extensionId);
+    await page.evaluate((language) => localStorage.setItem('gallery.language', language), language);
+    await openGallery(page, extensionId);
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    // The first tile's top with nothing searched, with one of the buttons, and with both.
+    const tops: Record<number, number[]> = {};
+    for (const [words, all, watch] of [['', false, false], ['solo', true, false], ['jazz', true, true]] as const) {
+      await page.locator('#search').fill(words);
+      expect(await page.locator('#open-all').isVisible()).toBe(all);
+      expect(await page.locator('#watch-all').isVisible()).toBe(watch);
+      for (const width of [500, 560, 640, 720, 800, 860, 960, 1000, 1001, 1040, 1100, 1160, 1200, 1280, 1350, 1440, 1480, 1600, 1610, 1760]) {
+        await page.setViewportSize({ width, height: 800 });
+        (tops[width] ??= []).push(await page.locator('#cards').evaluate((list) => Math.round(list.getBoundingClientRect().top)));
+      }
+    }
+    for (const [width, [rest, ...found]] of Object.entries(tops)) expect(found, `${language} ${width}px`).toEqual([rest, rest]);
+  }
+});

@@ -203,10 +203,17 @@ export function startPalette(): void {
   };
 
   button.addEventListener('click', () => (panel.hidden ? open() : close(false)));
-  // 단축키 in the settings opens its window (shortcuts-window.ts) and closes the panel (051).
-  document.getElementById('shortcuts-button')?.addEventListener('click', () => close(false));
-  // 백업 (073), 저장 공간 (080) and 초기화 (066) open their windows and close the panel too.
-  for (const id of ['backup-button', 'storage-button', 'reset-button']) document.getElementById(id)?.addEventListener('click', () => close(false));
+  // 단축키 (051), 백업 (073; 가져오기's comes after it), 저장 공간 (080) and 초기화 (066) open their windows and
+  // close the panel: as such a window closes, focus, which has nowhere to go back to, goes to 설정.
+  for (const id of ['shortcuts-button', 'backup-button', 'storage-button', 'reset-button']) document.getElementById(id)?.addEventListener('click', () => close(false));
+  for (const id of ['shortcuts-dialog', 'backup-dialog', 'import-dialog', 'storage-dialog', 'reset-dialog']) {
+    document.getElementById(id)?.addEventListener('close', () =>
+      setTimeout(() => {
+        const active = document.activeElement;
+        if (!active || active === document.body || active.closest('[hidden]')) button.focus();
+      }),
+    );
+  }
   themes.addEventListener('click', (event) => {
     const option = (event.target as Element | null)?.closest<HTMLElement>('.palette-theme');
     if (option?.dataset.choice) saveTheme(option.dataset.choice as ThemeChoice);

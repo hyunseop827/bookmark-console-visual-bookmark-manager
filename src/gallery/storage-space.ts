@@ -6,6 +6,7 @@
 // the account may keep its own, its bookmark sync off, or this one's may not have come in yet).
 import { CHUNK_KEY, MANIFEST_KEY, MAX_ITEMS, QUOTA_BYTES, itemBytes } from '../storage/codec';
 import { FOLDER_COLORS_ITEM, FOLDER_SHAPES_ITEM } from '../storage/folder-color-store';
+import { NEAR_LIMIT_RATIO, fullness } from '../storage/quota';
 import { num, t } from './i18n';
 import type { MessageKey } from './messages';
 
@@ -96,18 +97,18 @@ export function startStorageWindow(hooks: StorageWindowHooks): void {
   /** Measurements asked for when the window opened; an older answer arriving late is not shown. */
   let measuring = 0;
 
-  function bar(id: string, used: number, of: number, text: string): void {
+  function bar(id: string, share: number, text: string): void {
     const row = document.getElementById(id)!;
-    const share = Math.min(1, used / of);
     row.querySelector<HTMLElement>('.space-amount')!.textContent = text;
     const meter = row.querySelector<HTMLElement>('.space-bar')!;
-    meter.style.setProperty('--share', `${share * 100}%`);
-    meter.toggleAttribute('data-near', share >= 0.9);
+    meter.style.setProperty('--share', `${Math.min(1, share) * 100}%`);
+    meter.toggleAttribute('data-near', share >= NEAR_LIMIT_RATIO);
   }
 
   function show({ use, photos, left: keys }: StorageSpace): void {
-    bar('space-bytes', use.all.bytes, QUOTA_BYTES, t('space.bytes', { used: kilobytes(use.all.bytes), total: kilobytes(QUOTA_BYTES) }));
-    bar('space-items', use.all.items, MAX_ITEMS, t('space.items', { used: num(use.all.items), total: num(MAX_ITEMS) }));
+    const full = fullness(use.all);
+    bar('space-bytes', full.bytes, t('space.bytes', { used: kilobytes(use.all.bytes), total: kilobytes(QUOTA_BYTES) }));
+    bar('space-items', full.items, t('space.items', { used: num(use.all.items), total: num(MAX_ITEMS) }));
     for (const kind of SYNC_KINDS) {
       dialog.querySelector<HTMLElement>(`[data-kind="${kind}"]`)!.textContent = t('space.kind', { kb: kilobytes(use[kind].bytes), n: num(use[kind].items) });
     }

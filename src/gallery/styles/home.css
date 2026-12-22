@@ -57,11 +57,14 @@
   font-size: 16px;
 }
 
+/* At the right of the row, and of a row of their own where there is no room beside the heading. */
 .section-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+  margin-left: auto;
 }
 
 /* While a tile of a list whose order cannot change is dragged (059): why, in the tools' place (they
