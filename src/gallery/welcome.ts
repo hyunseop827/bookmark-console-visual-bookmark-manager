@@ -2,10 +2,10 @@
 // installed (background/welcome.ts, the address ending in #welcome). Two steps in a window over the
 // gallery: thanks and what to know first (source available for non-commercial use since 076, made with
 // Claude, no server of its own), then the first settings (the language, the theme, the shortcut that
-// opens the gallery, previews). Each
-// setting takes effect at once, as in 설정, where it can be changed later; a new language opens the
-// page again, back on the second step (#welcome-settings). Escape and 시작하기 close it; the first step
-// only goes on to the settings (072 took 건너뛰기 away).
+// opens the gallery, its button on Chrome's toolbar, 080, and previews). Each setting takes effect at
+// once, as in 설정, where it can be changed later; a new language opens the page again, back on the second
+// step (#welcome-settings). Escape and 시작하기 close it; the first step only goes on to the settings (072
+// took 건너뛰기 away).
 import { LANGUAGE_CHOICES, readLanguageChoice, saveLanguageChoice, t, type LanguageChoice } from './i18n';
 import { THEME_CHOICES, readTheme, saveTheme, type ThemeChoice } from './theme';
 
@@ -14,10 +14,14 @@ const WELCOME_HASH = '#welcome';
 const WELCOME_SETTINGS_HASH = '#welcome-settings';
 /** Where the code is published (068; 076: source available under a non-commercial license, LICENSE). */
 const SOURCE_URL = 'https://github.com/hyunseop827/chrome-bookmarker';
+/** What each version changed (080: offered after an update). */
+export const CHANGES_URL = `${SOURCE_URL}/blob/main/CHANGELOG.md`;
 
 interface WelcomeHooks {
   /** The keys that open the gallery, as Chrome shows them ('' when none is set). */
   galleryKey(): Promise<string>;
+  /** Whether the extension's button is pinned to Chrome's toolbar (080). */
+  onToolbar(): Promise<boolean>;
   /** Opens the shortcuts window (over the welcome). */
   openShortcuts(): void;
   /** Whether previews (YouTube thumbnails and web previews, 061) are on. */
@@ -113,8 +117,8 @@ export function startWelcome(hooks: WelcomeHooks): Welcome {
   const themes = element('div', 'welcome-themes');
   themes.setAttribute('role', 'radiogroup');
   themes.setAttribute('aria-label', t('settings.theme'));
-  for (const { value, label } of THEME_CHOICES) {
-    const option = button('welcome-theme', label);
+  for (const { value, name } of THEME_CHOICES) {
+    const option = button('welcome-theme', t(name));
     option.setAttribute('role', 'radio');
     option.dataset.choice = value;
     option.prepend(element('span', 'welcome-theme-swatch'));
@@ -124,6 +128,9 @@ export function startWelcome(hooks: WelcomeHooks): Welcome {
   const key = element('span', 'welcome-key');
   const setKey = button('welcome-set-key', t('welcome.setKey'));
   row(t('welcome.shortcut'), key, setKey);
+  // An extension cannot pin its own button (080): how to, until it is.
+  const toolbar = element('span', 'welcome-toolbar');
+  row(t('welcome.toolbar'), toolbar);
   const previews = button('welcome-previews', t('tools.previewsOn'));
   // What previews do, or (in place of it, said at once) why they did not come on: the page's status
   // line is under this window.
@@ -153,6 +160,11 @@ export function startWelcome(hooks: WelcomeHooks): Welcome {
     key.textContent = keys === '' ? t('welcome.noKey') : t('welcome.key', { keys });
     key.dataset.set = String(keys !== '');
   };
+  const showToolbar = async () => {
+    const pinned = await hooks.onToolbar().catch(() => false);
+    toolbar.textContent = t(pinned ? 'welcome.pinned' : 'welcome.notPinned');
+    toolbar.dataset.set = String(pinned);
+  };
   const showPreviews = (on: boolean) => {
     previews.textContent = t(on ? 'welcome.previewsOnNow' : 'tools.previewsOn');
     previews.disabled = on;
@@ -168,6 +180,7 @@ export function startWelcome(hooks: WelcomeHooks): Welcome {
       markTheme();
       showPreviews(hooks.previewsOn());
       void showKey();
+      void showToolbar();
       hooks.shortcutShown();
     }
     if (focus) (step === 1 ? next : language).focus();
@@ -204,8 +217,11 @@ export function startWelcome(hooks: WelcomeHooks): Welcome {
   document.getElementById('shortcuts-dialog')?.addEventListener('close', () => {
     if (dialog.open) void showKey();
   });
+  // The button may have been pinned as well, from Chrome's menu of extensions (080).
   window.addEventListener('focus', () => {
-    if (dialog.open && !second.hidden) void showKey();
+    if (!dialog.open || second.hidden) return;
+    void showKey();
+    void showToolbar();
   });
   // In the press itself: Chrome asks for access to websites then (061).
   previews.addEventListener('click', () => {

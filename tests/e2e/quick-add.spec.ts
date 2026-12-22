@@ -619,7 +619,7 @@ test('the small window follows folders made or renamed and a move made elsewhere
   await tagInput(small).focus();
   await small.keyboard.type('later ');
   await expect(chips(small)).toHaveText(['#later']);
-  await expect(small.locator('#quick-add-status')).toHaveText('태그 저장 공간이 가득 차 새 태그를 저장하지 못했습니다. 쓰지 않는 태그를 지워 주세요.');
+  await expect(small.locator('#quick-add-status')).toHaveText('동기화 저장 공간(태그·썸네일·폴더 꾸미기)이 가득 차 새 태그를 저장하지 못했습니다. 갤러리 설정의 ‘저장 공간’에서 정리하거나, 쓰지 않는 태그·썸네일을 지워 주세요.');
   await expect(small.locator('#quick-add-status')).toHaveAttribute('data-kind', 'error');
 });
 

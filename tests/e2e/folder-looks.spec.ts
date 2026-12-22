@@ -341,7 +341,7 @@ test('what applying keeps and removes: an address takes the text’s place, a ph
   await editor(page).locator('.card-thumb-swatch[data-color="red"]').click();
   await editor(page).locator('.card-thumb-look-apply').click();
   await expect(page.locator('#dock-editor')).toBeHidden();
-  await expect(page.locator('#status')).toHaveText('썸네일을 바꾸지 못했습니다: 썸네일을 저장할 공간이 없습니다.');
+  await expect(page.locator('#status')).toHaveText('썸네일을 바꾸지 못했습니다: 썸네일을 저장할 자리가 동기화 저장 공간에 없습니다. 설정의 ‘저장 공간’에서 정리할 수 있습니다.');
   expect(await synced(serviceWorker)).toEqual(full);
   await expect(galleryTile(page, study).locator('.folder-thumb')).not.toHaveAttribute('data-color', /./);
   await expect(galleryTile(page, study).locator('.folder-glyph')).toHaveCount(0);
@@ -450,7 +450,8 @@ test('without a dock, the editor floats by the folder tile', async ({ context, e
   await expect(page.locator('#dock')).toBeHidden();
   const tile = galleryTile(page, study);
   await tile.hover();
-  await expect(tile.locator('.card-action')).toHaveCount(3);
+  // 폴더로 옮기기 too, where there is no dock (080).
+  await expect(tile.locator('.card-action')).toHaveCount(4);
   await tile.locator('.card-thumb-edit').click();
   const panel = page.locator('.editor-float');
   await expect(panel.locator('.card-thumb-editor')).toBeVisible();

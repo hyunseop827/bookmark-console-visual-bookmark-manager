@@ -1,13 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  bookmarkBar,
   displayHost,
   displayMeta,
   displayTitle,
   flattenBookmarks,
   isOpenable,
   opensAsLink,
+  readBookmarkTree,
+  topLevel,
   trimBlank,
 } from '../../src/gallery/bookmarks';
+import { folderKey, folderPlace } from '../../src/gallery/folder-colors';
+import { folderChoices } from '../../src/gallery/move-picker';
 
 type Node = chrome.bookmarks.BookmarkTreeNode;
 
@@ -135,6 +140,73 @@ describe('displayMeta', () => {
     expect(displayMeta({ url: 'file:///tmp/a.html', folderPath: ['북마크바'] })).toBe('북마크바');
     expect(displayMeta({ url: 'https://a.example/', folderPath: [] })).toBe('a.example');
     expect(displayMeta({ url: 'javascript:1', folderPath: [] })).toBe('');
+  });
+});
+
+describe('two sets of top-level folders (080): the account’s and this device’s, since Chrome 134', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const top = (id: string, folderType: 'bookmarks-bar' | 'other' | 'mobile', syncing: boolean, children: Node[] = []): Node =>
+    ({ id, title: { 'bookmarks-bar': '북마크바', other: '기타 북마크', mobile: '모바일 북마크' }[folderType], parentId: '0', folderType, syncing, children }) as Node;
+  const songs = (id: string, parentId: string) => ({ ...folder(id, '음악', [bookmark(`${id}0`, id, `https://${id}.example/`)]), parentId }) as Node;
+  const index = (tree: Node[]) => {
+    const nodes = new Map<string, Node>();
+    const walk = (node: Node) => {
+      nodes.set(node.id, node);
+      node.children?.forEach(walk);
+    };
+    tree.forEach(walk);
+    return nodes;
+  };
+  /** This device's folders first, as Chrome may list them. */
+  const both = () => [
+    root([top('1', 'bookmarks-bar', false, [songs('11', '1')]), top('2', 'other', false, [songs('21', '2')]), top('5', 'bookmarks-bar', true, [songs('51', '5')]), top('6', 'other', true, [songs('61', '6')])]),
+  ];
+
+  it('takes the account’s bookmark bar for the home, unless only the device’s has anything in it', () => {
+    const [device, , account] = both()[0]!.children!;
+    expect(bookmarkBar([device!, account!])).toBe(account);
+    expect(bookmarkBar([account!, device!])).toBe(account);
+    const empty = { ...account!, children: [] };
+    expect(bookmarkBar([empty, device!])).toBe(device);
+    expect(bookmarkBar([{ ...device!, children: [] }, empty])).toBe(empty);
+    // One bar, wherever it stands; before Chrome 134, which does not say, the first folder.
+    expect(bookmarkBar([top('2', 'other', false), device!])).toBe(device);
+    expect(bookmarkBar([folder('1', '북마크바', []), folder('2', '기타 북마크', [])])?.id).toBe('1');
+    expect(bookmarkBar([])).toBeUndefined();
+  });
+
+  it('shows the other set beside the home, named as this device’s, in the list, the paths and the folders to move to', async () => {
+    vi.stubGlobal('chrome', { bookmarks: { getTree: async () => both() } });
+    const tree = await readBookmarkTree();
+    const { bar, others } = topLevel(tree);
+    expect(bar?.id).toBe('5');
+    expect(others.map((node) => node.title)).toEqual(['북마크바 (이 기기에만)', '기타 북마크 (이 기기에만)', '기타 북마크']);
+    expect(flattenBookmarks(tree).map((item) => item.folderPath)).toEqual([
+      ['북마크바 (이 기기에만)', '음악'],
+      ['기타 북마크 (이 기기에만)', '음악'],
+      ['음악'],
+      ['기타 북마크', '음악'],
+    ]);
+    // Moving the account's 음악, in the bookmark bar.
+    const choices = folderChoices(index(tree), '0', '51').map(({ name, path }) => (path ? `${path} › ${name}` : name));
+    expect(choices).toEqual(['북마크바 (이 기기에만)', '북마크바 (이 기기에만) › 음악', '기타 북마크 (이 기기에만)', '기타 북마크 (이 기기에만) › 음악', '기타 북마크', '기타 북마크 › 음악']);
+  });
+
+  it('keeps the account’s folders under the keys a PC with one set has for them, and the device’s under their own', () => {
+    const one = index([root([top('1', 'bookmarks-bar', true, [songs('11', '1')]), top('2', 'other', true, [songs('21', '2')])])]);
+    const nodes = index(both());
+    expect(folderPlace(nodes, '51')).toEqual(['0', '음악']);
+    expect(folderKey(nodes, '51')).toBe(folderKey(one, '11'));
+    expect(folderKey(nodes, '61')).toBe(folderKey(one, '21'));
+    expect(folderPlace(nodes, '21')).toEqual(['device 1', '음악']);
+    expect(new Set(['11', '21', '51', '61', '1', '2', '5', '6'].map((id) => folderKey(nodes, id))).size).toBe(8);
+  });
+
+  it('leaves the names as they are with one set', async () => {
+    const tree = [root([top('1', 'bookmarks-bar', false, [songs('11', '1')]), top('2', 'other', false)])];
+    vi.stubGlobal('chrome', { bookmarks: { getTree: async () => tree } });
+    expect((await readBookmarkTree())[0]!.children!.map((node) => node.title)).toEqual(['북마크바', '기타 북마크']);
   });
 });
 

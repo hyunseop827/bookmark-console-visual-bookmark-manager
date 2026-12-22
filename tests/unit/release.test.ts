@@ -88,6 +88,11 @@ describe('release build and package', () => {
     const release = path.join(temp, 'release');
     execFileSync('node', ['scripts/build.mjs', '--release', '--out', release]);
     expect(files(release)).toEqual(SHIPPED);
+    // What both pages load in the head, before anything is drawn (080): the theme and the backdrop, without
+    // the table of every word of the page, which made it 64 KB.
+    const boot = readFileSync(path.join(release, 'gallery', 'theme-boot.js'), 'utf8');
+    expect(boot.length).toBeLessThan(10_000);
+    expect(boot).not.toMatch(/[가-힣]/);
   });
 
   it('leaves out what is hidden under src/ (079): a .DS_Store from Finder, which git does not show either', () => {

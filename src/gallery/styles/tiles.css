@@ -7,9 +7,8 @@
      them. (The gallery's own list lets them grow a little, folder-window.css.) */
   grid-template-columns: repeat(auto-fill, var(--tile-size, 190px));
   justify-content: start;
-  /* Rows keep their content's height: in a folder window, whose list has a set height, auto rows
-     would shrink to fit and squash the cards (their text rows cut off). */
-  grid-auto-rows: max-content;
+  /* Rows are as tall as their tiles, also in a folder window, whose list has a set height: a tile cuts
+     nothing off (no `overflow` on it), so its row never gets less than its content (080). */
   align-content: start;
   /* Room between the tiles' boxes (051). */
   gap: 12px;

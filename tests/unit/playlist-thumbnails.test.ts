@@ -10,6 +10,7 @@ function fakeArea(initial: Record<string, unknown> = {}): LocalArea & { data: Re
     data,
     get: async () => ({ ...data }),
     set: async (items) => void Object.assign(data, items),
+    remove: async (keys) => keys.forEach((key) => delete data[key]),
   };
 }
 
@@ -132,6 +133,19 @@ describe('PlaylistThumbnails', () => {
     expect(thumbnails.get('PLok')).toBe(IMAGE);
   });
 
+  it('takes expired entries out of storage as it loads (080)', async () => {
+    const area = fakeArea({
+      'ytpl:PLold': { u: IMAGE, t: 0 },
+      'ytpl:PLnew': { u: IMAGE, t: 1 },
+      'ytpl:PLnone': { u: null, t: FOUND_TTL_MS - MISSING_TTL_MS },
+      'og:AAAAAAAA': { u: null, t: 0 },
+    });
+    const thumbnails = new PlaylistThumbnails(area, async () => json({}), () => FOUND_TTL_MS);
+    await thumbnails.load();
+    expect(Object.keys(area.data).sort()).toEqual(['og:AAAAAAAA', 'ytpl:PLnew']);
+    expect(thumbnails.get('PLnew')).toBe(IMAGE);
+  });
+
   it('counts an entry stored after now (clock set back) as expired', async () => {
     const thumbnails = new PlaylistThumbnails(fakeArea({ 'ytpl:PLa': { u: IMAGE, t: 5000 } }), async () => json({}), () => 1000);
     await thumbnails.load();
@@ -198,7 +212,7 @@ describe('PlaylistThumbnails', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const writes: Record<string, unknown>[] = [];
-      const area: LocalArea = { get: async () => ({}), set: async (items) => void writes.push(items) };
+      const area: LocalArea = { get: async () => ({}), set: async (items) => void writes.push(items), remove: async () => {} };
       const thumbnails = new PlaylistThumbnails(area, async (url) => (url.includes('PLnone') ? json({}) : json({ thumbnail_url: IMAGE })), () => 0);
       expect(await Promise.all([thumbnails.request('PLa'), thumbnails.request('PLnone')])).toEqual([IMAGE, null]);
       expect(writes).toEqual([]);
@@ -213,7 +227,7 @@ describe('PlaylistThumbnails', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const writes: Record<string, unknown>[] = [];
-      const area: LocalArea = { get: async () => ({}), set: async (items) => void writes.push(items) };
+      const area: LocalArea = { get: async () => ({}), set: async (items) => void writes.push(items), remove: async () => {} };
       let asked = 0;
       const thumbnails = new PlaylistThumbnails(
         area,

@@ -321,9 +321,9 @@ test('the settings end with how it was made and the maker’s GitHub link, reach
   await openGallery(page, extensionId, { width: 1440, height: 1000 });
   await page.locator('#palette-button').click();
   await expect(page.locator('#palette')).toBeVisible();
-  // At the very bottom, right after the shortcuts row, 백업 (073) and 초기화 (066).
+  // At the very bottom, right after the shortcuts row, 백업 (073), 저장 공간 (080) and 초기화 (066).
   await expect(page.locator('#palette > :last-child')).toHaveClass('palette-credit');
-  await expect(page.locator('#shortcuts-button + #backup-button + #reset-button + .palette-credit')).toHaveCount(1);
+  await expect(page.locator('#shortcuts-button + #backup-button + #storage-button + #reset-button + .palette-credit')).toHaveCount(1);
   await expect(page.locator('.palette-credit-note')).toHaveText('Claude와 바이브 코딩으로 만들었습니다');
   const link = page.locator('#palette-credit-link');
   await expect(link).toHaveText('만든 이 · GitHub hyunseop827');
@@ -352,10 +352,12 @@ test('the settings end with how it was made and the maker’s GitHub link, reach
     await page.locator('#shortcuts-button').evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
   );
 
-  // Tab: the shortcuts row, 백업, 초기화, then the link (the panel stays open), then out (the panel closes).
+  // Tab: the shortcuts row, 백업, 저장 공간, 초기화, then the link (the panel stays open), then out (the panel closes).
   await page.locator('#shortcuts-button').focus();
   await page.keyboard.press('Tab');
   await expect(page.locator('#backup-button')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#storage-button')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#reset-button')).toBeFocused();
   await page.keyboard.press('Tab');

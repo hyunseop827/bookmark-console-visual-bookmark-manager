@@ -10,6 +10,7 @@ import { trimBlank } from '../gallery/bookmarks';
 import {
   CHUNK_KEY,
   MANIFEST_KEY,
+  MAX_ITEMS,
   QUOTA_BYTES,
   assemble,
   chunkSlots,
@@ -19,6 +20,7 @@ import {
   toItems,
   type Metadata,
 } from './codec';
+import { TAG_ITEMS_RESERVED } from './quota';
 
 export const SAVE_DELAY_MS = 1000;
 /** 2 s apart keeps a long editing session under the 1,800 writes an hour limit. */
@@ -52,6 +54,7 @@ export type StoreError =
 interface Usage {
   bytes: number;
   quota: number;
+  /** How full storage.sync is: of its bytes or (080) of its items, whichever is nearer its end. */
   ratio: number;
   nearLimit: boolean;
 }
@@ -177,6 +180,11 @@ export class MetadataStore {
     return [...(this.data.tags.get(key) ?? [])];
   }
 
+  /** Every key with tags (080), whether this PC has a bookmark of it or not. */
+  keys(): string[] {
+    return [...this.data.tags.keys()];
+  }
+
   /** Replaces the tags of `key` and schedules a save. */
   setTags(key: string, tags: readonly string[]): void {
     const normalized = normalizeTags(tags);
@@ -218,6 +226,16 @@ export class MetadataStore {
       const after = before.filter((name) => tagKey(name) !== key);
       if (after.length !== before.length) changes.push({ key: entry, before, after });
     }
+    return this.commit(changes);
+  }
+
+  /** Takes away the tags of `keys` (080: 저장 공간's 정리). One save for all of it. */
+  forget(keys: readonly string[]): TagEdit {
+    if (!this.ready) return { ok: false, reason: 'notReady' };
+    const changes = keys.flatMap((key): TagChange[] => {
+      const before = this.data.tags.get(key);
+      return before === undefined ? [] : [{ key, before, after: [] }];
+    });
     return this.commit(changes);
   }
 
@@ -274,7 +292,10 @@ export class MetadataStore {
 
   async usage(): Promise<Usage> {
     const bytes = await this.area.getBytesInUse(null);
-    const ratio = bytes / QUOTA_BYTES;
+    // Each thumbnail and folder look is an item of its own: they may run out of items first (080), at the
+    // number past which quota.ts takes no new one.
+    const items = Object.keys(await this.area.get(null)).length;
+    const ratio = Math.max(bytes / QUOTA_BYTES, items / (MAX_ITEMS - TAG_ITEMS_RESERVED));
     return { bytes, quota: QUOTA_BYTES, ratio, nearLimit: ratio >= NEAR_LIMIT_RATIO };
   }
 

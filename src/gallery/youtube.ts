@@ -24,6 +24,8 @@ const VIDEO_PATHS = new Set(['shorts', 'live', 'embed', 'v']);
 
 /** The video and/or playlist a YouTube URL points to, or null when it is not a YouTube video or playlist link. */
 export function parseYouTubeUrl(url: string): YouTubeRef | null {
+  // Every YouTube host has these letters: thousands of other addresses are told without parsing them (080).
+  if (!/youtu/i.test(url)) return null;
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -55,6 +57,22 @@ export function parseYouTubeUrl(url: string): YouTubeRef | null {
 export function youtubeThumbnailUrl(url: string): string | undefined {
   const videoId = parseYouTubeUrl(url)?.videoId;
   return videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : undefined;
+}
+
+/** The most videos YouTube takes in one list made of video ids (watchVideosUrl); it drops the rest. */
+export const MAX_WATCH_VIDEOS = 50;
+
+/** The videos of `urls`, in order, each once (080: the same video may be bookmarked in several forms). */
+export function videoIds(urls: readonly string[]): string[] {
+  return [...new Set(urls.map((url) => parseYouTubeUrl(url)?.videoId).filter((id) => id !== undefined))];
+}
+
+/**
+ * The page that plays videos `ids` one after another (080): YouTube makes a list of them that belongs to
+ * nobody and goes to its first. Only the ids go in the address, and MAX_WATCH_VIDEOS of them at most.
+ */
+export function watchVideosUrl(ids: readonly string[]): string {
+  return `https://www.youtube.com/watch_videos?video_ids=${ids.slice(0, MAX_WATCH_VIDEOS).join(',')}`;
 }
 
 /** The playlist id of a YouTube link that has a playlist but no video, else undefined. */

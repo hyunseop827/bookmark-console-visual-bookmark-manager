@@ -456,7 +456,14 @@ test('the edit ends when the dock moves on, dropping a look not applied; drawn a
   await page.evaluate(() => {
     for (const card of document.querySelectorAll('#cards .card, #cards .card-thumb')) (card as unknown as { kept: boolean }).kept = true;
   });
+  // What they do is told first (080): not now, the edit is as it was, focus back on the button.
   await editor.locator('.card-thumb-previews').click();
+  await expect(page.locator('#previews-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#previews-dialog')).toBeHidden();
+  await expect(editor.locator('.card-thumb-previews')).toBeFocused();
+  await editor.locator('.card-thumb-previews').click();
+  await page.locator('#previews-go').click();
   await expect(page.locator('#web-previews')).toHaveText('미리보기 끄기');
   await expect(editor.locator('.card-thumb-about')).toHaveText(/미리보기가 켜져 있어/);
   await expect(editor.locator('.card-thumb-previews')).toBeHidden();

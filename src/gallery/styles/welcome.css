@@ -238,13 +238,15 @@
 }
 
 .welcome-row-about,
-.welcome-key {
+.welcome-key,
+.welcome-toolbar {
   color: var(--text-dim);
   font-size: 0.84rem;
   line-height: 1.45;
 }
 
-.welcome-key[data-set='true'] {
+.welcome-key[data-set='true'],
+.welcome-toolbar[data-set='true'] {
   color: var(--text);
 }
 

@@ -1,4 +1,5 @@
 // Turns the Chrome bookmark tree into the flat list of cards the gallery shows.
+import { t } from './i18n';
 import { hostToUnicode } from './punycode';
 
 export interface BookmarkItem {
@@ -21,8 +22,8 @@ export interface BookmarkItem {
 export function flattenBookmarks(tree: chrome.bookmarks.BookmarkTreeNode[]): BookmarkItem[] {
   const items: BookmarkItem[] = [];
   // The tree has one unnamed root whose children are the top-level folders; skip its name, and the
-  // bookmark bar's (its first child, topLevel).
-  const barId = tree[0]?.children?.[0]?.id;
+  // bookmark bar's.
+  const barId = bookmarkBar(tree[0]?.children ?? [])?.id;
   const visit = (node: chrome.bookmarks.BookmarkTreeNode, path: string[], parentId: string) => {
     if (node.url !== undefined) {
       items.push({
@@ -43,6 +44,47 @@ export function flattenBookmarks(tree: chrome.bookmarks.BookmarkTreeNode[]): Boo
 }
 
 type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
+
+const isBar = (node: BookmarkNode) => node.folderType === 'bookmarks-bar';
+
+/**
+ * The bookmark bar among the top-level folders `top` (080). Since Chrome 134 there may be two: the account's,
+ * which Chrome syncs, and one of bookmarks on this device only. It is the account's, unless only the other
+ * has anything in it; the first folder where Chrome does not say which is which.
+ */
+export function bookmarkBar(top: readonly BookmarkNode[]): BookmarkNode | undefined {
+  const bars = top.filter(isBar);
+  const filled = bars.filter((bar) => (bar.children?.length ?? 0) > 0);
+  const among = filled.length > 0 ? filled : bars;
+  return among.find((bar) => bar.syncing) ?? among[0] ?? top[0];
+}
+
+/** Whether `top` holds two sets of top-level folders (080): the account's, and this device's. */
+const twoSets = (top: readonly BookmarkNode[]) => top.filter(isBar).length > 1;
+
+/**
+ * Where top-level folder `node` stands among `top`: its position (0 the bookmark bar, 1 other bookmarks, 2
+ * mobile bookmarks), the same on every PC whatever its names. Where there are two sets (080), its position
+ * in its own, with this device's told apart, so that the account's folders keep the places they have on a
+ * PC with one.
+ */
+export function topPlace(top: readonly BookmarkNode[], node: BookmarkNode): string {
+  if (!twoSets(top)) return String(top.indexOf(node));
+  return `${node.syncing ? '' : 'device '}${top.filter((other) => other.syncing === node.syncing).indexOf(node)}`;
+}
+
+/**
+ * Chrome's bookmarks as the pages show them. Of two sets of top-level folders (080) those on this device
+ * only are named so: Chrome gives both sets the same names.
+ */
+export async function readBookmarkTree(): Promise<BookmarkNode[]> {
+  const tree = await chrome.bookmarks.getTree();
+  const top = tree[0]?.children ?? [];
+  if (twoSets(top)) {
+    for (const node of top) if (!node.syncing && node.unmodifiable === undefined) node.title = t('folder.deviceOnly', { name: node.title });
+  }
+  return tree;
+}
 
 /** What a folder holds: direct children (`bookmarks`, `folders`) or everything below it. */
 export function countContents(folder: BookmarkNode, deep = false): { bookmarks: number; folders: number } {
@@ -68,8 +110,9 @@ export function countContents(folder: BookmarkNode, deep = false): { bookmarks: 
  * itself) and the other top-level folders (Other bookmarks, Mobile bookmarks...) that are not empty.
  */
 export function topLevel(tree: BookmarkNode[]): { bar: BookmarkNode | undefined; others: BookmarkNode[] } {
-  const [bar, ...rest] = tree[0]?.children ?? [];
-  return { bar, others: rest.filter((node) => (node.children?.length ?? 0) > 0) };
+  const top = tree[0]?.children ?? [];
+  const bar = bookmarkBar(top);
+  return { bar, others: top.filter((node) => node !== bar && (node.children?.length ?? 0) > 0) };
 }
 
 /**

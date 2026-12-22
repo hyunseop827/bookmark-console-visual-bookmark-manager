@@ -123,6 +123,25 @@ describe('ThumbnailStore', () => {
     expect(writes).toHaveLength(1);
   });
 
+  it('forgets the bookmarks named, in one write, and leaves the others (080)', async () => {
+    const { area, data, writes } = fakeArea({ 'th.AAAAAAAA': 'https://a.example/', 'th.BBBBBBBB': { t: '가' }, 'th.CCCCCCCC': 'https://c.example/', m: { v: 1 } });
+    const store = await ThumbnailStore.open(area);
+    expect(store.keys()).toEqual(['AAAAAAAA', 'BBBBBBBB', 'CCCCCCCC']);
+    const seen: string[][] = [];
+    store.onChange((keys) => seen.push(keys));
+    await store.forget(['AAAAAAAA', 'BBBBBBBB']);
+    expect(writes).toEqual(['-th.AAAAAAAA,th.BBBBBBBB']);
+    expect(Object.keys(data)).toEqual(['th.CCCCCCCC', 'm']);
+    expect(store.keys()).toEqual(['CCCCCCCC']);
+    expect(seen).toEqual([['AAAAAAAA', 'BBBBBBBB']]);
+    await store.forget([]);
+    expect(writes).toHaveLength(1);
+    // Refused: kept, as they were.
+    area.remove = async () => Promise.reject(new Error('no'));
+    await expect(store.forget(['CCCCCCCC'])).rejects.toThrow('no');
+    expect(store.get('CCCCCCCC')).toBe('https://c.example/');
+  });
+
   it('writes a change at once as its own item, removes it with undefined, and tells listeners once', async () => {
     const { area, data, writes } = fakeArea();
     const store = await ThumbnailStore.open(area);

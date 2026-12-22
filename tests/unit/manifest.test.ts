@@ -27,9 +27,11 @@ describe('manifest', () => {
   });
 
   it('suggests a key for opening the gallery and one for quick add (078), and has no capture shortcut (049)', () => {
+    // Not a key Chrome has itself (080), which it would not give: B is its own but on a Mac (it goes to
+    // the bookmark bar), S is ChromeOS's (its quick settings).
     expect(manifest.commands).toEqual({
-      _execute_action: { suggested_key: { default: 'Alt+Shift+B' }, description: '__MSG_actionTitle__' },
-      'quick-add': { suggested_key: { default: 'Alt+Shift+S' }, description: '__MSG_quickAddCommand__' },
+      _execute_action: { suggested_key: { default: 'Alt+Shift+G', mac: 'Alt+Shift+B' }, description: '__MSG_actionTitle__' },
+      'quick-add': { suggested_key: { default: 'Alt+Shift+S', chromeos: 'Alt+Shift+K' }, description: '__MSG_quickAddCommand__' },
     });
   });
 

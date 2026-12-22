@@ -65,7 +65,8 @@
 }
 
 /* While a tile of a list whose order cannot change is dragged (059): why, in the tools' place (they
-   are hidden meanwhile), so nothing below moves. */
+   are hidden meanwhile), so nothing below moves. Before the tools in the page, so that a plain rule
+   finds them: `:has()` looked at the whole heading at each change in it (080). */
 .drag-hint {
   position: absolute;
   right: 0;
@@ -95,7 +96,7 @@
   display: none;
 }
 
-.section-head:has(> .drag-hint:not([hidden])) .section-tools {
+.drag-hint:not([hidden]) + .section-tools {
   visibility: hidden;
 }
 

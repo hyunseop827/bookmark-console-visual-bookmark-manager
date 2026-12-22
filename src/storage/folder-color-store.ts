@@ -161,6 +161,20 @@ class FolderValueStore<V extends string> {
     return this.inTurn(() => this.write(new Map()));
   }
 
+  /** Takes away the colors of `keys` (080: 저장 공간's 정리), in one write, after the writes before it. */
+  forget(keys: readonly string[]): Promise<void> {
+    return this.inTurn(async () => {
+      const next = new Map(this.colors);
+      for (const key of keys) next.delete(key);
+      if (next.size < this.colors.size) await this.write(next);
+    });
+  }
+
+  /** Every folder key with a color (080). */
+  keys(): string[] {
+    return [...this.colors.keys()];
+  }
+
   /** Runs `write` once the writes before it are done (whether they worked or not). */
   private inTurn<T>(write: () => Promise<T>): Promise<T> {
     const run = async () => {

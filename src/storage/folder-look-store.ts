@@ -198,20 +198,32 @@ export class FolderLookStore {
    * too, in one write, after the writes before it. When it fails, nothing is taken away.
    */
   clear(): Promise<void> {
-    return this.inTurn(async () => {
-      const keys = [...this.stored.keys()];
-      if (keys.length === 0) return;
-      const before = new Map(this.stored);
-      for (const key of keys) this.hold(key);
-      for (const key of keys) this.remember(key, undefined);
-      try {
-        await this.area.remove(keys.map((key) => KEY_PREFIX + key));
-      } catch (error) {
-        for (const [key, value] of before) this.remember(key, value);
-        throw error;
-      }
-      this.say(keys);
-    });
+    return this.inTurn(() => this.remove(this.keys()));
+  }
+
+  /** Takes away the text and image address of `wanted` (080: 저장 공간's 정리), as clear() does all. */
+  forget(wanted: readonly string[]): Promise<void> {
+    return this.inTurn(() => this.remove(wanted.filter((key) => this.stored.has(key))));
+  }
+
+  /** Every folder key with an item (080), read or not. */
+  keys(): string[] {
+    return [...this.stored.keys()];
+  }
+
+  /** Removes the items of `keys`, in a turn. */
+  private async remove(keys: readonly string[]): Promise<void> {
+    if (keys.length === 0) return;
+    const before = new Map(this.stored);
+    for (const key of keys) this.hold(key);
+    for (const key of keys) this.remember(key, undefined);
+    try {
+      await this.area.remove(keys.map((key) => KEY_PREFIX + key));
+    } catch (error) {
+      for (const [key, value] of before) this.remember(key, value);
+      throw error;
+    }
+    this.say([...keys]);
   }
 
   /**

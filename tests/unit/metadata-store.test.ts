@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { QUOTA_BYTES, assemble, decodeMetadata, encodeMetadata, toItems } from '../../src/storage/codec';
+import { MAX_ITEMS, QUOTA_BYTES, assemble, decodeMetadata, encodeMetadata, toItems } from '../../src/storage/codec';
+import { TAG_ITEMS_RESERVED } from '../../src/storage/quota';
 import {
   MAX_TAG_LENGTH,
   MAX_TAGS,
@@ -239,6 +240,29 @@ describe('MetadataStore', () => {
     const store = await MetadataStore.open(area);
     area.items.set('filler', 'x'.repeat(95_000));
     expect((await store.usage()).nearLimit).toBe(true);
+  });
+
+  it('warns near the most items storage.sync takes too, however few their bytes (080)', async () => {
+    const area = new FakeSyncArea();
+    const store = await MetadataStore.open(area);
+    const most = MAX_ITEMS - TAG_ITEMS_RESERVED;
+    for (let i = 0; i < Math.ceil(most * 0.9) - 1; i += 1) area.items.set(`th.${key(i)}`, 1);
+    expect(await store.usage()).toMatchObject({ nearLimit: false });
+    area.items.set('th.last', 1);
+    expect(await store.usage()).toMatchObject({ nearLimit: true });
+  });
+
+  it('forgets the keys named in one save, and leaves the others (080)', async () => {
+    const area = new FakeSyncArea();
+    const store = await MetadataStore.open(area);
+    for (const name of [A, B, C]) store.setTags(name, ['x']);
+    await store.flush();
+    expect(store.keys()).toEqual([A, B, C]);
+    const writes = area.setCalls.length;
+    expect(store.forget([A, C, key(9)])).toEqual({ ok: true, changes: [{ key: A, before: ['x'], after: [] }, { key: C, before: ['x'], after: [] }] });
+    await store.flush();
+    expect(area.setCalls).toHaveLength(writes + 1);
+    expect((await MetadataStore.open(area)).keys()).toEqual([B]);
   });
 
   it('retries after a failed write and reports it', async () => {

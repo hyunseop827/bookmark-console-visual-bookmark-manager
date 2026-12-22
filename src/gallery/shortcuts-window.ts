@@ -10,6 +10,7 @@ import {
   actionOf,
   assignKey,
   defaultShortcuts,
+  isUndoKey,
   keyName,
   readShortcuts,
   saveShortcuts,
@@ -22,6 +23,13 @@ import { t } from './i18n';
 interface ShortcutHooks {
   /** Runs `action`. */
   run: (action: ShortcutAction) => void;
+  /** Ctrl+Z or ⌘Z (080): undoes the last change. */
+  undo: () => void;
+  /**
+   * Whether `field`, focused, has text of its own to undo (080): not the search field focus was put in
+   * after a change, with nothing typed since; the keys undo that change from there too.
+   */
+  typedIn: (field: Element) => boolean;
   /** False while the page should not take shortcuts (a field is being edited). */
   ready: () => boolean;
 }
@@ -301,8 +309,15 @@ export function startShortcuts(hooks: ShortcutHooks): { open: () => void } {
 
   // The shortcuts themselves: not while typing, while a window (dialog) is open, or while editing.
   document.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || event.repeat || typingIn(event.target) || !hooks.ready()) return;
+    const undoing = isUndoKey(event);
+    const typing = typingIn(event.target) && !(undoing && !hooks.typedIn(event.target as Element));
+    if (event.defaultPrevented || event.repeat || typing || !hooks.ready()) return;
     if (document.querySelector('dialog[open]:modal')) return;
+    if (undoing) {
+      event.preventDefault();
+      hooks.undo();
+      return;
+    }
     const name = keyName(event);
     const action = name === undefined ? undefined : actionOf(shortcuts, name);
     if (!action) return;

@@ -3,9 +3,9 @@
 // in its colors (the style sheet's theme tokens, scoped to the preview by data-preview) with a row
 // of its main colors; each backdrop as a swatch painted as it would show in the theme shown now. (064 to
 // 068 chose the folder shape here too; 069 gives each folder its own, in its 폴더 설정.) The panel also
-// chooses the language (053) and holds the rows that open the shortcuts, backup and reset windows
-// (051, 073, 066): each window opens itself, and pressing its row only closes the panel here.
-import { backdropMenu, paintOf, readBackdrop, saveBackdrop, type Theme } from './backdrop';
+// chooses the language (053) and holds the rows that open the shortcuts, backup, storage and reset windows
+// (051, 073, 080, 066): each window opens itself, and pressing its row only closes the panel here.
+import { backdropMenu, paintOf, readBackdrop, saveBackdrop, type Backdrop, type Theme } from './backdrop';
 import { THEME_CHOICES, readTheme, saveTheme, type ThemeChoice } from './theme';
 import { LANGUAGE_CHOICES, readLanguageChoice, saveLanguageChoice, t, type LanguageChoice } from './i18n';
 
@@ -111,6 +111,11 @@ export function moveInGroup(group: HTMLElement, choose: (button: HTMLElement) =>
   });
 }
 
+/** The full name of a backdrop, as screen readers say it ("단색 · 남색"). */
+export function backdropLabel({ name, group }: Pick<Backdrop, 'name' | 'group'>): string {
+  return group === 'solid' ? t('backdrop.solidPrefix', { name: t(name) }) : t(name);
+}
+
 /** Set (in this tab) while the page opens again for a new language. */
 const LANGUAGE_REOPEN_KEY = 'gallery.languageReopen';
 
@@ -121,8 +126,8 @@ export function startPalette(): void {
   const themes = document.getElementById('palette-themes')!;
   const backdrops = document.getElementById('palette-backdrops')!;
 
-  for (const { value, label } of THEME_CHOICES) {
-    const option = radio('palette-theme', label);
+  for (const { value, name } of THEME_CHOICES) {
+    const option = radio('palette-theme', t(name));
     option.dataset.choice = value;
     const previews = document.createElement('span');
     previews.className = 'palette-previews';
@@ -135,16 +140,16 @@ export function startPalette(): void {
     themes.append(option);
   }
 
-  for (const { label, backdrops: entries } of backdropMenu()) {
+  for (const { name: group, backdrops: entries } of backdropMenu()) {
     const heading = document.createElement('span');
     heading.className = 'palette-group';
-    heading.textContent = label;
+    heading.textContent = t(group);
     heading.setAttribute('aria-hidden', 'true');
     backdrops.append(heading);
-    for (const { id, label, name } of entries) {
-      const option = radio('palette-backdrop', name);
-      option.dataset.backdrop = id;
-      option.setAttribute('aria-label', label);
+    for (const entry of entries) {
+      const option = radio('palette-backdrop', t(entry.name));
+      option.dataset.backdrop = entry.id;
+      option.setAttribute('aria-label', backdropLabel(entry));
       const swatch = document.createElement('span');
       swatch.className = 'palette-swatch';
       swatch.setAttribute('aria-hidden', 'true');
@@ -167,8 +172,7 @@ export function startPalette(): void {
       else swatch.style.removeProperty('--swatch-image');
       swatch.dataset.layer = paint.layer;
     }
-    const current = THEME_CHOICES.find((choice) => choice.value === theme)?.label ?? '';
-    button.title = t('settings.title', { theme: current });
+    button.title = t('settings.title', { theme: t(THEME_CHOICES.find((choice) => choice.value === theme)!.name) });
   };
 
   /**
@@ -201,9 +205,8 @@ export function startPalette(): void {
   button.addEventListener('click', () => (panel.hidden ? open() : close(false)));
   // 단축키 in the settings opens its window (shortcuts-window.ts) and closes the panel (051).
   document.getElementById('shortcuts-button')?.addEventListener('click', () => close(false));
-  // 백업 (073) and 초기화 (066) open their windows and close the panel too.
-  document.getElementById('backup-button')?.addEventListener('click', () => close(false));
-  document.getElementById('reset-button')?.addEventListener('click', () => close(false));
+  // 백업 (073), 저장 공간 (080) and 초기화 (066) open their windows and close the panel too.
+  for (const id of ['backup-button', 'storage-button', 'reset-button']) document.getElementById(id)?.addEventListener('click', () => close(false));
   themes.addEventListener('click', (event) => {
     const option = (event.target as Element | null)?.closest<HTMLElement>('.palette-theme');
     if (option?.dataset.choice) saveTheme(option.dataset.choice as ThemeChoice);

@@ -1,7 +1,7 @@
 // Finding and sorting out (047): search results by how well they match and Enter to open the best,
 // moving a bookmark or folder to another folder from the dock, and tags in use offered while typing.
 import type { Locator, Page, Worker } from '@playwright/test';
-import { chooseShow, expect, test } from './fixtures';
+import { chooseShow, expect, keepTabs, test } from './fixtures';
 
 async function openGallery(page: Page, extensionId: string, width = 1440) {
   await page.setViewportSize({ width, height: 1000 });
@@ -341,4 +341,149 @@ test('the tag field offers tags in use, most used first, narrowed by what is typ
       .toBe(expected);
     await target.locator('.card-tags-form-input').press('Escape');
   }
+});
+
+const shownTitles = (page: Page) => page.locator('#cards .card:not([hidden]) .card-title').allTextContents();
+
+test('모두 열기 opens what a search found, in the order shown, behind the gallery; bookmarklets stay out (080)', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(async () => {
+    for (const [title, url] of [
+      ['My jazz', 'about:blank#mine'],
+      ['Jazz bar', 'about:blank#bar'],
+      ['Jazz script', 'javascript:alert(1)'],
+      ['Other', 'about:blank#other'],
+    ]) await chrome.bookmarks.create({ parentId: '1', title, url });
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId, 1000);
+  const all = page.locator('#open-all');
+  const watch = page.locator('#watch-all');
+  // Not over the bookmarks as they are, nor for folders or 중복, nor for a script alone.
+  await expect(all).toBeHidden();
+  await page.locator('#search').fill('jazz');
+  await expect.poll(() => shownTitles(page)).toEqual(['Jazz bar', 'Jazz script', 'My jazz']);
+  await expect(all).toBeVisible();
+  await expect(watch).toBeHidden();
+  await chooseShow(page, 'folders');
+  await expect(all).toBeHidden();
+  await chooseShow(page, 'all');
+  await page.locator('#search').fill('script');
+  await expect(all).toBeHidden();
+  await page.locator('#search').fill('jazz');
+
+  await all.click();
+  await expect(page.locator('#status')).toContainText('새 탭 2개를 열었습니다.');
+  const opened = () => context.pages().map((tab) => tab.url()).filter((url) => url.startsWith('about:blank#'));
+  await expect.poll(opened).toEqual(['about:blank#bar', 'about:blank#mine']);
+  // The gallery is still the tab in front.
+  expect(await page.evaluate(() => document.visibilityState)).toBe('visible');
+});
+
+test('모두 열기 asks first from 15 on; an open tag has it too (080)', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(async () => {
+    for (let i = 1; i <= 15; i++) await chrome.bookmarks.create({ parentId: '1', title: `Page ${i}`, url: `https://page${i}.example/` });
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId, 1000);
+  await tagCard(page, 'Page 3', 'music');
+  const tabs = await keepTabs(page);
+  await page.locator('#search').fill('page');
+  await page.locator('#open-all').click();
+  const confirm = page.locator('#confirm');
+  await expect(confirm).toContainText('북마크 15개를 새 탭으로 한꺼번에 열까요?');
+  // Nothing is deleted: its button is not in the warning color, and is again for the next question.
+  await expect(confirm.locator('button[value="delete"]')).toHaveClass('confirm-create');
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeHidden();
+  await expect(confirm.locator('button[value="delete"]')).toHaveClass('confirm-delete');
+  expect(await tabs()).toEqual([]);
+  await page.locator('#open-all').click();
+  await confirm.getByRole('button', { name: '열기', exact: true }).click();
+  await expect(page.locator('#status')).toContainText('새 탭 15개를 열었습니다.');
+  expect(await tabs()).toEqual(Array.from({ length: 15 }, (_, i) => ({ url: `https://page${i + 1}.example/`, active: false })));
+
+  // 태그: only once a tag is open, and its bookmarks only.
+  await page.locator('#search').fill('');
+  await chooseShow(page, 'tags');
+  await expect(page.locator('#open-all')).toBeHidden();
+  await page.locator('.tag-tile').click();
+  await page.locator('#open-all').click();
+  await expect(page.locator('#status')).toContainText('새 탭 1개를 열었습니다.');
+  expect((await tabs()).slice(15)).toEqual([{ url: 'https://page3.example/', active: false }]);
+});
+
+test('유튜브로 이어 보기 opens the videos shown as one list, each once, in their order (080)', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(async () => {
+    for (const [title, url] of [
+      ['Live one', 'https://www.youtube.com/watch?v=aaaaaaaaaaa'],
+      ['Live two', 'https://youtu.be/bbbbbbbbbbb?si=x'],
+      ['Live one again', 'https://m.youtube.com/watch?v=aaaaaaaaaaa&t=10'],
+      ['Live page', 'https://a.example/'],
+      ['Solo', 'https://youtu.be/ccccccccccc'],
+    ]) await chrome.bookmarks.create({ parentId: '1', title, url });
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId, 1000);
+  const tabs = await keepTabs(page);
+  const watch = page.locator('#watch-all');
+  await page.locator('#search').fill('solo');
+  await expect(page.locator('#open-all')).toBeVisible();
+  await expect(watch).toBeHidden();
+  await page.locator('#search').fill('live');
+  await watch.click();
+  // In front, the videos being what is wanted now.
+  await expect.poll(tabs).toEqual([{ url: 'https://www.youtube.com/watch_videos?video_ids=aaaaaaaaaaa,bbbbbbbbbbb' }]);
+});
+
+test('a Korean syllable on its way leaves the results until it finds something, is done, or typing rests (080)', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(async () => {
+    for (const [title, url] of [
+      ['음악', 'https://music.example/'],
+      ['음식', 'https://food.example/'],
+      ['책', 'https://book.example/'],
+    ]) await chrome.bookmarks.create({ parentId: '1', title, url });
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId, 1000);
+  const heading = page.locator('.section-title');
+  const search = page.locator('#search');
+  await search.focus();
+  const session = await context.newCDPSession(page);
+  const compose = (text: string) => session.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+  // Every count of tiles shown from here, to see that none was drawn in between.
+  await page.evaluate(() => {
+    const seen: number[] = ((globalThis as unknown as { seen: number[] }).seen = []);
+    new MutationObserver(() => seen.push(document.querySelectorAll('#cards .card:not([hidden])').length)).observe(document.getElementById('cards')!, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['hidden'],
+    });
+  });
+  // The first letter finds nothing: the gallery stays as it is.
+  await compose('ㅇ');
+  await expect(search).toHaveValue('ㅇ');
+  await expect(heading).toContainText('전체 북마크');
+  await compose('음');
+  await expect(heading).toContainText('‘음’');
+  expect(await shownTitles(page)).toEqual(['음악', '음식']);
+  await session.send('Input.insertText', { text: '음' });
+  await compose('ㅇ');
+  await expect(search).toHaveValue('음ㅇ');
+  expect(await shownTitles(page)).toEqual(['음악', '음식']);
+  await compose('악');
+  await expect.poll(() => shownTitles(page)).toEqual(['음악']);
+  expect(await page.evaluate(() => (globalThis as unknown as { seen: number[] }).seen.includes(0))).toBe(false);
+
+  // Left open on a syllable that finds nothing: said once typing rests, not while it goes on.
+  await compose('앋');
+  await expect(search).toHaveValue('음앋');
+  expect(await shownTitles(page)).toEqual(['음악']);
+  await expect(page.locator('#no-results')).toHaveText('‘음앋’에 맞는 북마크가 없습니다.');
+  // Done with one that finds nothing: at once.
+  await compose('악');
+  await expect.poll(() => shownTitles(page)).toEqual(['음악']);
+  await compose('앋');
+  await session.send('Input.insertText', { text: '앋' });
+  await expect(page.locator('#no-results')).toBeVisible({ timeout: 300 });
 });

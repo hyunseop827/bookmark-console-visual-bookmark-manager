@@ -29,6 +29,21 @@
   color: var(--text);
 }
 
+/* The focus ring of what lies on the picture itself (080: the rail's tags, the section's tools, 북마크's
+   filter, the tiles of 태그, its button with no tags), in a band of the page's own color: the accent alone is 1.5:1 on the pixel of
+   a picture it shows least on, and 4:1 or more on the band. (Forced colors take our shadows away, but not
+   from a chosen filter, which keeps its own colors there.) */
+@media (forced-colors: none) {
+  :root[data-backdrop-layer='picture'] .home-main :is(.tag-bar, .section-head, .bookmark-filter, .tag-cloud, .tag-empty) :focus-visible {
+    box-shadow: 0 0 0 6px var(--bg);
+  }
+
+  /* Chosen: its accent edge stays. */
+  :root[data-backdrop-layer='picture'] .home-main :is(.bookmark-filter, .tag-cloud) :is([aria-checked='true'], [aria-expanded='true']):focus-visible {
+    box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 6px var(--bg);
+  }
+}
+
 :root {
   --text-halo: rgba(237, 241, 248, 0.9);
 }

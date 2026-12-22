@@ -4,6 +4,7 @@
 // bookmarks...) and the names below it, hashed (folderKey). When a folder is renamed or moved, its
 // color follows it (colorMoves: by the ids this PC saw it under before), and so do its text and image
 // (064, kept under the same key in folder-look-store.ts).
+import { topPlace } from './bookmarks';
 import { t } from './i18n';
 
 type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
@@ -42,10 +43,9 @@ export function hashText(text: string): string {
 }
 
 /**
- * The place of folder `id` from the top: the position of its top-level folder among the root's
- * (0 the bookmark bar, 1 other bookmarks, 2 mobile bookmarks: the same on every PC, whatever their
- * names in its language), then the names of the folders below it down to it. Undefined for the root,
- * a bookmark, or a folder not found.
+ * The place of folder `id` from the top: where its top-level folder stands (topPlace, the same on every
+ * PC, whatever its name in its language), then the names of the folders below it down to it. Undefined
+ * for the root, a bookmark, or a folder not found.
  */
 export function folderPlace(nodesById: ReadonlyMap<string, BookmarkNode>, id: string): string[] | undefined {
   const names: string[] = [];
@@ -55,8 +55,8 @@ export function folderPlace(nodesById: ReadonlyMap<string, BookmarkNode>, id: st
     const parent = nodesById.get(node.parentId!);
     if (!parent) return undefined;
     if (parent.parentId === undefined) {
-      const top = parent.children?.findIndex((child) => child.id === node!.id) ?? -1;
-      return top < 0 ? undefined : [String(top), ...names];
+      const top = parent.children?.find((child) => child.id === node!.id);
+      return top && [topPlace(parent.children!, top), ...names];
     }
     names.unshift(node.title);
     node = parent;

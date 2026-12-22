@@ -521,6 +521,16 @@ test('되돌리기 of a rename whose bookmarks got other tags since says there i
   await expect(status).toHaveText('그 뒤에 다시 바뀌어 되돌릴 것이 없습니다.');
   await expect(page.locator('#search')).toBeFocused();
 
+  // So when it is undone (080): the name is back, with focus in the search field.
+  await chooseShow(page, 'tags');
+  await tagTile(page, '고전').click();
+  await rename('옛글');
+  await chooseShow(page, 'all');
+  await expect(tagsOfC).toHaveText(['#AI', '#옛글']);
+  await status.locator('.gallery-status-action').click();
+  await expect(tagsOfC).toHaveText(['#AI', '#고전']);
+  await expect(page.locator('#search')).toBeFocused();
+
   // So when the tags cannot be read meanwhile (saved by a newer version on another PC).
   await chooseShow(page, 'tags');
   await tagTile(page, '고전').click();

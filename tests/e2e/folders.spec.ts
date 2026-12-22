@@ -477,7 +477,7 @@ test('a folder tile looks like a folder, its first items sticking out of it; its
   const emojiTile = page.locator(`.folder-card[data-folder-id="${emoji}"]`);
   await expect(emojiTile.locator('.folder-paper-initial')).toHaveText(['S', 'S', 'S']);
   await expect(emojiTile.locator('.folder-name')).toHaveText('🎵 노래');
-  await expect(emojiTile.locator('.card-action')).toHaveCount(3);
+  await expect(emojiTile.locator('.card-action')).toHaveCount(4);
   await expect(emojiTile.locator('.card-action').first()).toHaveClass(/card-thumb-edit/);
   await expect(emojiTile.locator('.folder-open')).toHaveAttribute('aria-label', '폴더 열기: 🎵 노래');
 
@@ -489,4 +489,47 @@ test('a folder tile looks like a folder, its first items sticking out of it; its
   await page.locator('.card-rename-input').press('Enter');
   await expect.poll(() => serviceWorker.evaluate(async (id) => (await chrome.bookmarks.get(id))[0]!.title, emoji)).toBe('노래 모음');
   await expect(page.locator(`.folder-card[data-folder-id="${emoji}"] .folder-name`)).toHaveText('노래 모음');
+});
+
+test('with two bookmark bars, the account’s and this device’s, the account’s is the home and the other a folder named so (080)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const account = await serviceWorker.evaluate(async () => {
+    const folder = await chrome.bookmarks.create({ parentId: '2', title: '계정' });
+    await chrome.bookmarks.create({ parentId: folder.id, title: 'Synced', url: 'https://synced.example/' });
+    await chrome.bookmarks.create({ parentId: '1', title: 'Here', url: 'https://here.example/' });
+    return folder.id;
+  });
+  const page = await context.newPage();
+  // A test's Chrome has one set of top-level folders: folder 계정 stands for the account's bookmark bar,
+  // beside this device's, as Chrome gives them once signed in with bookmarks of both kinds (134 on).
+  await page.addInitScript((account) => {
+    const bookmarks = (globalThis as { chrome?: { bookmarks?: typeof chrome.bookmarks } }).chrome?.bookmarks;
+    if (!bookmarks) return;
+    const real = bookmarks.getTree.bind(bookmarks) as () => Promise<chrome.bookmarks.BookmarkTreeNode[]>;
+    bookmarks.getTree = (async () => {
+      const tree = await real();
+      const [device, other] = tree[0]!.children!;
+      const bar = other!.children!.find((node) => node.id === account)!;
+      other!.children = other!.children!.filter((node) => node !== bar);
+      Object.assign(device!, { folderType: 'bookmarks-bar', syncing: false });
+      Object.assign(bar, { folderType: 'bookmarks-bar', syncing: true, title: device!.title, parentId: tree[0]!.id });
+      tree[0]!.children!.push(bar);
+      return tree;
+    }) as typeof bookmarks.getTree;
+  }, account);
+  await openGallery(page, extensionId);
+  await expect(page.locator('#cards .card .card-title')).toHaveText(['Synced']);
+  await expect(page.locator('#cards .folder-card .card-title')).toHaveText([/ \(이 기기에만\)$/]);
+  // Opened, it is a folder like the others; a new folder goes in the home.
+  await page.locator('#cards .folder-card .folder-open').dblclick();
+  await expect(page.locator('#folder-cards .card-title')).toHaveText(['Here']);
+  await page.locator('#folder-close').click();
+  await page.locator('#new-folder').click();
+  await page.locator('#folder-name-input').fill('새것');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#cards .folder-card .card-title')).toHaveText(['새것', / \(이 기기에만\)$/]);
+  expect(await serviceWorker.evaluate(async (id) => (await chrome.bookmarks.getChildren(id)).map((node) => node.title), account)).toEqual(['Synced', '새것']);
 });

@@ -74,7 +74,7 @@ test('the window lists the keys, changes one by pressing it, refuses taken and r
     '단축키 보기·바꾸기',
   ]);
   await expect(page.locator('#shortcuts-list .shortcut-key')).toHaveText(['/', 'T', 'V', 'N', '?']);
-  await expect(page.locator('#shortcuts-fixed dt')).toHaveCount(7);
+  await expect(page.locator('#shortcuts-fixed dt')).toHaveCount(8);
 
   // Change: press 바꾸기, then the new key.
   await row(page, 'search').locator('.shortcut-change').click();
@@ -91,11 +91,11 @@ test('the window lists the keys, changes one by pressing it, refuses taken and r
   await expect(row(page, 'search').locator('.shortcut-key')).toHaveText('Ctrl+K');
   await row(page, 'search').locator('.shortcut-change').click();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#shortcuts-status')).toHaveText('Enter 키는 쓸 수 없습니다(화면 이동·열기·닫기에 씀).');
+  await expect(page.locator('#shortcuts-status')).toHaveText('Enter 키는 쓸 수 없습니다(화면 이동·열기·닫기·되돌리기에 씀).');
   // With a modifier too: Ctrl+Enter opens a link in a new tab.
   await row(page, 'search').locator('.shortcut-change').click();
   await page.keyboard.press('Control+Enter');
-  await expect(page.locator('#shortcuts-status')).toHaveText('Ctrl+Enter 키는 쓸 수 없습니다(화면 이동·열기·닫기에 씀).');
+  await expect(page.locator('#shortcuts-status')).toHaveText('Ctrl+Enter 키는 쓸 수 없습니다(화면 이동·열기·닫기·되돌리기에 씀).');
 
   // Esc while waiting cancels, and leaves the window open.
   await row(page, 'search').locator('.shortcut-change').click();
@@ -161,11 +161,11 @@ test('Chrome’s keys for any tab come first: as installed, the suggested ones',
   // In the settings since 051.
   await page.locator('#palette-button').click();
   await page.locator('#shortcuts-button').click();
-  // The extension suggests Alt+Shift+B to open the gallery (049) and Alt+Shift+S to bookmark the page
-  // (078): Chrome gives them on install (the first only on a Mac; elsewhere fixtures.ts stands in, 079).
+  // The extension suggests a key to open the gallery (049: Alt+Shift+B on a Mac, and Alt+Shift+G elsewhere,
+  // where B is Chrome's own, 080) and Alt+Shift+S to bookmark the page (078): Chrome gives them on install.
   await expect(page.locator('#shortcuts-open-title')).toHaveText('어느 탭에서든');
   await expect(page.locator('#shortcuts-chrome-keys tr th')).toHaveText(['갤러리 열기', '이 페이지 북마크']);
-  await expect(page.locator('#shortcuts-chrome-keys tr[data-command="_execute_action"] .shortcut-key')).toHaveText(/B$/);
+  await expect(page.locator('#shortcuts-chrome-keys tr[data-command="_execute_action"] .shortcut-key')).toHaveText(process.platform === 'darwin' ? /B$/ : /G$/);
   await expect(page.locator('#shortcuts-chrome-keys tr[data-command="quick-add"] .shortcut-key')).toHaveText(/S$/);
   await expect(page.locator('#shortcuts-open-state')).toHaveText('키는 크롬 단축키 설정에서 바꿉니다.');
   await expect(page.locator('#shortcuts-open-steps')).toBeHidden();

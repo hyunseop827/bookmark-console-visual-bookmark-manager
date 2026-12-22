@@ -28,15 +28,6 @@ export async function installModule(target: Worker | Page, entry: string, name: 
   else await target.evaluate(script);
 }
 
-/** In every page of the extension: chrome.commands says the gallery opens with Alt+Shift+B when Chrome gave it no key (079). */
-function giveOpenKey(): void {
-  const commands = (globalThis as { chrome?: { commands?: typeof chrome.commands } }).chrome?.commands;
-  if (!commands) return;
-  const getAll = commands.getAll.bind(commands) as () => Promise<chrome.commands.Command[]>;
-  commands.getAll = (async () =>
-    (await getAll()).map((command) => (command.name === '_execute_action' && !command.shortcut ? { ...command, shortcut: 'Alt+Shift+B' } : command))) as typeof commands.getAll;
-}
-
 export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker; extensionId: string; keepWelcome: boolean }>({
   // The first install opens the welcome in a tab of its own (068): closed before the test, so the
   // tests start with no gallery tab, unless the test keeps it.
@@ -62,10 +53,6 @@ export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker
     const isWelcome = (page: Page) => page.url().includes('/gallery/index.html');
     for (let tries = 0; tries < 500 && !context.pages().some(isWelcome); tries++) await new Promise((done) => setTimeout(done, 10));
     if (!keepWelcome) await Promise.all(context.pages().filter(isWelcome).map((page) => page.close()));
-    // Alt+Shift+B is Chrome's own key on Linux and Windows (it focuses the bookmark bar), so Chrome gives
-    // the gallery none there, and a toast offering to set one (049) would lie over what tests press.
-    // The pages are told the key a Mac gives; a test's own stand-in (shortcuts.spec.ts) comes after this.
-    if (process.platform !== 'darwin') await context.addInitScript(giveOpenKey);
     await use(context);
     await context.close();
   },
@@ -81,6 +68,24 @@ export const expect = test.expect;
 
 /** What a gallery of thousands of bookmarks may take to show: 5 s, more on GitHub's slower machine (079). */
 export const THOUSANDS_MS = process.env.CI ? 15_000 : 5000;
+
+/** From here, the tabs `page` asks Chrome for are kept instead of opened; the ones asked for so far (080). */
+export async function keepTabs(page: Page): Promise<() => Promise<chrome.tabs.CreateProperties[]>> {
+  await page.evaluate(() => {
+    const asked: chrome.tabs.CreateProperties[] = ((globalThis as unknown as { asked: chrome.tabs.CreateProperties[] }).asked = []);
+    chrome.tabs.create = ((properties: chrome.tabs.CreateProperties) => {
+      asked.push(properties);
+      return Promise.resolve({});
+    }) as typeof chrome.tabs.create;
+  });
+  return () => page.evaluate(() => (globalThis as unknown as { asked: chrome.tabs.CreateProperties[] }).asked);
+}
+
+/** Presses 미리보기 켜기, then 계속 in the window that says what previews do (080), which asks for access. */
+export async function askForPreviews(page: Page): Promise<void> {
+  await page.locator('#web-previews').click();
+  await page.locator('#previews-go').click();
+}
 
 /**
  * Lets the gallery's late writes happen now, not seconds later (079): tags are saved 1 to 2 s after an
@@ -101,31 +106,41 @@ export const HARDEST_PIXEL = { light: [144, 146, 157], dark: [119, 123, 135] } a
  * The contrast (WCAG's) of the words of `locator` with what they lie on (079): its background and those of
  * the elements it is in, drawn over `under`, which stands for the backdrop (HARDEST_PIXEL). Colors only,
  * with the gradients of one color the sheet lays over a background as one more (a glass under the
- * pointer); any other background image is not counted.
+ * pointer); any other background image is not counted. For its `ring` (080, the outline round it, 0 when it
+ * has none): what the element lies on, or the band of one color drawn round it (a shadow that is all
+ * spread) when that goes out past the ring.
  */
-export function contrastOver(locator: Locator, under: readonly number[]): Promise<number> {
-  return locator.evaluate((element, under) => {
+export function contrastOver(locator: Locator, under: readonly number[], what: 'words' | 'ring' = 'words'): Promise<number> {
+  return locator.evaluate((element, [under, what]) => {
     const rgba = (value: string) => {
       const [red = 0, green = 0, blue = 0, alpha = 1] = (value.match(/[\d.]+/g) ?? []).map(Number);
       return [red, green, blue, alpha];
     };
     const drawn = (below: number[], color: number[]) => color.map((part, at) => (at === 3 ? 1 : part * color[3]! + below[at]! * (1 - color[3]!)));
+    const own = getComputedStyle(element);
     const layers: number[][] = [];
-    for (let at: Element | null = element; at && at !== document.body; at = at.parentElement) {
+    for (let at = what === 'ring' ? element.parentElement : element; at && at !== document.body; at = at.parentElement) {
       const style = getComputedStyle(at);
       // The first image is drawn on top, the color under them all.
       const glass = [...style.backgroundImage.matchAll(/linear-gradient\((rgba?\([^)]*\)), \1\)/g)].map((match) => rgba(match[1]!));
       layers.unshift(rgba(style.backgroundColor), ...glass.reverse());
     }
+    if (what === 'ring') {
+      const out = own.outlineStyle === 'none' ? 0 : parseFloat(own.outlineWidth) + parseFloat(own.outlineOffset);
+      if (out === 0) return 0;
+      for (const [, band, spread, inset] of own.boxShadow.matchAll(/(rgba?\([^)]*\)) 0px 0px 0px ([\d.]+)px( inset)?/g)) {
+        if (!inset && Number(spread) > out) layers.push(rgba(band!));
+      }
+    }
     const back = layers.reduce(drawn, [...under, 1]);
-    const words = drawn(back, rgba(getComputedStyle(element).color));
+    const words = drawn(back, rgba(what === 'ring' ? own.outlineColor : own.color));
     const luminance = (color: number[]) => {
       const [red, green, blue] = color.slice(0, 3).map((part) => (part <= 10.31475 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
       return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
     };
     const [dark, bright] = [luminance(words), luminance(back)].sort((one, other) => one - other);
     return (bright! + 0.05) / (dark! + 0.05);
-  }, under);
+  }, [under, what] as const);
 }
 
 /**

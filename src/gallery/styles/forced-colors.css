@@ -59,6 +59,18 @@
     background: ButtonFace;
   }
 
+  /* A view of the folder's own (080): the system's highlight for its edge, where our accent stayed. */
+  .folder-view-box:not(:has(option[value='']:checked)) .folder-view {
+    border-color: Highlight;
+  }
+
+  /* The focus ring of what keeps its own colors, in the system's (080): ours may be the window's own, as
+     the dark theme's white on a white window. */
+  .folder-view:focus-visible,
+  .card-thumb-editor .card-thumb-swatch:focus-visible {
+    outline-color: CanvasText;
+  }
+
   /* What is chosen or pressed: the system's highlight, under the pointer too (the hover rule of 미리보기
      끄기 is more specific). */
   .show-choice[aria-checked='true'],
@@ -70,13 +82,26 @@
   .card-tags-suggestion[aria-selected='true'] {
     forced-color-adjust: none;
     border-color: Highlight;
+    outline-color: CanvasText;
     background: Highlight;
     color: HighlightText;
+    /* 북마크's filter draws its accent edge as a shadow (080). */
+    box-shadow: none;
   }
 
   .show-choice[aria-checked='true']::before,
   .tool-previews[aria-pressed='true']::before {
     background: HighlightText;
+  }
+
+  /* 저장 공간's bars (080): fills are all they are. */
+  .space-bar {
+    border: 1px solid CanvasText;
+  }
+
+  .space-bar::before {
+    forced-color-adjust: none;
+    background: Highlight;
   }
 
   .tag-chip[aria-pressed='true']::after {

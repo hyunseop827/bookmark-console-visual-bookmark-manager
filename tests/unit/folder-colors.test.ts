@@ -156,6 +156,20 @@ describe('FolderColorStore (057)', () => {
     expect(area.items).toEqual({ fc: { aaaaaaaa: 'red' } });
   });
 
+  it('forgets the folders named and leaves the others, the item going with the last (080)', async () => {
+    const area = fakeArea({ fc: { aaaaaaaa: 'red', bbbbbbbb: 'blue' }, fs: { aaaaaaaa: 'grid' } });
+    const store = await FolderColorStore.open(area);
+    expect(store.keys()).toEqual(['aaaaaaaa', 'bbbbbbbb']);
+    let changes = 0;
+    store.onChange(() => (changes += 1));
+    await store.forget(['aaaaaaaa', 'cccccccc']);
+    expect(area.items).toEqual({ fc: { bbbbbbbb: 'blue' }, fs: { aaaaaaaa: 'grid' } });
+    await store.forget(['cccccccc']);
+    expect(changes).toBe(1);
+    await store.forget(['bbbbbbbb']);
+    expect(area.items).toEqual({ fs: { aaaaaaaa: 'grid' } });
+  });
+
   it('clears every color in one write, the item going, said once (066)', async () => {
     const area = fakeArea({ fc: { aaaaaaaa: 'red', short: 'blue' }, m: 'tags' });
     const store = await FolderColorStore.open(area);

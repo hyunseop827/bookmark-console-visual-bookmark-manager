@@ -1,7 +1,8 @@
 // The welcome after the first install (068): thanks and what to know (source available, made with Claude,
-// no server), then the first settings (language, theme, shortcut, previews); shown once.
+// no server), then the first settings (language, theme, shortcut, toolbar, previews); shown once. After an
+// update, a toast instead (080).
 import type { BrowserContext, Page, Worker } from '@playwright/test';
-import { expect, fakePermissions, installModule, test } from './fixtures';
+import { expect, fakePermissions, installModule, keepTabs, test } from './fixtures';
 
 /** Opens the welcome as a first install does (the service worker's openWelcome): its new tab. */
 async function openWelcome(context: BrowserContext, worker: Worker): Promise<Page> {
@@ -74,7 +75,7 @@ test('the welcome: thanks and what to know, then the first settings, shown once'
   await welcome.locator('.welcome-next').click();
   await expect(welcome.locator('#welcome-settings-title')).toHaveText('처음 설정');
   await expect(welcome.locator('.welcome-language')).toBeFocused();
-  await expect(welcome.locator('.welcome-row-name')).toHaveText(['언어', '테마', '단축키', '미리보기']);
+  await expect(welcome.locator('.welcome-row-name')).toHaveText(['언어', '테마', '단축키', '툴바 단추', '미리보기']);
   await expect(welcome.locator('[data-step="2"] .welcome-actions button')).toHaveText(['이전', '시작하기']);
   await expectActionsInPlace(page, 2);
   // The theme at once (by the arrow keys too).
@@ -90,6 +91,15 @@ test('the welcome: thanks and what to know, then the first settings, shown once'
   await page.keyboard.press('Escape');
   await expect(page.locator('#shortcuts-dialog')).toBeHidden();
   await expect(welcome).toBeVisible();
+  // The button on Chrome's toolbar (080): how to pin it, as nothing but the user can; pinned meanwhile (told
+  // here, as no test can press Chrome's own menu), it says so once back.
+  const toolbar = welcome.locator('.welcome-toolbar');
+  await expect(toolbar).toContainText('퍼즐 조각(확장 프로그램)을 누르고 ‘북마크 콘솔’ 옆의 핀을 누르면');
+  await page.evaluate(() => {
+    chrome.action.getUserSettings = (async () => ({ isOnToolbar: true })) as typeof chrome.action.getUserSettings;
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect(toolbar).toHaveText('크롬 툴바에 고정돼 있습니다. 누르면 갤러리가 열립니다.');
   // Previews, asked for in the press: refused, the welcome says so (the status line is under it).
   await page.evaluate(() => ((window as unknown as { permissionState: { answer: boolean } }).permissionState.answer = false));
   await welcome.locator('.welcome-previews').click();
@@ -118,7 +128,7 @@ test('the welcome in another language opens again on its settings; Escape closes
   await welcome.locator('.welcome-next').click();
   await welcome.locator('.welcome-language').selectOption('en');
   await expect(page.locator('#welcome-settings-title')).toHaveText('First settings');
-  await expect(page.locator('#welcome .welcome-row-name')).toHaveText(['Language', 'Theme', 'Shortcut', 'Previews']);
+  await expect(page.locator('#welcome .welcome-row-name')).toHaveText(['Language', 'Theme', 'Shortcut', 'Toolbar', 'Previews']);
   await expect(page.locator('#welcome .welcome-language')).toHaveValue('en');
   await page.locator('#welcome .welcome-back').click();
   await expect(page.locator('#welcome .welcome-note-name')).toHaveText(['Source available', 'Made with Claude', 'Your data stays in your Chrome']);
@@ -141,4 +151,43 @@ test('the welcome in another language opens again on its settings; Escape closes
   await expect(narrow.locator('#welcome [data-step="2"] .welcome-actions button')).toHaveText(['Back', 'Get started']);
   await expectActionsInPlace(narrow, 2);
   expect(await narrow.evaluate(() => document.querySelector('#welcome')!.scrollWidth <= document.querySelector('#welcome')!.clientWidth)).toBe(true);
+});
+
+test('after an update, the next gallery says so once, with a way to what changed; the same version loaded again says nothing (080)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await installModule(serviceWorker, 'src/background/welcome.ts', 'welcomeModule');
+  const updated = (previousVersion: string) =>
+    serviceWorker.evaluate(
+      (previousVersion) =>
+        (globalThis as unknown as { welcomeModule: typeof import('../../src/background/welcome') }).welcomeModule.welcomeOnInstall({ reason: 'update', previousVersion }),
+      previousVersion,
+    );
+  const kept = () => serviceWorker.evaluate(() => chrome.storage.local.get('updatedTo'));
+  const version = await serviceWorker.evaluate(() => chrome.runtime.getManifest().version);
+  const page = await context.newPage();
+  const open = async () => {
+    await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
+    await expect(page.locator('body[data-ready="true"]')).toBeVisible();
+  };
+  await updated(version);
+  await open();
+  await page.waitForTimeout(300);
+  await expect(page.locator('#status')).toHaveText('');
+
+  await updated('0.0.1');
+  await expect.poll(kept).toEqual({ updatedTo: version });
+  // No tab opens for it: it waits for the gallery.
+  expect(context.pages().filter((each) => each.url().includes('/gallery/'))).toHaveLength(1);
+  await open();
+  await expect(page.locator('#status')).toContainText(`새 버전(${version})으로 업데이트됐습니다.`);
+  const tabs = await keepTabs(page);
+  await page.locator('#status').getByRole('button', { name: '바뀐 점' }).click();
+  expect(await tabs()).toEqual([{ url: 'https://github.com/hyunseop827/chrome-bookmarker/blob/main/CHANGELOG.md' }]);
+  expect(await kept()).toEqual({});
+  await open();
+  await page.waitForTimeout(300);
+  await expect(page.locator('#status')).toHaveText('');
 });

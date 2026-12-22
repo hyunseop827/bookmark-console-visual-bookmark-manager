@@ -45,7 +45,7 @@ interface ThumbnailEditorOptions {
   drawShape?(picture: HTMLElement, shape: FolderShape): void;
   /** Whether previews (YouTube thumbnails and web previews, 061) are on now (a bookmark's only). */
   previewsOn?: boolean;
-  /** Turns previews on as the toolbar's button does: called in the press, as Chrome asks for access then. */
+  /** Turns previews on as the toolbar's button does (080: told what they do before Chrome asks for access). */
   turnOnPreviews?(): void;
   /** Element that gets focus back when the editor closes after a press or a key (the button that opened it). */
   returnFocusTo?: FocusReturn;
@@ -505,7 +505,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
     resetAllowed = false;
     void change(() => options.reset());
   });
-  // In the press itself: Chrome asks for access to websites then (061). The parts say when it is on.
+  // The gallery tells what they do, then asks Chrome (080). The parts say when it is on.
   previews.addEventListener('click', () => options.turnOnPreviews?.());
 
   /**
@@ -619,10 +619,11 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
     if (busy || editor.contains(event.relatedTarget as Node | null)) return;
     // The page losing focus with focus still in the editor (the file chooser, Chrome's question about
     // previews, another window) is not leaving it: the page keeps its focused element for when it
-    // comes back. Tab past its last control is: focus goes to the browser's own controls, and the page
-    // keeps none.
+    // comes back. Nor is a window over the page (080: what previews do, asked from here), which gives
+    // focus back as it closes. Tab past its last control is: focus goes to the browser's own controls,
+    // and the page keeps none.
     setTimeout(() => {
-      if (busy || editor.contains(doc.activeElement)) return;
+      if (busy || editor.contains(doc.activeElement) || doc.querySelector('dialog:modal')) return;
       finish({ committed: false }, false);
     });
   });

@@ -70,6 +70,21 @@ describe('FolderLookStore (064)', () => {
     expect(seen).toEqual([[A, B]]);
   });
 
+  it('forgets the folders named, in one write, and leaves the others (080)', async () => {
+    const { area, data, writes } = fakeArea({ [`fl.${A}`]: { t: '노래' }, [`fl.${B}`]: { x: 1 }, [`fl.${C}`]: { t: '책' } });
+    const store = await FolderLookStore.open(area);
+    expect(store.keys()).toEqual([A, B, C]);
+    const seen: string[][] = [];
+    store.onChange((keys) => seen.push([...keys].sort()));
+    await store.forget([A, B, 'dddddddd']);
+    expect(writes).toEqual([[`-fl.${A}`, `-fl.${B}`]]);
+    expect(Object.keys(data)).toEqual([`fl.${C}`]);
+    expect(store.keys()).toEqual([C]);
+    expect(seen).toEqual([[A, B]]);
+    await store.forget(['dddddddd']);
+    expect(writes).toHaveLength(1);
+  });
+
   it('keeps one item "fl.<folder key>" per folder: text or an image address, each in place of the other', async () => {
     const { area, data, writes } = fakeArea({ m: 'tags', fc: { [A]: 'red' } });
     const store = await FolderLookStore.open(area);

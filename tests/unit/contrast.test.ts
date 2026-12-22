@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { BACKDROPS } from '../../src/gallery/backdrop';
 
 /** Red, green, blue (0-255) and alpha (0-1). */
 type Color = [number, number, number, number];
@@ -45,20 +46,42 @@ function contrast(one: Color, other: Color): number {
 // tiles' and the folders' numbers the words' color (styles/over-picture.css).
 const PAGES = [
   {
-    theme: 'light',
+    theme: 'light' as const,
     start: ":root,\n.palette-scope[data-preview='light']",
     page: [144, 146, 157, 1] as Color,
     pills: ['surface', 'surface-hover'],
     glass: [['text', 'surface'], ['text', 'surface-hover'], ['text-dim', 'tile-bg', 'surface'], ['text-dim', 'tile-bg', 'surface-hover']],
   },
   {
-    theme: 'dark',
+    theme: 'dark' as const,
     start: ":root[data-theme='dark'],\n.palette-scope[data-preview='dark']",
     page: [119, 123, 135, 1] as Color,
     pills: ['surface'],
     glass: [['text', 'tile-bg'], ['text', 'tile-bg', 'surface'], ['text', 'tile-bg', 'surface-hover']],
   },
 ];
+
+describe.each(PAGES)('the focus rings of the $theme theme (080)', ({ theme, start, page }) => {
+  it('have a contrast of 3:1 or more on what they lie on: the top bar, a box, a plain backdrop, the band round them on a picture', () => {
+    const token = tokens(start);
+    const plain = BACKDROPS.filter((backdrop) => backdrop.paint[theme].layer === 'none').map((backdrop) => backdrop.paint[theme].color);
+    // 테마색 is the page's own color, as is the band (styles/over-picture.css).
+    expect(plain).toContain('var(--bg)');
+    const low: string[] = [];
+    for (const ring of ['accent', 'ring']) {
+      const drawnRing = color(token.get(`--${ring}`)!);
+      for (const box of ['header-bg', 'tile-bg', 'panel-bg', 'surface-strong']) {
+        const value = contrast(drawnRing, drawn(page, color(token.get(`--${box}`)!)));
+        if (value < 3) low.push(`${ring} on ${box}: ${value.toFixed(2)}`);
+      }
+      for (const back of plain) {
+        const value = contrast(drawnRing, color(back === 'var(--bg)' ? token.get('--bg')! : back));
+        if (value < 3) low.push(`${ring} on ${back}: ${value.toFixed(2)}`);
+      }
+    }
+    expect(low).toEqual([]);
+  });
+});
 
 describe.each(PAGES)('the small words of the $theme theme', ({ start, page, pills, glass }) => {
   it('have a contrast of 4.5:1 or more on what they lie on, over every backdrop (079)', () => {

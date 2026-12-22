@@ -1,5 +1,5 @@
 import type { Worker } from '@playwright/test';
-import { expect, test, THOUSANDS_MS } from './fixtures';
+import { chooseShow, expect, test, THOUSANDS_MS } from './fixtures';
 
 /**
  * Adds bookmarks to the bookmark bar (the gallery's outer view) and returns their ids and the
@@ -70,11 +70,17 @@ test('opens browser-internal URLs that a plain link cannot open', async ({ conte
   expect(page.url()).toBe(`chrome-extension://${extensionId}/gallery/index.html`);
 });
 
-test('shows an empty message when there are no bookmarks', async ({ context, extensionId }) => {
+test('with no bookmarks, says how to make one (080), in 전체 and 북마크; the first one made takes its place', async ({ context, extensionId, serviceWorker }) => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/gallery/index.html`);
-  await expect(page.locator('.cards-empty')).toHaveText('북마크가 없습니다.');
+  const empty = page.locator('.cards-empty');
+  await expect(empty).toHaveText('아직 북마크가 없습니다. 웹 페이지에서 주소창의 별(☆)이나 ⌘D·Ctrl+D를 누르면 여기에 타일로 나타납니다.');
   await expect(page.locator('#count')).toHaveText('북마크 0개');
+  await chooseShow(page, 'bookmarks');
+  await expect(empty).toContainText('아직 북마크가 없습니다.');
+  await seed(serviceWorker, [{ title: '처음', url: 'https://first.example/' }]);
+  await expect(page.locator('.card')).toHaveCount(1);
+  await expect(empty).toHaveCount(0);
 });
 
 test('updates when bookmarks change while the gallery is open', async ({ context, extensionId, serviceWorker }) => {
