@@ -62,6 +62,8 @@
 
 수정: `bookmarks.ts`의 `readBookmarkTree`가 계정의 폴더를 앞에 두고, `gallery.ts`의 `deleteDuplicates`도 그것으로 읽는다. 바로 북마크와 화면 캡처가 그 페이지의 북마크를 찾을 때도 계정의 것을 고른다(`src/background/capture.ts`). 시험: `bookmarks.test.ts`, `quick-add.test.ts`.
 
+이어서(ISSUE-031): 그 주소 그대로인 북마크가 하나라도 있으면 그 가운데에서 고르므로, 이 기기에만 그대로 있으면 이 기기의 것이다. 문서의 말을 그렇게 좁혔다.
+
 ## ISSUE-016
 
 수정: `src/gallery/folder-carry.ts`의 `waiting`, `gallery.ts`의 `leftOf`. 있는 폴더로 옮길 것이 남은 옛 열쇠는 남은 것으로 세지 않는다. 시험: `folder-carry.test.ts`, `storage-space.spec.ts`.
@@ -113,3 +115,39 @@
 ## ISSUE-028
 
 수정: `gallery.ts`의 `onceClosed`. 세 창(`confirmDelete`, `askMoveTarget`, `askName`)이 이것으로 닫힘을 기다린다. 다시 열 때 앞서 묻던 쪽을 먼저 끝내고, 창이 열려 있는 동안 온 닫힘 신호는 넘긴다. 시험: `find-sort.spec.ts`(고치기 전 코드에서는 실패함).
+
+## ISSUE-029
+
+수정(58dc518): `src/gallery/gallery.ts`의 `undoTagEdit`. 태그를 다시 그린 뒤에 무엇을 되돌렸는지 말하고, 그려지며 포커스가 사라졌으면 `keepTagFocus`로 남은 태그나 검색칸에 둔다. 포커스가 처음부터 없었으면 그대로 둔다(ISSUE-026). 폴더 창의 경로 단추는 그릴 때마다 새로 만들어져 포커스를 잃었으므로, `rememberFocus`가 같은 단추로 돌려놓는다. 시험: `undo.spec.ts`, `folders.spec.ts`(둘 다 고치기 전 코드에서는 실패함).
+
+## ISSUE-030
+
+수정(58dc518): `src/gallery/undo.ts`의 `TagsChanged.edit`. 뗀 태그까지 넣으면 10개를 넘을 때는(저장소처럼 대소문자만 다른 것은 하나로 셈) 지금의 태그를 돌아갈 곳으로 삼는다. 그러면 아무것도 바뀌지 않고 '그 뒤에 다시 바뀌어 되돌릴 것이 없습니다.'라고 한다. 일부만 돌려놓지 않는다. 시험: `undo.test.ts`.
+
+## ISSUE-031
+
+수정(58dc518): 코드는 그대로 두고 문장을 좁혔다(`DESIGN.md` '북마크바 고르기', `docs/DECISIONS.md` 080 '북마크바가 둘일 때', `capture.ts`의 주석, 이 문서의 ISSUE-015). 보고 있는 주소 그대로인 북마크를 먼저 찾는 것은 078부터의 동작이고, 두 벌 때문에 바꿀 까닭이 없다.
+
+## ISSUE-032
+
+수정(58dc518): `src/gallery/folder-colors.ts`의 `colorMoves`. 옛 자리에 다른 벌의 폴더가 있으면 본 적 없는 것이어도 꾸미기를 그대로 둔다. 같은 벌의 폴더는 전과 같다. 다른 벌인지는 북마크의 `syncing`으로 보고 `gallery.ts`가 `folder-carry.ts`에 넘긴다. 시험: `folder-colors.test.ts`, `folder-carry.test.ts`, `folders.spec.ts`(고치기 전 코드에서는 실패함).
+
+## ISSUE-033
+
+수정(58dc518): `src/gallery/open-all.ts`의 `onPress`(ISSUE-009의 `once`를 대신함). 1초를 단추마다 따로 센다. 세지 않은 누름이 1초를 새로 시작하는 것은 그대로 두고 문서에 적었다. 키를 누르고 있는 동안 1초마다 다시 열리지 않게 하려는 것이다. 시험: `find-sort.spec.ts`(고치기 전 코드에서는 실패함).
+
+## ISSUE-034
+
+수정(58dc518): `tests/e2e/find-sort.spec.ts`. 되돌린 타일이 화면에 보일 때까지 기다린다. CPU를 20배 느리게 하면 고치기 전에는 세 번에 두 번 실패하고, 고친 뒤에는 세 번 모두 통과한다.
+
+## ISSUE-035
+
+수정(58dc518): 되돌아온 자리에 똑같은 꾸미기가 있으면 미루지 않고 옮긴다(`folder-colors.ts`의 `colorMoves`, 두 저장소의 `same`). 그 자리의 것은 그대로이고 옛 이름에 남은 것만 없어진다. 그사이 다르게 꾸민 것은 전처럼 기다리되, 자리를 함께 쓰는 폴더 가운데 하나에 적용하거나 지우면 기다리던 것을 옮기지 않는다(`folder-carry.ts`의 `settle`). 시험: `folder-colors.test.ts`, `folder-carry.test.ts`, `folders.spec.ts`(고친 곳을 하나씩 빼면 실패함).
+
+## ISSUE-036
+
+수정(58dc518): `src/gallery/open-all.ts`의 `onPress`. 다시 그려졌는지가 아니라 보이는 북마크가 앞서 누를 때와 같은지를 본다. 여는 동안의 누름은 세지 않는다고 문서에 적었다. 시험: `find-sort.spec.ts`(고치기 전 코드에서는 실패함).
+
+## ISSUE-037
+
+수정(58dc518): 문장에 두 경우를 더했다(`DESIGN.md` '되돌리기'와 '북마크바 고르기', `docs/DECISIONS.md` 080). `gallery.ts`의 `undoTagEdit` 주석도 맞췄다.
