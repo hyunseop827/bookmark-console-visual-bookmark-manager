@@ -427,6 +427,173 @@ IMPLEMENTATION.md 변경 표 94줄은 `git diff --name-status main...대상`과 
 
 리뷰: ISSUE-038(차단).
 
+## A 4차
+
+대상 커밋: ecfd426 (리뷰: 서브 에이전트. 다시 하는 리뷰: 이전 대상 58dc518, 볼 것 ISSUE-038)
+
+아래의 차단 1~5는 '발행한 ISSUE'의 ISSUE-039~043이고, 권고 1은 ISSUE-044다. 리뷰의 글에서 `W` = `/Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269`, `S` = `/private/tmp/claude-501/s/111819006897/scratchpad/rv4`다.
+
+### R별 판정
+
+이번 diff의 소스는 `rememberFocus` 5줄뿐이고 CSS·문서(`docs/`)·manifest·package는 바꾸지 않았습니다. 바탕은 이번 전체 시험의 통과이고, 아래는 R을 직접 보는 시험입니다.
+
+| R | 판정 | 근거 |
+| --- | --- | --- |
+| R1, R3 | 참 | `storage-space.spec.ts:68·113·135·166·241`, 단위 `storage-space` |
+| R2 | 참 | `storage-space.spec.ts:251`, `tags.spec.ts:390` |
+| R4 | 참 | 단위 `playlist-thumbnails.test.ts:136`, `web-previews.test.ts:424` |
+| R5 | 참 | `backup.spec.ts:259` |
+| R6 | 참 | `undo.spec.ts:46·73·178·222·241·287·360`, 내 ⌘Z 시험. 설계 문장과 다른 곳은 차단 3~5 |
+| R7, R8 | 참 | `undo.spec.ts:308`, `:383` |
+| R9, R10 | 참 | `find-sort.spec.ts:405·440·473·496·532` |
+| R11, R14 | 참 | `welcome.spec.ts:156`, `:48` |
+| R12, R13 | 참 | `web-previews.spec.ts:101·130`, `cards.spec.ts:73·86` |
+| R15 | 참 | 단위 `manifest`, main과의 manifest diff(Alt+Shift+G, 맥은 Alt+Shift+B) |
+| R16 | 참 | `find-sort.spec.ts:570` |
+| R17 | 참 | `src`에 `grid-auto-rows` 없음(뺀 까닭은 DECISIONS), `folders.spec.ts:412` |
+| R18, R19 | 참 | `home.spec.ts:918`, `:976`, 단위 `contrast` |
+| R20 | 참 | 끄는 중 안내의 규칙에 `:has()` 없음(`styles/home.css:69~`), `show-switch.spec.ts:391`. 3,000개에서 다시 재지는 않음 |
+| R21 | 참 | `tags.spec.ts:747·803·830` |
+| R22 | 참 | `tag-view.spec.ts:475`, 내 시험(합치기·이름 바꾸기를 태그 보기 밖에서 되돌림) |
+| R23 | 참 | 단위 `release`, `theme-boot.js` 3,678바이트 |
+| R24 | 참 | `folders.spec.ts:499`, 단위 `bookmarks`·`folder-colors`·`folder-carry` |
+| R25 | 참 | `docs/PRIVACY.md`에 Limited Use 문장(5·43줄), 시행일 2026-12-22 |
+| R26 | 참 | package 파일이 main과 같음, manifest는 제안 키만 다름 |
+| R27 | 참 | 이번에 바뀐 동작과 어긋나는 문장 없음(DECISIONS 302, 764~769줄과 CHANGELOG 다시 읽음). 권고 1 참고 |
+
+### ISSUE별 확인
+
+ISSUE-038: 예
+
+- 검색 결과에서 포커스가 있던 타일이 태그 편집의 ⌘Z로 빠지면 그 자리에 온 타일로 갑니다. 전체·북마크, `재즈`·`#재즈`, 1000·1440px, 타일 링크·태그 단추·독의 태그 단추를 섞은 16가지가 모두 맞습니다.
+- 한 번 더 ⌘Z를 누르면 '되돌릴 것이 없습니다.'가 나오고 검색칸의 글자는 그대로입니다(따라오던 문제도 없어짐).
+- FIXES.md의 "세 경우 모두 고치기 전 코드에서는 실패함"은 맞습니다. 새 시험의 세 부분을 나눠 돌리니 고치기 전 조건에서 셋 다 실패, 지금은 셋 다 통과합니다.
+- CPU를 20배 느리게 해도 세 번 모두 통과합니다. GitHub의 전체 시험도 HEAD 6a6ceb8(소스가 대상 커밋과 같음)에서 성공입니다.
+- 같은 증상이 남는 입력이 하나 있습니다(차단 4, 열 수 없는 북마크).
+
+견줄 때 쓴 것:
+
+견줄 때 쓴 "고치기 전 조건"은 이번 빌드(`W/dist`)를 `S/ext-old`로 복사해 `rememberFocus`의 `lost` 조건 한 줄만 되돌린 것입니다(diff로 한 줄만 다른 것을 확인). main이나 앞 커밋의 사본이 아닙니다.
+
+### 실행한 확인
+
+모두 `W`에서 실행했습니다(앞에 `cd W && `가 붙은 것 포함). 스크립트 본문은 `(본문 생략)`으로 뺐습니다.
+
+- 다시 읽기:
+
+  Read 도구로 `DESIGN.md`, `IMPLEMENTATION.md`, 잘려 저장된 diff 출력을 읽었고, 셸로는 아래를 읽었습니다. 이 묶음만은 명령을 한 줄씩 옮기지 않고 대상으로 적습니다.
+  - `sed -n`·`cat`·`grep -n`·`awk`: `src/gallery/`의 `gallery.ts`, `render.ts`, `search.ts`, `dock.ts`, `undo.ts`, `folder-windows.ts`, `tag-editor.ts`, `inline-edit.ts`, `open-all.ts`, `bookmarks.ts`, `messages.ts`, `index.html`, `styles/*.css`
+  - `tests/e2e/`의 `fixtures.ts`, `undo.spec.ts`, `home.spec.ts`, `tests/unit/release.test.ts`, `playwright.config.ts`, `vitest.config.ts`, `package.json`, `scripts/build.mjs`
+  - `ISSUES.md`, `FIXES.md`, `docs/`의 `DECISIONS.md`, `HANDOFF.md`, `PRIVACY.md`, `ROADMAP.md`, `CHANGELOG.md`, `.workflow/PROJECT_CONTEXT.md`의 "실행·검증 명령" 절
+  - `check.log`에서 시험 이름 뽑기, `ps`·`uptime`·`git worktree list`로 다른 시험이 도는지 보기, 임시 폴더의 앞선 시험 설정 읽기
+- diff:
+
+  ```
+  git status --short && git log --oneline -8 && ls -la branches/080-feature-finish-roadmap/ && wc -l branches/080-feature-finish-roadmap/*.md
+  git diff 58dc518a7b87bbec3ec5b620f64be0f42c590923...ecfd42618ee1207e775229ba3a5425d79f461ab3 --stat; echo; git diff 58dc518a7b87bbec3ec5b620f64be0f42c590923...ecfd42618ee1207e775229ba3a5425d79f461ab3
+  git status --short && git diff --stat ecfd42618ee1207e775229ba3a5425d79f461ab3 HEAD && grep -n "rememberFocus\|focusLost\|keepTagFocus\|focusTarget\|focusableTiles\|restoreFocus\|keepFocus" src/gallery/*.ts
+  git diff --name-status main...ecfd42618ee1207e775229ba3a5425d79f461ab3 | awk '{print $1"\t"$2}' | sort -k2 > /private/tmp/claude-501/s/111819006897/scratchpad/rv4/names.txt; sed -n '/^## 변경 표/,/^## 설계와/p' branches/080-feature-finish-roadmap/IMPLEMENTATION.md | grep '^| `' | awk -F'|' '{gsub(/[` ]/,"",$2); gsub(/ /,"",$3); s=($3=="생성")?"A":($3=="수정")?"M":($3=="삭제")?"D":$3; print s"\t"$2}' | sort -k2 > /private/tmp/claude-501/s/111819006897/scratchpad/rv4/table.txt; wc -l /private/tmp/claude-501/s/111819006897/scratchpad/rv4/names.txt /private/tmp/claude-501/s/111819006897/scratchpad/rv4/table.txt; diff /private/tmp/claude-501/s/111819006897/scratchpad/rv4/names.txt /private/tmp/claude-501/s/111819006897/scratchpad/rv4/table.txt && echo "table matches the diff"; git merge-base main ecfd42618ee1207e775229ba3a5425d79f461ab3; git rev-parse main; git log --format='%h %an <%ae> %s' 58dc518..HEAD
+  git show main:src/gallery/gallery.ts | grep -n "const dropped = " -B 14 -A 14; git diff main...ecfd42618ee1207e775229ba3a5425d79f461ab3 --stat -- src/gallery/tag-editor.ts src/gallery/inline-edit.ts; git show main:src/gallery/gallery.ts | grep -n "const lost = document.activeElement" -B 14 -A 26
+  git diff --word-diff=plain 58dc518a7b87bbec3ec5b620f64be0f42c590923...ecfd42618ee1207e775229ba3a5425d79f461ab3 -- branches/080-feature-finish-roadmap/DESIGN.md branches/080-feature-finish-roadmap/IMPLEMENTATION.md; awk '/^## ISSUE-038/{p=1} p' branches/080-feature-finish-roadmap/ISSUES.md; awk '/^## ISSUE-038/{p=1} p' branches/080-feature-finish-roadmap/FIXES.md
+  git log --oneline -S"tagTileOf(openTagKey) ??" -- src/gallery/gallery.ts | cat; git log --oneline -S"hands focus to the first tag shown" -- src/gallery/gallery.ts | cat; git diff main...ecfd42618ee1207e775229ba3a5425d79f461ab3 -- src/gallery/gallery.ts | grep -n "^[-+].*\(focusTile\|reveal(\|preventScroll\|rememberFocus\|focusLost\|TILE_FOCUS\)" ; git show main:src/gallery/gallery.ts | grep -n "async function restoreDeleted\|async function moveBack\|async function undoTag\|focusBeforeToast\|keepTagFocus()"
+  gh run list --branch feature/080-finish-roadmap --limit 8 --json headSha,status,conclusion,workflowName,createdAt,databaseId 2>&1 | head -60; git status --short; git rev-parse HEAD; git branch -r --contains ecfd42618ee1207e775229ba3a5425d79f461ab3 | cat
+  git status --short; git rev-parse HEAD; ls -la dist | head -5; git diff --stat ecfd42618ee1207e775229ba3a5425d79f461ab3 HEAD | cat; ps -axo pid,etime,command | grep -iE "playwright|Chromium.app" | grep -v grep | cut -c1-150 | head
+  sed -n 60,82p /private/tmp/claude-501/s/111819006897/scratchpad/rv4/check.log | cut -c1-140; grep -n "Mod\|limited\|제한적" docs/PRIVACY.md | cut -c1-200 | head -8; git diff --stat 58dc518a7b87bbec3ec5b620f64be0f42c590923...ecfd42618ee1207e775229ba3a5425d79f461ab3 | cat; git diff --stat main...ecfd42618ee1207e775229ba3a5425d79f461ab3 -- src/manifest.json package.json package-lock.json | cat; git diff main...ecfd42618ee1207e775229ba3a5425d79f461ab3 -- package.json src/manifest.json | cat
+  ```
+  결과: 작업 트리는 처음과 끝 모두 비어 있음. diff는 7개 파일 +322 −23. IMPLEMENTATION.md 변경 표 94줄이 name-status 94줄과 경로·구분까지 같음. merge-base는 main(0c8d716)과 같음. HEAD는 대상 커밋과 FIXES.md·ISSUES.md만 다름. 커밋 메시지 규칙 맞음. GitHub는 6a6ceb8 success(실행 50999004545).
+- 빌드·시험:
+
+  ```
+  mkdir -p /private/tmp/claude-501/s/111819006897/scratchpad/rv4 && cd /Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269 && ( date; time npm run check ) > /private/tmp/claude-501/s/111819006897/scratchpad/rv4/check.log 2>&1; echo "exit $?" >> /private/tmp/claude-501/s/111819006897/scratchpad/rv4/check.log
+  ```
+  결과: exit 0, 타입 검사 통과, 단위 44개 파일 590개 통과, `built dist/`, 브라우저 339개 통과, 8분 38초.
+  GitHub의 리눅스 확인(실행 50999004545, 같은 코드의 커밋 6a6ceb8) → 성공. 단위 590개, 브라우저 339개 통과.
+- 경계 값:
+
+  내 시험 (`S=/private/tmp/claude-501/s/111819006897/scratchpad/rv4`, `R=W`)
+
+  ```
+  R=/Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269; E=/private/tmp/claude-501/s/111819006897/scratchpad/rv4/e2e; mkdir -p $E && ln -sfn $R/node_modules $E/node_modules; cat > $E/… (본문 생략: package.json, playwright.config.ts, base.ts와 시험 파일들)
+  sed -n 1,30p $S/check.log | cut -c1-160; grep -n "Test Files\|Tests \|flaky\|skipped\|built" $S/check.log; cd $R && git status --short; git rev-parse HEAD
+  cp -R $R/dist $S/ext-new && cp -R $R/dist $S/ext-old
+  grep -n "focusLost() || inDock\|const lost = " $S/ext-new/gallery/gallery.js
+  python3 - (본문 생략: ext-old의 조건 한 줄을 되돌림); diff $S/ext-new/gallery/gallery.js $S/ext-old/gallery/gallery.js
+  cd $S/e2e && EXT=$S/ext-new npx playwright test k-undo 2>&1 | tee $S/k-undo.new.log | grep -v "^$" | cut -c1-220
+  cd $S/e2e && EXT=$S/ext-new npx playwright test k-undo -g "k2|k3" 2>&1 | tee $S/k-undo2.new.log | grep -v "^$" | cut -c1-220
+  cd $S/e2e && EXT=$S/ext-new npx playwright test k-other k-tags 2>&1 | tee $S/k-other.new.log | grep -v "^$" | cut -c1-240
+  cd $S/e2e && EXT=$S/ext-new npx playwright test e-editor 2>&1 | tee $S/e-editor.new.log | grep -v "^$" | cut -c1-240
+  cd $S/e2e && EXT=$S/ext-new npx playwright test o-elsewhere 2>&1 | tee $S/o-elsewhere.new.log | grep -v "^$" | cut -c1-240
+  cd $S/e2e && for V in new old; do echo "== ext-$V"; EXT=$S/ext-$V npx playwright test p-press 2>&1 | tee $S/p-press.$V.log | grep -v "^$" | cut -c1-240; done
+  cd $S/e2e && for V in new old; do echo "== ext-$V"; EXT=$S/ext-$V npx playwright test p-press -g p2 2>&1 | tee $S/p-press2.$V.log | grep -v "^$" | cut -c1-240; done
+  cd $S/e2e && for V in new old; do echo "== ext-$V"; EXT=$S/ext-$V npx playwright test e-editor -g e2 2>&1 | tee $S/e2.$V.log | grep -v "^$" | cut -c1-240; done
+  cd $S/e2e && EXT=$S/ext-new npx playwright test o-elsewhere -g "o1|o2" 2>&1 | tee $S/o-elsewhere2.new.log | grep -v "^$" | cut -c1-240
+  cd $S/e2e && for V in new old; do echo "== ext-$V"; EXT=$S/ext-$V npx playwright test r-repo 2>&1 | tee $S/r-repo.$V.log | grep -v "^$" | cut -c1-200; done
+  cd $S/e2e && EXT=$S/ext-old npx playwright test k-other k-tags 2>&1 | tee $S/k-other.old.log | grep "SAME\|DIFF\|SEEN\|passed\|failed\|✓\|✘\|Error:" | cut -c1-220 > $S/k-other.old.txt
+  grep "SAME\|DIFF\|SEEN" $S/k-other.new.log | cut -c1-220 > $S/k-other.new.txt; grep "SAME\|DIFF\|SEEN" $S/k-other.old.txt > $S/k-other.old2.txt
+  diff $S/k-other.new.txt $S/k-other.old2.txt && echo "same lines on both builds"; tail -4 $S/k-other.old.txt
+  cd $S/e2e && EXT=$S/ext-old npx playwright test e-editor -g e1 2>&1 | tee $S/e1.old.log | grep "SAME\|DIFF\|SEEN\|passed\|failed\|✓\|✘\|Error:" | cut -c1-220 > $S/e1.old.txt
+  grep "e1 " $S/e-editor.new.log | grep "SAME\|DIFF\|SEEN" | cut -c1-220 > $S/e1.new.txt; grep "SAME\|DIFF\|SEEN" $S/e1.old.txt > $S/e1.old2.txt
+  diff $S/e1.new.txt $S/e1.old2.txt; tail -3 $S/e1.old.txt
+  cd $S/e2e && for V in new old; do echo "== ext-$V"; EXT=$S/ext-$V npx playwright test t-toast 2>&1 | tee $S/t-toast.$V.log | grep -v "^$" | cut -c1-240; done
+  cd $S/e2e && for V in new old; do echo "== ext-$V"; EXT=$S/ext-$V npx playwright test v-more 2>&1 | tee $S/v-more.$V.log | grep -v "^$" | cut -c1-240; done
+  cd $S/e2e && for V in new old; do echo "== ext-$V"; EXT=$S/ext-$V npx playwright test x-scroll 2>&1 | tee $S/x-scroll.$V.log | grep -v "^$" | cut -c1-240; done
+  cd $S/e2e && for V in new old; do echo "== ext-$V"; EXT=$S/ext-$V npx playwright test y-scroll 2>&1 | tee $S/y-scroll.$V.log | grep -v "^$" | cut -c1-240; done
+  cd $S/e2e && EXT=$S/ext-old npx playwright test o-elsewhere 2>&1 | tee $S/o-elsewhere.old.log | grep "SAME\|DIFF\|SEEN\|passed\|failed\|✓\|✘\|Error:" | cut -c1-220 > $S/o.old.txt
+  { grep -h "SAME\|DIFF\|SEEN" $S/o-elsewhere2.new.log; grep -h " o3 " $S/o-elsewhere.new.log | grep "SAME\|DIFF\|SEEN"; } | cut -c1-220 > $S/o.new2.txt; grep "SAME\|DIFF\|SEEN" $S/o.old.txt > $S/o.old2.txt
+  diff $S/o.new2.txt $S/o.old2.txt; tail -4 $S/o.old.txt
+  cd $S/e2e && EXT=$S/ext-new npx playwright test z-slow 2>&1 | tee $S/z-slow.new.log | grep -v "^$" | cut -c1-220
+  cd $S/e2e && for V in new old; do echo "== ext-$V"; EXT=$S/ext-$V npx playwright test w-button 2>&1 | tee $S/w-button.$V.log | grep -v "^$" | cut -c1-220; done
+  ```
+  결과:
+  - `k-undo`: 다시 돌린 것까지 k1 64줄·k2 21줄·k3 5줄·k4 5줄 모두 기대대로
+  - `k-other`·`k-tags`: 맞음 15줄, 다름 14줄(차단 3의 6, 차단 4의 6, 차단 5의 2), 결과만 1줄. 두 빌드의 줄이 모두 같음
+  - `e-editor` e1: 맞음 19줄, 다름 2줄(6절의 작업 밖 원인), 결과만 4줄. e2: 차단 1
+  - `o-elsewhere`: 맞음 38줄, 결과만 3줄. 고치기 전 조건에서는 타일이 빠지는 경우가 `body`
+  - `t-toast`: 맞음 4, 다름 4(차단 3). 두 빌드 같음
+  - `v-more`: 모두 맞음. 두 빌드 같음
+  - `x-scroll`·`y-scroll`: 차단 2와 차단 5 ㉠
+  - `r-repo`: 지금 3개 통과, 고치기 전 조건 3개 실패
+  - `z-slow`: 3개 통과
+  - `w-button`: 다름 2(차단 3). 두 빌드 같음
+  - `p-press`: 6절의 작업 밖 원인
+
+  맞은 것:
+  - ⌘Z, 섞은 16가지 → B → B. 알림 '되돌렸습니다: ‘A’ 태그 편집', 한 번 더 누르면 되돌릴 것 없음
+  - A·B·C의 가운데 B가 빠짐 → C → C / 마지막 C가 빠짐 → 앞의 B(046) → B / 하나뿐인 A → `#search` → `#search`(독에서도)
+  - 포커스가 다른 타일 C, 없음, 설정, 레일의 남는 태그에 있음 → 그대로 → 그대로
+  - 포커스가 있던 '모두 열기'가 태그 되돌리기로 없어짐 → `#search` → `#search`
+  - 옮겨 간 뒤 → 와 Delete → B에서 이어짐 → B에서 이어짐
+  - 중복 보기, 이름으로 아직 찾히는 타일, 폴더 창에 같은 북마크가 있을 때 → 제자리 타일 → 맞음
+  - 태그 합치기를 되돌림(B 남음) → B → B / 이름 바꾸기·합치기를 되돌림(남은 것 없음) → `#search` → `#search`
+  - 편집기로 태그를 뗌(Escape·Enter·완료, 두 폭, 두 보기) → B → B / 남은 것 없음 → 포커스 없음 → 없음
+  - 다른 PC가 뗌(링크·단추·독, 하나·둘 한꺼번에·마지막, 편집기가 열린 동안) → 다음 타일 → 맞음 / 남은 것 없음 → 포커스 없음 → 없음
+  - 300개에서 화면 밖의 타일이 결과에 **남는** 변경 → 포커스·스크롤 그대로 → 그대로
+  - 이름 바꾸기·옮기기를 되돌림(B 남음) → B → B, 단추로 옮겨 나감·다른 곳에서 이름이 바뀜 → B → B
+  - 태그 보기 + 검색어로 다른 태그가 숨음 → 보이는 태그, 없으면 `#search` → 맞음
+
+  기대와 다른 것: 차단 3(두 폭의 세 가지와 단추), 차단 4(여섯), 차단 5(둘). 차단 1·2는 기대가 정해지지 않은 것입니다.
+
+  기대를 정하지 않고 결과만 적음(고치기 전 조건과 같음): 지우기 확인 창이 열린 동안 다른 PC가 태그를 뗀 뒤 Escape → `body` / 폴더 창의 폴더가 다른 곳에서 지워짐 → `body` / 태그 보기에서 재즈 아래 A에 포커스 → ⌘Z → 록
+
+  처음 실행에서 k2·k3·e2·o1·o2는 제 시험의 잘못(갤러리의 늦은 저장보다 먼저 쓴 다른 PC 흉내, 검색어 가정, 시간 제한)으로 끝까지 가지 못해, 고쳐서 다시 돌렸습니다. `v2`의 DIFF 두 줄은 B의 이름이 그때 `재즈 B`였던 제 표기 문제로, 결과는 맞습니다.
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+- 작업 밖 원인으로 막힌 확인:
+
+  - 막힌 확인: 없음
+  - 1000px 이하에서 타일 위의 편집기를 다른 곳을 눌러 닫으면, 포커스가 누른 곳이 아니라 타일로 갑니다. 아무것도 바꾸지 않고 검색칸을 누르면 두 빌드 모두 타일 A로 갑니다. 태그를 떼어 빠진 뒤면 고치기 전 조건에서는 `body`, 지금은 다음 타일입니다. 어느 쪽도 친 글자가 검색칸에 들어가지 않습니다. `tag-editor.ts`·`inline-edit.ts`가 main과 같고 `gallery.ts`의 `dropped` 조건도 같아 main에도 있을 것으로 보지만, main에서 실행하지는 않았습니다.
+
+남긴 것:
+
+- 저장소 파일은 바꾸지 않았고 커밋도 하지 않았습니다. `npm run check`가 `dist/`와 `test-results/`를 다시 만들었습니다(둘 다 git이 무시하는 결과물).
+- 임시 파일은 `/private/tmp/claude-501/s/111819006897/scratchpad/rv4/`에만 있고 지워도 됩니다. 재현하려면 그 안의 `e2e/`에서 위 명령을 쓰면 됩니다.
+- 실제 크롬에서 손으로 보는 확인은 하지 않았습니다.
+
+리뷰가 돌려준 말을 옮겼다. 작업 밖 원인의 둘째 것은 막힌 확인이 아니라 main에도 있던 문제다. A가 main의 사본에서도 같은 것을 보아 ISSUE-045로 적었다.
+
+### 발행한 ISSUE
+
+리뷰: ISSUE-039~043(차단), ISSUE-044(권고). A가 더한 것: ISSUE-045(권고).
+
 ## 최종 확인
 
 대상 커밋: 없음
