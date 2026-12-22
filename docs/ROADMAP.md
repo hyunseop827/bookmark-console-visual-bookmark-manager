@@ -14,11 +14,11 @@
 - [x] 저장소 열기가 실패하면 빈 탭 대신 까닭과 다시 열기 — 시작 코드에 오류 처리가 없고, 사진 하나가 깨져도 갤러리가 뜨지 않음 (src/gallery/gallery.ts:237, src/gallery/gallery.ts:3320, src/gallery/photo-store.ts:127 · S) (076)
 - [x] 최소 크롬 114 → 116 — `runtime.getContexts`가 116부터라 114·115에서는 아이콘을 눌러도 열리지 않음 (src/manifest.json:7, src/background/open-gallery.ts:42 · S) (076)
 - [x] 소스 공개와 라이선스 — 비상업적 이용만 허용(PolyForm Noncommercial 1.0.0), LICENSE·소개 README, 환영 화면의 '오픈소스'를 '소스 공개'로 (src/gallery/welcome.ts:15, src/gallery/messages.ts:164 · S) (076)
-- [ ] GitHub 저장소를 공개로 바꾸기 — 직접. 지금은 비공개라 환영 화면의 링크가 다른 사람에게는 404
+- [ ] GitHub 저장소를 공개로 바꾸기 — 직접. 지금은 비공개라 환영 화면의 링크와 업데이트 알림의 '바뀐 점'이 다른 사람에게는 404
 - [x] 스크린샷에 썸네일이 보이게, 영어판도 — 지금은 바깥 요청을 모두 끊고 찍어 첫 글자 그림만 나옴. 가짜 og:image로 채움 (076)
 - [x] PRIVACY.md 남은 빈틈 — 빠진 저장 항목(폴더 창 위치·최근 옮긴 폴더), og:image가 다른 호스트(CDN)일 수 있음, 다시 확인하는 주기(찾음 30일·없음 7일·실패 1일) (076)
-- [ ] 직접 확인: `chrome://bookmarks`에 '이 기기에만'과 계정 북마크가 따로 보이는지 — 그렇다면 갤러리가 엉뚱한 북마크바를 홈으로 잡을 수 있음. 지금은 첫 폴더를 북마크바로 가정하고 크롬 134+의 `folderType`을 쓰지 않음 (src/gallery/bookmarks.ts의 `flattenBookmarks` · 확인 S, 고치기 M)
-- [ ] 방침에 웹스토어의 제한적 사용(Limited Use) 문장 넣기 — 지금 PRIVACY.md에 없음. 넣을 글(읽고 정하기. 넣으면 시행일도 그날로): '이 확장은 다루는 데이터를 제한적 사용(Limited Use) 요건을 포함한 크롬 웹스토어 사용자 데이터 정책에 맞게 씁니다.' / 'Bookmark Console uses the data it handles in line with the Chrome Web Store User Data Policy, including its Limited Use requirements.' (docs/PRIVACY.md · S)
+- [x] 북마크바가 둘일 때(크롬 134+의 계정 · 이 기기에만) 계정의 것을 홈으로 — 전에는 첫 폴더를 북마크바로 가정. 크롬이 알려 주는 `folderType`·`syncing`으로 고르고, 다른 하나는 '(이 기기에만)'을 붙여 폴더로 보임 (080)
+- [x] 방침에 웹스토어의 제한적 사용(Limited Use) 문장, 새로 저장하는 것과 유튜브로 이어 보기, 시행일 2026-12-22 (080)
 - [ ] 올린 뒤 손 점검 — 새 프로필에 설치, 한글 태그 입력, 두 PC 동기화('목록에 없음'으로 올리면 확장 ID가 고정돼 확인할 수 있음), VoiceOver, 200% 확대, 영어 크롬 (S)
 
 ## 2. 매일 쓰는 편의
@@ -38,42 +38,41 @@
     - 누르면 바로 북마크한다: 작은 창에서 마지막으로 고른 폴더(없으면 북마크바) 끝에, 이름은 탭 제목. 같은 페이지의 북마크가 있으면 새로 만들지 않고 그것을 연다. 결과는 툴바 배지(✓·!).
     - 그다음 툴바 팝업으로 작은 창이 뜬다(팝업을 열 수 없으면, 예: 크롬 127 전, 따로 뜬 작은 창). 이름·폴더(지금 폴더, 최근, 나머지, 글자로 거르기)·태그(쓰던 태그 제안)를 바로 바꾸고(칩이 되지 않은 태그 글도 창이 닫힐 때 저장), 새로 만든 북마크는 '북마크 취소'로 지운다. 열린 갤러리에도 바로 보이고, 다른 곳에서 바뀐 태그·폴더는 작은 창이 따른다.
     - 새 권한은 없다(activeTab·contextMenus 그대로). 그 탭의 주소와 제목만 읽는다. 탭 없이 온 단축키(전역 단축키 등)는 앞의 탭의 주소를 읽지 못하면 북마크하지 않고 그렇게 알린다.
-- [ ] 동기화 공간 보기와 정리 — 경고 문구는 '태그 저장 공간'이지만 실제로는 썸네일·폴더 꾸미기까지 합친 양. 주소·글자 썸네일은 약 496개에서 미리 알림 없이 막힘. 지운 북마크의 태그·썸네일·사진이 쌓임 → 설정에 KB·항목 수를 보이고, 누를 때만 정리하고, 만료된 캐시는 자동 정리 (src/storage/metadata-store.ts의 `usage`, src/gallery/messages.ts의 `storage.nearLimit`, src/storage/quota.ts의 `TAG_ITEMS_RESERVED` · S~M)
-- [ ] 키보드 되돌리기 — 되돌리기 단추가 8초 뒤 사라지는 알림 안에만 있음 → Ctrl/⌘+Z, 포커스가 있는 동안 타이머 멈춤. 독이 숨는 1000px 이하에서도 폴더로 옮기기 (src/gallery/gallery.ts의 `UNDO_MS`·`showStatus`, src/gallery/render.ts의 `createCard` · M)
-- [ ] 검색 결과 '모두 열기' — 유튜브 이어 보기(`watch_videos`)는 지금도 되는지 먼저 확인 (src/gallery/youtube.ts의 `parseYouTubeUrl` · S)
+- [x] 동기화 공간 보기와 정리 — 설정의 '저장 공간'이 용량과 항목 수를 태그·썸네일·폴더 꾸미기로 나눠 보이고, 지운 북마크·폴더에 남은 것을 누를 때만 지움. 90% 경고는 용량과 항목 가운데 큰 쪽으로. 기한이 지난 미리보기 캐시는 저절로 지움 (080)
+- [x] 키보드 되돌리기(⌘Z·Ctrl+Z, 알림이 사라진 뒤에도), 가리키거나 포커스가 있는 동안 알림 멈춤, 1000px 이하에서도 타일 단추로 폴더로 옮기기 (080)
+- [x] 검색 결과와 고른 태그의 '모두 열기'(15개부터 물음)와 '유튜브로 이어 보기'(50개까지) — `watch_videos`는 지금도 됨(2026-12-22 확인) (080)
 - [x] 버전을 한 곳(`src/manifest.json`의 `version`)에서 관리, 쓰는 사람이 알아챌 변경은 `CHANGELOG.md`에 (079)
-- [ ] 업데이트 알림 — 계속 업데이트할 거라 첫 업데이트 전에. 알릴 내용은 `CHANGELOG.md`에 있음 (src/background/welcome.ts의 `welcomeOnInstall` · S)
-- [ ] 첫 실행 다듬기 — 권한 창 전에 미리보기가 하는 일 설명, 북마크 0개 안내, 툴바 고정 안내 (src/gallery/welcome.ts의 `startWelcome`, src/gallery/messages.ts의 `welcome.previewsAbout`·`empty.none` · M)
-- [ ] 맥 밖의 갤러리 키 — 리눅스·윈도의 크롬은 Alt+Shift+B를 자기 키(북마크바로 가기)로 써서 갤러리에 주지 않음. 그곳에서는 키를 정하라는 알림(049)을 보고 `chrome://extensions/shortcuts`에서 정하기 전까지 갤러리 키가 없음. 플랫폼마다 다른 키를 제안할지는 사용자가 정함 (src/manifest.json의 `commands` · S)
-- [ ] 한글을 치는 동안의 검색 — 조합 중인 글자(예: '음ㅇ')는 어디에도 맞지 않아, 결과가 잠깐 비었다가 글자가 완성되면 돌아옴(079 전과 같음) → 조합 중에 결과가 비게 되면 앞의 결과를 그대로 두는 것을 생각 (src/gallery/gallery.ts의 `applyFilter` · S)
-- [ ] 거절된 태그 저장 뒤의 내보내기·가져오기 — 둘 다 태그 저장을 기다리지만, storage.sync가 거절한 쓰기(공간 모자람 등)는 알림만 하고 멈추지 않아 마지막 태그 편집 없이 이어짐(079 전과 같음) → 거절되면 멈추고 그렇다고 알리기 (src/storage/metadata-store.ts의 `write`, src/gallery/gallery.ts의 `backupData`·`importBackup` · S)
+- [x] 업데이트 알림 — 업데이트된 뒤 갤러리를 처음 열 때 한 번, '바뀐 점'은 `CHANGELOG.md`를 엶(저장소가 비공개인 동안 다른 사람에게는 404) (080)
+- [x] 첫 실행 다듬기 — 권한을 묻기 전 미리보기 설명 창, 북마크 0개 안내, 환영 화면의 툴바 고정 안내 (080)
+- [x] 맥 밖의 갤러리 키 — Alt+Shift+G를 제안. 크롬OS는 Alt+Shift+S를 스스로 써서 바로 북마크에 Alt+Shift+K를 제안(그 PC에서 눌러 보지는 않음) (080)
+- [x] 한글을 치는 동안의 검색 — 조합 중인 글자가 맞지 않아 결과가 비게 되면 앞의 타일을 그대로 둠(0.5초까지) (080)
+- [x] 저장하지 못한 태그 편집이 있으면 내보내기·가져오기를 멈추고 알림 (080)
 
 ## 3. 개발 흐름(노트북 열 줄이기)
 
 - [x] 전체 확인을 GitHub Actions로 — 문서 밖의 파일을 바꾼 push마다 `npm run check`를 원격에서 돌림(`.github/workflows/check.yml`) (079)
 - [ ] AGENTS.md의 '전체 시험'을 GitHub의 확인 결과로 대신할지 정하기 — 사용자가 정함 (AGENTS.md · S)
 - [x] 브라우저 시험의 1초 이상 고정 대기와 앱의 저장 지연 기다리기 → 페이지 시계(`page.clock`)와 조건 대기 (079)
-- [ ] 브라우저 나눠 쓰기(할지 먼저 정하기) — 시험마다 새 브라우저에 약 0.8초(띄우기 0.53·환영 탭 0.15·닫기 0.1). 나눠 쓰면 시험마다 0.5초쯤, 약 300개에서 2분 반쯤 줄지만 시험끼리 상태가 섞일 수 있음 (tests/e2e/fixtures.ts의 `test`, playwright.config.ts · M)
 - [x] 브라우저 시험으로만 지키던 순수 로직을 단위 시험으로 — 폴더 값 옮기기(`folder-carry.test.ts`), 배지 시간(`badge.test.ts`), 검색 순위(`search.test.ts`) (079)
-- [ ] 폴더 창의 카드 높이 시험이 지키는 규칙 — `folders.spec.ts`의 'a folder with many bookmarks shows every card at full height, text rows included'는 `tiles.css`의 `grid-auto-rows: max-content`(018)를 `auto`로 바꿔도 통과하고, 줄 높이를 100px로 억지로 낮춰야 실패함(079에서 확인) → 그 규칙이 아직 필요한지 알아보고, 필요하면 규칙이 없어진 것을 시험이 잡게 (tests/e2e/folders.spec.ts, src/gallery/styles/tiles.css · S)
+- [x] 폴더 창의 카드 높이 규칙(`grid-auto-rows: max-content`, 018)을 뺌 — 타일이 넘치는 것을 자르지 않게 된 뒤로 줄이 줄어들 일이 없어, 네 보기에서 있으나 없으나 높이가 같음 (080)
 
 ## 4. 다듬기와 구조(그 부분을 고칠 때)
 
 - [x] 검색 속도 — 3천 개로 재 보고 고침. 잰 값은 `docs/DECISIONS.md`의 079 절 (079)
-- [ ] gallery.ts를 책임별 모듈로 — 한 번에 말고 그 부분을 고칠 때 조금씩. 079에서 폴더 값 옮기기(`folder-carry.ts`)와 검색 순위(`search.ts`의 `ranked`)를 뺌 (L)
+- [ ] gallery.ts를 책임별 모듈로 — 한 번에 말고 그 부분을 고칠 때 조금씩. 079에서 폴더 값 옮기기(`folder-carry.ts`)와 검색 순위(`search.ts`의 `ranked`)를, 080에서 되돌리기(`undo.ts`)·모두 열기(`open-all.ts`)·저장 공간(`storage-space.ts`)을 따로 둠 (L)
 - [x] gallery.css를 구역별 파일 29개로(`src/gallery/styles/`), 빌드는 한 파일로 (079)
 - [x] 세 저장소에 복사된 한도 검사를 하나로(`src/storage/quota.ts`), 화면 설정 열쇠를 표 하나로(`src/gallery/settings.ts`) (079)
 - [x] 작은 글자 대비 4.5:1, 고대비 모드, 움직임 줄이기 (079)
-- [ ] 고대비 모드의 남은 빈틈 둘 — 폴더마다 보기를 정한 폴더 창의 보기 단추는 테두리가 우리 강조색으로 남음(더 구체적인 규칙이 이김). 고른 거르기 칩 안쪽에 강조색 선이 남음(그림자가 꺼지지 않음) (src/gallery/styles/forced-colors.css · S)
-- [ ] 배경 그림 위의 포커스 링 — 그림 위에 바로 그리는 강조색 링(레일 태그, 구역 도구 등)은 그림의 색에 따라 잘 보이지 않을 수 있음. 재 보지 않음 (src/gallery/styles/controls.css·rail.css의 `:focus-visible` · S)
+- [x] 고대비 모드의 남은 빈틈 — 폴더마다 보기를 정한 보기 단추의 테두리, 고른 거르기 칩 안쪽의 선, 우리 색을 지키는 단추의 포커스 테두리 (080)
+- [x] 배경 그림 위의 포커스 테두리 — 재 보니 가장 불리한 점에서 1.5:1. 배경색 띠를 둘러 3:1 이상 (080)
 - [x] 쉴 때 배경 애니메이션 멈추기 (079)
 - [x] 끄는 동안 모든 타일 위치를 다시 재는 일 줄이기 (079)
 - [x] 다국어 마무리 — 영어 화면의 날짜·시간 형식, 크롬 언어를 바꾼 뒤의 우클릭 메뉴 (079)
 - [x] 보안 마무리 — 백업 파일 크기 상한(512MB). 리다이렉트 중간 주소와 메시지 보낸 쪽 확인은 하지 않기로 함(까닭은 `docs/DECISIONS.md` 079) (079)
-- [ ] 끄는 중 안내를 묻는 `:has()` — `.section-head:has(> .drag-hint:not([hidden]))` 때문에 타일을 보이거나 숨길 때마다 크롬이 목록 전체의 스타일을 다시 계산함(3천 개에서 검색 글자마다 15~20ms쯤, 079에서 잼) → `#drag-hint`를 `.section-tools` 바로 앞에 두고 `:has()` 대신 `+`로 (src/gallery/styles/home.css, src/gallery/index.html · S)
-- [ ] 태그 편집기가 열린 동안의 태그 글 — 다른 곳에서 바뀐 태그가 편집기의 칩에는 바로 보이지만 타일·레일의 글은 편집이 끝난 뒤 바뀜 → 함께 바뀌게 (src/gallery/gallery.ts의 `onTagsChanged`·`tagsPending` · S)
-- [ ] 태그 되돌리기 뒤의 포커스 — 태그 보기 밖에서 태그 이름 바꾸기·지우기의 되돌리기를 누르면, 되돌린 뒤 누른 단추가 사라져 포커스가 페이지 처음으로 감(078부터) (src/gallery/gallery.ts의 `undoTagEdit` · S)
-- [ ] theme-boot.js 줄이기 — 두 페이지가 head에서 먼저 읽는 theme-boot.js(64KB)가 theme.ts → i18n.ts → messages.ts를 거쳐 화면 글 표 전체를 담음(079 전부터) → 테마를 정하는 데 필요한 것만 (src/gallery/theme-boot.ts · S)
+- [x] 끄는 중 안내에서 `:has()`를 뺌 (080)
+- [x] 태그 편집기가 열린 동안 타일·레일·독의 태그도 바로 바뀜 (080)
+- [x] 태그 보기 밖에서 되돌린 뒤의 포커스는 검색창으로 (080)
+- [x] theme-boot.js 줄이기 — 테마와 배경의 이름을 글이 아니라 글의 열쇠로 두어 64KB → 4KB 아래 (080)
 
 ## 5. 지울 것(동작은 그대로)
 
@@ -87,14 +86,15 @@
 
 ## 6. 나중에
 
-- 여러 타일을 골라 한꺼번에 태그 달기·옮기기·지우기 (L)
+- 여러 타일을 골라 한꺼번에 태그 달기·옮기기·지우기 — 타일을 끌면 옮기기이므로 빈 곳에서 끌어 고르고, 타일이 빽빽할 때를 위해 ⌘·Shift를 누르고 고르기도 (L)
 - 화면 설정(테마·배경·보기·정렬)을 모든 PC에 같게 (M)
 - 주소창에서 태그로 찾기(omnibox) (M)
 - 다른 도구의 태그 가져오기, 태그를 담은 북마크 HTML 내보내기 (M)
 - 최근 연 북마크(`dateLastUsed` — 갤러리에서 연 것도 바뀌는지 확인 뒤) (S)
 
-## 하지 않기로 한 것(점검에서 반박됨)
+## 하지 않기로 한 것
 
+- 브라우저 시험끼리 브라우저 나눠 쓰기 — 약 300개에서 2분 반쯤 줄지만 시험끼리 상태가 섞일 수 있고, 전체 확인은 GitHub이 돌림 (080에서 정함)
 - 쓰는 기능 빼기(단축키 바꾸기 등) — 모두 씀
 - 옛 저장값 호환 코드 떼기 — 백업 파일 호환에 필요(054·069·074)
 - 폴더 색(`fc`)·모양(`fs`) 저장소 합치기 — 항목 하나에 담을 폴더 수가 절반이 됨
