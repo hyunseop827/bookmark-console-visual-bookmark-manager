@@ -52,7 +52,7 @@
 
 ## ISSUE-013
 
-수정: 마지막 코드로 다시 만든다(`npm run package`, `npm run screenshots`. 커밋하지 않는 파일이라 리뷰가 끝난 뒤에 한다).
+수정: 1720f23의 코드로 `npm run package`와 `npm run screenshots`를 다시 돌려 `release/`의 zip과 그림 다섯 장을 새로 만들었다(커밋하지 않는 파일). zip은 파일 20개이고 소스맵이 없다. 그림에 지금의 보기 단추와 북마크 수가 보인다.
 
 ## ISSUE-014
 
