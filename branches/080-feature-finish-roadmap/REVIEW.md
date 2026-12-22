@@ -55,6 +55,217 @@
 
 리뷰: ISSUE-001~007(차단), ISSUE-008~013(권고). A가 같은 커밋을 네 갈래로 따로 읽혀 더 찾은 것: ISSUE-014~017(차단), ISSUE-018~027(권고).
 
+## A 2차
+
+대상 커밋: 1720f23 (리뷰: 서브 에이전트. 다시 하는 리뷰: 이전 대상 befd131, 볼 것 ISSUE-001~028)
+
+문제 N은 아래 '발행한 ISSUE'의 차례로 ISSUE-029~033이다.
+
+### R별 판정
+
+| R | 판정 | 근거 |
+| --- | --- | --- |
+| R1 | 참 | `storage-space.spec.ts:68`, `storage-space.test.ts:9·41` |
+| R2 | 참 | `storage-space.spec.ts:251`, `metadata-store.test.ts:245`, 446·447·496·512개 실행 |
+| R3 | 참 | `storage-space.spec.ts:68·113·135·166·241` |
+| R4 | 참 | `web-previews.test.ts:424`, `playlist-thumbnails.test.ts:136` |
+| R5 | 참 | `backup.spec.ts:259` |
+| R6 | 거짓 | 태그 10개 상한에서 내 변경 하나가 아니라 다른 PC의 태그까지 없어짐(문제 2). 나머지는 `undo.spec.ts:31·58·163·216·289`로 맞음 |
+| R7 | 참 | `undo.spec.ts:237` |
+| R8 | 참 | `undo.spec.ts:312`, 폭 17곳 실행 |
+| R9 | 참 | `find-sort.spec.ts:403·438`, 15개 실행 |
+| R10 | 참 | `find-sort.spec.ts:471·494`, `youtube.test.ts:120·133` |
+| R11 | 참 | `welcome.spec.ts:156`, `background.test.ts:53` |
+| R12 | 참 | `web-previews.spec.ts:130` |
+| R13 | 참 | `cards.spec.ts:73·86` |
+| R14 | 참 | `welcome.spec.ts:48`, `src/gallery/welcome.ts:164~166` |
+| R15 | 참 | `manifest.test.ts:29` |
+| R16 | 참 | `find-sort.spec.ts:532` |
+| R17 | 참 | 필요 없다고 정해 뺌(`docs/ROADMAP.md:57`). 스타일에 `grid-auto-rows` 없음 |
+| R18 | 참 | 고대비로 실행: 보기 단추와 고른 칩의 테두리가 시스템 Highlight, 그림자 없음 |
+| R19 | 참 | `home.spec.ts:976` |
+| R20 | 참 | 안내는 이웃 선택자(`home.css`의 `.drag-hint:not([hidden]) + .section-tools`). 남은 `:has()`는 main에도 있던 다른 용도 |
+| R21 | 참 | `tags.spec.ts:747·803·830` |
+| R22 | 참 | 태그 지우기 → 전체로 나옴 → 되돌리기: 포커스 `search`. `tag-view.spec.ts:475` |
+| R23 | 참 | `dist/gallery/theme-boot.js` 3,678바이트, `release.test.ts:93` |
+| R24 | 참 | `bookmarks.test.ts:166·179·197·210`, `folders.spec.ts:494`. 문제 3·4는 R24의 글이 아니라 그 설계 문장의 것 |
+| R25 | 참 | `docs/PRIVACY.md:3·5·13·31·41·43·51·69`. 시행일이 문장을 넣은 커밋 날짜와 같음(2026-12-22) |
+| R26 | 참 | `manifest.json`은 `commands`만 바뀜. `package.json`·잠금 파일·`codec.ts`·`backup.ts`는 main과 같음 |
+| R27 | 거짓 | 문제 1~4에서 어긋난 문장이 `docs/DECISIONS.md:766·767·781`에도 있음. ROADMAP과 다른 곳은 맞음 |
+
+### ISSUE별 확인
+
+| ISSUE | 고쳐짐 | 근거 |
+| --- | --- | --- |
+| 001 | 예 | `cards.spec.ts:86`. 기타 북마크의 빈 폴더, 깊은 북마크, 마지막 하나 지우기와 ⌘Z까지 맞음 |
+| 002 | 예 | `undo.spec.ts:163`, `undo.test.ts:61~98`. ㉠·㉡ 모두 맞음. 10개 상한만 문제 2 |
+| 003 | 예 | 같은 폴더 안에서 다시 옮긴 것은 두고, 옆이 지워져 밀린 것은 되돌림 |
+| 004 | 예 | `home.spec.ts:1265`. 380~1800px을 5px마다, 두 언어로 쟀고 움직이는 폭이 없음 |
+| 005 | 예 | 변경 표와 `git diff --name-status`가 같음(경로, 생성·수정). 세 행의 내용도 맞음 |
+| 006 | 예 | `DESIGN.md` '창의 Esc와 포커스', `CHANGELOG.md:50`, `docs/DECISIONS.md:782`. 실행도 맞음 |
+| 007 | 예 | `storage-space.spec.ts:166`. 하나만 돌아오면 나머지만 지우고 그렇게 말함 |
+| 008 | 예 | 446개는 경고와 막대 색이 모두 없고, 447개는 모두 있음 |
+| 009 | 예 | `find-sort.spec.ts:494`. 두 번 눌러도 한 번만 열림(남은 것은 문제 5) |
+| 010 | 예 | `messages.ts` `welcome.previewsAbout` 두 언어에 "보이거나 곧 보일" |
+| 011 | 예 | `README.md:15·18·112·115`, `docs/STORE.md:24·45` |
+| 012 | 예 | `messages.ts:323` 주석이 `settings.backup`(324) 바로 위 |
+| 013 | 예 | 지금 코드로 만든 `--release` 빌드와 zip이 같음(파일 20개, 소스맵 0). 스크린샷은 둘을 눈으로 봄, 12월 22일 것 |
+| 014 | 예 | 로그인, 로그아웃, 한 벌이 없어질 때 모두 그대로. 드문 순서만 문제 4 |
+| 015 | 예 | 중복의 차례가 계정, 이 기기 순. 함께 고친 바로 북마크에 문제 3 |
+| 016 | 예 | `storage-space.spec.ts:135`, `folder-carry.test.ts:306` |
+| 017 | 예 | 폭 17곳 × 보기 넷 × (북마크, 폴더, 가장 좁은 폴더 창): 밖으로 나간 단추 없음 |
+| 018 | 예 | `storage-space.spec.ts:194`. 폴더 꾸미기를 지워도 바로 저장됨. 자리가 모자라면 경고 그대로 |
+| 019 | 예 | `docs/PRIVACY.md:18·56`, `docs/DECISIONS.md:760` |
+| 020 | 예 | `find-sort.spec.ts:494`(다시 볼 때까지 남음) |
+| 021 | 예 | `messages.ts:254`에 영어 이름도 있음 |
+| 022 | 예 | 단축키, 백업, 저장 공간, 초기화 창을 닫으면 `palette-button`. 가져오기 창은 코드로만 봄(`palette.ts:209`) |
+| 023 | 예 | `docs/STORE.md:108`의 목록이 `messages.ts`에서 이름이 든 글과 맞음 |
+| 024 | 예 | ⌘Z와 완료(마우스) 뒤 독의 태그 단추에 포커스. 이 고침이 문제 1을 만듦 |
+| 025 | 예 | `find-sort.spec.ts:300`. 연달아 두 번 바꾸고 되돌리면 바로 앞 이름(북마크·폴더) |
+| 026 | 예 | 포커스가 없을 때 ⌘Z를 눌러도 `body` 그대로 |
+| 027 | 예 | 보지 않고 닫으면 번호가 남고, 두 탭이면 처음 본 탭에서만 알림 |
+| 028 | 예 | `find-sort.spec.ts:256`. 새 폴더 이름 창과 지우기 물음도 각자 제 대답 |
+
+### 실행한 확인
+
+- 다시 읽기: 결과 없이 읽기만 한 `cat`·`sed -n`·`grep` 80여 개는 하나하나 옮기지 않았습니다. 읽은 것은 다음과 같습니다.
+  - 기록 폴더의 네 문서(`REVIEW.md`는 읽지 않음), `PROJECT_CONTEXT.md`, `docs/DECISIONS.md` 080 절, `docs/ROADMAP.md`
+  - `gallery.ts` 전체, 이번에 바뀐 `src/` 파일
+  - 관련 시험 파일, `check.log`
+  웹은 읽기만 함: 크롬 소스의 `bookmark_node.cc`·`bookmark_node.h`·`bookmark_model.cc`·`chrome_bookmark_client.cc`, developer.chrome.com의 bookmarks API 문서와 `blog/bookmarks-sync-changes`. `bookmark_api_helpers.cc`는 404였습니다.
+
+  ```
+  grep -rn "Alt+Shift" README.md docs/STORE.md docs/PRIVACY.md docs/HANDOFF.md docs/DECISIONS.md docs/ROADMAP.md CHANGELOG.md .workflow/PROJECT_CONTEXT.md src/gallery/messages.ts src/manifest.json src/_locales 2>/dev/null | cut -c1-330
+  grep -nE "북마크 콘솔|Bookmark Console" src/gallery/messages.ts src/gallery/index.html src/gallery/quick-add.html src/_locales/*/messages.json src/manifest.json src/background/*.ts src/background.ts | cut -c1-200; echo; grep -n "이름을 바꿀 때" -A 16 docs/STORE.md | cut -c1-900
+  sed -n 236,300p src/gallery/messages.ts && sed -n 318,345p src/gallery/messages.ts && sed -n 595,625p src/gallery/messages.ts && cat -n docs/PRIVACY.md | sed -n 1,90p | cut -c1-900
+  git diff main...$T -- src/manifest.json package.json package-lock.json
+  git diff main...$T -- src/gallery/backup.ts src/storage/codec.ts | head -80
+  git log --format='%h %ad %s' --date=short -S'Limited Use' -- docs/PRIVACY.md
+  grep -rn --include='*.css' --include='*.ts' --include='*.html' ':has(' src | cut -c1-220
+  git grep -n ':has(' main -- 'src/**/*.css' | cut -c1-220
+  grep -rn "grid-auto-rows" src/gallery/styles | cat
+  git diff main...1720f23ec663cdb31465517d479693c087ea0d66 -- src/gallery/styles/forced-colors.css | cut -c1-200
+  git diff --stat befd131154ed6574b688d04038167d428cddb34a...1720f23ec663cdb31465517d479693c087ea0d66 -- src | cat
+  git show main:src/background/capture.ts | sed -n 52,72p
+  git show main:src/gallery/folder-colors.ts | sed -n 60,115p
+  grep -n "키로 되돌리면\|태그 편집은 그 편집기가\|북마크바가 둘일 때\|두 번 누르거나" docs/DECISIONS.md | cut -c1-120
+  git status --short && git rev-parse --short HEAD && pgrep -fl "playwright|chrome-headless" | head -3; grep -E "exit |total|passed" /private/tmp/claude-501/s/111819006897/scratchpad/rr/check.log | tail -5
+  ```
+  (`$T`는 대상 커밋의 전체 해시입니다. 위 몇 줄은 `echo`로 제목을 붙여 한 번에 돌린 것을 명령별로 나눴습니다.)
+- diff:
+
+  ```
+  git status --short && git branch --show-current && git log --oneline -12 && ls -la branches/080-feature-finish-roadmap/ && wc branches/080-feature-finish-roadmap/*
+  git diff --stat befd131154ed6574b688d04038167d428cddb34a...1720f23ec663cdb31465517d479693c087ea0d66 && git diff --stat 1720f23ec663cdb31465517d479693c087ea0d66 HEAD && ls && cat package.json
+  mkdir -p /private/tmp/claude-501/s/111819006897/scratchpad/rr && git diff befd131154ed6574b688d04038167d428cddb34a...1720f23ec663cdb31465517d479693c087ea0d66 > /private/tmp/claude-501/s/111819006897/scratchpad/rr/re.diff && wc /private/tmp/claude-501/s/111819006897/scratchpad/rr/re.diff && sed -n 1,420p /private/tmp/claude-501/s/111819006897/scratchpad/rr/re.diff
+  git diff --name-status main...1720f23ec663cdb31465517d479693c087ea0d66 && echo ---- && cat branches/080-feature-finish-roadmap/IMPLEMENTATION.md
+  diff <(git diff --name-status main...1720f23ec663cdb31465517d479693c087ea0d66 | awk '{k=($1=="A")?"생성":($1=="M")?"수정":($1=="D")?"삭제":$1; print $2, k}' | sort) <(grep -E '^\| `' branches/080-feature-finish-roadmap/IMPLEMENTATION.md | awk -F'|' '{gsub(/[ `]/,"",$2); gsub(/ /,"",$3); print $2, $3}' | sort) && echo "표와 diff 같음"; git diff --stat 1720f23ec663cdb31465517d479693c087ea0d66 HEAD; git merge-base main 1720f23ec663cdb31465517d479693c087ea0d66; git rev-parse main; tail -4 /private/tmp/claude-501/s/111819006897/scratchpad/rr/check.log
+  git diff main...1720f23ec663cdb31465517d479693c087ea0d66 -- CHANGELOG.md | cut -c1-900
+  git diff main...1720f23ec663cdb31465517d479693c087ea0d66 -- src/background/capture.ts tests/unit/quick-add.test.ts && grep -n "findPageBookmark\|pageBookmark" -r src | head -20 && sed -n '/export function pageBookmark/,/^}/p' src/gallery/*.ts
+  git diff befd131154ed6574b688d04038167d428cddb34a...1720f23ec663cdb31465517d479693c087ea0d66 -- tests/e2e/cards.spec.ts tests/e2e/home.spec.ts tests/e2e/find-sort.spec.ts | grep '^[+-]' | cut -c1-260
+  git diff main...1720f23ec663cdb31465517d479693c087ea0d66 -- src/gallery/styles/controls.css src/gallery/styles/home.css src/gallery/index.html | grep '^[+-]' | cut -c1-240 && grep -n "web-previews\|previewsButton" src/gallery/gallery.ts | head -20 && grep -rn "tools.previewsO" src/gallery/messages.ts
+  git show befd131154ed6574b688d04038167d428cddb34a:src/gallery/gallery.ts | sed -n 2025,2065p; echo; echo "=== 이 갈래가 바뀐 diff"; git diff befd131154ed6574b688d04038167d428cddb34a...1720f23ec663cdb31465517d479693c087ea0d66 -- src/gallery/gallery.ts | grep -n "keepFocus\|showStatus(said)\|refreshTags" ; tail -2 /private/tmp/claude-501/s/111819006897/scratchpad/rr/check.log
+  ```
+  결과:
+  - 재리뷰 diff는 43개 파일, +1382/−216입니다. 2,730줄을 `sed -n`으로 나눠 모두 읽었습니다.
+  - 변경 표와 diff가 같고, merge-base는 main(`0c8d716`)입니다.
+- 빌드·시험:
+
+  ```
+  (time npm run check) > /private/tmp/claude-501/s/111819006897/scratchpad/rr/check.log 2>&1; echo "exit $?" >> /private/tmp/claude-501/s/111819006897/scratchpad/rr/check.log
+  ```
+  결과: exit 0, 8분 34초. 타입 검사, 단위 시험 44개 파일 585개, 빌드, 브라우저 시험 336개가 모두 통과했습니다.
+  GitHub의 리눅스 확인(실행 50976345687, 같은 코드의 커밋 228f67a) → 실패. 단위 585개 통과, 브라우저 335개 통과, 1개 실패(두 번 모두): `tests/e2e/find-sort.spec.ts:256` → ISSUE-034.
+- 경계 값:
+
+  브라우저 시험은 아래 명령의 `<이름>`만 바꿔 한 번씩 돌렸습니다.
+  ```
+  cd /private/tmp/claude-501/s/111819006897/scratchpad/rr && /Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269/node_modules/.bin/playwright test -c /private/tmp/claude-501/s/111819006897/scratchpad/rr/pw.config.ts <이름> 2>&1 | tail -60
+  ```
+  - 이름과 통과 수: `a-tags` 4, `b-focus` 6, `d-layout` 2, `d2-layout` 2, `c-edges` 11, `f-more` 5, `g-ten` 1, `h-last` 2, `i-rest` 2
+  - `tail`의 줄 수는 60, 60, 80, 20, 150, 90, 30, 50, 50이었습니다.
+  - 이 시험들은 결과를 적기만 하므로 '통과'가 맞다는 뜻은 아닙니다. 맞고 틀림은 아래에 적었습니다.
+
+  모듈 시험(`$R`은 위 임시 폴더, `$W`는 작업 폴더):
+  ```
+  $W/node_modules/.bin/esbuild $R/node/entry.ts --bundle --format=esm --platform=neutral --target=es2022 --outfile=$R/node/mods.mjs --log-level=warning && ls -la $R/node && cat $W/tests/unit/helpers/fake-sync-area.ts
+  node $R/node/two-sets.mjs 2>&1 | grep -v ExperimentalWarning | grep -v trace-warnings
+  node $R/node/tags-changed.mjs 2>&1 | grep -v ExperimentalWarning | grep -v trace-warnings
+  node $R/node/stale.mjs 2>&1 | grep -v ExperimentalWarning | grep -v trace-warnings
+  ```
+
+  **틀린 것**
+  - `#재즈`를 더하고 태그 보기에서 연 뒤 ⌘Z → `되돌렸습니다: ‘A’ 태그 편집` → `#재즈 태그가 없어져 닫았습니다.`
+  - 같은 입력, 다른 태그 없음 → 포커스가 갤러리 안 → `body`
+  - 태그 10개에서 하나 떼고 다른 PC가 하나 더함 → ⌘Z → 다른 PC의 것 그대로 → 없어짐
+  - 이 기기에 `https://a.example/`, 계정에 `…/#top` → 앞의 주소를 바로 북마크 → 계정의 것 → 이 기기의 것
+  - 갤러리를 닫은 사이 로그인과 음악→노래 → `0/음악`도 남음 → 없어짐
+
+  **정한 것이 분명하지 않은 것(문제 5)**
+  - `모두 열기` 직후 `유튜브로 이어 보기` → 분명하지 않음 → 열리지 않음(1초 뒤에는 열림)
+  - 3개를 연 뒤 0.8초와 1.6초에 누름 → 1초 안의 것만 세지 않음(글자대로 읽으면 6탭) → 3탭
+
+  **맞은 것: 태그 되돌리기**
+  - `#팝`을 연 채 A의 `#재즈` 편집을 ⌘Z → 알림이 말하고 `#팝`은 열린 채 → 같음
+  - 연 `#재즈`를 지우고 ⌘Z → 되돌렸다고 하고 다시 열림 → 같음
+  - 연 `#재즈`의 A를 재즈→팝으로 고치고 ⌘Z → `되돌렸습니다: ‘A’ 태그 편집`, 재즈가 돌아옴 → 같음
+  - [하나,둘]에서 하나를 뗌, 다른 PC가 셋을 더함 → [하나,둘,셋] → 같음
+  - [하나,둘,셋]에서 넷을 더함, 다른 PC가 둘을 뗌 → [하나,셋] → 같음
+  - 닫은 뒤 다른 PC가 또 바꿈 → `그 뒤에 다시 바뀌어 되돌릴 것이 없습니다.` → 같음
+  - 여기서 더했다가 다시 뗌, 또는 다른 곳이 이미 뗌 → 되돌릴 것으로 세지 않음 → 같음
+  - 태그 없음 보기에서 `#재즈`를 더하고 ⌘Z → A가 돌아오고 되돌렸다고 함 → 같음
+  - 독에서 태그를 고치고 ⌘Z, 완료를 마우스로 누름 → 독의 태그 단추에 포커스 → 같음
+
+  **맞은 것: 옮기기와 이름**
+  - 폴더 공부를 음악으로 옮김 → 다른 곳에서 맨 앞으로 → ⌘Z → 그대로, 되돌릴 것 없음 → 같음
+  - A를 음악으로 옮긴 뒤 M1이 지워짐 → ⌘Z → 처음 자리 → 같음
+  - B를 두 번 옮기고 ⌘Z 두 번 → 첫 번째는 음악으로, 둘째는 되돌릴 것 없음 → 같음
+  - 이름을 첫째→둘째로 바꾸고 ⌘Z(북마크, 폴더) → 첫째, 한 번 더는 없음 → 같음
+  - 이름을 바꾸고 바로 지운 뒤 알림이 나오면 ⌘Z → 새 이름으로 묻고 돌아옴 → 같음
+
+  **맞은 것: 저장 공간과 안내**
+  - 항목 446 / 447 / 496 / 512개 → 90%부터 경고와 막대 색 → 없음 / 90% / 100% / 100%
+  - 남은 썸네일 둘 가운데 하나가 묻는 사이 돌아옴 → 하나만 지움 → `정리했습니다: 썸네일 1개`
+  - 자리 31바이트에서 거절된 태그 → 20바이트를 더 비움: 경고 그대로, 폴더 꾸미기 둘을 지움: 저장됨 → 같음
+  - 기타 북마크에 빈 폴더만 → 만드는 방법이 보임 → 같음. 깊은 곳에 하나 있으면 없음, 지우면 다시 보임, ⌘Z로 없어짐
+
+  **맞은 것: 단추, 창, 업데이트**
+  - 380~1800px을 5px마다, 두 언어, 미리보기 켬·끔 → 타일이 움직이지 않고 main의 줄(CSS로 흉내)보다 밀리지 않음 → 그런 폭 없음
+  - 폭 320~1000px 17곳과 가장 좁은 폴더 창(360px) → 단추가 타일 안 → 모두 안
+  - 15개 `모두 열기` → 취소 → 바로 다시 누름 → 다시 물음, 탭 0 → 같음. 열면 15탭, 1초 안에 다시 누르면 세지 않음, 1초 뒤 다시 물음
+  - 2개를 두 번 누름 → 2탭만 → 같음. 보이는 북마크가 바뀐 뒤 누름 → 바로 열림 → 같음
+  - 폴더 창 위에 단축키, 백업, 저장 공간, 초기화, 옮기기, 지우기 창을 열고 Esc → 그 창만 닫힘 → 같음
+  - 보지 않은 탭을 닫음 → 업데이트 번호가 남음 → 같음. 두 탭 → 처음 본 탭에서만 알림 → 같음
+  - 새 폴더 이름 창과 지우기 물음을 닫자마자 다시 엶 → 각자 제 대답 → 같음
+  - 포커스가 없을 때 ⌘Z → `body` 그대로 → 같음
+
+  **맞은 것: 두 벌의 북마크**
+  - 음악, 논문, 폰의 열쇠 → 한 벌일 때와 같음 → 같음
+  - 로그인, 이 기기 벌이 없어짐, 로그아웃 → `0/음악`의 꾸미기 그대로 → 같음
+  - 이 기기의 음악을 노래로 바꾸거나 계정의 폴더로 옮김 → 양쪽 모두 있음 → 같음
+  - 둘 다 정확한 주소가 아닌 표기로 바로 북마크 → 계정의 것 → 같음
+
+  **기록만**
+  - 두 벌에서 이름을 바꿨다 도로 바꾸면 `0/노래`의 꾸미기가 미룬 것으로 남아 정리되지 않습니다. 나중에 다른 음악이 없어지면 그 색이 돌아옵니다. `DESIGN.md`의 "미룬 것은 있는 폴더의 것"과 맞아 문제로 보지 않았습니다.
+  - 북마크바는 하나, 기타는 둘인 트리에서는 열쇠가 달라집니다. 크롬 소스(`DetermineIfNodeShouldBeVisible`)로는 그런 트리가 생기지 않습니다.
+- 실행·검증 명령: 없음(볼 것에 들지 않음). zip은 아래로 확인함.
+
+  ```
+  T="$(node -p 'require("node:os").tmpdir()')" && echo "$T" && OUT="$T/bc-080-rereview-release" && ZIP="$T/bc-080-rereview-zip" && ls -d "$OUT" "$ZIP" 2>&1; node scripts/build.mjs --release --out "$OUT" && mkdir "$ZIP" && unzip -q release/bookmark-console-0.1.0.zip -d "$ZIP" && diff -rq "$OUT" "$ZIP" && echo "zip과 새 빌드가 같음"; find "$ZIP" -type f | wc -l; find "$ZIP" -name '*.map' | wc -l; grep -rl "sourceMappingURL" "$ZIP" | wc -l; (cd "$ZIP" && find . -type f | sort | xargs ls -la | awk '{print $5, $9}'); git status --short
+  ```
+  결과: 같음, 파일 20개, 소스맵 0. 두 임시 폴더는 확인한 뒤 지웠습니다.
+- 작업 밖 원인으로 막힌 확인:
+
+  - befd131과 main을 실행해 견주기: 사본을 만들지 않으므로 코드로만 봤습니다. 문제 1의 회귀, 문제 3·4가 main과 같은 결과인지는 실행해야 확정됩니다.
+  - 크롬OS, 크롬 116~133, 계정과 이 기기의 북마크가 실제로 둘 다 있는 크롬: 기기가 없습니다. 두 벌은 만든 트리로 실제 모듈만 돌렸습니다.
+  - 크롬의 '이름순 정렬'로 자리가 바뀐 뒤의 되돌리기: 확장 API로 일으킬 수 없습니다.
+
+리뷰가 돌려준 말을 옮겼다. 결과 없이 읽기만 한 명령 80여 개는 리뷰도 줄여 돌려주었다.
+
+### 발행한 ISSUE
+
+리뷰: ISSUE-029~032(차단), ISSUE-033(권고). A가 GitHub의 결과에서 찾은 것: ISSUE-034(차단). ISSUE-028은 1차를 적은 뒤 A가 리뷰의 시험을 다시 돌리다 찾아 함께 고친 것이다.
+
 ## 최종 확인
 
 대상 커밋: 없음
