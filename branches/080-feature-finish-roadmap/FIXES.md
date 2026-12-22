@@ -183,3 +183,19 @@
 ## ISSUE-045
 
 수정(4a3d05b): `src/gallery/inline-edit.ts`와 `src/gallery/tag-editor.ts`가 편집기를 두고 다른 것으로 포커스가 가는 중이면(`left`) 그렇다고 알리고, `gallery.ts`의 `end`가 그 포커스가 닿은 다음에 본다. 닿은 곳이 없거나(다시 그려져 없어짐) 그 타일이 든 폴더 창의 빈 곳이면 타일로 간다. `DESIGN.md` '창의 Esc와 포커스'에 적었다. 시험: `edit-flow.spec.ts`(고치기 전 코드에서는 실패함).
+
+## ISSUE-046
+
+수정(8c7d483): `src/gallery/gallery.ts`의 `focusBeforeToast`와 새 함수 `wayTo`. 알림의 단추로 오기 전의 자리를 요소로 쥐지 않고 그리로 돌아가는 길로 쥔다. 편집기에서 왔으면 고치던 타일(`focusEdited`), 그 밖은 화면이 다시 그려질 때 쓰는 규칙(`rememberFocus`·`rememberRail`)이다. '같은 뿌리지만 이번에 생긴 것이 아닌 것'(독의 태그 편집기, 썸네일 편집기)도 함께 고쳐졌다. 이름을 고친 채 누르면 이름을 저장하며 알림을 지워 누름이 사라지던 것(main에도 있던 것)도 같은 곳이라 고쳤다(`clearStatus`). `DESIGN.md` '되돌리기'와 `docs/DECISIONS.md` 080에 적었다. 시험: `undo.spec.ts`(누름 90ms. 고치기 전 코드에서는 실패함).
+
+## ISSUE-047
+
+수정(8c7d483): `DESIGN.md` '되돌리기'의 문장에 ‹ ›와 줄에서 밀려난 태그를 더하고, 아래 줄을 '그 밖의 단추'로 좁혔다. 동작은 그대로다.
+
+## ISSUE-048
+
+수정(8c7d483): `src/gallery/gallery.ts`의 `end`. 가려던 것이 태그를 고치며 다시 그려졌으면 다시 그려진 같은 것으로 간다. 두 편집기가 어디로 가는지를 넘긴다(`inline-edit.ts`·`tag-editor.ts`의 `left`). 없어졌을 때의 자리까지 `DESIGN.md` '창의 Esc와 포커스'와 `docs/DECISIONS.md` 080에 적었다. 시험: `tag-view.spec.ts`(고치기 전 코드에서는 실패함).
+
+## ISSUE-049
+
+수정(8c7d483): `DESIGN.md` '되돌리기'의 북마클릿 문장에 포커스가 타일로 돌아갈 차례인 두 경우를 적었다. main에서도 같은 동작이고, 링크가 없는 타일에 포커스를 주려면 타일의 모양을 바꿔야 해서 코드는 그대로 두었다.
