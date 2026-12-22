@@ -266,6 +266,167 @@
 
 리뷰: ISSUE-029~032(차단), ISSUE-033(권고). A가 GitHub의 결과에서 찾은 것: ISSUE-034(차단). ISSUE-028은 1차를 적은 뒤 A가 리뷰의 시험을 다시 돌리다 찾아 함께 고친 것이다.
 
+## A 3차
+
+대상 커밋: 58dc518 (리뷰: 서브 에이전트. 다시 하는 리뷰: 이전 대상 1720f23, 볼 것 ISSUE-029~037)
+
+문제 1은 아래 '발행한 ISSUE'의 ISSUE-038이다.
+
+### R별 판정
+
+모두 전체 시험 통과가 바탕입니다. 이번 diff가 코드를 건드린 것은 R3, R6, R9, R10, R24뿐입니다.
+
+| R | 판정 | 근거 |
+| --- | --- | --- |
+| R1~R3 | 참 | `storage-space.spec.ts`, `storage-space.test.ts`, `metadata-store.test.ts`, 저장소별 `forget`. 옮기기를 기다리는 꾸미기는 정리에서 빠짐 |
+| R4 | 참 | `playlist-thumbnails.test.ts`, `web-previews.test.ts` |
+| R5 | 참 | `backup.spec.ts:259` |
+| R6 | 참 | `undo.spec.ts`, `undo.test.ts`, `shortcuts.test.ts`, 아래 경계 값 |
+| R7, R8 | 참 | `undo.spec.ts:256`, `:331` |
+| R9, R10 | 참 | `find-sort.spec.ts:405~532`, `youtube.test.ts`, 아래 경계 값 |
+| R11, R14 | 참 | `welcome.spec.ts`, `background.test.ts`, `update-note.test.ts` |
+| R12 | 참 | `web-previews.spec.ts`, `dock-editors.spec.ts` |
+| R13 | 참 | `cards.spec.ts:73`, `:86` |
+| R15 | 참 | manifest(맥 B, 그 밖 G), `manifest.test.ts`, `shortcuts.spec.ts`(이 맥과 GitHub 리눅스) |
+| R16 | 참 | `find-sort.spec.ts:570` |
+| R17 | 참 | 필요 없다고 정함(`DESIGN.md:103`). 높이를 잰 값은 기록을 읽기만 함 |
+| R18, R19 | 참 | `home.spec.ts`(고대비, `:976`), `contrast.test.ts` |
+| R20 | 참 | `home.css`에 `:has()` 규칙이 없음(주석뿐). 14ms→1.5ms는 다시 재지 않음 |
+| R21, R22 | 참 | `tags.spec.ts:747~830`, `tag-view.spec.ts`, 037 실행 |
+| R23 | 참 | `theme-boot.js` 3,678바이트, `release.test.ts` |
+| R24 | 참 | `bookmarks.test.ts`, `folders.spec.ts:499`, 두 벌 실행 |
+| R25 | 참 | `docs/PRIVACY.md`의 시행일 2026-12-22(두 언어), 이어 보기 문장, `docs/ROADMAP.md:21`. 이번 diff는 방침을 건드리지 않음 |
+| R26 | 참 | main 대비 manifest는 제안 키만 바뀜. `package.json`, `package-lock.json`, `codec.ts`, 백업 코드는 diff 없음 |
+| R27 | 참 | ROADMAP의 `[x]`(080)와 남은 까닭, DECISIONS 080 절이 실행한 동작과 맞음 |
+
+IMPLEMENTATION.md 변경 표 94줄은 `git diff --name-status main...대상`과 경로·구분까지 같습니다.
+
+### ISSUE별 확인
+
+| ISSUE | 고쳐짐 | 근거 |
+| --- | --- | --- |
+| 029 | 예 | 연 태그가 없어져도 `되돌렸습니다: ‘A’ 태그 편집`이 나옴. 남은 태그가 없으면 검색칸, 있으면 그 태그. 경로 단추의 포커스도 남음. 새 문장의 어긋남은 문제 1 |
+| 030 | 예 | 갤러리에서 저장된 값까지 확인: `다른PC`가 남고 '그 뒤에 다시 바뀌어 되돌릴 것이 없습니다.' |
+| 031 | 예 | 문장을 좁힌 것이 코드와 맞음(`DESIGN.md:118`, DECISIONS, `capture.ts` 주석). 실제 모듈로 10가지 |
+| 032 | 예 | 색·글자·모양 모두 두 자리에 남음. 같은 벌에 새로 만든 폴더는 물려받지 않음 |
+| 033 | 예 | 단추마다 따로 세고, 세지 않은 누름이 1초를 새로 시작함 |
+| 034 | 예 | GitHub에서 첫 번에 통과. CPU 20배 느리게: 기다림을 빼면 3번 중 1번 타일이 없고, 있으면 3번 모두 있음 |
+| 035 | 예 | 되돌린 이름, 차례로 같은 이름, 셋째 이름을 거친 것 모두 '자동으로' 뒤 되살아나지 않음. 무작위 400번에서도 없음 |
+| 036 | 예 | 여는 동안 검색을 바꾸면 끝난 뒤 바로 열림. 같은 북마크가 다시 그려진 것은 새 누름이 아님 |
+| 037 | 예 | ㉠ 단추로 되돌리면 그 태그, 태그 보기를 떠났으면 검색칸. ㉡ 계정만 있는 다른 PC가 옛 자리의 꾸미기를 지우는 한계도 문장대로 |
+
+### 실행한 확인
+
+- 다시 읽기: 같은 diff를 파일별로 다시 본 것과 `cat`·`sed`·`grep`으로 소스·시험·문서를 읽은 명령은 리뷰가 적지 않고 돌려주었습니다(파일을 바꾸지 않는 읽기).
+
+  모두 앞에 `cd /Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269 && `를 붙였습니다. `S=/private/tmp/claude-501/s/111819006897/scratchpad`이고, 이 PC의 실행 결과는 S에 있습니다.
+- diff:
+
+  ```
+  git status --short && git rev-parse HEAD && git log --oneline -20 && ls -la branches/080-feature-finish-roadmap/ && wc -l branches/080-feature-finish-roadmap/*
+  git diff --stat 1720f23ec663cdb31465517d479693c087ea0d66...58dc518a7b87bbec3ec5b620f64be0f42c590923 && git diff 1720f23ec663cdb31465517d479693c087ea0d66...58dc518a7b87bbec3ec5b620f64be0f42c590923 | wc -l
+  git diff 1720f23ec663cdb31465517d479693c087ea0d66...58dc518a7b87bbec3ec5b620f64be0f42c590923 > /private/tmp/claude-501/s/111819006897/scratchpad/d.diff
+  git diff --stat 58dc518a7b87bbec3ec5b620f64be0f42c590923 HEAD
+  git diff --name-status main...58dc518a7b87bbec3ec5b620f64be0f42c590923
+  git merge-base main 58dc518a7b87bbec3ec5b620f64be0f42c590923; git rev-parse main
+  git diff main...58dc518a7b87bbec3ec5b620f64be0f42c590923 -- src/manifest.json
+  git diff --stat main...58dc518a7b87bbec3ec5b620f64be0f42c590923 -- package.json package-lock.json scripts vitest.config.ts playwright.config.ts tsconfig.json
+  git diff main...58dc518a7b87bbec3ec5b620f64be0f42c590923 --stat -- src/storage/codec.ts src/gallery/backup.ts src/gallery/backup-window.ts
+  git diff main...58dc518a7b87bbec3ec5b620f64be0f42c590923 -- src/gallery/shortcuts.ts src/gallery/shortcuts-window.ts | head -120
+  git diff main...58dc518a7b87bbec3ec5b620f64be0f42c590923 -- src/gallery/gallery.ts | grep -n "restoreFocus\|keepFocus\|focusLost\|rememberFocus\|focusTarget\|lost"
+  git show main:src/gallery/gallery.ts | grep -n "const dropped = \|function refreshTags\|again = card.isConnected\|const lost = document.activeElement"
+  git show 1720f23ec663cdb31465517d479693c087ea0d66:src/gallery/gallery.ts | sed -n '2030,2075p'
+  ```
+  - 결과: 20개 파일, +663 −128. HEAD는 d432289이고 대상 뒤로는 FIXES·ISSUES만 바뀌어, 작업 트리의 코드는 대상과 같습니다.
+  - diff는 경로 없이 한 번에 받아 읽었습니다. REVIEW.md 부분만 근거로 쓰지 않으려고 건너뛰었습니다. 같은 diff를 파일별로 다시 본 것과 `cat`·`sed`·`grep`으로 소스·시험·문서를 읽은 명령은 여기 적지 않았습니다. 파일을 바꾸지 않는 읽기입니다.
+- 빌드·시험:
+
+  ```
+  ( date; time npm run check ) > /private/tmp/claude-501/s/111819006897/scratchpad/check.log 2>&1; echo "exit $?" >> /private/tmp/claude-501/s/111819006897/scratchpad/check.log
+  npx playwright test tests/e2e/find-sort.spec.ts -g "a window opened again before Chrome|each button counts its own presses" --repeat-each=3
+  gh run list --branch feature/080-finish-roadmap --limit 8
+  gh run view 50989092085 --log
+  gh run view 50989092085 --json headSha,conclusion,jobs --jq '.headSha, .conclusion, (.jobs[] | .name + " " + .conclusion)'
+  ```
+  - 결과: exit 0(8분 33초), 반복 6/6 통과, GitHub success.
+  GitHub의 리눅스 확인(실행 50989092085, 같은 코드의 커밋 d432289) → 성공. 단위 590개, 브라우저 338개 통과.
+- 경계 값:
+
+  ```
+  npx vitest run --config $S/unit/vitest.config.ts --root $S/unit --disable-console-intercept
+  npx vitest run --config $S/unit/vitest.config.ts --root $S/unit --disable-console-intercept tags-and-pages
+  npx playwright test -c $S/e2e/playwright.config.ts focus
+  npx playwright test -c $S/e2e/playwright.config.ts focus -g "^(k|m|n|o):|: 태그 없음, the tag undone|: search"
+  npx playwright test -c $S/e2e/playwright.config.ts presses
+  npx playwright test -c $S/e2e/playwright.config.ts presses -g "p5"
+  npx playwright test -c $S/e2e/playwright.config.ts tags
+  npx playwright test -c $S/e2e/playwright.config.ts more
+  npx playwright test -c $S/e2e/playwright.config.ts cause
+  ```
+  - 결과: 마지막에는 단위 22개와 브라우저 시험이 모두 끝까지 돌았습니다. 브라우저 시험은 값을 찍어 기대와 견주는 방식이라, 통과 표시만으로는 문제 1이 드러나지 않습니다.
+  - 처음에 세 번 실패했고, 모두 제 시험 쪽을 고쳤습니다.
+    - `k`: 태그를 떼려면 Backspace를 두 번 눌러야 합니다.
+    - `p5`: 물음이 닫힌 바로 그 순간에 눌렀습니다.
+    - 무작위 시험: 합쳐지는 것을 한 번 더 그린 뒤에 보게 했습니다(위 032·035의 '닫은 사이' 항목).
+
+  **029** (알림은 모두 `되돌렸습니다: ‘A’ 태그 편집`)
+  - 태그 보기, `#힙합`이 남음. 포커스가 연 태그, 목록의 A, 이름 바꾸기·지우기·닫기 단추, 폴더 칩, 독의 태그 단추 → 남은 태그 → 힙합
+  - 같은 자리들, 남은 태그 없음 → 검색칸 → 검색칸
+  - 연 태그가 B에 남음, 포커스는 A 타일(또는 독의 단추) → B → B
+  - 포커스가 처음부터 없음 → 그대로 → `body`
+  - 태그 보기 + 검색어: 남은 태그가 보임 / 검색어에 숨음 → 그 태그 / 검색칸 → 같음
+  - `태그 없음`(검색어가 있을 때도)에서 A가 빠짐 → B, A뿐이면 검색칸 → 같음
+  - 전체의 레일 칩: 다른 태그 있음 / 없음 → 남은 칩 / 검색칸 → 같음
+  - 경로의 가운데 단추: 태그 되돌리기, 그 폴더의 이름이 밖에서 바뀜 → 그 단추 → 같음
+  - **전체·북마크 검색 결과에서 A 타일, B도 보임 → B → 검색칸 (문제 1)**. A뿐이면 → 검색칸 → 검색칸
+
+  **030**
+  - 10개에서 1개 뗌 + 밖에서 1개(타일, 독), 2개 뗌 + 밖에서 1개 → 그대로 + 안내 → 같음. 다음 ⌘Z는 '되돌릴 것이 없습니다.'
+  - 2개 떼고 1개 더함 + 밖에서 1개 → 아무것도 안 바뀜 → 같음
+  - 되돌리면 꼭 10개 → 되돌려지고 밖의 것은 남음 → 같음
+  - `Jazz`를 떼고 밖에서 `jazz` → 한 태그로 셈 → 되돌려져 `Jazz` 하나, 잃은 태그 없음
+  - 편집기를 닫은 뒤 밖에서 바뀜 → 되돌릴 것 없음 → 같음
+
+  **031**
+  - 그 주소가 이 기기에만 있고 계정은 `#top` → 이 기기 것 → 같음
+  - 둘 다 그 주소 / 둘 다 다른 표기 / 검색이 실패함 → 계정 것 → 같음
+  - 이 기기에만 다른 표기 → 그것, 없음 → 없음, `syncing`이 없는 크롬 → 첫 것 → 같음
+
+  **032, 035, 037 ㉡** (실제 모듈, 색·글자·모양)
+  - 닫은 사이 로그인 + 이름 바꾸기 / 다른 자리로 옮기기 / 윗폴더 이름 바꾸기 → 둘 다 가짐 → 같음
+  - 계정의 폴더가 다른 자리, 같은 벌의 새 폴더, `syncing` 없음 → 새 폴더는 물려받지 않음 → 같음
+  - 다르게 꾸미고 되돌린 뒤 어느 쪽에든 적용 또는 '자동으로' → 기다리던 것이 오지 않음 → 같음
+  - 기다리다 제 이름을 가짐 → 제 것이 옴 → 같음
+  - 닫은 사이 다른 이름의 둘을 같은 새 이름으로 → 보이는 것은 맞음. 옛 자리의 것은 다음에 그릴 때 합쳐짐. 그 전에 '자동으로'를 누르면 옛 이름에 남아, 그 이름으로 되돌릴 때 보임. `DESIGN.md:116`의 '옮겨 오지 않는다'와 어긋나지 않아 문제로 세지 않음
+
+  **033, 036**
+  - 같은 단추 0, +0.3, +0.8, +0.9, +1.1초 → 열림, 무시 셋, 열림 → 같음
+  - 모두 열기 0.1초 뒤 이어 보기 → 열림 → 같음
+  - 다른 검색어라도 같은 북마크 / 밖의 변경으로 다시 그려짐 → 무시 → 같음
+  - 다른 북마크, 하나 늘어남, 다른 태그를 엶 → 바로 열림 → 같음
+  - 여는 동안 5초 뒤 누름 → 무시, 끝나고 0.9초 뒤 같은 것 → 무시, 다른 것 → 열림 → 같음
+  - 15개 물음에 Esc 또는 취소 → 다시 물음 → 50ms 뒤 다시 물음(닫히는 바로 그 순간의 누름은 무시될 수 있음)
+  - 연 직후 1초 안에 정렬만 바꿔 누름 → 문장이 차례를 따로 말하지 않음 → 바로 열림. '보이는 채'를 보이는 그대로로 읽어 문제로 세지 않음
+
+  **037 ㉠:** 이름 바꾸기·합치기·지우기를 알림 단추(마우스, 키보드)로 되돌림 → 그 태그, 태그 보기를 떠났으면 검색칸 → 12가지 모두 같음
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+- 작업 밖 원인으로 막힌 확인:
+
+  - 계정과 이 기기의 북마크가 실제로 둘인 크롬: 시험용 크롬에 계정이 없어 흉내 낸 트리와 실제 모듈로만 봤습니다.
+  - FIXES.md의 '고치기 전 코드에서는 실패함': 다른 커밋으로 옮기지 않아 실행하지 않았습니다. 034만 기다림을 뺀 같은 순서로 재현했습니다.
+
+리뷰의 참고(볼 것 밖, 문제로 세지 않음):
+
+- 검색 결과에서 타일의 편집기로 태그를 떼어 그 타일이 빠지면 포커스가 `body`로 갑니다. main에도 같은 조건이 있습니다(코드로만 봄).
+- `release/`의 zip과 그림은 13:56에 1720f23으로 만든 것이라 58dc518의 고침이 없습니다. 제출 전에 다시 만들어야 합니다.
+- 저장소 파일은 바꾸지 않았습니다(`git status --short` 비어 있음). 임시 파일은 S의 `unit/`, `e2e/`, `d.diff`, `check.log`, `diff-names.txt`, `table-names.txt`입니다.
+
+리뷰가 돌려준 말을 옮겼다.
+
+### 발행한 ISSUE
+
+리뷰: ISSUE-038(차단).
+
 ## 최종 확인
 
 대상 커밋: 없음
