@@ -751,6 +751,88 @@ test('a row that gets taller above what shows, its end under the header, leaves 
   await stays('their tags');
 });
 
+test('the first row of a search’s results, scrolled a little, stays as the tag bar comes and goes over it and one comes in before it', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const ids = await serviceWorker.evaluate(async () => {
+    const made: string[] = [];
+    for (let n = 10; n < 60; n++) made.push((await chrome.bookmarks.create({ parentId: '1', title: `북 ${n}`, url: `https://n${n}.example/` })).id);
+    return made;
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#view').selectOption('list');
+  await page.locator('#search').fill('북');
+  const first = tile(page, ids[0]!);
+  const top = () => first.evaluate((element) => element.getBoundingClientRect().top);
+  // Its end alone shows under the header.
+  const end = () => first.evaluate((element) => element.getBoundingClientRect().bottom - document.querySelector('header')!.getBoundingClientRect().bottom);
+  await page.evaluate((by) => window.scrollBy(0, by), (await end()) - 10);
+  await page.waitForTimeout(200);
+  expect(Math.round(await end())).toBe(10);
+  const was = await top();
+  const stays = async (what: string) => {
+    await page.waitForTimeout(200);
+    expect(Math.abs((await top()) - was), what).toBeLessThanOrEqual(1);
+  };
+  await tagElsewhere(serviceWorker, 'https://n50.example/', ['재즈']);
+  await expect(tile(page, ids[40]!).locator('.card-tag')).toHaveText('#재즈');
+  await stays('the first tag');
+  await tagElsewhere(serviceWorker, 'https://n50.example/', []);
+  await expect(tile(page, ids[40]!).locator('.card-tag')).toHaveCount(0);
+  await stays('the last one gone');
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', index: 0, title: '북 1', url: 'https://n1.example/' }));
+  await expect(page.locator('#cards > :not([hidden])')).toHaveCount(51);
+  await stays('one more before it');
+  // At the very top the bar is seen to come.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await tagElsewhere(serviceWorker, 'https://n50.example/', ['재즈']);
+  await expect(tile(page, ids[40]!).locator('.card-tag')).toHaveText('#재즈');
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('thumbnails chosen elsewhere one after another above what shows do not add up to a move', async ({ context, extensionId, serviceWorker }) => {
+  const ids = await serviceWorker.evaluate(async () => {
+    const made: string[] = [];
+    for (let n = 10; n < 130; n++) made.push((await chrome.bookmarks.create({ parentId: '1', title: `북 ${n}`, url: `https://n${n}.example/` })).id);
+    return made;
+  });
+  await installModule(serviceWorker, 'src/storage/thumbnail-store.ts', 'thumbnailModule');
+  await installModule(serviceWorker, 'src/storage/url-key.ts', 'urlKeyModule');
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  for (const [view, covered, from] of [
+    ['medium', 100, 80],
+    ['large', 60, 36],
+  ] as const) {
+    await page.locator('#view').selectOption(view);
+    // The row of `covered` ends under the header; the one after it shows whole.
+    const [above, seen] = [tile(page, ids[covered]!), tile(page, ids[covered + 4]!)];
+    for (let n = 0; n < 2; n++) {
+      await above.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().bottom - document.querySelector('header')!.getBoundingClientRect().bottom + 20));
+      await page.waitForTimeout(150);
+    }
+    const top = () => seen.evaluate((element) => element.getBoundingClientRect().top);
+    const was = await top();
+    for (let at = from; at < from + 16; at++) {
+      await serviceWorker.evaluate(
+        async ({ url, text }) => {
+          const g = globalThis as unknown as { thumbnailModule: typeof import('../../src/storage/thumbnail-store'); urlKeyModule: typeof import('../../src/storage/url-key') };
+          const store = await g.thumbnailModule.ThumbnailStore.open();
+          await store.setLook(await g.urlKeyModule.urlKey(url), { text, color: 'red' });
+        },
+        { url: `https://n${at + 10}.example/`, text: view },
+      );
+      await expect(tile(page, ids[at]!).locator('.card-thumb')).toContainText(view);
+      await page.waitForTimeout(50);
+    }
+    expect(Math.abs((await top()) - was), view).toBeLessThanOrEqual(1);
+  }
+});
+
 test('from the settings, 되돌리기 gives focus back to their button; from a dock button gone meanwhile, to what the dock showed', async ({
   context,
   extensionId,
