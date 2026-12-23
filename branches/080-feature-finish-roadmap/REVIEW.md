@@ -1386,6 +1386,152 @@ ISSUE-050(차단), ISSUE-051(권고).
 
 ISSUE-058(차단), ISSUE-059~063(권고). ISSUE-055는 다시 열었다.
 
+## A 8차
+
+대상 커밋: 3d73875 (리뷰: 서브 에이전트. 다시 하는 리뷰: 이전 대상 a978ff5, 볼 것 ISSUE-055·058~063과 R27)
+
+아래의 권고 1·2는 '발행한 ISSUE'의 ISSUE-064·065다. 명령의 긴 경로는 리뷰가 쓴 대로 `$R`(작업 트리)과 `$S`(임시 폴더)로 줄여 적었다. 리뷰의 글:
+
+**결론:** 차단 0건, 권고 2건입니다. 볼 것의 ISSUE 7개는 모두 고쳐졌고 R27은 참입니다. 빌드와 전체 시험은 모두 통과했습니다.
+
+확인은 HEAD `00dfdb5`에서 했습니다. 대상 커밋 `3d73875`와 다른 것은 `FIXES.md`와 `ISSUES.md`뿐이라 소스와 시험은 같습니다.
+
+저장소의 파일은 고치지 않았고 `git status --short`는 비어 있습니다. 시험이 만드는 `dist/`, `test-results/`, 캐시만 바뀌었습니다. 임시 파일은 `$S` 아래의 `h/`, `dist*/`, `check.log`, `rereview.diff`입니다.
+
+### R별 판정
+
+**R27: 참**
+- ROADMAP: 끝낸 것은 `[x]`와 (080), 남은 것은 까닭과 함께 있습니다.
+- CHANGELOG, HANDOFF, PROJECT_CONTEXT, DECISIONS의 080 부분을 코드·측정과 맞춰 봤습니다. 어긋난 것은 아래 권고 1의 드문 자리 하나뿐입니다(`docs/DECISIONS.md:786`의 "크롬에 맡긴다").
+- IMPLEMENTATION 변경 표 98줄은 `git diff --name-status main...3d73875`의 파일과 정확히 같습니다(기계 비교).
+
+### ISSUE별 확인
+
+| ISSUE | 고쳐졌는지 | 근거 |
+| --- | --- | --- |
+| 055 | 예 | 옮기기 되돌리기, 위쪽의 이름·폴더·더함·뺌, 끌기, 하나만 남기기에서 맨 위에 보이던 줄이 모두 제자리(m2 208단계, m7 끌기 85가지, 3,000개 24단계) |
+| 058 | 예 | ISSUE에 적힌 ㉠㉡은 모두 0건(m1 416단계). ㉢은 80단계 중 1건이 3~4px(권고 2). `keepPlaces`를 끈 사본에서는 같은 측정이 52단계 중 26건 밀려, 측정이 문제를 잡는 것도 확인. 다만 ㉠ 셋째 줄의 입력은 목록의 첫 줄이 일부 보이는 자리에서 남아 있어 권고 1로 적음 |
+| 059 | 예 | 두 폭에서 여섯 가지 모두 Tab으로 간 '되돌리기'가 Enter로 됨 |
+| 060 | 예 | 브라우저 9가지 모두 기대대로. 모델 견줌 200,000번(⌘Z 338,292번) 틀림 0 |
+| 061 | 예(문서) | `DESIGN.md:71`의 새 글과 실제가 같음 |
+| 062 | 예(문서) | `DESIGN.md:88`의 새 글과 실제가 같음 |
+| 063 | 예 | 두 폭에서 Delete 바로, 2.6초 뒤, 키를 누른 뒤에는 옆 타일이 보이게 스크롤. 2초 안이거나 휠만 굴렸으면 스크롤하지 않음 |
+
+### 실행한 확인
+
+- 다시 읽기:
+
+  명령을 하나하나 옮기지 않고 묶어 적습니다. `Read`, `cat`, `sed -n`, `grep -n`, `awk`로 아래를 읽었습니다. 기다리며 로그를 본 `sleep`·`tail`·`ps`도 뺐습니다.
+  - 기록 폴더의 DESIGN, IMPLEMENTATION, FIXES(전체), ISSUES(제목 전체와 055~063)
+  - `.workflow/PROJECT_CONTEXT.md`, `CHANGELOG.md`, `docs/ROADMAP.md`, `docs/HANDOFF.md`(전체), `docs/DECISIONS.md`(080 절과 706~710줄), README·STORE·PRIVACY(되돌리기·사진 줄만)
+  - `src/gallery/`의 `gallery.ts`(관련 부분), `undo.ts`, `render.ts`, `view.ts`, `dock.ts`, `tag-editor.ts`, `inline-edit.ts`, `thumbnail-editor.ts`, `photo-store.ts`, `preview-watch.ts`, `search.ts`, `styles/*.css`의 관련 부분, `src/storage/`의 두 저장소
+  - `tests/e2e/`의 `undo.spec.ts`, `custom-thumbnails.spec.ts`, `drag-sort.spec.ts`, `fixtures.ts`의 관련 부분, `package.json`, `playwright.config.ts`
+
+  "실행·검증 명령" 절은 볼 것이 아니라 따로 실행해 맞춰 보지 않았습니다. 적힌 명령이 `package.json`과 맞는 것만 읽어 확인했습니다.
+- diff:
+
+  ```
+  git status --short | head -20; git log --oneline -15; git rev-parse HEAD; ls -la branches/080-feature-finish-roadmap/; wc -c branches/080-feature-finish-roadmap/*
+  git diff --stat a978ff5dfee9bf119701b5ab5bd5fc8a4af39d35...3d73875b67257007903d5e9b7b26965c0343d223; echo ---; git diff --name-status main...3d73875b67257007903d5e9b7b26965c0343d223
+  git diff a978ff5dfee9bf119701b5ab5bd5fc8a4af39d35...3d73875b67257007903d5e9b7b26965c0343d223 > $S/rereview.diff; wc $S/rereview.diff; grep -n '^diff --git' $S/rereview.diff
+  git diff --stat 3d73875b67257007903d5e9b7b26965c0343d223 HEAD; git diff 3d73875b67257007903d5e9b7b26965c0343d223 HEAD -- branches/080-feature-finish-roadmap/ISSUES.md; cat tests/e2e/fixtures.ts
+  git diff a978ff5dfee9bf119701b5ab5bd5fc8a4af39d35...3d73875b67257007903d5e9b7b26965c0343d223 -- src/ tests/unit
+  git diff a978ff5dfee9bf119701b5ab5bd5fc8a4af39d35...3d73875b67257007903d5e9b7b26965c0343d223 -- CHANGELOG.md docs/ branches/080-feature-finish-roadmap/DESIGN.md branches/080-feature-finish-roadmap/IMPLEMENTATION.md; tail -1 $S/check.log
+  diff <(git diff --name-status main...3d73875b67257007903d5e9b7b26965c0343d223 | awk '{print $NF}' | sort) <(grep -oE '^\| `[^`]+`' branches/080-feature-finish-roadmap/IMPLEMENTATION.md | sed 's/^| `//;s/`$//' | sort -u) | head -60; grep -c '^| `' branches/080-feature-finish-roadmap/IMPLEMENTATION.md
+  ```
+  - 작업 트리는 깨끗합니다. 이전 대상과는 12개 파일(+593/−70), main과는 98개 파일이 다릅니다. 변경 표와의 차이는 없습니다.
+  - 셋째 명령(경로 없는 diff, 1,063줄)을 읽었습니다. 그 안의 `REVIEW.md` 부분은 근거로 쓰지 않으므로 읽지 않았습니다.
+  - main의 코드는 `git show main:src/gallery/gallery.ts`를 `grep`·`sed`·`awk`로 이어 읽기만 했습니다(`refreshTags`, `applyFilter`, `holdPage`, `openEditor`).
+- 빌드·시험:
+
+  ```
+  (time npm run check) > $S/check.log 2>&1; echo "exit $?" >> $S/check.log
+  ```
+  타입 검사와 빌드 통과, 단위 시험 44파일 592개 통과, 브라우저 시험 354개 통과(14.0분), exit 0. 실패·건너뜀·흔들림은 없습니다.
+
+  GitHub의 리눅스 확인(실행 51317944366, 같은 코드의 커밋 00dfdb5)의 `npm run check` → 성공. 브라우저 354개 통과(다시 돌린 시험 없음).
+- 경계 값:
+
+  스크립트는 `$S/h`에 있고, `$S/dist`는 이 빌드의 사본입니다(`$R/dist`와 `cmp` 같음). 기대값은 앞에 적은 DESIGN 문장에서 먼저 정했습니다. 폭은 1000px과 1440px, 보기는 목록·작은·보통·큰 타일입니다.
+
+  | 입력 | 기대 | 결과 |
+  | --- | --- | --- |
+  | 다른 곳에서 태그를 붙이고 뗌(위의 1개·8개·30개, 머리줄에 가린 줄, 첫 태그·마지막 태그, 태그 10개), 검색 있음·없음 | 맨 위 줄 제자리(:101) | 416단계 0건 |
+  | 옮기기 되돌리기(단추, ⌘Z), 위의 이름·폴더·더함·뺌, 독에서 태그 고치기 | 같음 | 208단계 0건 |
+  | 중복·태그 없음 등 다른 보기 / 폴더 창 / 480px 폭 | 같음 | 152 / 112 / 16단계 0건 |
+  | 썸네일과 태그가 한꺼번에, 잇따라 | 같음 | 1000px 40단계 중 1건(권고 2), 1440px 40단계 0건 |
+  | 그려진 적 없는 위쪽, 결과가 거의 다 빠짐, 하나도 안 남음 | 갈 수 없으면 끝까지, 안 남으면 스크롤 안 함(:101~102) | 96단계 중 14건 표시. 12건은 목록이 짧아 스크롤할 수 없는 때로 문서대로임. 2건은 측정이 동기화 저장소의 분당 쓰기 한도를 넘긴 탓으로 봄(큰 타일만 따로 돌리니 100개 모두 돌아옴) |
+  | 배율 2·1.5·1.25 / 북마크 3,000개 | 제자리 | 36 / 24단계 0건 |
+  | 끌어서 옮기고 ⌘Z | 제자리 | 85가지 0건 |
+  | 여기서 고친 타일이 결과에서 빠짐, 하나만 남기기, 폴더 이름 | 제자리. 고친 타일이 일부만 보였으면 보이게 스크롤(:100~101) | 96가지 중 15건 표시. 모두 머리줄에 일부 가린 타일을 고친 때라 문서대로임 |
+  | 편집기를 연 동안 다른 곳에서 바뀌고, 닫음 | 제자리 | 96가지 0건 |
+  | 첫 줄이 일부 보일 때 태그 줄이 생기고 없어짐 | 제자리(:102) | 검색 없으면 0px, 검색 중 56px(권고 1) |
+  | 태그 보기에서 태그를 열지 않고 내린 채 태그 하나가 늚·줆 | 정한 것 없음 | 스크롤 값 그대로. 새 태그 뒤의 태그만 한 줄 넘어감. 이 작업이 바꾼 동작이 아님(코드로 봄) |
+  | 059: 태그를 떼고 Tab으로 '되돌리기'에 간 뒤 Enter, 여섯 가지 | 되돌려짐 | 두 폭 모두 됨 |
+  | 060: 저장 둘 실패(두 순서), 셋 실패, 폴더와 북마크, 하나만 성공(두 순서), 사이에 지움, 사이에 되돌림, 같은 편집기의 두 실패 | 모두 못 하면 앞선 변경을 되돌릴 수 있음, 하나라도 저장했으면 없음(:71) | 9가지 기대대로 |
+  | 061: 저장 중 빈 검색칸 ⌘Z(편집기 열림·닫힘), 저장 뒤, 저장 못 한 뒤 | 열렸으면 말 없음, 닫혔으면 '되돌릴 것이 없습니다.', 못 했으면 다시 됨(:71) | 기대대로 |
+  | 062: 북마크·폴더 사진 저장 중 이름·태그·썸네일 편집기를 엶 | 폴더 사진은 닫힌 뒤, 북마크 사진은 이름 칸일 때만 닫힌 뒤(:88) | 기대대로 |
+  | 063: 되돌린 뒤 Delete, 2.6초 뒤, 키 뒤, 2초 안, 휠만, 되돌리지 않은 때 | :100 | 두 폭 모두 기대대로 |
+  | 3,000개에서 다른 곳이 태그 하나를 바꿈(걸린 시간) | 정한 것 없음 | 긴 작업의 가운데 값 54~73ms, 최대 83ms. 끈 사본은 대부분 50ms 아래 |
+
+  ```
+  node $S/h/undo-model.mjs; tail -3 $S/h/m1.log
+  cd $S/h && VERBOSE=1 WIDTHS=1000 VIEWS=list,medium BYS=-20 node m1.mjs 2>&1 | tail -80
+  cd $S/h && (time node m1.mjs) > m1.log 2>&1; tail -40 m1.log
+  cd $S && rm -rf dist-nokeep && cp -R dist dist-nokeep && python3 - [스크립트] ; cd h && EXT=$S/dist-nokeep WIDTHS=1000 VIEWS=list,medium BYS=-20 timeout 170 node m1.mjs 2>&1 | tail -30
+  cd $S/h && VERBOSE=1 WIDTHS=1000 VIEWS=list,medium timeout 175 node m2.mjs 2>&1 | tail -70
+  cd $S/h && python3 - [스크립트] ; (time node m2.mjs) > m2.log 2>&1; cat m2.log
+  cd $S/h && VERBOSE=1 ONLY=DE WIDTHS=1440 timeout 170 node m2.mjs 2>&1 | tail -30
+  cd $S/h && timeout 175 node m4.mjs 2>&1 | tail -40
+  cd $S/h && sed 's/`062 the photo of ${what}, B/`062 [open ${open}, still ${still}] the photo of ${what}, B/' m4.mjs > m4b.mjs && for n in 1 2 3; do ONLY="062 A rename" timeout 100 node m4b.mjs 2>&1 | tail -3; done
+  cd $S/h && for kind in tags thumb; do for n in 1 2; do ONLY="062 A $kind" timeout 100 node m4b.mjs 2>&1 | tail -2; done; done
+  cd $S/h && timeout 175 node m5.mjs 2>&1 | tail -40
+  cd $S/h && node m5b.mjs; echo ----; node m5b.mjs shift
+  cd $S/h && VERBOSE=1 ONLY=looks WIDTHS=1000 timeout 177 node m3.mjs 2>&1 | tail -45
+  cd $S/h && (time (ONLY=scopes node m3.mjs; ONLY=windows node m3.mjs; ONLY=edges node m3.mjs; ONLY=narrow node m3.mjs)) > m3a.log 2>&1; cat m3a.log
+  cd $S/h && for w in 1000 1440; do VERBOSE=1 ONLY=edges VIEWS=large WIDTHS=$w timeout 80 node m3.mjs; done
+  cd $S/h && (time (VERBOSE=1 ONLY=scale node m3.mjs; ONLY=many VERBOSE=1 node m3.mjs)) > m3b.log 2>&1; cat m3b.log
+  cd $S/h && ONLY=looks WIDTHS=1440 timeout 178 node m3.mjs; ONLY=looks WIDTHS=1000 VIEWS=large timeout 60 node m3.mjs
+  cd $S/h && WAIT=120 HEIGHTS=1 timeout 100 node d1.mjs
+  cd $S/h && (time timeout 580 node d2.mjs) > d2.log 2>&1; cat d2.log
+  cd $S/h && python3 - [스크립트] ; (for ext in dist dist-nokeep; do echo "== $ext"; EXT=$S/$ext WIDTHS=1000,1440 VIEWS=small,medium,large COUNT=30 node d2.mjs; done; echo "== dist x2"; SCALE=2 WIDTHS=1000,1440 VIEWS=small,medium,large COUNT=30 node d2.mjs) > d2.log 2>&1; cat d2.log
+  cd $S/h && (echo "== dist"; node d3.mjs; echo "== dist-nokeep"; EXT=$S/dist-nokeep node d3.mjs) > d3.log 2>&1; cat d3.log
+  cd $S/h && timeout 175 node m6.mjs
+  cd $S/h && VERBOSE=1 ONLY=drag WIDTHS=1000 timeout 175 node m7.mjs
+  cd $S/h && sed -i '' 's/const \[from, to\] = \[inSight.at(-1), inSight\[0\]\];/const [from, to] = [inSight.at(-2), inSight[0]];/' m7.mjs && grep -c "inSight.at(-2)" m7.mjs && ONLY=drag timeout 178 node m7.mjs
+  cd $S/h && (time (ONLY=leave,keep,folder VERBOSE=1 node m7.mjs)) > m7.log 2>&1; cat m7.log
+  cd $S/h && python3 - [스크립트] ; (time (ONLY=leave,keep,folder node m7.mjs)) > m7.log 2>&1; cat m7.log
+  cd $S/h && node d4.mjs; echo; CLOSE=only node d4.mjs; echo; VIEW=large node d4.mjs; echo; BY=-20 node d4.mjs
+  cd $S/h && timeout 175 node m8.mjs
+  cd $S && rm -rf dist-start && cp -R dist dist-start && grep -n "if (first < 1) return" dist-start/gallery/gallery.js && python3 - [스크립트] ; cd h && EXT=$S/dist-start timeout 170 node m8.mjs
+  cd $S && sed -n 9405,9450p dist/gallery/gallery.js && rm -rf dist-wide && cp -R dist dist-wide && python3 - [스크립트] ; cd h && for e in dist dist-nokeep dist-wide; do echo "== $e"; EXT=$S/$e WAIT=100 COUNT=13 timeout 60 node d1.mjs | tail -1; done
+  cd $S/h && EXT=$S/dist-wide WIDTHS=1000 VIEWS=small,medium,large COUNT=30 timeout 170 node d2.mjs
+  cd $S/h && timeout 178 node m9.mjs
+  cd $S/h && timeout 170 node m10.mjs
+  cd $S/h && for e in dist dist-nokeep; do echo "== $e"; EXT=$S/$e timeout 85 node perf.mjs; done
+  for e in dist dist-start; do echo "== $e"; EXT=$S/$e timeout 60 node m11.mjs; done
+  cd $S && rm -rf dist-top && cp -R dist dist-top && python3 - [스크립트] ; cd h && export EXT=$S/dist-top && echo "== rank"; timeout 40 node m11.mjs; echo "== elsewhere"; timeout 120 node m8.mjs
+  cd $S/h && EXT=$S/dist-top timeout 170 node m10.mjs
+  ```
+  처음 돌릴 때 내 스크립트 탓으로 어긋난 것은 고치거나 따로 돌려 다시 쟀습니다.
+  - m2 2건: 앞 구간의 태그가 남음
+  - m4 1건: 앞 경우의 사진이 남음
+  - m7 끌기 2건: 단축키 안내에 가린 타일을 끎
+  - m7 멈춤: 없는 타일을 가리킴
+  - d2 멈춤: 쓰기 한도
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+- 작업 밖 원인으로 막힌 확인:
+
+  없습니다. 다만 두 가지 한계가 있습니다.
+  - "다른 PC"의 변경은 실제 두 기기가 아니라 확장의 서비스 워커에서 동기화 저장소와 북마크를 바꿔 흉내 냈습니다.
+  - 권고 1이 main에서도 같은지는 main을 실행해 봐야 확실합니다.
+
+리뷰가 돌려준 말을 옮겼다.
+
+### 발행한 ISSUE
+
+ISSUE-064, ISSUE-065(둘 다 권고).
+
 ## 최종 확인
 
 대상 커밋: 없음
