@@ -44,8 +44,17 @@ export class TagsChanged {
   }
 }
 
+/** A change made (`what`) and how to go back from it; `undone` once its toast's button did. */
+interface Kept {
+  what: string;
+  run: WayBack;
+  undone?: boolean;
+}
+
 export class UndoKeeper {
-  private kept: { what: string; run: WayBack } | undefined;
+  private kept: Kept | undefined;
+  /** How many changes were made so far, with a way back or without. */
+  private made = 0;
 
   /**
    * Keeps `run` for the change just made, in place of the one before (`what` names the change for who
@@ -53,12 +62,14 @@ export class UndoKeeper {
    * goes back from that very change, a newer one kept or not.
    */
   keep(what: string, run: WayBack): { label: string; run: () => void } {
-    const kept = { what, run };
+    const kept: Kept = { what, run };
     this.kept = kept;
+    this.made += 1;
     return {
       label: t('common.undo'),
       run: () => {
         if (this.kept === kept) this.kept = undefined;
+        kept.undone = true;
         run(t('restore.done'));
       },
     };
@@ -66,10 +77,17 @@ export class UndoKeeper {
 
   /**
    * The change just made (a thumbnail, a cleanup) has no way back, or one is only being made: nothing is
-   * kept, so that the keys never go back from an older change in its place.
+   * kept, so that the keys never go back from an older change in its place. Returns how to keep the older one
+   * after all, when the change was not made (a photo that could not be saved): unless a newer one was made, or
+   * it was undone, meanwhile.
    */
-  forget(): void {
+  forget(): () => void {
+    const { kept } = this;
+    const made = (this.made += 1);
     this.kept = undefined;
+    return () => {
+      if (kept && !kept.undone && this.made === made) this.kept = kept;
+    };
   }
 
   /** Runs the way back kept, once; false when there is none. */

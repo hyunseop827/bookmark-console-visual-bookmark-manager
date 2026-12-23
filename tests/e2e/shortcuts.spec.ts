@@ -182,6 +182,7 @@ test('without a key, the window shows the three steps, and the key set in Chrome
   await openGallery(page, extensionId);
   // Once on this PC, a toast offers to set it; its button opens the window.
   await expect(page.locator('#status')).toContainText('단축키 하나로 어느 탭에서든 갤러리를 열 수 있습니다.');
+  await page.locator('#search').focus();
   await page.locator('#status').getByRole('button', { name: '설정하기' }).click();
   await expect(page.locator('#shortcuts-dialog')).toBeVisible();
   await expect(page.locator('#shortcuts-open-state')).toHaveText('갤러리를 여는 키가 아직 없습니다. 세 단계면 됩니다:');
@@ -202,6 +203,10 @@ test('without a key, the window shows the three steps, and the key set in Chrome
   await expect(page.locator('#shortcuts-chrome-keys tr[data-command="_execute_action"] .shortcut-key')).toHaveText('Ctrl+Shift+Y');
   await expect(page.locator('#shortcuts-chrome-keys tr[data-command="quick-add"] td')).toHaveText('정해지지 않음');
   await expect(page.locator('#shortcuts-open-steps')).toBeHidden();
+  // Closed, focus is where it was before the toast's button (080).
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#shortcuts-dialog')).toBeHidden();
+  await expect(page.locator('#search')).toBeFocused();
   // Not offered again.
   await page.reload();
   await expect(page.locator('body[data-ready="true"]')).toBeVisible();

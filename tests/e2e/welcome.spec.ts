@@ -201,7 +201,10 @@ test('after an update, the next gallery says so once, with a way to what changed
   await open();
   await expect(page.locator('#status')).toContainText(`새 버전(${version})으로 업데이트됐습니다.`);
   const tabs = await keepTabs(page);
+  await page.locator('#search').focus();
   await page.locator('#status').getByRole('button', { name: '바뀐 점' }).click();
+  // Focus goes back where it was, for when the page is come back to.
+  await expect(page.locator('#search')).toBeFocused();
   expect(await tabs()).toEqual([{ url: 'https://github.com/hyunseop827/chrome-bookmarker/blob/main/CHANGELOG.md' }]);
   expect(await kept()).toEqual({});
   await open();

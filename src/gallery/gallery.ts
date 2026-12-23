@@ -82,6 +82,7 @@ import {
   createFolderPicture,
   drawFolderPicture,
   folderSummary,
+  keyOfElement,
   previewFolderLook,
   previewLook,
   renderCards,
@@ -115,7 +116,7 @@ import {
   type TagGroup,
   type TagOrder,
 } from './tag-index';
-import { startThumbnailEditor, type ThumbnailEditor } from './thumbnail-editor';
+import { startThumbnailEditor, type ThumbnailEditor, type ThumbnailEditorOptions } from './thumbnail-editor';
 import { BOTTOM_EDGE, GUIDE_ROOM } from './folder-window';
 import { restBackdrop } from './backdrop';
 import { startFolderWindows, type FolderWin } from './folder-windows';
@@ -496,7 +497,12 @@ function offerShortcut(): void {
     } catch {
       return;
     }
-    showStatus(t('shortcuts.hint'), 'info', { label: t('shortcuts.hintAction'), run: () => shortcutsWindow.open() });
+    const run = () => {
+      // First, so that focus is back there again once the window closes (080).
+      focusBeforeToast();
+      shortcutsWindow.open();
+    };
+    showStatus(t('shortcuts.hint'), 'info', { label: t('shortcuts.hintAction'), run });
   });
 }
 
@@ -515,7 +521,11 @@ async function sayUpdated(): Promise<boolean> {
   if (document.hidden) await new Promise((seen) => document.addEventListener('visibilitychange', seen, { once: true }));
   const version = await takeUpdate().catch(() => undefined);
   if (version === undefined) return false;
-  showStatus(t('update.done', { version }), 'info', { label: t('update.whatsNew'), run: () => void chrome.tabs.create({ url: CHANGES_URL }) });
+  const run = () => {
+    focusBeforeToast();
+    void chrome.tabs.create({ url: CHANGES_URL });
+  };
+  showStatus(t('update.done', { version }), 'info', { label: t('update.whatsNew'), run });
   return true;
 }
 
@@ -607,7 +617,7 @@ async function loadAndDraw(): Promise<void> {
   carrying = carrying.then(carryFolderLooks).catch(() => undefined);
   forgetFolderPhotos();
   buildOuterTiles();
-  render();
+  render(true);
   // The dock's height follows where it starts, which the first drawing set (045).
   syncDockTop();
   const first = document.body.dataset.ready !== 'true';
@@ -1006,10 +1016,12 @@ async function dropTile(id: string, target: HTMLElement, placement: Placement): 
 
 /**
  * Draws the cards (the search view while there is a query, else the outer view), the open folder
- * window, the tag bar and the search result for the current bookmarks, tags and query.
+ * window, the tag bar and the search result for the current bookmarks, tags and query. With what `changed`
+ * (080: bookmarks, tags or looks, here or elsewhere), what shows stays where it is on the screen (keepPlace).
  */
-function render(): void {
+function render(changed = false): void {
   const restoreFocus = rememberFocus();
+  const places = changed ? [cards, ...windows.all().map((win) => win.cards)].map(keepPlace) : [];
   searching = parseSearch(search.value).length > 0;
   // Every bookmark at once (a search's, 북마크's, or an open tag's, 078) comes in without the tiles' entrance.
   cards.classList.toggle('cards--instant', searching || scope === 'bookmarks' || scope === 'tags');
@@ -1036,6 +1048,7 @@ function render(): void {
   for (const win of windows.all()) renderFolderWindow(win);
   renderTagBar();
   applyFilter();
+  for (const keep of places) keep();
   restoreFocus();
 }
 
@@ -1088,11 +1101,27 @@ function focusTarget(list: HTMLElement | null, index: number, id: string, kind: 
 }
 
 /**
+ * What focus was put back on without scrolling, from the toast's button (080). A redraw while it is there still
+ * (of what was undone, a moment later) does not scroll either.
+ */
+let stillFocused: Element | null = null;
+
+/**
  * Notes which tile button has focus (`active`), and returns a function that puts focus back on the same
  * button of the redrawn tile, so a redraw (a change made here or elsewhere) does not drop it. Put back only
  * later on (`still`), it never scrolls: the page may show something else by then.
  */
-function rememberFocus(active: Element | null = document.activeElement, still = false): () => void {
+function rememberFocus(active: Element | null = document.activeElement, still = active === stillFocused): () => void {
+  const restore = focusAgain(active, still);
+  if (!still) return restore;
+  return () => {
+    restore();
+    stillFocused = document.activeElement;
+  };
+}
+
+/** What rememberFocus returns, without keeping `still` for the next redraw. */
+function focusAgain(active: Element | null, still: boolean): () => void {
   // Focus on a dock button stands for the tile the dock shows (046).
   const inDock = active !== null && dockAside.contains(active);
   // Or for the window it shows (060): the same button again, or (that window closed: its folder gone)
@@ -1103,7 +1132,11 @@ function rememberFocus(active: Element | null = document.activeElement, still = 
     return () => {
       if (document.activeElement !== document.body && document.activeElement !== null) return;
       const now = dock.chosenWindow();
-      if (!now) return;
+      if (!now) {
+        // Let go of meanwhile (080: a press on the page's background), its window open still: into it.
+        if (shownWindow.open) windows.of(shownWindow)?.close.focus();
+        return;
+      }
       const same = now === shownWindow && action !== undefined ? dockAside.querySelector<HTMLElement>(`.dock-action[data-action="${action}"]`) : null;
       (same ?? dockAside.querySelector<HTMLElement>('.dock-action'))?.focus();
     };
@@ -1174,7 +1207,8 @@ function rememberFocus(active: Element | null = document.activeElement, still = 
     if (same && !inDock) target.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
     else if (same && dockAction !== undefined && dock.chosenTile() === target) {
       dockAside.querySelector<HTMLElement>(`.dock-action[data-action="${dockAction}"]`)?.focus();
-    } else if (!same) focusTile(target, seen);
+      // Or the dock let go of it meanwhile (080: a press on the page's background).
+    } else if (!same || focusLost()) focusTile(target, seen);
   };
 }
 
@@ -1367,7 +1401,7 @@ function refreshTags(): void {
   if (scope === 'untagged' || scope === 'tags') {
     redrawingTags = true;
     try {
-      render();
+      render(true);
     } finally {
       redrawingTags = false;
     }
@@ -2059,8 +2093,11 @@ async function undoTagEdit(
   said: string,
   tag?: { back: string; after: string | undefined; reopen: boolean },
 ): Promise<void> {
-  await editDone;
-  if (editing) return;
+  // An editor open still (a photo that could not be read, the next one asked for while one was being saved)
+  // holds the page: done as soon as it closes.
+  do {
+    await editDone;
+  } while (editing);
   const keepFocus = tag ? keepTagFocus : focusBeforeToast;
   const edit = changeTags(() => store.revertTagEdit(changes));
   if (!edit.ok) {
@@ -2231,6 +2268,56 @@ function holdPage(hold: boolean): void {
   holdFrame = requestAnimationFrame(() => {
     holdFrame = requestAnimationFrame(() => holdPage(false));
   });
+}
+
+/**
+ * Keeps what shows of `list` (the page's, or a folder window's) where it is on the screen as what changed is drawn
+ * (080), and returns what to call once it is: the first row that shows stays, however many tiles come or go above it.
+ * Chrome's own way (scroll anchoring) goes along with that row's first tile, a row up as one above it goes, and does
+ * so halfway too, as the tile with focus is taken out. A list whose start shows is left to it, and one with none of
+ * its tiles left is not scrolled.
+ */
+function keepPlace(list: HTMLElement): () => void {
+  const page = list === cards;
+  const scroller = page ? document.documentElement : list;
+  const { scrollTop } = scroller;
+  const shown = () => ([...list.children] as HTMLElement[]).filter((tile) => !tile.hidden);
+  /** Tells how far down what is scrolled each tile is now, lifted by the pointer or not. */
+  const places = () => {
+    let from: number | undefined;
+    return (tile: HTMLElement) => {
+      from ??= (tile.offsetParent?.getBoundingClientRect().top ?? 0) + (page ? scroller.scrollTop : 0);
+      return from + tile.offsetTop;
+    };
+  };
+  const before = shown();
+  const placeOf = places();
+  const edge = scrollTop + (page ? barBottom() : list.getBoundingClientRect().top);
+  const first = before.findIndex((tile) => placeOf(tile) + tile.offsetHeight > edge);
+  if (first < 1) return () => undefined;
+  scroller.style.overflowAnchor = 'none';
+  const place = placeOf(before[first]!);
+  const next = before.findIndex((tile, at) => at > first && tile.offsetTop !== before[first]!.offsetTop);
+  const above = new Set(before.slice(0, first).map(keyOfElement));
+  const others = new Set(before.slice(first).map(keyOfElement));
+  return () => {
+    // Where that row starts now: past as many of those above it, and as few of the others, as can be.
+    const after = shown();
+    const signs = after.map(keyOfElement).map((key) => (above.has(key) ? -1 : others.has(key) ? 1 : 0));
+    let [start, least, sum] = [0, 0, 0];
+    for (const [at, sign] of signs.entries()) {
+      sum += sign;
+      if (sum <= least) [start, least] = [at + 1, sum];
+    }
+    // By the tile in its middle: those at its ends may have gone a row up or down.
+    const middle = after[Math.min(start + Math.floor(((next < 0 ? before.length : next) - first) / 2), after.length - 1)];
+    const by = middle?.offsetParent && signs.some(Boolean) ? places()(middle) - place : 0;
+    // A pixel comes of rounding (offsetTop).
+    if (Math.abs(by) > 1) scroller.scrollTop = scrollTop + by;
+    // From here on Chrome's way again, a search's results too: tiles built anew get their heights as they are drawn.
+    scroller.style.overflowAnchor = '';
+    if (page) holdPage(false);
+  };
 }
 
 /**
@@ -2430,6 +2517,7 @@ function openWithTabsApi(event: MouseEvent): void {
  * plain, with a button for `action` (8 seconds then, to have time for it). An empty message hides it.
  */
 function showStatus(message: string, kind: 'info' | 'error' = 'info', action?: { label: string; run: () => void }): void {
+  const held = status.contains(document.activeElement);
   statusCount += 1;
   status.textContent = message;
   status.classList.toggle('gallery-status--error', kind === 'error' && message !== '');
@@ -2439,13 +2527,23 @@ function showStatus(message: string, kind: 'info' | 'error' = 'info', action?: {
     button.className = 'gallery-status-action';
     button.textContent = action.label;
     button.addEventListener('click', () => {
-      showStatus('');
+      dropToast();
       action.run();
     });
     status.append(button);
   }
   statusMs = action ? UNDO_MS : STATUS_MS;
   startStatusTimer();
+  // Another toast came in place of the one whose button had focus (080).
+  if (held) focusBeforeToast();
+}
+
+/** Takes the toast away as its button is pressed, or ⌘Z on it (080): what is undone puts focus back once it is. */
+function dropToast(): void {
+  const back = backFromToast;
+  backFromToast = undefined;
+  showStatus('');
+  backFromToast = back;
 }
 
 /** How long the toast shown stays, from when nothing holds it. */
@@ -2467,25 +2565,31 @@ function startStatusTimer(): void {
 
 /** How focus goes back where it was before it came to the toast's button (080); none when it came from nowhere. */
 let backFromToast: (() => void) | undefined;
+/** The toast's button that is for. */
+let toastButton: EventTarget | null | undefined;
 
 /**
- * Focus gone with the toast whose 되돌리기 was pressed (080): back where it was before it came there, so the
- * keys go on from the same tile.
+ * Focus gone with the toast's button (080: 되돌리기 pressed, or another toast in its place): back where it was
+ * before it came there, so the keys go on from the same tile.
  */
 function focusBeforeToast(): void {
-  if (focusLost()) backFromToast?.();
+  const back = backFromToast;
   backFromToast = undefined;
+  if (!back || !focusLost()) return;
+  back();
+  stillFocused = document.activeElement;
 }
 
 /**
  * How focus gets to `to` later on, which it left for the toast's button or was going to as an editor closed
  * (080): to it while it shows, else as any drawing has it (drawn anew or gone meanwhile). An editor (on a tile,
  * in the dock, floating) closes as focus leaves it, one on a tile with its field gone by now: to what was edited.
- * `still` as rememberFocus has it: the toast stays while focus is on it, and the page may be scrolled meanwhile.
+ * So do the settings: to their button. `still` as rememberFocus has it: the toast stays while focus is on it, and
+ * the page may be scrolled meanwhile.
  */
 function wayTo(to: HTMLElement, still = false): (() => void) | undefined {
   if (!to.isConnected || to.closest('.card--editing, .dock-editor, .editor-float')) return focusEdited;
-  const drawn = rememberRail(to) ?? rememberFocus(to, still);
+  const drawn = to.closest('#palette') ? () => document.getElementById('palette-button')!.focus() : (rememberRail(to) ?? rememberFocus(to, still));
   return () => {
     if (to.isConnected && to.checkVisibility()) to.focus({ preventScroll: true });
     else drawn();
@@ -2934,6 +3038,24 @@ async function openEditor(action: EditAction): Promise<void> {
   const place = list && card ? placeIn(list, card) : -1;
   // The toast shown now (080), which saving the edit takes away.
   const toast = statusCount;
+  /** Shows the thumbnail or the folder's look now saved. */
+  const applied = () => {
+    clearStatus(toast);
+    const key = item && keysByUrl.get(item.url);
+    if (key !== undefined) onThumbnailsChanged([key]);
+    // A folder's look (064): its tiles, the papers showing it, its windows and the dock.
+    if (kind === 'folderThumb') showColors();
+  };
+  const sayNotSaved = (error: unknown) => {
+    const failed: Record<EditKind, MessageKey> = {
+      rename: 'edit.renameFailed',
+      folder: 'edit.renameFailed',
+      tags: 'edit.tagsFailed',
+      thumb: 'edit.thumbFailed',
+      folderThumb: 'edit.thumbFailed',
+    };
+    showStatus(t(failed[kind], { error: error instanceof Error ? error.message : String(error) }), 'error');
+  };
   const toEdited = (scroll: boolean) => {
     if (card) {
       // The tile edited, else (redrawn or gone) the one for it in its list.
@@ -2941,9 +3063,10 @@ async function openEditor(action: EditAction): Promise<void> {
       if (again && !again.hidden) focusTile(again, scroll);
     } else if (inWindow) {
       // A window's folder (064) has no tile: into the window still showing it, as when it is opened
-      // from the keyboard (its first tile, else its close button).
+      // from the keyboard (its first tile, else its close button). While it is being saved (080), its close
+      // button: a tile there would have the dock go on to it, and close the editor.
       const win = windows.of(action.window!);
-      if (win?.folderId === id && !focusTile(focusableTiles(win.cards)[0], scroll)) win.close.focus();
+      if (win?.folderId === id && (editing || !focusTile(focusableTiles(win.cards)[0], scroll))) win.close.focus();
     }
   };
   focusEdited = () => toEdited(false);
@@ -2972,7 +3095,9 @@ async function openEditor(action: EditAction): Promise<void> {
   editingApart = editingApartHere;
 
   editDone = new Promise((resolve) => {
+    let ended = false;
     const end = ({ committed, error, left }: { committed: boolean; error?: unknown; left?: HTMLElement }) => {
+      ended = true;
       editing = false;
       editingId = undefined;
       editingApart = false;
@@ -2984,20 +3109,10 @@ async function openEditor(action: EditAction): Promise<void> {
       // Focus put back on the dock's button (063), which drawing the tiles again below may take away.
       const active = document.activeElement;
       const dockBack = dockHost && active instanceof HTMLElement && dockAside.contains(active) ? active.dataset.action : undefined;
-      if (error !== undefined) {
-        const failed: Record<EditKind, MessageKey> = {
-          rename: 'edit.renameFailed',
-          folder: 'edit.renameFailed',
-          tags: 'edit.tagsFailed',
-          thumb: 'edit.thumbFailed',
-          folderThumb: 'edit.thumbFailed',
-        };
-        showStatus(t(failed[kind], { error: error instanceof Error ? error.message : String(error) }), 'error');
-      }
+      if (error !== undefined) sayNotSaved(error);
       // The way back from what was edited here (080; a new name's is kept as it is saved): the tags the
-      // bookmark had, or none for a thumbnail or a folder's look.
+      // bookmark had.
       if (kind === 'tags' && item) keepTagsBack(item, tagsChanged);
-      else if (committed && (kind === 'thumb' || kind === 'folderThumb')) undo.forget();
       // The search looks for the name saved from now on, not the one before (079).
       if (savedTitle !== undefined) searchTexts.clear();
       if (committed && forFolder && savedTitle !== undefined) {
@@ -3025,17 +3140,8 @@ async function openEditor(action: EditAction): Promise<void> {
         tagsPending = false;
         showChangedTags();
       }
-      if (committed && kind === 'thumb' && item) {
-        const key = keysByUrl.get(item.url);
-        if (key !== undefined) thumbnailsPending.add(key);
-        clearStatus(toast);
-      }
-      // A folder's look applied (064): its tiles, the papers showing it, its windows and the dock
-      // drawn again now (a photo has no change event of its own; the stores' changes waited for the end).
-      if (committed && kind === 'folderThumb') {
-        clearStatus(toast);
-        showColors();
-      }
+      // Drawn again now (a photo has no change event of its own; the stores' changes waited for the end).
+      if (committed && (kind === 'thumb' || kind === 'folderThumb')) applied();
       if (thumbnailsPending.size > 0) {
         refreshThumbnails(thumbnailsPending);
         thumbnailsPending.clear();
@@ -3077,6 +3183,23 @@ async function openEditor(action: EditAction): Promise<void> {
       resolve();
     };
 
+    /** What the editor of a thumbnail and of a folder's look tell of. */
+    const told: PictureEditorEvents = {
+      returnFocusTo: back,
+      saving: () => {
+        // It has no way back (080), nor then has what was done before it.
+        const keepAfterAll = undo.forget();
+        return (error) => {
+          if (error !== undefined) keepAfterAll();
+          // The editor closed meanwhile, and ended without a change.
+          if (!ended) return;
+          if (error === undefined) applied();
+          else sayNotSaved(error);
+        };
+      },
+      end,
+    };
+
     if (kind === 'folder' && card) {
       startInlineEdit(card, {
         value: folder!.title,
@@ -3104,7 +3227,7 @@ async function openEditor(action: EditAction): Promise<void> {
         end,
       });
     } else if (kind === 'folderThumb' && folder) {
-      const editor = startFolderEditor(folder, card, dockHost, back, end);
+      const editor = startFolderEditor(folder, card, dockHost, told);
       thumbEditor = editor;
       stopApart = editor.stop;
     } else if (kind === 'thumb' && item && card) {
@@ -3119,7 +3242,6 @@ async function openEditor(action: EditAction): Promise<void> {
         turnOnPreviews: () => {
           if (!previewsOn) togglePreviews();
         },
-        returnFocusTo: back,
         setUrl: async (url) => {
           await thumbnailStore.set(key, url);
           // This PC's photo would hide the address just chosen.
@@ -3143,7 +3265,7 @@ async function openEditor(action: EditAction): Promise<void> {
           if (dockHost) dock.endEdit();
           floating?.remove();
         },
-        end,
+        ...told,
       });
       thumbEditor = editor;
       stopApart = editor.stop;
@@ -3176,6 +3298,9 @@ function keepTagsBack(item: BookmarkItem, changed: TagsChanged): void {
   if (edit) undo.keep(t('undo.tags', { name: displayTitle(item) }), (said) => void undoTagEdit([{ key, ...edit }], said));
 }
 
+/** What openEditor gives the thumbnail editor for a bookmark's thumbnail and a folder's look alike. */
+type PictureEditorEvents = Pick<ThumbnailEditorOptions, 'returnFocusTo' | 'saving' | 'end'>;
+
 /**
  * Edits the look of folder `node` (064) with the thumbnail editor's folder mode: in the dock
  * (`dockHost`), else in a panel floating by its tile `card`. Its text and image address are synced
@@ -3188,8 +3313,7 @@ function startFolderEditor(
   node: BookmarkNode,
   card: HTMLElement | null,
   dockHost: HTMLElement | null,
-  back: FocusReturn,
-  end: (result: { committed: boolean; error?: unknown }) => void,
+  told: PictureEditorEvents,
 ): ThumbnailEditor {
   const key = folderKeys.get(node.id)!;
   const photoKey = folderPhotoKey(node.id);
@@ -3210,7 +3334,6 @@ function startFolderEditor(
     currentLook: look?.text !== undefined || color !== undefined ? { ...(look?.text !== undefined && { text: look.text }), ...(color !== undefined && { color }) } : undefined,
     hasPhoto: photos.get(photoKey) !== undefined,
     currentShape: shape,
-    returnFocusTo: back,
     // Its own shape (067), or none (기본): apart from its picture, which stays as it is.
     setShape: async (chosen) => {
       await folderShapes.set(key, chosen);
@@ -3254,7 +3377,7 @@ function startFolderEditor(
       if (dockHost) dock.endEdit();
       floating?.remove();
     },
-    end,
+    ...told,
   });
 }
 
@@ -3269,7 +3392,7 @@ function showColors(): void {
     return;
   }
   buildOuterTiles();
-  render();
+  render(true);
 }
 
 /**
@@ -3823,8 +3946,10 @@ async function removeNewFolder(id: string, name: string, said: string): Promise<
 function undoLast(): void {
   // Only focus on the toast goes with it.
   if (!status.contains(document.activeElement)) backFromToast = undefined;
-  showStatus('');
-  if (!undo.run()) showStatus(t('restore.nothing'));
+  dropToast();
+  if (undo.run()) return;
+  showStatus(t('restore.nothing'));
+  focusBeforeToast();
 }
 
 /**
@@ -4695,11 +4820,20 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
 // The toast stays while focus or the pointer is on it (080).
 status.addEventListener('focusin', (event) => {
   const from = event.relatedTarget;
-  // From nowhere while an edit is being saved, its fields disabled: it left that editor.
-  if (!(from instanceof Node && status.contains(from))) backFromToast = from instanceof HTMLElement ? wayTo(from, true) : editing ? focusEdited : undefined;
+  if (from instanceof HTMLElement) backFromToast = wayTo(from, true);
+  // From nowhere: an edit is being saved, its fields disabled, and it left that editor. On the button it was on
+  // already, the window is in front again: the way back is the one there was.
+  else if (event.target !== toastButton) backFromToast = editing ? focusEdited : undefined;
+  toastButton = event.target;
   startStatusTimer();
 });
-status.addEventListener('focusout', () => setTimeout(startStatusTimer));
+status.addEventListener('focusout', (event) =>
+  setTimeout(() => {
+    // Neither gone with its button (pressed) nor left with the window, which keeps focus on it: put elsewhere.
+    if ((event.target as Element).isConnected && !status.contains(document.activeElement)) backFromToast = toastButton = undefined;
+    startStatusTimer();
+  }),
+);
 status.addEventListener('pointerenter', startStatusTimer);
 status.addEventListener('pointerleave', startStatusTimer);
 showPreviewState();

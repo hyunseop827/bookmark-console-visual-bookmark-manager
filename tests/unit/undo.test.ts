@@ -43,6 +43,36 @@ describe('UndoKeeper (080)', () => {
     expect(undo.run()).toBe(false);
     expect(run).not.toHaveBeenCalled();
   });
+
+  it('keeps the one before after all when that change was not made, unless a newer one was, or it was undone', () => {
+    const undo = new UndoKeeper();
+    const [before, newer] = [vi.fn(), vi.fn()];
+    undo.keep('‘A’ 지우기', before);
+    undo.forget()();
+    expect(undo.run()).toBe(true);
+    expect(before).toHaveBeenCalledTimes(1);
+
+    undo.keep('‘A’ 지우기', before);
+    const afterNewer = undo.forget();
+    undo.keep('‘B’ 옮기기', newer);
+    afterNewer();
+    expect(undo.run()).toBe(true);
+    expect(newer).toHaveBeenCalledTimes(1);
+    expect(undo.run()).toBe(false);
+
+    // A newer one with no way back is one as well.
+    undo.keep('‘A’ 지우기', before);
+    const afterAnother = undo.forget();
+    undo.forget();
+    afterAnother();
+    expect(undo.run()).toBe(false);
+
+    const toast = undo.keep('‘A’ 지우기', before);
+    const afterPress = undo.forget();
+    toast.run();
+    afterPress();
+    expect(undo.run()).toBe(false);
+  });
 });
 
 describe('TagsChanged (080)', () => {

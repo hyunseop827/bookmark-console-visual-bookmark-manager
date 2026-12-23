@@ -28,7 +28,7 @@ import { MAX_THUMBNAIL_TEXT, normalizeLook, normalizeThumbnailUrl, textCharacter
 import { MESSAGES } from './messages';
 import { languageFor, t } from './i18n';
 
-interface ThumbnailEditorOptions {
+export interface ThumbnailEditorOptions {
   /** True for a folder's look (064) rather than a bookmark's thumbnail. */
   folder?: boolean;
   /** The address chosen now (synced), if any. */
@@ -74,6 +74,11 @@ interface ThumbnailEditorOptions {
   showPreview?(draw: ((picture: HTMLElement) => void) | undefined): void;
   /** Called once the editor is gone, before focus goes back and `end` (063: the dock shows its buttons again). */
   closed?(): void;
+  /**
+   * Called as a change begins to be saved, which takes a while for a big photo (080). Returns what to call once
+   * it is saved, or is not (`error`): before `end`, or after it when the editor closed meanwhile (the dock moved on).
+   */
+  saving(): (error: unknown) => void;
   /** Called once when the editor closes: after a change (saved or not) or without one. */
   end(result: { committed: boolean; error?: unknown }): void;
 }
@@ -447,7 +452,10 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
   /** Runs a change; a PhotoError stays in the editor as a warning, anything else closes it. */
   const change = async (work: () => Promise<void>) => {
     warning.hidden = true;
+    const saved = options.saving();
     const error = await run(work);
+    saved(error);
+    if (finished) return;
     if (error instanceof PhotoError) {
       // Said in 이미지, which a folder's 폴더 설정 may not show (069: it opens on 모양).
       if (shown !== 'image') show('image', false);

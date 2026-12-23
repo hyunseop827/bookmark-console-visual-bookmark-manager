@@ -17,7 +17,7 @@
 | 보기 전환(전체·북마크·폴더·태그)과 북마크의 거르기(모두·태그 없음·중복) | `rail.ts`(`Category`, `SHOW_CHOICES`, `BOOKMARK_FILTERS`, `shownChoice`), `gallery.ts`의 `setScope`·`showScope`·`scopeChoice` | 078 |
 | 검색: 낱말, `#태그`, 맞는 정도 순 | `search.ts`, `gallery.ts`의 `applyFilter`·`orderResults`(자리가 바뀐 타일만 옮김)·`holdPage`(결과가 바뀌는 동안 스크롤 고정 끄기), 북마크마다 한 번 만든 찾을 글자 `searchTexts`, 한글 조합 중에는 `searchAsTyped` | 029, 047, 054, 059, 079, 080 |
 | `모두 열기`와 `유튜브로 이어 보기` | `open-all.ts`, `youtube.ts`의 `watchVideosUrl`, `gallery.ts`의 `bookmarksToOpen`, 단추가 생겨도 타일이 밀리지 않게 하는 폭 `styles/controls.css` | 080 |
-| 타일과 목록, 등장 움직임, 정렬, 타일 크기, 다시 그린 뒤 포커스 | `render.ts`(`createCard`·`createFolderCard`·`renderTiles`), `view.ts`, `sort.ts`, `fallback-art.ts`, `gallery.ts`의 `rememberFocus` | 031, 045, 046, 048, 051, 052 |
+| 타일과 목록, 등장 움직임, 정렬, 타일 크기, 다시 그린 뒤 포커스와 보던 곳 | `render.ts`(`createCard`·`createFolderCard`·`renderTiles`), `view.ts`, `sort.ts`, `fallback-art.ts`, `gallery.ts`의 `rememberFocus`·`keepPlace` | 031, 045, 046, 048, 051, 052, 080 |
 | 독(창 폭 1001px부터): 고른 타일이나 앞 폴더 창의 폴더, 그 안의 편집기 | `dock.ts`, `tag-editor.ts`, `thumbnail-editor.ts`, `inline-edit.ts`, `gallery.ts`의 `openEditor` | 042, 060, 063 |
 | 폴더 창 여러 개 | `folder-window.ts`(창 하나), `folder-windows.ts`(여러 창), `gallery.ts`의 `openFolder`·`wireWindow` | 044, 056, 065 |
 | 폴더 타일과 꾸미기: 색·모양·글자·이미지, 이름을 바꾸거나 옮겨도 따라가기 | `render.ts`의 `createFolderPicture`·`createPaper`(폴더 타일에 처음 항목을 `FOLDER_PREVIEWS` 4개까지 줌), `folder-name.ts`, `folder-colors.ts`, `folder-shape.ts`(모양마다 보이는 항목 수 `shapeSlots`: 격자 4, 기본·카드·캡슐 3), `src/storage/folder-color-store.ts`(색 `fc`·모양 `fs`), `src/storage/folder-look-store.ts`(글자·주소 `fl.`), `folder-carry.ts`(`FolderCarrier`: 저장소마다 따로 따라 옮김), `gallery.ts`의 `carryFolderLooks` | 057, 064, 069, 074, 079 |
@@ -45,7 +45,8 @@
 - **저장 형식:** 태그 문서는 버전(`v: 1`)을 검사하고, 모르는 버전이면 덮어쓰지 않고 저장을 멈춥니다. 형식을 바꿀 때는 옛 버전 PC와 옛 백업 파일을 함께 생각합니다.
 - **저장하거나 바깥에 요청하는 것이 늘면:** `docs/PRIVACY.md`와 그 시행일, `docs/STORE.md`의 권한별 사유, `README.md`의 표도 고칩니다.
 - **확장에 들지 않는 파일을 `src/`에 두면:** `scripts/shipped.mjs`의 `NOT_SHIPPED`에 더합니다. 배포 빌드의 파일 목록은 `tests/unit/release.test.ts`의 `SHIPPED`가 지킵니다.
-- **북마크를 고치는 일:** 끝에 `undo.keep`(되돌리는 길)이나 `undo.forget`(되돌릴 수 없음)을 부릅니다. 부르지 않으면 ⌘Z가 그 앞의 일을 되돌립니다.
+- **북마크를 고치는 일:** 끝에 `undo.keep`(되돌리는 길)이나 `undo.forget`(되돌릴 수 없음)을 부릅니다. 부르지 않으면 ⌘Z가 그 앞의 일을 되돌립니다. 오래 걸리는 일(사진 저장)은 시작할 때 `undo.forget`을 부르고, 하지 못했으면 그것이 돌려준 함수를 불러 앞의 것을 다시 쥡니다.
+- **목록을 다시 그리는 일:** 북마크·태그·꾸미기가 바뀌어 그리면 `render(true)`입니다(보던 줄이 제자리에 있음). 보기·정렬·검색을 바꿔 그리면 `render()`입니다.
 - **북마크 트리:** 화면에 보일 것은 `chrome.bookmarks.getTree` 대신 `readBookmarkTree`로 읽고, 북마크바는 `bookmarkBar`로 찾습니다(첫 폴더가 아닐 수 있음).
 - **배경 그림 위에 바로 놓는 단추:** 포커스 테두리에 바탕색 띠가 있어야 합니다. `styles/over-picture.css`의 목록에 그 자리를 더합니다(`home.spec.ts`가 `.home-main`의 것을 잼).
 - **도구 줄(구역 제목 옆의 단추):** 단추를 더하거나 글을 늘리면 `styles/controls.css`에서 두 단추의 자리를 비워 두는 폭도 다시 정합니다. 검색하는 동안 두 단추가 생겨도 타일이 움직이지 않아야 합니다(`home.spec.ts`가 두 언어, 폭 20곳에서 봄).

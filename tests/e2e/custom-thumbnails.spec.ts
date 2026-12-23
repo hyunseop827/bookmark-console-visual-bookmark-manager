@@ -268,7 +268,18 @@ test('an uploaded photo is shrunk, kept on this PC, preferred to the address, an
   expect(await photoKeys(page)).toEqual([]);
 });
 
-test('focus put elsewhere while a photo is saved stays there: in the search field, on the toast’s 되돌리기', async ({
+/** Photos are read only once `read-photo` comes, as a big one takes a while. */
+const readPhotosSlowly = (page: Page) =>
+  page.evaluate(() => {
+    const read = window.createImageBitmap.bind(window);
+    window.createImageBitmap = (async (image: ImageBitmapSource) => {
+      await new Promise((go) => window.addEventListener('read-photo', go, { once: true }));
+      return read(image);
+    }) as typeof window.createImageBitmap;
+  });
+const readPhoto = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('read-photo')));
+
+test('focus put elsewhere while a photo is saved stays there, and what is done meanwhile can be undone', async ({
   context,
   extensionId,
   serviceWorker,
@@ -276,21 +287,14 @@ test('focus put elsewhere while a photo is saved stays there: in the search fiel
   await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  // A photo is read only once told to, as a big one takes a while.
-  await page.evaluate(() => {
-    const read = window.createImageBitmap.bind(window);
-    window.createImageBitmap = (async (image: ImageBitmapSource) => {
-      await new Promise((go) => window.addEventListener('read-photo', go, { once: true }));
-      return read(image);
-    }) as typeof window.createImageBitmap;
-  });
+  await readPhotosSlowly(page);
   const editor = page.locator('.card-thumb-editor');
   /** A photo chosen for `title`, saved while `meanwhile` has put focus elsewhere. */
   const save = async (title: string, meanwhile: () => Promise<void>) => {
     await (await openEditor(page, title, '이미지')).locator('.card-thumb-file').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: solidPng(300, 200) });
     await expect(editor.locator('.card-thumb-url')).toBeDisabled();
     await meanwhile();
-    await page.evaluate(() => window.dispatchEvent(new Event('read-photo')));
+    await readPhoto(page);
     await expect(editor).toHaveCount(0);
     await expect(card(page, title).locator('img.card-image')).toHaveAttribute('src', /^blob:/);
   };
@@ -306,14 +310,137 @@ test('focus put elsewhere while a photo is saved stays there: in the search fiel
   await card(page, 'Y').locator('.card-link').focus();
   await page.keyboard.press('Delete');
   await page.locator('#confirm .confirm-delete').click();
-  const undo = page.locator('#status').getByRole('button', { name: '되돌리기' });
+  const status = page.locator('#status');
+  const undo = status.getByRole('button', { name: '되돌리기' });
   await expect(undo).toBeVisible();
   await save('B', async () => {
     await undo.hover();
     await page.mouse.down();
   });
   await page.mouse.up();
-  await expect(page.locator('#status')).toHaveText('되돌렸습니다.');
+  await expect(status).toHaveText('되돌렸습니다.');
   await expect(card(page, 'Y')).toBeVisible();
   await expect(card(page, 'B').locator('.card-link')).toBeFocused();
+
+  // Deleted meanwhile: its toast stays, and the keys undo it.
+  await save('Y', async () => {
+    await card(page, 'B').hover();
+    await card(page, 'B').locator('.card-delete').click();
+    await page.locator('#confirm .confirm-delete').click();
+    await expect(undo).toBeVisible();
+  });
+  await expect(card(page, 'B')).toHaveCount(0);
+  await expect(undo).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(status).toHaveText('되돌렸습니다: ‘B’ 지우기');
+  await expect(card(page, 'B')).toBeVisible();
+});
+
+test('a photo still being saved as the dock moves on to another tile shows once it is, or is said not to be', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', title: '공부' }));
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await openGallery(page, extensionId);
+  await readPhotosSlowly(page);
+  const editor = page.locator('#dock-editor .card-thumb-editor');
+  /** A photo chosen in the dock for the tile that `choose` chooses, B then chosen while it is saved. */
+  const leave = async (choose: () => Promise<void>, buffer: Buffer) => {
+    await choose();
+    await page.locator('#dock-actions .dock-action[data-action="thumb"]').click();
+    await editor.locator('.card-thumb-file').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer });
+    await expect(editor.locator('.card-thumb-url')).toBeDisabled();
+    await card(page, 'B').locator('.card-title').click();
+    await expect(editor).toHaveCount(0);
+    await readPhoto(page);
+  };
+  await leave(() => card(page, 'A').locator('.card-title').click(), solidPng(300, 200));
+  await expect(card(page, 'A').locator('img.card-image')).toHaveAttribute('src', /^blob:/);
+  await expect(page.locator('#dock-title')).toHaveText('B');
+  const folder = page.locator('.folder-card', { hasText: '공부' });
+  await leave(() => folder.locator('.folder-open').first().focus(), solidPng(300, 200));
+  await expect(folder.locator('img[src^="blob:"]')).toHaveCount(1);
+  await leave(() => card(page, 'Y').locator('.card-title').click(), Buffer.from('not a png'));
+  await expect(page.locator('#status')).toContainText('이미지를 읽을 수 없습니다.');
+});
+
+test('되돌리기 pressed while a window’s folder gets its photo leaves its editor open, and one that is not saved gives focus back', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  await serviceWorker.evaluate(async () => {
+    const { id } = await chrome.bookmarks.create({ parentId: '1', title: '공부' });
+    await chrome.bookmarks.create({ parentId: id, title: 'M', url: 'https://m.example/' });
+  });
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await openGallery(page, extensionId);
+  await readPhotosSlowly(page);
+  const status = page.locator('#status');
+  const undo = status.getByRole('button', { name: '되돌리기' });
+  const editor = page.locator('#dock-editor .card-thumb-editor');
+  /** B deleted, then a photo chosen in the dock, being read. */
+  const choosePhoto = async (choose: () => Promise<void>, buffer: Buffer) => {
+    await card(page, 'B').locator('.card-link').focus();
+    await page.keyboard.press('Delete');
+    await page.locator('#confirm .confirm-delete').click();
+    await expect(card(page, 'B')).toHaveCount(0);
+    await choose();
+    await page.locator('#dock-actions .dock-action[data-action="thumb"]').click();
+    await editor.locator('.card-thumb-part', { hasText: '이미지' }).click();
+    await editor.locator('.card-thumb-file').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer });
+    await expect(editor.locator('.card-thumb-url')).toBeDisabled();
+  };
+  const folder = page.locator('.folder-card', { hasText: '공부' });
+  await folder.locator('.folder-open').first().focus();
+  await page.keyboard.press('Enter');
+  const folderWindow = page.locator('.folder-window[open]');
+  // Its header pressed, the dock shows the window's folder.
+  const chooseWindow = () => folderWindow.locator('.folder-window-header').click({ position: { x: 300, y: 8 } });
+  const pressUndo = async () => {
+    await undo.click();
+    await expect(status).toHaveText('되돌렸습니다.');
+    await expect(folderWindow.locator('.folder-close:not(.folder-maximize)')).toBeFocused();
+    await expect(editor).toBeVisible();
+    await readPhoto(page);
+  };
+  await choosePhoto(chooseWindow, solidPng(300, 200));
+  await pressUndo();
+  await expect(editor).toHaveCount(0);
+  await expect(folder.locator('img[src^="blob:"]')).toHaveCount(1);
+  await expect(folderWindow.locator('.folder-close:not(.folder-maximize)')).toBeFocused();
+  await expect(card(page, 'B')).toHaveCount(1);
+  // One that cannot be read is said in the editor, still there.
+  await choosePhoto(chooseWindow, Buffer.from('not a png'));
+  await pressUndo();
+  await expect(editor).toContainText('이미지를 읽을 수 없습니다.');
+  await expect(editor.locator('.card-thumb-upload')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(card(page, 'B')).toHaveCount(1);
+  await folderWindow.locator('.folder-close:not(.folder-maximize)').click();
+
+  // Not saved while 되돌리기 is held: its words take the toast's place, focus goes to the tile edited, and the
+  // keys undo the delete still.
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new Error('no room');
+    };
+  });
+  await choosePhoto(() => card(page, 'A').locator('.card-title').click(), solidPng(300, 200));
+  await undo.hover();
+  await page.mouse.down();
+  await expect(undo).toBeFocused();
+  await readPhoto(page);
+  await expect(status).toHaveText('썸네일을 바꾸지 못했습니다: no room');
+  await expect(card(page, 'A').locator('.card-link')).toBeFocused();
+  await page.mouse.up();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(status).toHaveText('되돌렸습니다: ‘B’ 지우기');
+  await expect(card(page, 'B')).toHaveCount(1);
 });

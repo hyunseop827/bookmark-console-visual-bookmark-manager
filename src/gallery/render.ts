@@ -609,7 +609,7 @@ function signatureOf(tile: ListEntry): string {
  * Identifies a tile element across redraws: "b<id>" for a bookmark card, "f<id>" for a folder tile,
  * "g<key>" for a page's header in 중복 (062).
  */
-function keyOfElement(element: Element): string | undefined {
+export function keyOfElement(element: Element): string | undefined {
   if (!(element instanceof HTMLElement)) return undefined;
   if (element.classList.contains('card') && element.dataset.id !== undefined) return `b${element.dataset.id}`;
   if (element.classList.contains('folder-card') && element.dataset.folderId !== undefined) return `f${element.dataset.folderId}`;
@@ -700,16 +700,14 @@ export function renderTiles(
     }
     return element;
   });
+  // What is gone or built anew first (080), so that the tiles after it stay in the page as they are, focus in them kept.
+  const staying = new Set<ChildNode>(wanted);
+  for (const child of [...container.childNodes]) if (!staying.has(child)) child.remove();
   // Put each wanted tile in its place, moving only those that are not there yet.
   let next: ChildNode | null = container.firstChild;
   for (const element of wanted) {
     if (element === next) next = element.nextSibling;
     else container.insertBefore(element, next);
-  }
-  while (next) {
-    const after: ChildNode | null = next.nextSibling;
-    next.remove();
-    next = after;
   }
 }
 

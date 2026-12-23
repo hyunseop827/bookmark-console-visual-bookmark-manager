@@ -1,7 +1,8 @@
 // Undoing the last change with the keys (080: Ctrl+Z, ⌘Z on a Mac), its toast still there or not, the
 // toast that waits while it is pointed at or focused, and moving a tile to a folder where there is no dock.
-import type { Page, Worker } from '@playwright/test';
+import type { Locator, Page, Worker } from '@playwright/test';
 import { chooseShow, expect, installModule, placeFolderWindow, test } from './fixtures';
+import { solidPng } from './png';
 
 const UNDO = 'ControlOrMeta+z';
 
@@ -389,6 +390,10 @@ test('the toast stays while focus or the pointer is on it; pressed by the keyboa
   };
   await remove();
   await undo.focus();
+  // Another window in front and this one again, as Chrome tells the button of it.
+  await undo.evaluate((button) => {
+    for (const type of ['focusout', 'focusin']) button.dispatchEvent(new FocusEvent(type, { bubbles: true }));
+  });
   await page.clock.runFor(30_000);
   await expect(undo).toBeFocused();
   await page.keyboard.press('Enter');
@@ -558,6 +563,171 @@ test('scrolled on once focus is on the toast, the page stays there as its 되돌
   await expect(link(5)).toBeFocused();
 });
 
+test('a tile that leaves from under the focus as its move is undone does not move the page, by 되돌리기 or the keys', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const ids = await serviceWorker.evaluate(async () => {
+    const folder = (await chrome.bookmarks.create({ parentId: '1', title: '가' })).id;
+    const inside = (await chrome.bookmarks.create({ parentId: folder, title: '북 40 다음', url: 'https://x.example/' })).id;
+    const others: string[] = [];
+    for (let n = 10; n < 70; n++) others.push((await chrome.bookmarks.create({ parentId: '1', title: `북 ${n}`, url: `https://n${n}.example/` })).id);
+    return { folder, inside, others };
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#sort').selectOption({ label: '이름' });
+  const undo = page.locator('#status').getByRole('button', { name: '되돌리기' });
+  const moved = page.locator(`#cards [data-id="${ids.inside}"]`);
+  const [before, after] = [tile(page, ids.others[30]!), tile(page, ids.others[31]!)];
+  const top = (of: typeof before) => of.evaluate((element) => Math.round(element.getBoundingClientRect().top));
+  for (const way of ['되돌리기', 'the keys']) {
+    await tile(page, ids.folder).locator('.folder-open').focus();
+    await page.keyboard.press('Enter');
+    const inWindow = page.locator(`.folder-window [data-id="${ids.inside}"]`);
+    await inWindow.hover();
+    await inWindow.locator('.card-move').click();
+    await page.locator('#move-list [role="option"]', { hasText: '맨 위' }).click();
+    await expect(undo).toBeVisible();
+    await page.locator('.folder-window[open] .folder-close:not(.folder-maximize)').click();
+    await moved.locator('.card-link').focus();
+    await moved.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 400));
+    await expect.poll(() => top(moved)).toBe(400);
+    const was = await top(before);
+    if (way === '되돌리기') await undo.click();
+    else await page.keyboard.press(UNDO);
+    await expect(moved, way).toHaveCount(0);
+    await expect(after.locator('.card-link'), way).toBeFocused();
+    await expect.poll(async () => Math.abs((await top(before)) - was), way).toBeLessThanOrEqual(1);
+  }
+});
+
+test('what comes and goes above what shows leaves it where it is on the screen, in the page and in a folder window', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const ids = await serviceWorker.evaluate(async () => {
+    const make = async (parentId: string, title: string) => (await chrome.bookmarks.create({ parentId, title, url: `https://${encodeURIComponent(title)}.example/` })).id;
+    const folder = (await chrome.bookmarks.create({ parentId: '1', title: '가' })).id;
+    const [others, inside]: string[][] = [[], []];
+    for (let n = 10; n < 70; n++) others!.push(await make('1', `북 ${n}`));
+    for (let n = 10; n < 50; n++) inside!.push(await make(folder, `안 ${n}`));
+    return { folder, others: others!, inside: inside! };
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const cards = page.locator('#cards');
+  /** Where on the screen each tile of `list` that shows is. */
+  const places = (list: Locator) =>
+    list.evaluate((list) => {
+      const from = Math.max(list.getBoundingClientRect().top, document.querySelector('header')!.getBoundingClientRect().bottom);
+      const shown = ([...list.children] as HTMLElement[]).filter((tile) => tile.getBoundingClientRect().bottom > from && tile.getBoundingClientRect().top < window.innerHeight);
+      return Object.fromEntries(shown.map((tile) => [tile.dataset.id ?? tile.dataset.folderId!, tile.getBoundingClientRect().top]));
+    });
+  /** Makes `change` elsewhere, waits until it shows (`tiles` in `list`, by then), and returns how many of those that showed stay where they were. */
+  const staying = async (list: Locator, change: () => Promise<unknown>, tiles: number) => {
+    const was = await places(list);
+    await change();
+    await expect(list.locator(':scope > *')).toHaveCount(tiles);
+    await page.waitForTimeout(200);
+    const now = await places(list);
+    const all = Object.entries(was);
+    return all.filter(([id, top]) => Math.abs((now[id] ?? Infinity) - top) <= 1).length / all.length;
+  };
+  const remove = (gone: string[]) => serviceWorker.evaluate(async (gone) => void (await Promise.all(gone.map((id) => chrome.bookmarks.remove(id)))), gone);
+  const add = (parentId: string, count: number) =>
+    serviceWorker.evaluate(
+      async ({ parentId, count }) => {
+        for (let n = 0; n < count; n++) await chrome.bookmarks.create({ parentId, index: 1, title: `새 ${n}`, url: `https://new${n}.example/` });
+      },
+      { parentId, count },
+    );
+  const inSight = tile(page, ids.others[30]!);
+  await inSight.locator('.card-link').focus();
+  await inSight.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 400));
+  await page.waitForTimeout(200);
+  // The folder's tile, built anew with one more in it: nothing moves.
+  expect(await staying(cards, () => add(ids.folder, 1), 61)).toBe(1);
+  // One gone: the others move up by one place, those first in their rows alone to the row before.
+  expect(await staying(cards, () => remove([ids.others[5]!]), 60)).toBeGreaterThan(0.6);
+  // In a list of rows all of them stay, however many come or go.
+  await page.locator('#view').selectOption('list');
+  await inSight.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 400));
+  await page.waitForTimeout(200);
+  expect(await staying(cards, () => remove(ids.others.slice(6, 16)), 50)).toBe(1);
+  expect(await staying(cards, () => add('1', 10), 60)).toBe(1);
+  await expect(inSight.locator('.card-link')).toBeFocused();
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await tile(page, ids.folder).locator('.folder-open').focus();
+  await page.keyboard.press('Enter');
+  const list = page.locator('.folder-window[open] .folder-window-cards');
+  await list.locator(`[data-id="${ids.inside[30]}"] .card-link`).focus();
+  await list.evaluate((element) => element.scrollBy(0, 40));
+  await page.waitForTimeout(200);
+  expect(await staying(list, () => remove(ids.inside.slice(2, 12)), 31)).toBe(1);
+  expect(await staying(list, () => add(ids.folder, 10), 41)).toBe(1);
+});
+
+test('from the settings, 되돌리기 gives focus back to their button; from a dock button gone meanwhile, to what the dock showed', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { B, music } = await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId, 1440);
+  const status = page.locator('#status');
+  const undo = status.getByRole('button', { name: '되돌리기' });
+  const last = page.locator('#cards .card', { hasText: 'C' });
+  const remove = async () => {
+    await last.locator('.card-link').focus();
+    await page.keyboard.press('Delete');
+    await page.locator('#confirm .confirm-delete').click();
+    await expect(undo).toBeVisible();
+    await expect(last).toHaveCount(0);
+  };
+  const undone = async () => {
+    await expect(status).toHaveText('되돌렸습니다.');
+    await expect(last).toHaveCount(1);
+  };
+  await remove();
+  await page.locator('#palette-button').click();
+  await page.locator('#palette-language').focus();
+  await undo.click();
+  await undone();
+  await expect(page.locator('#palette')).toBeHidden();
+  await expect(page.locator('#palette-button')).toBeFocused();
+
+  /** Focus goes from the dock's button to the toast's, by a press let go on the page's background: the dock lets go of what it shows. */
+  const letGo = async (action: string) => {
+    await page.locator(`#dock-actions .dock-action[data-action="${action}"]`).focus();
+    await undo.hover();
+    await page.mouse.down();
+    await page.mouse.move(5, 500);
+    await page.mouse.up();
+    await expect(undo).toBeFocused();
+    await expect(page.locator('#dock-actions')).toBeHidden();
+    await page.keyboard.press('Enter');
+    await undone();
+  };
+  await remove();
+  await tile(page, B).locator('.card-link').focus();
+  await letGo('rename');
+  await expect(tile(page, B).locator('.card-link')).toBeFocused();
+  await remove();
+  await tile(page, music).locator('.folder-open').focus();
+  await page.keyboard.press('Enter');
+  const folderWindow = page.locator('.folder-window[open]');
+  // Its empty part pressed, the dock shows the window's folder.
+  await folderWindow.locator('.folder-window-header').click({ position: { x: 300, y: 8 } });
+  await expect(page.locator('#dock-title')).toHaveText('음악');
+  await letGo('rename');
+  await expect(folderWindow.locator('.folder-close:not(.folder-maximize)')).toBeFocused();
+});
+
 test('되돌리기 held for so long that the open tag, taken off its last bookmark, goes still undoes', async ({ context, extensionId, serviceWorker }) => {
   const { A, B } = await seed(serviceWorker);
   await tagElsewhere(serviceWorker, 'https://a.example/', ['재즈']);
@@ -580,6 +750,48 @@ test('되돌리기 held for so long that the open tag, taken off its last bookma
   await page.mouse.up();
   await expect(page.locator('#status')).toHaveText('되돌렸습니다.');
   await expect.poll(() => inFolder(serviceWorker, '1')).toEqual(['A', 'B', 'C', '음악', '공부']);
+});
+
+test('a tag’s new name undone while a photo is saved, and the next editor asked for, goes back once that one closes', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { A, B } = await seed(serviceWorker);
+  await tagElsewhere(serviceWorker, 'https://a.example/', ['재즈']);
+  await tagElsewhere(serviceWorker, 'https://b.example/', ['재즈']);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  // A photo is read only once told to, as a big one takes a while.
+  await page.evaluate(() => {
+    const read = window.createImageBitmap.bind(window);
+    window.createImageBitmap = (async (image: ImageBitmapSource) => {
+      await new Promise((go) => window.addEventListener('read-photo', go, { once: true }));
+      return read(image);
+    }) as typeof window.createImageBitmap;
+  });
+  const status = page.locator('#status');
+  await chooseShow(page, 'tags');
+  await page.locator('#tag-cloud [data-tag-key="재즈"]').click();
+  await page.locator('#tag-rename').click();
+  await page.locator('#folder-name-input').fill('째즈');
+  await page.locator('#folder-name-input').press('Enter');
+  await expect(status).toContainText('째즈');
+  await tile(page, A).hover();
+  await tile(page, A).locator('.card-thumb-edit').click();
+  const editor = page.locator('.editor-float .card-thumb-editor');
+  await editor.locator('.card-thumb-file').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: solidPng(300, 200) });
+  await expect(editor.locator('.card-thumb-url')).toBeDisabled();
+  await tile(page, B).hover();
+  await tile(page, B).locator('.card-thumb-edit').click();
+  await status.getByRole('button', { name: '되돌리기' }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event('read-photo')));
+  await expect(tile(page, A).locator('img.card-image')).toHaveAttribute('src', /^blob:/);
+  await expect(editor.locator('.card-thumb-url')).toBeEnabled();
+  await expect(tile(page, B).locator('.card-tags')).toHaveText('#째즈');
+  await page.keyboard.press('Escape');
+  await expect(status).toHaveText('되돌렸습니다.');
+  await expect(tile(page, B).locator('.card-tags')).toHaveText('#재즈');
 });
 
 test('from the search field, the keys undo a cleanup that left focus there, and the text typed otherwise', async ({ context, extensionId, serviceWorker }) => {
