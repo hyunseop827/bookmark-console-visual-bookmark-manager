@@ -885,6 +885,364 @@ R27만 거짓입니다. 이번 diff의 소스는 `gallery.ts`·`inline-edit.ts`�
 
 ISSUE-046~048(차단), ISSUE-049(권고).
 
+## A 6차
+
+대상 커밋: 8c7d483 (리뷰: 서브 에이전트. 다시 하는 리뷰: 이전 대상 4a3d05b, 볼 것 ISSUE-046~049와 R27)
+
+아래의 문제 1·2는 '발행한 ISSUE'의 ISSUE-050·051이다. 명령의 긴 경로는 5차처럼 `W`(작업 트리)와 `S`(임시 폴더)로 줄여 적었다. 리뷰의 글:
+
+- ISSUE-046~049는 모두 고쳐졌습니다.
+- 046을 고치면서 새로 생긴 문제가 1건(차단) 있고, 권고가 1건 있습니다.
+- R27은 문제 1 때문에 거짓입니다.
+
+### R별 판정
+
+볼 것에 든 R은 R27뿐이라 다른 R은 따로 판정하지 않았습니다.
+
+**R27: 거짓**
+- 어긋나는 것: `docs/DECISIONS.md:783`("화면 밖이었으면 스크롤하지 않는다 … 보던 곳이 튀지 않게")과 `CHANGELOG.md:53`("화면 밖의 타일이 바뀌어도 보던 곳이 튀지 않습니다")입니다. 문제 1의 입력에서는 튑니다. 다른 어긋남은 찾지 못했습니다.
+- 맞는 것
+  - `docs/ROADMAP.md`: 끝낸 항목은 `[x]`와 (080), 남은 `[ ]`는 모두 까닭이 있습니다.
+  - HANDOFF·PROJECT_CONTEXT·README·STORE에 바뀐 동작과 어긋나는 말이 없습니다.
+  - `IMPLEMENTATION.md` 변경 표는 `git diff --name-only main...대상`의 97개 파일과 같습니다.
+
+### ISSUE별 확인
+
+| ISSUE | 고쳐졌나 | 근거 |
+| --- | --- | --- |
+| 046 | 예 | 이름·태그·썸네일·폴더 설정 편집기를 연 채 되돌리기를 누르면(0·90·400ms, 1000·1440px) 고치던 타일로 갑니다. 이름을 고친 채 눌러도 되돌려집니다. 빠진 타일, 폴더 창, 독, 옮기기·중복·태그 알림도 설계대로입니다. 스크롤은 문제 1로 따로 적습니다. |
+| 047 | 예 | `DESIGN.md:80`에 ‹ ›와 밀려난 태그가 들어갔고 동작과 맞습니다(1000·1440px). |
+| 048 | 예 | 태그를 치거나 떼고 Shift+Tab을 누르면 다시 그려진 폴더 단추로 갑니다. 그 단추가 없어졌으면 연 태그로, 그것도 없으면 보이는 태그로 갑니다. |
+| 049 | 예 | 코드는 그대로 두고 `DESIGN.md:87`에 적은 고침입니다. 적힌 경우를 모두 실행했고 문장과 맞습니다. |
+
+### 실행한 확인
+
+따로 적지 않으면 작업 트리 루트에서 실행했습니다. 스크립트 본문은 `(본문 생략)`으로 적었습니다. DESIGN·IMPLEMENTATION·ISSUES·FIXES, diff, `src/gallery/`의 `gallery.ts`·`inline-edit.ts`·`tag-editor.ts`·`dock.ts`·`thumbnail-editor.ts`는 Read 도구로도 읽었습니다. REVIEW.md는 근거로 쓰지 않았습니다. "실행·검증 명령" 절은 볼 것이 아니라 맞춰 보지 않았습니다. 저장소 파일은 고치지 않았습니다(빌드·시험 결과물만 다시 생김).
+
+- 다시 읽기:
+
+  ```
+  grep -n '^## ISSUE' branches/080-feature-finish-roadmap/ISSUES.md
+  grep -n "function inSight\|function placeIn\|function focusTile\|function reveal\|function focusableTiles\|function cloudTabStop\|function shownTagTiles\|function refreshTags\|function tagTileOf\|function filterTags\|TILE_FOCUS\|function putInPlaceOf\|function showTagsNow\|function showTagTexts\|function scheduleReload\|async function reload\|function holdPage\|RELOAD_MS\|function showColors" src/gallery/gallery.ts
+  cat src/gallery/undo.ts && wc -l src/gallery/dock.ts src/gallery/thumbnail-editor.ts
+  grep -n "실행·검증 명령" -A 40 .workflow/PROJECT_CONTEXT.md | head -80; ls -la S | head -50
+  cat tests/e2e/fixtures.ts | head -420; ls tests/e2e tests/unit; grep -n "dock-editor\|id=\"status\"\|gallery-status" src/gallery/index.html
+  sed -n 2690,2782p src/gallery/gallery.ts; grep -n "card--editing\b" -r src/gallery/styles | head -40
+  cat tests/e2e/undo.spec.ts | sed -n 1,130p; sed -n 255,520p tests/e2e/undo.spec.ts
+  sed -n 130,175p src/gallery/styles/tile-text.css; sed -n 1,130p src/gallery/folder-window.ts | head -150; grep -n "tabindex\|tabIndex" src/gallery/folder-window*.ts src/gallery/index.html | head -20
+  sed -n 60,330p src/gallery/index.html
+  cat CHANGELOG.md; grep -n "^## \|^### " docs/DECISIONS.md | tail -12; grep -n "080" docs/DECISIONS.md | head -60
+  sed -n 735,800p docs/DECISIONS.md
+  grep -n "포커스" docs/HANDOFF.md .workflow/PROJECT_CONTEXT.md docs/ROADMAP.md README.md docs/STORE.md | cut -c1-420; tail -5 S/review6/check.log
+  sed -n 100,215p tests/unit/sort.test.ts
+  ls -la S/e2e S/ | grep -v "\.py\|\.txt\|\.log" | tail -80
+  sed -n 1,130p tests/e2e/tag-view.spec.ts; sed -n 560,640p tests/e2e/tag-view.spec.ts
+  grep -n "showStatus(" src/gallery/*.ts | grep -n "label\|way\|keep\|'info'," ; grep -n "sayUpdated" -A 28 src/gallery/gallery.ts | head -60; grep -n "shortcutHint" -B3 -A 25 src/gallery/gallery.ts | sed -n 1,60p
+  grep -n "^function setScope" -A 40 src/gallery/gallery.ts; sed -n 1860,1960p src/gallery/gallery.ts
+  cat src/gallery/open-all.ts; grep -n "WHEEL_SIZE" -r src/gallery/*.ts | head; grep -n "export function wheelWindow" -A 25 src/gallery/rail.ts; grep -n "export function turnWheel" -A 14 src/gallery/rail.ts
+  sed -n 60,140p branches/080-feature-finish-roadmap/DESIGN.md
+  sed -n 440,510p branches/080-feature-finish-roadmap/ISSUES.md; echo ------; grep -n "## ISSUE-04[6-9]" -A 14 branches/080-feature-finish-roadmap/FIXES.md
+  git diff --stat 8c7d4835960288d5fe07bfb70c6f454bf354cf58 HEAD -- src tests && sed -n 2425,2490p src/gallery/gallery.ts; echo ......; sed -n 2870,3070p src/gallery/gallery.ts
+  sed -n 1088,1180p src/gallery/gallery.ts; echo ......; sed -n 1418,1500p src/gallery/gallery.ts; echo .....; sed -n 4120,4175p src/gallery/gallery.ts; echo ....; sed -n 4670,4692p src/gallery/gallery.ts
+  grep -n "tag-folder" src/gallery/*.ts src/gallery/index.html | head -40; grep -n "function renderTagDetail" -A 75 src/gallery/gallery.ts | head -120
+  sed -n 60,330p src/gallery/index.html | grep -n "id=\"\(main\|cards\|status\|dock\|tag-detail\|tag-cloud\|tag-bar\|tag-folders\|tag-rename\|tag-delete\|open-all\|watch-all\|empty\|search\|dock-editor\)\"" ; grep -n "tag-rename\|tag-delete\|tag-detail" src/gallery/index.html; sed 's/\x1b\[[0-9;]*m//g' S/review6/e2e.log | grep -c "✓"; sed 's/\x1b\[[0-9;]*m//g' S/review6/e2e.log | grep "✘\|failed" | head
+  grep -n "folder-window\|folder-close\|folder-cards\|folder-path\|folder-maximize\|folder-name-input" src/gallery/index.html src/gallery/folder-window*.ts src/gallery/windows*.ts 2>/dev/null | head -50; ls src/gallery | head -80
+  sed -n 150,200p src/gallery/index.html; grep -n "card-thumb-part\|card-thumb-text\|card-text-art\|card-thumb-editor" src/gallery/thumbnail-editor.ts | head -30; grep -n "function openPalette\|export async function chooseShow" -A 14 tests/e2e/fixtures.ts
+  grep -n "R27\|R6 \|R6:\|R6\b\|R7\b" branches/080-feature-finish-roadmap/DESIGN.md | head -30; echo; cat docs/ROADMAP.md
+  grep -rn "beforeToast\|focusBeforeToast\|backFromToast\|focusEdited\|wayTo\|clearStatus" --include=*.md --include=*.ts . --exclude-dir=node_modules --exclude-dir=dist | grep -v "^./branches/080" | head -30; echo ----; grep -n "되돌리기\|되돌리\|편집기\|알림" docs/HANDOFF.md .workflow/PROJECT_CONTEXT.md README.md docs/STORE.md | cut -c1-420 | head -60
+  sed -n 1,75p src/gallery/undo.ts; echo ......; sed -n 3680,3830p src/gallery/gallery.ts
+  sed -n 2010,2100p src/gallery/gallery.ts; echo ......; sed -n 2375,2424p src/gallery/gallery.ts; echo ....; sed -n 4048,4118p src/gallery/gallery.ts
+  grep -n "function focusTarget" -B8 -A 32 src/gallery/gallery.ts; grep -n "function isFolderKind" -A 5 src/gallery/gallery.ts; grep -n "function tileOf" -A 12 src/gallery/gallery.ts
+  sed -n 60,175p src/gallery/inline-edit.ts; echo .....; sed -n 325,440p src/gallery/tag-editor.ts
+  sed -n 478,640p src/gallery/thumbnail-editor.ts
+  grep -n "처음\|규칙\|CHANGELOG" README.md docs/HANDOFF.md CONTRIBUTING.md 2>/dev/null | cut -c1-240 | head -20; sed -n 1,24p CHANGELOG.md
+  sed -n 40,72p docs/HANDOFF.md
+  sed -n 1,60p .workflow/PROJECT_CONTEXT.md | cut -c1-900; grep -n "포커스\|되돌" .workflow/PROJECT_CONTEXT.md | cut -c1-600
+  grep -n "edit.tagsFailed\|storageProblems\|onTagError\|tagView.closed\|sayTagGone(" src/gallery/gallery.ts | head -30; sed -n 3070,3175p src/gallery/gallery.ts
+  grep -n "tagGoneSaid" src/gallery/gallery.ts; grep -n "function closeGoneTag\|openTagKey = undefined" -B 14 -A 14 src/gallery/gallery.ts | sed -n 1,90p; grep -n "PRESS_MS" src/gallery/gallery.ts | head -4
+  sed -n 478,520p src/gallery/gallery.ts; grep -n "updatedTo\|update.done\|바뀐 점" tests/e2e/welcome.spec.ts | head -12; grep -n "DISABLED_KEYS\|shortcuts.hint\|offerShortcut" src/gallery/gallery.ts tests/e2e/*.ts | head; grep -n "close'" src/gallery/palette.ts | head; grep -n "addEventListener('close'" -B 3 -A 14 src/gallery/palette.ts | head -50
+  grep -n "포커스" docs/DECISIONS.md | cut -c1-330 | head -60; grep -n "나중에 바뀐 것" -A 30 docs/DECISIONS.md | cut -c1-300 | head -50
+  sed -n 42,76p docs/DECISIONS.md | cut -c1-360; sed -n 296,306p docs/DECISIONS.md | cut -c1-400
+  D=branches/080-feature-finish-roadmap/DESIGN.md; grep -n "R27" $D; echo "--- R6/R7/R21"; grep -n "^- \`\?R\(6\|7\|21\)\b\|\*\*R\(6\|7\|21\)\*\*\|| R\(6\|7\|21\) |" $D | cut -c1-500; echo "--- 75,76,88,135"; for n in 75 76 88 135; do echo "[$n] $(sed -n ${n}p $D)"; done; echo "--- DECISIONS"; sed -n '768p;783p' docs/DECISIONS.md; echo "--- CHANGELOG"; sed -n 53p CHANGELOG.md; git diff 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1...8c7d4835960288d5fe07bfb70c6f454bf354cf58 -- CHANGELOG.md | grep "^[+-]"
+  sed -n '1144,1178p' src/gallery/gallery.ts; echo "......2455"; sed -n '2455,2490p' src/gallery/gallery.ts; echo "......2918"; sed -n '2918,2972p' src/gallery/gallery.ts; echo "......3052"; sed -n '3052,3062p' src/gallery/gallery.ts; echo "......prev target"; git show 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1:src/gallery/gallery.ts | grep -n "beforeToast" ; git show 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1:src/gallery/gallery.ts | sed -n '2455,2466p'; echo "......ISSUE heads"; grep -n "^## ISSUE-04[6-9]" -A 3 branches/080-feature-finish-roadmap/ISSUES.md | cut -c1-260
+  sed -n 449,512p branches/080-feature-finish-roadmap/ISSUES.md; echo "=== FIXES"; grep -n "## ISSUE-04[6-9]" -A 12 branches/080-feature-finish-roadmap/FIXES.md; echo "=== DESIGN 77-87"; sed -n 77,87p branches/080-feature-finish-roadmap/DESIGN.md
+  ```
+- diff:
+
+  ```
+  git status --short | head -50; git log --oneline -15; git rev-parse HEAD main; ls -la; ls -la branches/080-feature-finish-roadmap/; wc -c branches/080-feature-finish-roadmap/*
+  # → 깨끗함. HEAD 662600fe2289d565eb4a6d79696fbe9f2ac75165, main 0c8d716e7de23833d53db5d0466631bdae9bdf9c
+  git diff --stat 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1...8c7d4835960288d5fe07bfb70c6f454bf354cf58; git diff --name-status 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1...8c7d4835960288d5fe07bfb70c6f454bf354cf58
+  # → 12개 파일 M
+  git diff 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1...8c7d4835960288d5fe07bfb70c6f454bf354cf58 > S/prev-to-target.diff; wc S/prev-to-target.diff; grep -n '^diff --git' S/prev-to-target.diff
+  # → 읽음(REVIEW.md 부분은 빼고)
+  git diff --stat 8c7d4835960288d5fe07bfb70c6f454bf354cf58 HEAD; git status --porcelain --ignored | head -20; wc -l src/gallery/*.ts | tail -1; wc -l src/gallery/gallery.ts; cat .workflow/PROJECT_CONTEXT.md | wc -c; cat package.json playwright.config.ts vitest.config.ts tsconfig.json .gitignore
+  git diff 8c7d4835960288d5fe07bfb70c6f454bf354cf58 HEAD
+  # → 대상 뒤의 차이는 기록 문서뿐
+  uptime; sysctl -n hw.ncpu machdep.cpu.brand_string; ps -Ao pid,ppid,%cpu,%mem,etime,command -r | head -25 | cut -c1-200; echo ---; git diff --name-status main...8c7d4835960288d5fe07bfb70c6f454bf354cf58 -- tests/unit/sort.test.ts src/gallery/sort.ts src/gallery/drag.ts; echo "(diff above: empty means unchanged from main)"; git log --oneline -3 -- tests/unit/sort.test.ts src/gallery/sort.ts
+  # → 부하 11~12, 세 파일은 main과 같음
+  git diff 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1...8c7d4835960288d5fe07bfb70c6f454bf354cf58 -- tests/e2e/tag-view.spec.ts tests/e2e/undo.spec.ts
+  git diff 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1...8c7d4835960288d5fe07bfb70c6f454bf354cf58 -- CHANGELOG.md docs/DECISIONS.md; git diff 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1...8c7d4835960288d5fe07bfb70c6f454bf354cf58 -- branches/080-feature-finish-roadmap/IMPLEMENTATION.md
+  # → 읽음
+  diff <(git diff --name-only main...8c7d4835960288d5fe07bfb70c6f454bf354cf58 | sort) <(grep -o '^| `[^|]*' branches/080-feature-finish-roadmap/IMPLEMENTATION.md | grep -o '`[^`]*`' | tr -d '`' | sort -u); echo "exit $?"; git diff --name-status main...8c7d4835960288d5fe07bfb70c6f454bf354cf58 | wc -l; sed -n 1,40p branches/080-feature-finish-roadmap/IMPLEMENTATION.md | cut -c1-260
+  # → 차이 없음(exit 0), 97개
+  sed -n 1318,1362p src/gallery/gallery.ts; git diff --stat 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1...8c7d4835960288d5fe07bfb70c6f454bf354cf58 -- src; git diff main...8c7d4835960288d5fe07bfb70c6f454bf354cf58 -- src/gallery/gallery.ts | grep -n "openerId"
+  # → src 3개 파일 +96/−54, openerId는 바뀌지 않음
+  echo "--- main: end of an edit"; git show main:src/gallery/gallery.ts | grep -n "showStatus('')" ; git show main:src/gallery/gallery.ts | grep -n "const end = " -A 95 | grep -n "showStatus\|toTile\|focusTile\|setTimeout\|dropped\|nowhere\|seen" ; echo "--- previous target"; git show 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1:src/gallery/gallery.ts | grep -n "function focusBeforeToast" -B 10 -A 8; git show 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1:src/gallery/gallery.ts | grep -n "status.addEventListener('focusin'" -A 6
+  grep -n "const seen = inSight(tile)\|focusTile(target, seen)\|let seen: boolean\|seen = card !== null\|seen ?? inSight\|focusEdited = toEdited\|return focusEdited\|function wayTo\|function clearStatus\|function focusBeforeToast\|status.addEventListener('focusin'\|const goOn = \|if (nowhere()) goOn\|showStatus(t('tagView.gone'" src/gallery/gallery.ts; git show main:src/gallery/gallery.ts | grep -c "focusBeforeToast\|beforeToast"; grep -n "조금도 보이지\|편집기(이름, 태그, 썸네일, 폴더 설정)를 연 채\|누르는 사이에 포커스가\|한 북마크의 태그 편집을 되돌린\|보이는 첫 태그로\|열 수 없는 북마크(북마클릿)\|타일 위의 편집기(이름\|그렇게 가려던 것이" branches/080-feature-finish-roadmap/DESIGN.md | cut -c1-80; grep -n "타일의 포커스:\|단추를 누른 뒤 포커스는" docs/DECISIONS.md | cut -c1-60; grep -n "보던 곳이 튀지" CHANGELOG.md | cut -c1-120
+  git show main:src/gallery/inline-edit.ts | grep -n "blur\|returnFocus\|relatedTarget"; git show main:src/gallery/gallery.ts | sed -n 2236,2268p; git show main:src/gallery/gallery.ts | sed -n 2755,2790p; git show main:src/gallery/gallery.ts | grep -n "shortcuts.hintAction"
+  git show main:src/gallery/gallery.ts | sed -n 2716,2752p; git show main:src/gallery/gallery.ts | grep -n "pressTimer\|PRESS_MS" | head -3; sed -n 3009,3026p src/gallery/gallery.ts; git show 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1:src/gallery/gallery.ts | grep -n "showStatus('');" | head
+  # → main에는 알림에서 돌아가는 코드 없음(0개), 이전 대상은 preventScroll뿐, 문제 2 ㉡의 코드는 main에도 있음
+  git log --format='%h %an %s' 4a3d05bf0538dba83dbdc2d33acf8a2903d711d1..HEAD; git log -1 --format='%B' 8c7d4835960288d5fe07bfb70c6f454bf354cf58; git status --short | head -5; git rev-parse HEAD; ps -Ao pid,etime,command | grep -i "playwright\|review6" | grep -v grep | cut -c1-160 | head
+  # → 커밋 형식 맞음, 깨끗함, 남은 프로세스 없음
+  ```
+- 빌드·시험:
+
+  ```
+  mkdir -p S/review6 && cd W && (date; npm run check; echo "exit: $?"; date) > S/review6/check.log 2>&1
+  # → typecheck 통과, 단위 589 통과·1 시간 초과(작업 밖 원인), exit 1. 빌드·브라우저까지 가지 못함
+  uptime && npm test 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -v "ExperimentalWarning\|trace-warnings" | tail -40; uptime
+  # → 같은 시간 초과 1개(5054ms), 589/590
+  uptime && npx vitest run tests/unit/sort.test.ts 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -v "ExperimentalWarning\|trace-warnings" | tail -25; echo "=== whole unit suite, 60 s per test ==="; npx vitest run --testTimeout=60000 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -v "ExperimentalWarning\|trace-warnings" | tail -12; uptime
+  # → 18/18 통과, 이어서 44개 파일 590/590 통과
+  (date; uptime; npm run test:e2e; echo "exit: $?"; uptime; date) > S/review6/e2e.log 2>&1
+  # → 빌드 성공, 브라우저 344 passed (19.3m), exit 0
+  uptime && npm test 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tail -25; uptime; git status --short | head
+  # → 부하가 내린 뒤 기본 설정으로 44개 파일 590/590 통과
+  ```
+
+  GitHub의 리눅스 확인(실행 51071943946, 같은 코드의 커밋 662600f)의 `npm run check` → 성공. 단위 590개, 브라우저 344개 통과(다시 돌린 시험 없음).
+- 경계 값:
+
+  기대는 `DESIGN.md:75~88`, `:135`에서 먼저 정했습니다. '같음'은 결과가 기대와 같다는 뜻입니다. 따로 적지 않으면 1000·1440px 모두입니다. 기대를 적은 확인 347개 가운데 326개가 같고, 14개는 문제 1이며, 7개는 아래 '기대와 달랐지만 문제로 쓰지 않은 것'입니다.
+
+  **ISSUE-046** (다른 북마크를 지운 알림에서 되돌리기를 누름)
+  - 이름 편집기, 안 고침(0·90·400ms) → 타일 A → 같음
+  - 이름을 A2로 고침(0·90·400ms) → 타일 A2, 이어서 ⌘Z면 타일 A → 같음
+  - 태그 편집기(1000은 타일, 1440은 독), 안 고침·침·뗌(0·90·400ms) → 타일 A → 같음
+  - 썸네일 편집기, 글자만 치고 적용 안 함(0·90ms) → 타일 A → 같음
+  - 폴더 타일의 이름 안 고침·고침, 폴더 설정(0·90ms) → 그 폴더 → 같음
+  - 폴더 창 타일의 이름 안 고침·고침, 태그, 썸네일(0·90ms) → 창의 그 타일 → 같음
+  - 독에서 폴더 창의 폴더 설정(1440, 0·90ms) → 창의 첫 타일, 빈 창이면 닫기 단추 → 같음
+  - 태그를 고쳐 검색 결과·'태그 없음'·연 태그에서 빠짐 → 그 자리의 타일, 마지막이면 앞 타일, 하나뿐이면 body → 같음
+  - 이름을 고쳐 검색에서 빠짐(90·500ms) → 옆 타일 → 같음
+  - 태그 이름 바꾸기·합치기·지우기의 알림(0·90ms) → 태그 보기면 그 태그, 나왔으면 검색칸 → 같음
+  - 옮기기 알림 → 고치던 타일. 옮긴 것 자신을 고쳤으면 창의 앞 타일, 창이 비면 body → 같음
+  - 중복 정리 알림 → 고치던 타일 → 같음
+  - 그사이 지워진 A의 이름을 고침(저장 실패) → '이름을 바꾸지 못했습니다'가 알림을 대신하고 옆 타일 → 같음
+  - 눌렀다 밖에서 뗌 → 알림의 단추. 이어서 Enter → 타일 A2, ⌘Z → 이름이 되돌아간 타일 A → 같음
+  - 마지막 타일의 이름 편집기에서 Tab 1번(1000) → 알림. 이어서 Enter·Space·⌘Z → 그 타일 → 같음
+  - 1300ms 누름(이름 안 고침·고침, 태그) → 그 타일 → 같음
+  - 두 번 빠르게 누름(1000) → 한 번만 되돌림, 타일 A2 → 같음
+  - 편집기(이름·태그·썸네일)를 연 채 2000까지 내려가 바로 누름 → 그 타일, 스크롤 그대로 → 같음
+  - 편집기 없이 타일 링크, 타일 단추 다섯(1000), 독 단추 넷(1440), 폴더 타일, 검색칸, 태그 줄의 태그, ›, 설정, 창의 타일, 창의 닫기, 태그 보기의 태그, 폴더 단추, '이름 바꾸기'에서 누름 → 그 자리 → 같음
+  - 포커스가 없던 때(1000) → body → 같음
+  - 누르는 사이 다시 그려짐: 타일 링크·단추, 독 단추, 태그 줄의 태그, ‹, ›, 태그 보기의 태그, 폴더 단추, 창의 경로, '하나만 남기기', 편집기(이름·폴더 설정) 뒤 → 같은 것 → 같음
+  - 누르는 사이 없어짐: 타일 → 그 자리의 타일 / 태그 줄의 태그·› → 보이는 첫 태그 / 태그 보기의 태그·폴더 단추 → 연 태그 / 태그가 모두 → 검색칸 / '모두 열기' → body / 연 태그의 '이름 바꾸기'(1초 안) → 보이는 태그 → 같음
+
+  **ISSUE-047**
+  - 다섯에서 넷이 되어 ‹ ›가 없어짐 → 보이는 첫 태그 → 같음
+  - 여섯에서 다섯(› 남음) → › 그대로 → 같음
+  - 넷 밖으로 밀려난 #마, 없어진 #가나 → 보이는 첫 태그 → 같음
+  - 하나뿐인 태그가 없어짐 → 검색칸 → 같음
+  - 태그 보기의 #나가 없어짐 → 그 자리의 #다, #라를 열어 두었으면 #라 → 같음
+
+  **ISSUE-048** (1000px)
+  - 첫 타일의 태그 편집기 안 고침·침·Enter로 넣음·뗌, 이름 편집기 안 고침·고침 + Shift+Tab → 폴더 단추 '음악 · 1' → 같음
+  - 폴더 16곳의 태그 → '폴더 8곳 더 보기' → 같음
+  - 가려던 폴더 단추가 없어짐 → 연 태그 #재즈. 연 태그도 없어짐 → #록 → 같음
+  - 다음 타일도 다시 그려짐 + Tab → 그 타일. 거기서 Shift+Tab → 앞 타일의 지우기 단추 → 같음
+  - 검색 결과의 첫 타일(침·뗌) + Shift+Tab → 보기 메뉴(#view) → 같음
+  - 폴더 단추를 마우스로 누름(0·90ms) → 폴더가 열림 → 같음. 눌렀다 밖에서 뗌 → 그 단추 → 같음
+  - 폴더 창의 첫 타일 + Shift+Tab / Tab → 닫기 / M2 → 같음
+  - 이름·태그 편집기(안 고침·고침)에서 검색칸 / 빈 곳을 누름 → 검색칸 / 그 타일 → 같음
+  - 1440px 독의 태그 편집기 + Shift+Tab → 독의 '완료' 단추 → 같음
+
+  **ISSUE-049** (북마클릿)
+  - 이름을 '팝'으로 바꾸고 Enter(결과에서 빠짐), 검색 없이 Enter, 빈 곳 누름, 되돌리기(타일이 남음, 또는 90ms) → body → 같음
+  - 이름을 고쳐 이미 빠진 뒤의 되돌리기(500ms) → 그 자리의 타일 A → 같음
+  - 태그를 떼고 되돌리기 → 타일 B, 빈 곳(0·90ms) → body, 검색칸 → 검색칸 (1000) → 같음
+  - 폴더 창의 북마클릿에서 그 창의 빈 곳 → 창에 남음. Enter(1000) → body → 같음
+
+  **기대와 달랐지만 문제로 쓰지 않은 것(7개)**
+  - '이름 바꾸기'에 포커스, 누르는 사이 그 태그가 없어짐(2개) → #재즈 → body. 1초를 넘겨 누른 탓이고(문제 2 ㉠과 같음), 1초 안이면 같습니다.
+  - 연 태그를 떼고 Tab, 다음 타일도 빠짐(1개) → 타일 B → M1. 제 기대가 틀렸고, 둘째 자리에 온 M1이 설계대로입니다.
+  - 태그를 고친 채 폴더 단추를 눌러 연 창을 마우스로 닫음(3개) → 그 단추 → body. 돌아간다는 약속은 키보드로 닫을 때뿐이고(`docs/DECISIONS.md:223`), Esc로 닫으면 맞습니다.
+  - 1440px 독의 태그 편집기에 치고 Tab(1개) → body → 검색칸. 같은 페이지에서 되풀이할 때만 나왔고, 새 페이지에서는 body입니다.
+
+  **결과만 적은 것**
+  - 하나뿐인 태그의 하나뿐인 북마크에서 태그를 떼고 Shift+Tab → body(`DESIGN.md:86`의 "전과 같다")
+  - 문제 2의 ㉠·㉡
+
+  제 시험이 잘못돼 고쳐 다시 돌린 것은 B8(알림 문구), E5·E6(준비 단계), K1(스크롤을 튄 뒤에 잼)입니다.
+
+  ```
+  D=S/review6; R=W
+  mkdir -p $D/spec && cd $D/spec && ln -sfn $R/node_modules node_modules && echo '{ "type": "module" }' > package.json
+  cat > playwright.config.ts <<EOF
+  (본문 생략)
+  EOF
+  cat > lib.ts <<'EOF'
+  (본문 생략)
+  EOF
+  cat > a-editors.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  sed 's/\x1b\[[0-9;]*m//g' $D/e2e.log | grep -c "✓"
+
+  D=S/review6/spec; cd $D
+  cat > b-more.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  sed 's/\x1b\[[0-9;]*m//g' S/review6/e2e.log | grep -c "✓"; sed 's/\x1b\[[0-9;]*m//g' S/review6/e2e.log | grep "✘\|failed" | head
+
+  D=S/review6/spec; cd $D
+  cat > c-redrawn.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  sed 's/\x1b\[[0-9;]*m//g' S/review6/e2e.log | grep -c "✓"; sed 's/\x1b\[[0-9;]*m//g' S/review6/e2e.log | grep "✘\|failed" | head
+
+  D=S/review6/spec; cd $D
+  cat > d-leave.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  cat > e-rail-marklet.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  sed 's/\x1b\[[0-9;]*m//g' S/review6/e2e.log | grep -c "✓"; sed 's/\x1b\[[0-9;]*m//g' S/review6/e2e.log | grep "✘\|failed" | head; $D/node_modules/.bin/tsc --version; $D/node_modules/.bin/tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution bundler --types chrome,node --skipLibCheck lib.ts a-editors.spec.ts b-more.spec.ts c-redrawn.spec.ts d-leave.spec.ts e-rail-marklet.spec.ts 2>&1 | head -20
+  # → 형식 오류 없음
+
+  D=S/review6/spec; cd $D
+  cat > f-edges.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  $D/node_modules/.bin/tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution bundler --types chrome,node --skipLibCheck lib.ts f-edges.spec.ts 2>&1 | head -20; grep -n "createImageBitmap\|decode()" -r W/src/gallery/*.ts | head; date; sed 's/\x1b\[[0-9;]*m//g' $D/../e2e.log | grep -c "✓"; sed 's/\x1b\[[0-9;]*m//g' $D/../e2e.log | grep "✘\|failed" | head
+
+  D=S/review6; cd $D/spec && (node_modules/.bin/playwright test a-editors.spec.ts --grep "A1 name unchanged 1000 90|A2 name changed 1440 90|A9" > $D/a0.log 2>&1; echo "exit: $?" >> $D/a0.log); sed 's/\x1b\[[0-9;]*m//g' $D/a0.log | tail -60
+  # → 4 passed
+  D=S/review6; cd $D/spec && for f in a-editors b-more c-redrawn d-leave e-rail-marklet f-edges; do node_modules/.bin/playwright test $f.spec.ts > $D/$f.log 2>&1; echo "exit: $?" >> $D/$f.log; done
+  # → a 48 통과 / b 55 통과·2 실패(제 문구) / c 17·2(1초 넘는 누름) / d 12·2(제 기대) / e 11·3(제 준비 단계) / f 7·2(문제 1)
+
+  D=S/review6; cat > $D/spec/g-extra.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  for i in $(seq 1 30); do grep -q "^exit:" $D/b-more.log 2>/dev/null && break; sleep 5; done; sed 's/\x1b\[[0-9;]*m//g' $D/b-more.log | grep "RESULT|NG\|✘\|passed\|failed\|^exit" | head -40; sed 's/\x1b\[[0-9;]*m//g' $D/b-more.log | grep -c "RESULT|OK"
+
+  D=S/review6; sed 's/\x1b\[[0-9;]*m//g' $D/b-more.log | grep -n "Received string" | head; sed -i '' "s/toContainText('저장하지 못했습니다')/toContainText('이름을 바꾸지 못했습니다')/" $D/spec/b-more.spec.ts; grep -n "바꾸지 못했습니다" $D/spec/b-more.spec.ts; grep "RESULT" $D/b-more.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-230
+
+  D=S/review6; cat >> $D/spec/g-extra.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  for i in $(seq 1 32); do grep -q "^exit:" $D/d-leave.log 2>/dev/null && break; sleep 5; done; sed 's/\x1b\[[0-9;]*m//g' $D/d-leave.log | grep "RESULT\|NOTE\|✘\|passed\|failed\|^exit" | cut -c1-260
+
+  D=S/review6; cat >> $D/spec/g-extra.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  for f in e-rail-marklet f-edges; do [ -f $D/$f.log ] && { echo "== $f"; sed 's/\x1b\[[0-9;]*m//g' $D/$f.log | grep "RESULT\|NOTE\|✘\|passed\|failed\|^exit" | cut -c1-260; }; done
+
+  D=S/review6; cd $D/spec && python3 -I - <<'EOF'
+  (본문 생략)
+  EOF
+  node_modules/.bin/tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution bundler --types chrome,node --skipLibCheck lib.ts e-rail-marklet.spec.ts g-extra.spec.ts b-more.spec.ts 2>&1 | head; for i in $(seq 1 30); do grep -q "^exit:" $D/f-edges.log 2>/dev/null && break; sleep 5; done; sed 's/\x1b\[[0-9;]*m//g' $D/f-edges.log | grep "RESULT\|NOTE\|✘\|passed\|failed\|^exit" | cut -c1-260
+
+  D=S/review6; cat > $D/spec/h-scroll.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  cd $D/spec && node_modules/.bin/tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution bundler --types chrome,node --skipLibCheck lib.ts h-scroll.spec.ts 2>&1 | head
+  D=S/review6; cd $D/spec && (node_modules/.bin/playwright test h-scroll.spec.ts > $D/h-scroll.log 2>&1; echo "exit: $?" >> $D/h-scroll.log); sed 's/\x1b\[[0-9;]*m//g' $D/h-scroll.log | grep "RESULT\|NOTE\|✘\|passed\|failed\|^exit\|Error:" | cut -c1-260
+  # → 3 통과·5 실패(모두 문제 1)
+  D=S/review6; cd $D/spec && (node_modules/.bin/playwright test g-extra.spec.ts > $D/g-extra.log 2>&1; echo "exit: $?" >> $D/g-extra.log); sed 's/\x1b\[[0-9;]*m//g' $D/g-extra.log | grep "RESULT\|NOTE\|✘\|passed\|failed\|^exit\|Error:" | cut -c1-280
+  # → 9 통과
+  D=S/review6; cd $D/spec && (node_modules/.bin/playwright test e-rail-marklet.spec.ts b-more.spec.ts --grep "E5|E6|B8" > $D/e2-b8.log 2>&1; echo "exit: $?" >> $D/e2-b8.log); sed 's/\x1b\[[0-9;]*m//g' $D/e2-b8.log | grep "RESULT\|NOTE\|✘\|passed\|failed\|^exit\|Error:" | cut -c1-280
+  # → 고쳐 다시 돌림, 9 통과
+
+  cat >> S/review6/spec/g-extra.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  cd S/review6/spec && node_modules/.bin/playwright test g-extra.spec.ts --grep "G5" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep "RESULT\|NOTE\|✘\|✓\|passed\|failed\|Error:" | cut -c1-240; uptime
+  # → 1 통과
+
+  cat > S/review6/spec/i-last.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  cd S/review6/spec && node_modules/.bin/tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution bundler --types chrome,node --skipLibCheck lib.ts i-last.spec.ts | head; (node_modules/.bin/playwright test i-last.spec.ts > ../i-last.log 2>&1; echo "exit: $?" >> ../i-last.log); sed 's/\x1b\[[0-9;]*m//g' ../i-last.log | grep "RESULT\|NOTE\|✘\|passed\|failed\|^exit\|Error:" | cut -c1-280
+  # → 2 통과·3 실패(문제 1이 2개, 같은 페이지에서 되풀이한 탓 1개)
+
+  cat > S/review6/spec/j-probe.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  cd S/review6/spec && python3 -I - <<'EOF'
+  (본문 생략)
+  EOF
+  node_modules/.bin/playwright test j-probe.spec.ts 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | head -80
+  # → 4 통과(새 페이지에서는 body)
+
+  cat > S/review6/spec/j-probe.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  cd S/review6/spec && node_modules/.bin/playwright test j-probe.spec.ts 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | head -80
+  # → 1 통과(같은 페이지에서 두 번째만 검색칸)
+
+  cat > S/review6/spec/k-slow.spec.ts <<'EOF'
+  (본문 생략)
+  EOF
+  cd S/review6/spec && node_modules/.bin/tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution bundler --types chrome,node --skipLibCheck lib.ts k-slow.spec.ts | head; (node_modules/.bin/playwright test k-slow.spec.ts > ../k-slow.log 2>&1; echo "exit: $?" >> ../k-slow.log); sed 's/\x1b\[[0-9;]*m//g' ../k-slow.log | grep "RESULT\|NOTE\|✘\|passed\|failed\|^exit\|Error:" | cut -c1-300
+  # → 2 통과로 나왔지만 스크롤을 튄 뒤에 재서 버림
+  cd S/review6/spec && python3 -I - <<'EOF'
+  (본문 생략)
+  EOF
+  node_modules/.bin/tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution bundler --types chrome,node --skipLibCheck lib.ts k-slow.spec.ts | head; (node_modules/.bin/playwright test k-slow.spec.ts > ../k-slow.log 2>&1; echo "exit: $?" >> ../k-slow.log); sed 's/\x1b\[[0-9;]*m//g' ../k-slow.log | grep "RESULT\|NOTE\|✘\|passed\|failed\|^exit\|Error:" | cut -c1-400
+  # → 스크롤을 이어서 적게 고쳐 다시 돌림. 타일에서 누름은 그대로, 이름 편집기에서 누름은 2000 → 264(문제 1)
+  ```
+
+  ```
+  cat S/review6/check.log | sed 's/\x1b\[[0-9;]*m//g' | head -150
+  sed 's/\x1b\[[0-9;]*m//g' S/review6/e2e.log | tail -5; sed 's/\x1b\[[0-9;]*m//g' S/review6/e2e.log | grep -c "✓"; uptime
+  date; grep -m1 "Running" S/review6/e2e.log; uptime; sed 's/\x1b\[[0-9;]*m//g' S/review6/e2e.log | tail -3
+  D=S/review6; ls -la $D $D/spec; date; uptime; sed 's/\x1b\[[0-9;]*m//g' $D/e2e.log | grep -c "✓"; sed 's/\x1b\[[0-9;]*m//g' $D/e2e.log | grep "✘\|failed" | head
+  D=S/review6; date; uptime; sed 's/\x1b\[[0-9;]*m//g' $D/e2e.log | grep -c "✓"; sed 's/\x1b\[[0-9;]*m//g' $D/e2e.log | grep "✘\|failed" | head
+  # ↑ 같은 명령을 세 번 실행
+  D=S/review6; for i in $(seq 1 110); do grep -q "^exit:" $D/e2e.log && break; sleep 5; done; date; uptime; sed 's/\x1b\[[0-9;]*m//g' $D/e2e.log | grep -c "✓"; sed 's/\x1b\[[0-9;]*m//g' $D/e2e.log | grep "✘\|failed\|flaky" | head; tail -5 $D/e2e.log
+  D=S/review6; date; uptime; sed 's/\x1b\[[0-9;]*m//g' $D/e2e.log | grep -c "✓"; sed 's/\x1b\[[0-9;]*m//g' $D/e2e.log | grep "✘\|failed\|flaky" | head; tail -3 $D/e2e.log
+  D=S/review6; for i in $(seq 1 33); do grep -q "^exit:" $D/e2e.log && break; sleep 5; done; date; uptime; sed 's/\x1b\[[0-9;]*m//g' $D/e2e.log | grep -c "✓"; sed 's/\x1b\[[0-9;]*m//g' $D/e2e.log | grep "✘\|failed\|flaky" | head; tail -3 $D/e2e.log
+  D=S/review6; for i in $(seq 1 34); do grep -q "^exit:" $D/e2e.log && break; sleep 5; done; date; uptime; sed 's/\x1b\[[0-9;]*m//g' $D/e2e.log | grep -c "✓"; sed 's/\x1b\[[0-9;]*m//g' $D/e2e.log | grep "✘\|failed\|flaky" | head; tail -3 $D/e2e.log; ps -Ao pcpu,pid,etime,command -r | head -12 | cut -c1-150
+  D=S/review6; sleep 8; tail -12 $D/e2e.log | sed 's/\x1b\[[0-9;]*m//g'; head -12 $D/e2e.log; ls -la W/dist | head -20; cd W && git status --short | head; grep -c "clearStatus\|function wayTo" dist/gallery/gallery.js
+  D=S/review6; for i in $(seq 1 34); do grep -q "^exit:" $D/a-editors.log 2>/dev/null && break; sleep 5; done; sed 's/\x1b\[[0-9;]*m//g' $D/a-editors.log | grep "RESULT|NG\|✘\|passed\|failed\|exit" | head -40; sed 's/\x1b\[[0-9;]*m//g' $D/a-editors.log | grep -c "RESULT|OK"
+  D=S/review6; for f in a-editors b-more c-redrawn; do [ -f $D/$f.log ] && { echo "== $f"; sed 's/\x1b\[[0-9;]*m//g' $D/$f.log | grep "RESULT|NG\|✘\|passed\|failed\|^exit" | head -40; sed 's/\x1b\[[0-9;]*m//g' $D/$f.log | grep -c "RESULT|OK"; }; done; date; uptime
+  D=S/review6; for i in $(seq 1 34); do grep -q "^exit:" $D/b-more.log 2>/dev/null && break; sleep 5; done; sed 's/\x1b\[[0-9;]*m//g' $D/b-more.log | grep "RESULT|NG\|✘\|passed\|failed\|^exit" | head -40; sed 's/\x1b\[[0-9;]*m//g' $D/b-more.log | grep -c "RESULT|OK"; grep -n "edit.renameFailed" W/src/gallery/messages.ts
+  D=S/review6; for i in $(seq 1 34); do grep -q "^exit:" $D/c-redrawn.log 2>/dev/null && break; sleep 5; done; sed 's/\x1b\[[0-9;]*m//g' $D/c-redrawn.log | grep "RESULT\|NOTE\|✘\|passed\|failed\|^exit" | cut -c1-260
+  D=S/review6; for i in $(seq 1 34); do grep -q "^exit:" $D/e-rail-marklet.log 2>/dev/null && break; sleep 5; done; sed 's/\x1b\[[0-9;]*m//g' $D/e-rail-marklet.log | grep "RESULT\|NOTE\|✘\|passed\|failed\|^exit" | cut -c1-260
+  D=S/review6; sed 's/\x1b\[[0-9;]*m//g' $D/e-rail-marklet.log | sed -n '/1) e-rail/,$p' | head -120
+  cat > S/review6/cmds.py <<'EOF'
+  (본문 생략)
+  EOF
+  python3 -I S/review6/cmds.py 160
+  cat > S/review6/cmds2.py <<'EOF'
+  (본문 생략)
+  EOF
+  python3 -I S/review6/cmds2.py > S/review6/cmds.txt; wc S/review6/cmds.txt; sed -n 1,140p S/review6/cmds.txt
+  sed -n 140,290p S/review6/cmds.txt
+  cd S/review6 && for f in a-editors b-more c-redrawn d-leave e-rail-marklet f-edges g-extra h-scroll e2-b8 i-last k-slow; do printf "%s: " $f; sed 's/\x1b\[[0-9;]*m//g' $f.log | grep "RESULT|" | awk -F'|' '{c[$2]++} END {printf "OK %d NG %d", c["OK"], c["NG"]}'; sed 's/\x1b\[[0-9;]*m//g' $f.log | grep "passed\|failed$\|failed (" | tr '\n' ' '; echo; done; sed 's/\x1b\[[0-9;]*m//g' a-editors.log | grep "RESULT|" | cut -d'|' -f3- | cut -c1-200
+  cd S/review6 && for f in b-more c-redrawn; do echo "== $f"; sed 's/\x1b\[[0-9;]*m//g' $f.log | grep "RESULT|\|NOTE|" | sed 's/^RESULT|//' | cut -c1-260; done
+  cd S/review6 && for f in d-leave e-rail-marklet f-edges; do echo "== $f"; sed 's/\x1b\[[0-9;]*m//g' $f.log | grep "RESULT|\|NOTE|" | sed 's/^RESULT|//' | cut -c1-280; done
+  cd S/review6 && for f in g-extra h-scroll e2-b8 i-last k-slow; do echo "== $f"; sed 's/\x1b\[[0-9;]*m//g' $f.log | grep "RESULT|\|NOTE|" | sed 's/^RESULT|//' | cut -c1-320; done; cd W && git status --short | head -5; git rev-parse HEAD; git diff --stat 8c7d4835960288d5fe07bfb70c6f454bf354cf58 HEAD -- src tests | tail -1
+  # → 끝에서도 작업 트리는 깨끗하고 src·tests는 대상 커밋과 같음
+  ```
+
+  입력마다의 원래 결과 줄(RESULT·NOTE)은 `S/review6/`의 `.log` 파일에 있습니다.
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+- 작업 밖 원인으로 막힌 확인:
+
+  - 단위 시험 `tests/unit/sort.test.ts`의 `nearestInRows … while the tiles slide`가 5초 제한을 두 번 넘었습니다. 그때 다른 세션의 작업으로 노트북 부하가 11~12였습니다. 시험과 `sort.ts`·`drag.ts`는 main과 같습니다.
+  - 그래서 `npm run check`는 한 번에 끝까지 통과한 적이 없습니다(단위 시험에서 멈춤, 다시 돌리지 않음). 나눠 돌린 typecheck, 단위 590, 빌드, 브라우저 344는 모두 통과했습니다.
+  - main에서도 같은 부하로 실패하는지는 기본 브랜치에서 실행해 봐야 알 수 있습니다.
+
+리뷰가 돌려준 말을 옮겼다.
+
+### 발행한 ISSUE
+
+ISSUE-050(차단), ISSUE-051(권고).
+
 ## 최종 확인
 
 대상 커밋: 없음
