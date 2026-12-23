@@ -12,11 +12,14 @@
 - **골라 보기:** 검색창 옆에서 전체·북마크(폴더 안까지 모든 북마크를 하나씩)·폴더·태그 가운데 볼 것을 고릅니다. 북마크 보기에서는 태그 없는 북마크와 중복만 거를 수도 있습니다.
 - **태그와 검색:** 북마크마다 태그를 붙이고, 검색창 하나로 제목·주소·폴더·태그를 찾습니다. `#힙합`처럼 `#`을 붙이면 태그에서만 찾아 같은 태그의 북마크를 모아 봅니다.
 - **태그 보기:** 모든 태그를 늘어놓고 많이 쓴 태그일수록 크게 보입니다. 태그를 누르면 그 북마크와 북마크가 든 폴더가 바로 보이고, 태그 이름 바꾸기·합치기·지우기는 모든 북마크에 한 번에 적용됩니다(되돌리기 가능). 대소문자만 다른 태그는 한 태그로 보입니다.
-- **바로 북마크:** 보고 있는 페이지에서 우클릭 `북마크 콘솔` → `북마크 추가…`, 또는 단축키(처음 제안은 Alt+Shift+S)를 누르면 바로 북마크하고, 작은 창에서 이름·폴더·태그를 넣습니다.
+- **바로 북마크:** 보고 있는 페이지에서 우클릭 `북마크 콘솔` → `북마크 추가…`, 또는 단축키(처음 제안은 Alt+Shift+S, 크롬OS는 Alt+Shift+K)를 누르면 바로 북마크하고, 작은 창에서 이름·폴더·태그를 넣습니다.
 - **폴더 창:** 폴더는 갤러리 위에 따로 뜨는 창으로 열리고, 여러 개를 함께 열 수 있습니다. 끌어서 순서를 바꾸거나 폴더 안팎으로 옮기면 크롬 북마크에 바로 반영됩니다.
 - **썸네일 꾸미기:** 북마크 썸네일을 이미지 주소, 이 PC의 사진, 직접 넣은 글자와 색으로 바꿉니다. 북마크한 페이지에서는 우클릭 메뉴로 그 화면을 썸네일로 쓸 수 있습니다. 폴더도 썸네일과 색, 모양(기본·카드·격자·캡슐)을 고릅니다.
-- **키보드와 단축키:** 방향키로 타일 사이를 옮기고 Enter로 엽니다. 페이지 단축키(검색 `/`, 설정 `T` 등)는 바꿀 수 있고, 크롬 단축키로 어느 탭에서든 갤러리를 열거나(처음 제안은 Alt+Shift+B) 그 페이지를 북마크합니다(Alt+Shift+S).
+- **키보드와 단축키:** 방향키로 타일 사이를 옮기고 Enter로 엽니다. 페이지 단축키(검색 `/`, 설정 `T` 등)는 바꿀 수 있고, 크롬 단축키로 어느 탭에서든 갤러리를 열거나(처음 제안은 맥 Alt+Shift+B, 그 밖 Alt+Shift+G) 그 페이지를 북마크합니다(Alt+Shift+S, 크롬OS는 Alt+Shift+K).
+- **모두 열기:** 검색 결과나 고른 태그의 북마크를 한꺼번에 새 탭으로 열고, 그 안의 유튜브 영상은 한 탭에서 차례로 봅니다.
+- **되돌리기:** ⌘Z(맥)·Ctrl+Z로 마지막에 한 일(지우기, 옮기기, 이름과 태그 고치기 등)을 되돌립니다.
 - **중복 검사:** 같은 페이지를 가리키는 북마크를 모아 보이고, 하나만 남기고 지울 수 있습니다(되돌리기 가능).
+- **저장 공간:** 동기화 공간을 무엇이 얼마나 쓰는지 보이고, 지운 북마크와 폴더에 남은 태그·썸네일·꾸미기를 정리합니다.
 - **백업과 가져오기:** 태그·썸네일·폴더 꾸미기·사진·화면 설정을 골라 JSON 파일 하나로 내보내고, 다른 PC에서 가져옵니다.
 - **테마와 언어:** 라이트·다크 테마, 배경(그림 5장 또는 단색), 한국어·영어.
 
@@ -28,7 +31,7 @@
 | --- | --- | --- |
 | 북마크(제목·주소·폴더) | 크롬 북마크 | 크롬의 북마크 동기화를 따름 |
 | 태그, 직접 정한 썸네일(이미지 주소, 글자와 색), 폴더 꾸미기(색·모양·글자·이미지 주소) | `chrome.storage.sync` | 구글 계정의 크롬 동기화로 이어짐 |
-| 미리보기 캐시, 색·썸네일·모양을 고른 폴더의 이 PC 북마크 번호, 바로 북마크의 기본 폴더(마지막으로 고른 폴더와 그 북마크, 고른 시각) | `chrome.storage.local` | 이 PC에만 |
+| 미리보기 캐시, 색·썸네일·모양을 고른 폴더의 이 PC 북마크 번호, 바로 북마크의 기본 폴더(마지막으로 고른 폴더와 그 북마크, 고른 시각), 업데이트를 알릴 때까지 그 버전 번호 | `chrome.storage.local` | 이 PC에만 |
 | 고른 사진과 캡처한 페이지 화면 | 확장의 IndexedDB | 이 PC에만(백업 파일로 옮길 수 있음) |
 | 화면 설정(테마·배경·보기·태그 정렬·언어·단축키 등), 최근 고른 폴더 | 확장 페이지의 localStorage | 이 PC에만 |
 
@@ -106,11 +109,14 @@ npm run check                     # 위 셋을 모두
 - **Show what you need:** Beside the search box, choose All, Bookmarks (every bookmark on its own, however deep in folders), Folders or Tags. In Bookmarks, you can also show only the bookmarks without tags, or the duplicates.
 - **Tags and search:** Tag your bookmarks, and search titles, addresses, folders and tags from one box. Start a word with `#`, like `#hiphop`, to search tags only and gather the bookmarks that share a tag.
 - **Tag view:** Every tag at a glance, the ones used most in bigger letters. Open a tag to see its bookmarks and the folders they are in; rename, merge or remove a tag on every bookmark at once (with undo). Tags that differ only in letter case show as one.
-- **Bookmark from the page:** On the page you are viewing, right-click `Bookmark Console` → `Add bookmark…`, or press a shortcut (Alt+Shift+S is suggested), to bookmark it at once, then name it, pick its folder and tag it in a small window.
+- **Bookmark from the page:** On the page you are viewing, right-click `Bookmark Console` → `Add bookmark…`, or press a shortcut (Alt+Shift+S is suggested, Alt+Shift+K on ChromeOS), to bookmark it at once, then name it, pick its folder and tag it in a small window.
 - **Folder windows:** Folders open in windows over the gallery, several at a time. Drag to reorder, or to move bookmarks into and out of folders; your Chrome bookmarks change at once.
 - **Your own thumbnails:** Set a bookmark's thumbnail from an image address, a photo on this computer, or text on a color you pick. On a bookmarked page, the right-click menu can use the page's view as its thumbnail. Folders get a thumbnail, a color and a shape (Classic, Cards, Grid, Capsule).
-- **Keyboard and shortcuts:** Move between tiles with the arrow keys and open with Enter. Page shortcuts (`/` to search, `T` for settings and more) can be changed, and Chrome shortcuts open the gallery from any tab (Alt+Shift+B is suggested) or bookmark the page (Alt+Shift+S).
+- **Keyboard and shortcuts:** Move between tiles with the arrow keys and open with Enter. Page shortcuts (`/` to search, `T` for settings and more) can be changed, and Chrome shortcuts open the gallery from any tab (Alt+Shift+B is suggested on a Mac, Alt+Shift+G elsewhere) or bookmark the page (Alt+Shift+S, or Alt+Shift+K on ChromeOS).
+- **Open all:** Open what a search found, or a tag's bookmarks, in new tabs at once, and watch the YouTube videos among them one after another in a single tab.
+- **Undo:** ⌘Z (Mac) or Ctrl+Z takes back the last thing you did: a deletion, a move, a changed name or tag and more.
 - **Duplicates:** Bookmarks that point to the same page are shown together, and you can keep just one (with undo).
+- **Storage:** See what uses your sync storage and how much, and clean up the tags, thumbnails and styles left over from deleted bookmarks and folders.
 - **Backup and import:** Export the tags, thumbnails, folder styles, photos and display settings you choose to one JSON file, and import it on another computer.
 - **Themes and languages:** Light and dark themes, a backdrop (five pictures or a solid color), English and Korean.
 
@@ -122,7 +128,7 @@ There is no developer server, and no analytics, advertising or tracking code. Yo
 | --- | --- | --- |
 | Bookmarks (titles, addresses, folders) | Chrome bookmarks | Follow Chrome's bookmark sync |
 | Tags, thumbnails you set (image addresses, text and colors), folder styles (colors, shapes, text, image addresses) | `chrome.storage.sync` | Synced by Chrome through your Google account |
-| Preview cache, this computer's bookmark ids of the folders you gave a color, a thumbnail or a shape, the folder new bookmarks from the page go in (the one chosen last) | `chrome.storage.local` | This computer only |
+| Preview cache, this computer's bookmark ids of the folders you gave a color, a thumbnail or a shape, the folder new bookmarks from the page go in (the one chosen last), the version number after an update until the gallery has told you of it | `chrome.storage.local` | This computer only |
 | Photos you choose and page views you capture | The extension's IndexedDB | This computer only (a backup file can carry them) |
 | Display settings (theme, backdrop, view, tag order, language, shortcuts and so on), the folders chosen last | The extension page's localStorage | This computer only |
 

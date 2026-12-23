@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isYouTubeImageUrl, parseYouTubeUrl, playlistOembedUrl, playlistOnlyId, youtubeThumbnailUrl } from '../../src/gallery/youtube';
+import { MAX_WATCH_VIDEOS, isYouTubeImageUrl, parseYouTubeUrl, playlistOembedUrl, playlistOnlyId, videoIds, watchVideosUrl, youtubeThumbnailUrl } from '../../src/gallery/youtube';
 
 const ID = 'dQw4w9WgXcQ';
 
@@ -113,5 +113,26 @@ describe('isYouTubeImageUrl', () => {
     expect(isYouTubeImageUrl('not a url')).toBe(false);
     expect(isYouTubeImageUrl(undefined)).toBe(false);
     expect(isYouTubeImageUrl(42)).toBe(false);
+  });
+});
+
+describe('videos watched one after another (080)', () => {
+  it('takes the videos in order, each once whatever its link looks like', () => {
+    expect(
+      videoIds([
+        `https://youtu.be/${ID}?si=abc`,
+        'https://a.example/watch?v=aaaaaaaaaaa',
+        'https://www.youtube.com/playlist?list=PLabc123',
+        'https://www.youtube.com/shorts/bbbbbbbbbbb',
+        `https://www.youtube.com/watch?v=${ID}&t=42s`,
+      ]),
+    ).toEqual([ID, 'bbbbbbbbbbb']);
+    expect(videoIds([])).toEqual([]);
+  });
+
+  it('puts only their ids in the address, no more than YouTube takes', () => {
+    expect(watchVideosUrl([ID, 'bbbbbbbbbbb'])).toBe(`https://www.youtube.com/watch_videos?video_ids=${ID},bbbbbbbbbbb`);
+    const many = Array.from({ length: MAX_WATCH_VIDEOS + 5 }, (_, i) => String(i).padStart(11, '0'));
+    expect(new URL(watchVideosUrl(many)).searchParams.get('video_ids')!.split(',')).toEqual(many.slice(0, MAX_WATCH_VIDEOS));
   });
 });

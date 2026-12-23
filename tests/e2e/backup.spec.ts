@@ -255,3 +255,47 @@ test('가져오기 skips what finds no folder or cannot be read, and refuses wha
   await expect(page.locator('#status')).toContainText('더 새 버전에서 만든 백업');
   await expect(page.locator('#import-dialog')).toBeHidden();
 });
+
+test('tags storage.sync refused stop an export of the tags and any import, which would lose them (080)', async ({ context, extensionId, serviceWorker }, testInfo) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const { download } = await exportParts(page, ['settings']);
+  const path = await download.path();
+  const file = await saveFile(testInfo, 'settings.json', await readFile(path!, 'utf8'));
+
+  // storage.sync takes no more writes (as past its limit for a minute), and a tag is added.
+  await page.evaluate(() => {
+    const { sync } = chrome.storage;
+    const set = sync.set.bind(sync) as typeof sync.set;
+    (globalThis as unknown as { allowWrites: () => void }).allowWrites = () => (sync.set = set);
+    sync.set = (() => Promise.reject(new Error('너무 많이 저장함'))) as typeof sync.set;
+  });
+  const card = page.locator('#cards .card').first();
+  await card.hover();
+  await card.locator('.card-tags-edit').click();
+  const input = card.locator('.card-tags-form-input');
+  await input.fill('새것');
+  await input.press('Enter');
+  await input.press('Enter');
+  await expect(input).toHaveCount(0);
+
+  // The tags: no file. The rest of what this extension keeps still goes.
+  await openBackup(page);
+  await page.locator('#backup-dialog .backup-export').click();
+  await expect(page.locator('#status')).toContainText('백업 파일을 만들지 못했습니다: 아직 저장하지 못한 태그 편집이 있습니다.');
+  await exportParts(page, ['settings']);
+  // An import of the settings alone would open the page again without the tag: it waits, the page stays.
+  await page.evaluate(() => ((globalThis as unknown as { stillHere: boolean }).stillHere = true));
+  await chooseFile(page, file);
+  await page.locator('#import-dialog .import-go').click();
+  await expect(page.locator('#status')).toContainText('가져오지 못했습니다: 아직 저장하지 못한 태그 편집이 있습니다.');
+  expect(await page.evaluate(() => (globalThis as unknown as { stillHere?: boolean }).stillHere)).toBe(true);
+
+  // Writes taken again: both go, the tag with them.
+  await page.evaluate(() => (globalThis as unknown as { allowWrites: () => void }).allowWrites());
+  const { file: tags } = await exportParts(page, ['tags']);
+  expect(JSON.stringify(tags)).toContain('새것');
+  await importFile(page, file);
+  await expect(page.locator('#cards .card').first()).toContainText('#새것');
+});

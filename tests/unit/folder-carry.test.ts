@@ -18,6 +18,10 @@ const STORES = {
 } as const;
 type Which = keyof typeof STORES;
 
+/** One set of bookmarks, as every PC had before Chrome 134. */
+const oneSet = () => false;
+const same = () => false;
+
 /** chrome.storage.local in memory, and the writes to it in order. */
 function localArea(items: Record<string, unknown> = {}) {
   const writes: Record<string, unknown>[] = [];
@@ -49,6 +53,9 @@ async function pc() {
     ['music', A],
     ['study', C],
   ]);
+  /** The folders in the account's bookmarks, beside this device's (bookmarks.ts topPlace). */
+  const account = new Set<string>();
+  const inOtherSet = (id: string, other: string) => account.has(id) !== account.has(other);
   const local = localArea();
   let looks: FolderLookStore;
   let carriers: Record<Which, FolderCarrier>;
@@ -69,9 +76,9 @@ async function pc() {
     const colors = await FolderColorStore.open(sync);
     const shapes = await FolderShapeStore.open(sync);
     const now = {
-      looks: await FolderCarrier.open(STORES.looks.kept, looks, keys, local.area),
-      colors: await FolderCarrier.open(STORES.colors.kept, colors, keys, local.area),
-      shapes: await FolderCarrier.open(STORES.shapes.kept, shapes, keys, local.area),
+      looks: await FolderCarrier.open(STORES.looks.kept, looks, keys, inOtherSet, local.area),
+      colors: await FolderCarrier.open(STORES.colors.kept, colors, keys, inOtherSet, local.area),
+      shapes: await FolderCarrier.open(STORES.shapes.kept, shapes, keys, inOtherSet, local.area),
     };
     looks.onChange(() => now.looks.remember());
     colors.onChange(() => now.colors.remember());
@@ -79,9 +86,9 @@ async function pc() {
     carriers = now;
     return load();
   };
-  /** Text `text` applied to folder `id` in the gallery (its 글자·색). */
-  const apply = async (id: string, text: string) => {
-    await looks.set(keys.get(id)!, { text });
+  /** Text `text` applied to folder `id` in the gallery (its 글자·색); undefined: taken away (자동으로). */
+  const apply = async (id: string, text: string | undefined) => {
+    await looks.set(keys.get(id)!, text === undefined ? undefined : { text });
     carriers.looks.settle(id);
   };
   /** What is synced, by place; and this PC's records of it. */
@@ -109,13 +116,16 @@ async function pc() {
     };
   };
   /** Another PC changes storage.sync. */
-  const remote = async (items: Record<string, unknown>) => {
-    sync.remoteWrite(items);
+  const remote = async (items: Record<string, unknown>, removed: string[] = []) => {
+    sync.remoteWrite(items, removed);
     await Promise.resolve();
   };
 
+  /** The places whose values wait to be carried, by store. */
+  const waiting = () => ({ looks: carriers.looks.waiting(), colors: carriers.colors.waiting(), shapes: carriers.shapes.waiting() });
+
   await open();
-  return { keys, local, open, load, apply, synced, kept, failWrites, writesWork, holdLooks, remote };
+  return { keys, account, local, open, load, apply, synced, kept, waiting, failWrites, writesWork, holdLooks, remote };
 }
 
 describe('FolderCarrier (057, 064, 067)', () => {
@@ -280,15 +290,130 @@ describe('FolderCarrier (057, 064, 067)', () => {
     expect(synced().looks).toEqual({ [B]: '노래', [D]: '책' });
   });
 
+  it('leaves what two folders of one name in one place have to both when one is renamed (080), and takes nothing as one of them comes or goes', async () => {
+    const { keys, open, load, synced, kept } = await pc();
+    keys.set('its music', A);
+    expect(await open()).toEqual({});
+    expect(synced()).toEqual(allAt(A));
+    keys.set('music', B);
+    expect(await load()).toEqual({});
+    expect(synced()).toEqual({
+      looks: { [A]: '노래', [B]: '노래' },
+      colors: { [A]: 'pink', [B]: 'pink' },
+      shapes: { [A]: 'grid', [B]: 'grid' },
+    });
+    expect(kept().looks).toEqual({ 'its music': A, music: B });
+    keys.delete('its music');
+    keys.set('music', D);
+    expect(await open()).toEqual({});
+    expect(synced().looks).toEqual({ [A]: '노래', [D]: '노래' });
+  });
+
+  it('leaves them with the account’s folder too when it came, and this device’s was renamed, while the gallery was closed (080); one of the same set of that name takes nothing', async () => {
+    const { keys, account, open, synced, kept } = await pc();
+    account.add('its music');
+    keys.set('its music', A);
+    keys.set('music', B);
+    expect(await open()).toEqual({});
+    const both = {
+      looks: { [A]: '노래', [B]: '노래' },
+      colors: { [A]: 'pink', [B]: 'pink' },
+      shapes: { [A]: 'grid', [B]: 'grid' },
+    };
+    expect(synced()).toEqual(both);
+    expect(kept().looks).toEqual({ 'its music': A, music: B });
+    // This device's 음악 renamed again, and its 공부 given the name it had.
+    keys.set('music', D).set('study', B);
+    expect(await open()).toEqual({});
+    expect(synced()).toEqual({ looks: { [A]: '노래', [D]: '노래' }, colors: { [A]: 'pink', [D]: 'pink' }, shapes: { [A]: 'grid', [D]: 'grid' } });
+  });
+
+  it('leaves nothing behind that could come back when folders of one name in one place are one again (080)', async () => {
+    const { keys, account, load, synced, kept, waiting, remote } = await pc();
+    account.add('its music');
+    keys.set('its music', A);
+    await load();
+    const here = (key: string) => ({ looks: { music: key, 'its music': key }, colors: { music: key, 'its music': key }, shapes: { music: key, 'its music': key } });
+    // This device's renamed, and back.
+    keys.set('music', B);
+    await load();
+    keys.set('music', A);
+    expect(await load()).toEqual({});
+    expect(synced()).toEqual(allAt(A));
+    expect(kept()).toEqual(here(A));
+    // Both renamed, one after the other.
+    keys.set('its music', D);
+    await load();
+    keys.set('music', D);
+    expect(await load()).toEqual({});
+    expect(synced()).toEqual(allAt(D));
+    expect(kept()).toEqual(here(D));
+    expect(waiting()).toEqual({ looks: [], colors: [], shapes: [] });
+    // Taken away on another PC, it stays so.
+    await remote({ fc: {}, fs: {} }, [`fl.${D}`]);
+    expect(await load()).toEqual({});
+    expect(synced()).toEqual({ looks: {}, colors: {}, shapes: {} });
+  });
+
+  it('takes what is applied to one of the folders that share a place as given to all of them (080)', async () => {
+    const { keys, open, load, apply, synced, kept, waiting } = await pc();
+    keys.set('its music', A);
+    await load();
+    keys.set('music', B);
+    await load();
+    // Another text for the one that stayed: 음악, back there, has its own still to come, as any other folder has.
+    await apply('its music', '가');
+    keys.set('music', A);
+    await load();
+    expect(synced().looks).toEqual({ [A]: '가', [B]: '노래' });
+    expect(waiting().looks).toEqual([B]);
+    // Its text taken away, there: 음악's does not come up in its place.
+    await apply('its music', undefined);
+    await load();
+    await open();
+    expect(synced().looks).toEqual({ [B]: '노래' });
+    expect(kept().looks).toEqual({});
+    expect(waiting().looks).toEqual([]);
+  });
+
+  it('says which old places still hold what is a folder’s here (080: not left over): failed or held back, not once it has another or is gone', async () => {
+    const { keys, open, load, apply, waiting, failWrites, writesWork } = await pc();
+    const none = { looks: [], colors: [], shapes: [] };
+    expect(waiting()).toEqual(none);
+    failWrites('looks');
+    keys.set('music', B);
+    await load();
+    expect(waiting()).toEqual({ ...none, looks: [A] });
+    // Carried at the next load.
+    await open();
+    expect(waiting()).toEqual(none);
+    // Held back by a folder of the same name in the same place.
+    await apply('study', '책');
+    keys.set('study', B);
+    await load();
+    expect(waiting()).toEqual({ ...none, looks: [C] });
+    // One applied since stands: the old one is nobody's.
+    await apply('study', '글');
+    expect(waiting()).toEqual(none);
+    failWrites('looks');
+    keys.set('music', D);
+    await load();
+    expect(waiting()).toEqual({ ...none, looks: [B] });
+    writesWork();
+    keys.delete('music');
+    await load();
+    expect(waiting()).toEqual(none);
+  });
+
   it('does not carry on what another folder was given at the old place meanwhile', async () => {
     let fail!: (error: Error) => void;
-    const store = { has: (key: string) => key === A, move: () => new Promise<void>((_, reject) => (fail = reject)) };
+    const store = { same, has: (key: string) => key === A, move: () => new Promise<void>((_, reject) => (fail = reject)) };
     const keys = new Map([
       ['study', D],
       ['music', A],
     ]);
     const { area, items } = localArea({ record: { study: A } });
-    const carrier = await FolderCarrier.open('record', store, keys, area);
+    const carrier = await FolderCarrier.open('record', store, keys, oneSet, area);
     const carried = carrier.carry();
     carrier.settle('music');
     fail(new Error('막힘'));
@@ -301,6 +426,7 @@ describe('FolderCarrier (057, 064, 067)', () => {
       const has = new Set([A]);
       let end!: () => void;
       const store = {
+        same,
         has: (key: string) => has.has(key),
         move: () =>
           new Promise<void>((resolve, reject) => {
@@ -314,7 +440,7 @@ describe('FolderCarrier (057, 064, 067)', () => {
       };
       const keys = new Map([['music', B]]);
       const { area, items } = localArea({ record: { music: A } });
-      const carrier = await FolderCarrier.open('record', store, keys, area);
+      const carrier = await FolderCarrier.open('record', store, keys, oneSet, area);
       const carried = carrier.carry();
       // Renamed once more meanwhile, and given a look there.
       keys.set('music', D);
@@ -333,7 +459,7 @@ describe('FolderCarrier (057, 064, 067)', () => {
       ['music', B],
       ['study', C],
     ]);
-    const store = { has: (key: string) => key === A, move: vi.fn(async () => {}) };
+    const store = { same, has: (key: string) => key === A, move: vi.fn(async () => {}) };
     for (const [record, moves] of [
       [{ music: A, study: 3 }, [{ from: A, to: B }]],
       [[A], []],
@@ -341,16 +467,16 @@ describe('FolderCarrier (057, 064, 067)', () => {
       [undefined, []],
     ] as const) {
       store.move.mockClear();
-      const carrier = await FolderCarrier.open('record', store, keys, localArea({ record }).area);
+      const carrier = await FolderCarrier.open('record', store, keys, oneSet, localArea({ record }).area);
       expect(await carrier.carry()).toBeUndefined();
       expect(store.move.mock.calls).toEqual(moves.length > 0 ? [[moves]] : []);
     }
     const closed = async () => Promise.reject(new Error('closed'));
-    const unread = await FolderCarrier.open('record', store, keys, { get: closed, set: closed });
+    const unread = await FolderCarrier.open('record', store, keys, oneSet, { get: closed, set: closed });
     expect(await unread.carry()).toBeUndefined();
     const { area } = localArea({ record: { music: A } });
     store.move.mockClear();
-    const unkept = await FolderCarrier.open('record', store, keys, { get: area.get, set: closed });
+    const unkept = await FolderCarrier.open('record', store, keys, oneSet, { get: area.get, set: closed });
     expect(await unkept.carry()).toBeUndefined();
     expect(store.move).toHaveBeenCalledWith([{ from: A, to: B }]);
   });

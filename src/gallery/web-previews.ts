@@ -32,6 +32,7 @@ interface Entry {
 export interface LocalArea {
   get(keys: null): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
+  remove(keys: string[]): Promise<void>;
 }
 
 /** Name endings of hosts on the local network (besides names without a dot). */
@@ -308,24 +309,34 @@ export class WebPreviews {
     this.writer = new CacheWriter(area);
   }
 
-  /** Reads the cache from storage (entries that are not well formed are ignored). */
+  /**
+   * Reads the cache from storage. Entries expired, or not well formed, go out of it (080): those of
+   * bookmarks gone are never fetched again, and stayed on the PC for good.
+   */
   async load(): Promise<void> {
-    const stored = await this.area.get(null);
-    for (const [key, value] of Object.entries(stored)) {
-      if (key.startsWith(KEY_PREFIX) && isEntry(value)) this.entries.set(key.slice(KEY_PREFIX.length), value);
+    const gone: string[] = [];
+    for (const [key, value] of Object.entries(await this.area.get(null))) {
+      if (!key.startsWith(KEY_PREFIX)) continue;
+      if (isEntry(value) && this.isFresh(value)) this.entries.set(key.slice(KEY_PREFIX.length), value);
+      else gone.push(key);
     }
+    // Not waited for, nor missed: refused, they go the next time.
+    if (gone.length > 0) this.area.remove(gone).catch(() => undefined);
+  }
+
+  /** Whether `entry` still counts. One stored "later" than now (the clock was set back) does not. */
+  private isFresh(entry: Entry): boolean {
+    const age = this.now() - entry.t;
+    return age >= 0 && age < (entry.u !== null ? FOUND_TTL_MS : entry.e ? FAILED_TTL_MS : MISSING_TTL_MS);
   }
 
   /**
    * The cached preview of URL key `key`: its image, null when it has none (or the request failed),
-   * undefined when unknown or expired (also when stored "later" than now: the clock was set back).
+   * undefined when unknown or expired.
    */
   get(key: string): string | null | undefined {
     const entry = this.entries.get(key);
-    if (!entry) return undefined;
-    const ttl = entry.u !== null ? FOUND_TTL_MS : entry.e ? FAILED_TTL_MS : MISSING_TTL_MS;
-    const age = this.now() - entry.t;
-    return age >= 0 && age < ttl ? entry.u : undefined;
+    return entry && this.isFresh(entry) ? entry.u : undefined;
   }
 
   /**

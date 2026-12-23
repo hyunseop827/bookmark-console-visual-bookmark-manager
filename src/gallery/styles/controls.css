@@ -35,6 +35,76 @@
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='12' rx='2'/%3E%3Cpath d='M4 16V6a2 2 0 0 1 2-2h10'/%3E%3Cpath d='M11 14h6'/%3E%3C/svg%3E");
 }
 
+/* 모두 열기 (080): out of the page, into a tab. */
+.tool-open-all {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6'/%3E%3Cpath d='M20 4l-9 9'/%3E%3Cpath d='M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4'/%3E%3C/svg%3E");
+}
+
+/* 유튜브로 이어 보기 (080): one after another. */
+.tool-watch {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5.5v13l8.5-6.5z'/%3E%3Cpath d='M12.5 5.5v13L21 12z'/%3E%3C/svg%3E");
+}
+
+/* They come and go with a search's words, and the row never wraps for them, so that the tiles below do not
+   move under the words being typed. Only their icons show where their names would leave the heading little
+   room. The row's English words are longer. */
+@media (max-width: 1460px) {
+  .tool-open-all,
+  .tool-watch {
+    gap: 0;
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+    font-size: 0;
+  }
+}
+
+@media (max-width: 1600px) {
+  .tool-open-all:lang(en),
+  .tool-watch:lang(en) {
+    gap: 0;
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+    font-size: 0;
+  }
+}
+
+/* Where it might wrap for their icons too (the dock takes its room from 1001px on; the words are wider in
+   some systems' fonts), their place is kept while they do not show, and 미리보기 shows only its icon, which
+   gives them that room. */
+@media (max-width: 830px), (min-width: 1001px) and (max-width: 1190px) {
+  .tool-open-all[hidden],
+  .tool-watch[hidden] {
+    display: inline-flex;
+    visibility: hidden;
+  }
+
+  .tool-previews {
+    gap: 0;
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+    font-size: 0;
+  }
+}
+
+@media (max-width: 1340px) {
+  .tool-open-all[hidden]:lang(en),
+  .tool-watch[hidden]:lang(en) {
+    display: inline-flex;
+    visibility: hidden;
+  }
+
+  .tool-previews:lang(en) {
+    gap: 0;
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+    font-size: 0;
+  }
+}
+
 .tool-previews[aria-pressed='true'] {
   border-color: transparent;
   background: var(--accent);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHORTCUT_ACTIONS, actionOf, assignKey, defaultShortcuts, isReserved, keyName, parseShortcuts, showKey } from '../../src/gallery/shortcuts';
+import { SHORTCUT_ACTIONS, actionOf, assignKey, defaultShortcuts, isReserved, isUndoKey, keyName, parseShortcuts, showKey } from '../../src/gallery/shortcuts';
 
 const press = (key: string, mods: Partial<{ ctrlKey: boolean; altKey: boolean; metaKey: boolean; shiftKey: boolean; isComposing: boolean }> = {}) => ({
   key,
@@ -63,6 +63,20 @@ describe('isReserved and showKey', () => {
     // The keys of the chosen tile (046): F2, Delete, Shift+F10 and the menu key, with any modifier.
     for (const name of ['F2', 'Shift+F2', 'Delete', 'F10', 'Shift+F10', 'ContextMenu']) expect(isReserved(name)).toBe(true);
     for (const name of ['T', '/', 'Ctrl+K', 'Shift+F3', 'F9', 'Alt+K']) expect(isReserved(name)).toBe(false);
+  });
+
+  it('keeps Ctrl+Z and ⌘Z for undoing (080), not Z otherwise; a key kept for them before is given up', () => {
+    for (const name of ['Ctrl+Z', 'Cmd+Z']) expect(isReserved(name)).toBe(true);
+    for (const name of ['Z', 'Alt+Z', 'Ctrl+Alt+Z']) expect(isReserved(name)).toBe(false);
+    expect(parseShortcuts(JSON.stringify({ ...defaultShortcuts(), view: 'Ctrl+Z' })).view).toBe('');
+    for (const mods of [{ ctrlKey: true }, { metaKey: true }]) {
+      expect(isUndoKey(press('z', mods))).toBe(true);
+      // By its place while typing Korean, and not with Shift (redo) or Alt.
+      expect(isUndoKey({ ...press('ㅋ', mods), code: 'KeyZ' })).toBe(true);
+      expect(isUndoKey(press('Z', { ...mods, shiftKey: true }))).toBe(false);
+      expect(isUndoKey(press('z', { ...mods, altKey: true }))).toBe(false);
+    }
+    expect(isUndoKey(press('z'))).toBe(false);
   });
 
   it('shows no key as 없음, and Cmd as ⌘', () => {
@@ -145,7 +159,7 @@ describe('assignKey and actionOf', () => {
   });
 
   it('refuses a reserved key, or one another action has, saying why', () => {
-    expect(assignKey(defaultShortcuts(), 'search', 'Enter')).toEqual({ ok: false, reason: 'Enter 키는 쓸 수 없습니다(화면 이동·열기·닫기에 씀).' });
+    expect(assignKey(defaultShortcuts(), 'search', 'Enter')).toEqual({ ok: false, reason: 'Enter 키는 쓸 수 없습니다(화면 이동·열기·닫기·되돌리기에 씀).' });
     expect(assignKey(defaultShortcuts(), 'search', 'T')).toEqual({ ok: false, reason: 'T 키는 이미 ‘설정 열기 (테마·배경·단축키)’에 씁니다.' });
   });
 

@@ -521,6 +521,16 @@ test('되돌리기 of a rename whose bookmarks got other tags since says there i
   await expect(status).toHaveText('그 뒤에 다시 바뀌어 되돌릴 것이 없습니다.');
   await expect(page.locator('#search')).toBeFocused();
 
+  // So when it is undone (080): the name is back, with focus in the search field.
+  await chooseShow(page, 'tags');
+  await tagTile(page, '고전').click();
+  await rename('옛글');
+  await chooseShow(page, 'all');
+  await expect(tagsOfC).toHaveText(['#AI', '#옛글']);
+  await status.locator('.gallery-status-action').click();
+  await expect(tagsOfC).toHaveText(['#AI', '#고전']);
+  await expect(page.locator('#search')).toBeFocused();
+
   // So when the tags cannot be read meanwhile (saved by a newer version on another PC).
   await chooseShow(page, 'tags');
   await tagTile(page, '고전').click();
@@ -620,6 +630,39 @@ test('focus stays in 태그 when what had it goes: a tag renamed out of the sear
   await expect(detail).toBeHidden();
   await expect(tagTile(page, '재즈')).toHaveCount(0);
   await expect(tagTile(page, 'ai')).toBeFocused();
+});
+
+test('Shift+Tab from a tag’s first tile, its tags changed, goes to the folder before it, drawn again with them (080)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  await setTags(serviceWorker, TAGS);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await openGallery(page, extensionId);
+  await chooseShow(page, 'tags');
+  await tagTile(page, 'ai').click();
+  await expect(titles(page)).toHaveText(['A', 'B', 'C', 'M1']);
+  const folder = page.locator('#tag-folders .tag-folder').last();
+  const first = page.locator('#cards .card:not([hidden])').first();
+  const editTags = async () => {
+    await first.hover();
+    await first.locator('.card-tags-edit').click();
+    await expect(first.locator('.card-tags-form-input')).toBeFocused();
+  };
+  await editTags();
+  await page.keyboard.type('소설');
+  await page.keyboard.press('Shift+Tab');
+  await expect(first.locator('.card-tag')).toHaveText(['#AI', '#메모', '#소설']);
+  await expect(folder).toBeFocused();
+  // The tag itself taken off: the tile leaves the list, the folders stay.
+  await editTags();
+  await first.locator('.card-tags-form-remove').first().click();
+  await page.keyboard.press('Shift+Tab');
+  await expect(titles(page)).toHaveText(['B', 'C', 'M1']);
+  await expect(folder).toBeFocused();
 });
 
 test('a tag gone on another PC while its dialog is open is said once, and focus stays in 태그', async ({ context, extensionId, serviceWorker }) => {

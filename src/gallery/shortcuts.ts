@@ -21,6 +21,7 @@ export const FIXED_KEYS: readonly { keys: string; label: string }[] = [
   { keys: 'Esc', get label() { return t('fixed.close'); } },
   { keys: 'Tab', get label() { return t('fixed.tab'); } },
   { keys: 'F2 · Delete', get label() { return t('fixed.edit'); } },
+  { keys: '⌘Z · Ctrl+Z', get label() { return t('fixed.undo'); } },
   { keys: 'Shift+F10', get label() { return t('fixed.dock'); } },
   { keys: 'Space · Backspace · PageUp · PageDown', get label() { return t('fixed.press'); } },
 ];
@@ -38,6 +39,8 @@ export function defaultShortcuts(): Shortcuts {
 }
 
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Fn', 'OS']);
+/** The names of the keys that undo the last change (080, undo.ts): with ⌘ on a Mac, Ctrl elsewhere. */
+const UNDO_KEYS = new Set(['Cmd+Z', 'Ctrl+Z']);
 const RESERVED = new Set(['Escape', 'Tab', 'Enter', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Backspace', 'Delete', 'PageUp', 'PageDown', 'F2', 'F10', 'ContextMenu']);
 
 /**
@@ -79,10 +82,16 @@ const NOT_KEYS = new Set([...MODIFIER_KEYS, 'Dead', 'Process', 'Unidentified']);
 
 /**
  * True for a key that keeps its own job (FIXED_KEYS), with any modifiers: Ctrl or Cmd with Enter
- * opens a link in a new tab, Alt with an arrow goes back, and so on.
+ * opens a link in a new tab, Alt with an arrow goes back, and so on. Z only with Ctrl or Cmd (080).
  */
 export function isReserved(name: string): boolean {
-  return RESERVED.has(name.replace(/^((Ctrl|Alt|Cmd|Shift)\+)+/, ''));
+  return UNDO_KEYS.has(name) || RESERVED.has(name.replace(/^((Ctrl|Alt|Cmd|Shift)\+)+/, ''));
+}
+
+/** True for a press of Ctrl+Z or ⌘Z (080), not with Shift: that is redo elsewhere, which there is none of here. */
+export function isUndoKey(event: Parameters<typeof keyName>[0]): boolean {
+  const name = keyName(event);
+  return name !== undefined && UNDO_KEYS.has(name) && !event.shiftKey;
 }
 
 /**

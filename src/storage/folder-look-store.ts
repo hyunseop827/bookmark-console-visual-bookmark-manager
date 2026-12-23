@@ -6,7 +6,7 @@
 // read nor remove them (the tag document is "m" and "c<n>", thumbnails "th.<key>", colors "fc"). Values
 // this version cannot read (another shape, a damaged address) are taken as no look and left as they
 // are. Each change is one write, after checking that it fits in the sync quota, as thumbnail-store.ts.
-import { FOLDER_KEY } from '../gallery/folder-colors';
+import { FOLDER_KEY, type FolderMove } from '../gallery/folder-colors';
 import { fitsInSync } from './quota';
 import { ThumbnailQuotaError, normalizeThumbnailText, normalizeThumbnailUrl } from './thumbnail-store';
 
@@ -98,6 +98,11 @@ export class FolderLookStore {
     const held = this.turn?.held;
     if (held?.has(key)) return held.get(key) !== undefined;
     return this.stored.has(key);
+  }
+
+  /** Whether two folder keys have the same item now, one being written included (080, folder-carry.ts). */
+  same(key: string, other: string): boolean {
+    return JSON.stringify(this.stored.get(key)) === JSON.stringify(this.stored.get(other));
   }
 
   /**
@@ -198,20 +203,32 @@ export class FolderLookStore {
    * too, in one write, after the writes before it. When it fails, nothing is taken away.
    */
   clear(): Promise<void> {
-    return this.inTurn(async () => {
-      const keys = [...this.stored.keys()];
-      if (keys.length === 0) return;
-      const before = new Map(this.stored);
-      for (const key of keys) this.hold(key);
-      for (const key of keys) this.remember(key, undefined);
-      try {
-        await this.area.remove(keys.map((key) => KEY_PREFIX + key));
-      } catch (error) {
-        for (const [key, value] of before) this.remember(key, value);
-        throw error;
-      }
-      this.say(keys);
-    });
+    return this.inTurn(() => this.remove(this.keys()));
+  }
+
+  /** Takes away the text and image address of `wanted` (080: 저장 공간's 정리), as clear() does all. */
+  forget(wanted: readonly string[]): Promise<void> {
+    return this.inTurn(() => this.remove(wanted.filter((key) => this.stored.has(key))));
+  }
+
+  /** Every folder key with an item (080), read or not. */
+  keys(): string[] {
+    return [...this.stored.keys()];
+  }
+
+  /** Removes the items of `keys`, in a turn. */
+  private async remove(keys: readonly string[]): Promise<void> {
+    if (keys.length === 0) return;
+    const before = new Map(this.stored);
+    for (const key of keys) this.hold(key);
+    for (const key of keys) this.remember(key, undefined);
+    try {
+      await this.area.remove(keys.map((key) => KEY_PREFIX + key));
+    } catch (error) {
+      for (const [key, value] of before) this.remember(key, value);
+      throw error;
+    }
+    this.say([...keys]);
   }
 
   /**
@@ -219,20 +236,20 @@ export class FolderLookStore {
    * at once: each item is read before any is moved, so folders that swapped names or moved along a
    * chain keep their own. A move from a key with no item does nothing (what is under the new key
    * stays), as for colors (057). Each item is carried as it is stored (fields this version does not
-   * know too); those carried are written in one write, and the old ones removed in another. A move
-   * takes no more room than there was, so nothing is checked. When it fails, the keys it touched are
+   * know too); those carried are written in one write, and the old ones removed in another. Nothing is
+   * checked: with no room for both, Chrome refuses the write. When it fails, the keys it touched are
    * read again as stored (part of it may have been written) and said changed. Written after the writes
    * before it; a look set meanwhile is written after it.
    */
-  move(moves: readonly { from: string; to: string }[]): Promise<void> {
+  move(moves: readonly FolderMove[]): Promise<void> {
     return this.inTurn(() => this.carry(moves));
   }
 
-  private async carry(moves: readonly { from: string; to: string }[]): Promise<void> {
+  private async carry(moves: readonly FolderMove[]): Promise<void> {
     const carried = moves.flatMap(({ from, to }) => (this.stored.has(from) ? [{ to, value: this.stored.get(from) }] : []));
     if (carried.length === 0) return;
     const targets = new Set(carried.map(({ to }) => to));
-    const gone = [...new Set(moves.filter(({ from }) => this.stored.has(from)).map(({ from }) => from))].filter((from) => !targets.has(from));
+    const gone = [...new Set(moves.filter(({ from, keep }) => !keep && this.stored.has(from)).map(({ from }) => from))].filter((from) => !targets.has(from));
     const before = new Map(this.stored);
     for (const key of [...gone, ...targets]) this.hold(key);
     for (const from of gone) this.remember(from, undefined);

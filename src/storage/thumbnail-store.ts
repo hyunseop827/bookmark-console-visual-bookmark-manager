@@ -193,23 +193,41 @@ export class ThumbnailStore {
     await this.write(key, kept);
   }
 
+  /** Every URL key with an address or a look (080), whether this PC has a bookmark of it or not. */
+  keys(): string[] {
+    return [...this.chosen.keys()];
+  }
+
   /**
    * Takes every bookmark's address and look away (066: 초기화), values this version cannot read too,
    * in one write. Throws the error of the write (nothing is taken away then).
    */
   async clear(): Promise<void> {
-    const items = Object.keys(await this.area.get(null)).filter((item) => item.startsWith(KEY_PREFIX));
+    await this.remove(Object.keys(await this.area.get(null)).filter((item) => item.startsWith(KEY_PREFIX)));
+  }
+
+  /** Takes away the addresses and looks of `keys` (080: 저장 공간's 정리), as clear() does all. */
+  forget(keys: readonly string[]): Promise<void> {
+    return this.remove(keys.map((key) => KEY_PREFIX + key));
+  }
+
+  /** Removes storage.sync's `items` ("th.<key>") in one write. */
+  private async remove(items: readonly string[]): Promise<void> {
     if (items.length === 0) return;
-    const before = new Map(this.chosen);
+    const before = items.flatMap((item): [string, Choice][] => {
+      const key = item.slice(KEY_PREFIX.length);
+      const choice = this.chosen.get(key);
+      return choice === undefined ? [] : [[key, choice]];
+    });
     // Known before the write, so its onChanged echo is not a change.
-    this.chosen.clear();
+    for (const [key] of before) this.chosen.delete(key);
     try {
-      await this.area.remove(items);
+      await this.area.remove([...items]);
     } catch (error) {
       for (const [key, choice] of before) this.chosen.set(key, choice);
       throw error;
     }
-    if (before.size > 0) this.emit([...before.keys()]);
+    if (before.length > 0) this.emit(before.map(([key]) => key));
   }
 
   private async write(key: string, choice: Choice | undefined): Promise<void> {

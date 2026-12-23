@@ -1,7 +1,7 @@
 // Previews (021): web previews, and since 061 YouTube thumbnails too, behind one switch that is the
 // access to websites the user grants.
 import type { BrowserContext, Locator, Page, Route, Worker } from '@playwright/test';
-import { blockInternet, expect, fakePermissions, installModule, passSaveDelay, placeFolderWindow, test } from './fixtures';
+import { askForPreviews, blockInternet, expect, fakePermissions, installModule, passSaveDelay, placeFolderWindow, test } from './fixtures';
 import { solidPng } from './png';
 
 const IMAGE = 'https://img.example/a.png';
@@ -141,9 +141,21 @@ test('turning previews on asks for websites, then shows each page image and YouT
   const button = page.locator('#web-previews');
   const requested = () => page.evaluate(() => (window as unknown as { permissionState: { requested: unknown[] } }).permissionState.requested);
 
+  // What they do and why Chrome is about to ask comes first (080). Not now: nothing was asked for.
+  await button.click();
+  const told = page.locator('#previews-dialog');
+  await expect(told.locator('#previews-title')).toHaveText('미리보기 켜기');
+  await expect(told.locator('li')).toHaveCount(4);
+  await expect(told.locator('li').first()).toContainText('크롬이 모든 웹사이트에 접근해도 되는지 묻습니다.');
+  await expect(told.locator('#previews-go')).toBeFocused();
+  await told.getByRole('button', { name: '취소' }).click();
+  await expect(told).toBeHidden();
+  await expect(button).toBeFocused();
+  expect(await requested()).toEqual([]);
+
   // Refused: stays off, says so; YouTube stays off too.
   await page.evaluate(() => ((window as unknown as { permissionState: { answer: boolean } }).permissionState.answer = false));
-  await button.click();
+  await askForPreviews(page);
   await expect(page.locator('#status')).toHaveText('미리보기 권한을 받지 못했습니다.');
   await expect(button).toHaveText('미리보기 켜기');
   expect(await requested()).toEqual([{ origins: ['http://*/*', 'https://*/*'] }]);
@@ -154,7 +166,7 @@ test('turning previews on asks for websites, then shows each page image and YouT
 
   // Granted: on, and every web page without a thumbnail of its own is fetched once.
   await page.evaluate(() => ((window as unknown as { permissionState: { answer: boolean } }).permissionState.answer = true));
-  await button.click();
+  await askForPreviews(page);
   await expect(button).toHaveText('미리보기 끄기');
   await expect(button).toHaveAttribute('aria-pressed', 'true');
   for (const title of ['A', 'A2']) {
@@ -261,8 +273,17 @@ test('turning previews off and on takes YouTube images off and back onto tiles, 
   await page.waitForTimeout(300);
   expect(youtube).toHaveLength(asked);
 
-  // On: back on all of them at once, the dock's copy of the chosen video shown once its image comes in.
+  // Escape closes the window that says what they do, and not the folder window under it too (080).
+  await page.locator('#folder-window .folder-window-header').click({ position: { x: 120, y: 10 } });
   await button.click();
+  await expect(page.locator('#previews-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#previews-dialog')).toBeHidden();
+  await expect(page.locator('#folder-window')).toBeVisible();
+  await outer.locator('.card-link').click();
+
+  // On: back on all of them at once, the dock's copy of the chosen video shown once its image comes in.
+  await askForPreviews(page);
   await expect(button).toHaveText('미리보기 끄기');
   await expect(outer.locator('img.card-image')).toHaveAttribute('src', VIDEO_IMAGE);
   await expect(outer.locator('.card-thumb')).toHaveClass(/card-thumb--image/);
@@ -304,7 +325,7 @@ test('a playlist thumbnail and a web preview fetched once previews are on come o
 
   // On: the playlist's thumbnail and the page's image are asked for after the tile was drawn again,
   // and come onto its papers as they come in, and onto the dock's copy of it.
-  await page.locator('#web-previews').click();
+  await askForPreviews(page);
   await expect(page.locator('#web-previews')).toHaveText('미리보기 끄기');
   await expect(papers.nth(0).locator('img.card-image')).toHaveAttribute('src', PLAYLIST_IMAGE);
   await expect(papers.nth(1).locator('img.card-image')).toHaveAttribute('src', IMAGE);
@@ -342,7 +363,7 @@ test('a permission call that fails, or access Chrome keeps, is said and changes 
   await openGallery(page, extensionId);
   const button = page.locator('#web-previews');
 
-  await button.click();
+  await askForPreviews(page);
   await expect(page.locator('#status')).toHaveText('미리보기를 바꾸지 못했습니다: Prompt failed');
   await expect(button).toHaveText('미리보기 켜기');
 
@@ -415,7 +436,7 @@ test('turning previews off stops the pages asked for, waiting or under way, and 
 
   // On again: the pages on the screen are asked for again, answered now, shown and cached.
   answering = true;
-  await button.click();
+  await askForPreviews(page);
   await expect(button).toHaveText('미리보기 끄기');
   for (const path of paths) await expect(card(page, path.slice(1)).locator('img.card-image')).toHaveAttribute('src', IMAGE);
   expect(asked.slice(4).sort()).toEqual([...paths].sort());
@@ -481,7 +502,7 @@ test('no page is asked for while access to websites is being given back, by the 
 
   // On again (the button is above the tiles: pressing it scrolls up to it), then down to the end: the
   // tiles come near are asked for.
-  await button.click();
+  await askForPreviews(page);
   await expect(button).toHaveText('미리보기 끄기');
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => asked).toContain('/p149');

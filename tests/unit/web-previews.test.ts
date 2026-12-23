@@ -162,7 +162,7 @@ describe('isPublicWebUrl', () => {
 
 function fakeArea(initial: Record<string, unknown> = {}): LocalArea & { data: Record<string, unknown> } {
   const data = { ...initial };
-  return { data, get: async () => ({ ...data }), set: async (items) => void Object.assign(data, items) };
+  return { data, get: async () => ({ ...data }), set: async (items) => void Object.assign(data, items), remove: async (keys) => keys.forEach((key) => delete data[key]) };
 }
 
 function page(html: string, init: ResponseInit & { url?: string } = {}): Response {
@@ -421,6 +421,29 @@ describe('WebPreviews', () => {
     expect(previews.get('GOOD0001')).toBe('https://a.example/a.png');
   });
 
+  it('takes expired entries, and those it cannot read, out of storage as it loads; the rest stays (080)', async () => {
+    const image = 'https://a.example/a.png';
+    const area = fakeArea({
+      'og:FOUNDOLD': { u: image, t: 0 },
+      'og:FOUNDNEW': { u: image, t: 1 },
+      'og:NONEOLD1': { u: null, t: FOUND_TTL_MS - MISSING_TTL_MS },
+      'og:NONENEW1': { u: null, t: FOUND_TTL_MS - MISSING_TTL_MS + 1 },
+      'og:FAILOLD1': { u: null, t: FOUND_TTL_MS - FAILED_TTL_MS, e: 1 },
+      'og:DAMAGED1': 'x',
+      'ytpl:PLa': { u: null, t: 0 },
+      other: 1,
+    });
+    const previews = new WebPreviews(area, async () => page(''), () => FOUND_TTL_MS);
+    await previews.load();
+    expect(Object.keys(area.data).sort()).toEqual(['og:FOUNDNEW', 'og:NONENEW1', 'other', 'ytpl:PLa']);
+    expect(previews.get('FOUNDNEW')).toBe(image);
+    // Refused, nothing is said, and what is fresh is read all the same.
+    const stuck: LocalArea = { ...fakeArea({ 'og:FOUNDOLD': { u: image, t: 0 }, 'og:FOUNDNEW': { u: image, t: 1 } }), remove: async () => Promise.reject(new Error('no')) };
+    const others = new WebPreviews(stuck, async () => page(''), () => FOUND_TTL_MS);
+    await others.load();
+    expect(others.get('FOUNDNEW')).toBe(image);
+  });
+
   it('stops every request at cancelAll: the waiting ones are not sent, the ones under way are cut off, and none is cached (076)', async () => {
     const area = fakeArea();
     const signals: AbortSignal[] = [];
@@ -507,7 +530,7 @@ describe('WebPreviews', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const writes: Record<string, unknown>[] = [];
-      const area: LocalArea = { get: async () => ({}), set: async (items) => void writes.push(items) };
+      const area: LocalArea = { get: async () => ({}), set: async (items) => void writes.push(items), remove: async () => {} };
       const previews = new WebPreviews(area, async (url) => page(`<meta property="og:image" content="${new URL(url).pathname}.png">`), () => 0);
       const found = await Promise.all(['a', 'b', 'c'].map((name) => previews.request(`KEY0000${name}`, `https://s.example/${name}`)));
       expect(found).toEqual(['https://s.example/a.png', 'https://s.example/b.png', 'https://s.example/c.png']);
@@ -535,7 +558,7 @@ describe('WebPreviews', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const writes: Record<string, unknown>[] = [];
-      const area: LocalArea = { get: async () => ({}), set: async (items) => void writes.push(items) };
+      const area: LocalArea = { get: async () => ({}), set: async (items) => void writes.push(items), remove: async () => {} };
       const fetched: string[] = [];
       const previews = new WebPreviews(
         area,

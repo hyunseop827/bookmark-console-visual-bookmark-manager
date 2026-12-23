@@ -159,3 +159,90 @@
   color: var(--text);
   font-weight: 500;
 }
+
+/* 저장 공간 (080), in the reset window's frame: how full the sync storage is, in bytes and in items (a
+   bar under each, in the warning color from 90% on, as the page then warns), then each kind's share. */
+.space-meters {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 14px;
+}
+
+.space-meter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.space-meter b {
+  font-weight: 600;
+}
+
+.space-amount,
+.space-kinds dd {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.space-bar {
+  flex: 0 0 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line-strong);
+}
+
+.space-bar::before {
+  display: block;
+  width: var(--share, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  content: '';
+}
+
+.space-bar[data-near]::before {
+  background: var(--warning);
+}
+
+.space-kinds {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 0.9rem;
+}
+
+.space-kinds div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.space-kinds dd {
+  margin: 0;
+}
+
+/* The line that says what is left keeps its place while it is worked out. */
+#space-left {
+  min-height: 3em;
+}
+
+/* What previews do, before Chrome asks for access (080), in the reset window's frame. */
+.previews-points {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 20px;
+  padding: 12px 14px 12px 30px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}

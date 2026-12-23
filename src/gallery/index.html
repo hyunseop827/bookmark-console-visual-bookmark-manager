@@ -63,6 +63,9 @@
               <button id="backup-button" class="palette-shortcuts" type="button" aria-haspopup="dialog">
                 <span data-i18n="settings.backup">백업</span>
               </button>
+              <button id="storage-button" class="palette-shortcuts" type="button" aria-haspopup="dialog">
+                <span data-i18n="settings.storage">저장 공간</span>
+              </button>
               <button id="reset-button" class="palette-shortcuts" type="button" aria-haspopup="dialog">
                 <span data-i18n="settings.reset">초기화</span>
               </button>
@@ -85,7 +88,10 @@
           <div class="section-heading">
             <h2 id="section-title" class="section-title"><span id="section-name" data-i18n="category.allTitle">전체 북마크</span><span id="section-count" class="section-count"></span></h2>
           </div>
+          <p id="drag-hint" class="drag-hint" aria-hidden="true" hidden></p>
           <div class="section-tools">
+            <button id="open-all" class="tool-button tool-open-all" type="button" title="보이는 북마크를 모두 새 탭으로 엽니다." data-i18n="openAll.button" data-i18n-attr="title:openAll.title" hidden>모두 열기</button>
+            <button id="watch-all" class="tool-button tool-watch" type="button" title="보이는 유튜브 영상을 한 탭에서 차례로 봅니다." data-i18n="openAll.watch" data-i18n-attr="title:openAll.watchTitle" hidden>유튜브로 이어 보기</button>
             <button
               id="duplicates-clean"
               class="tool-button tool-clean"
@@ -114,7 +120,6 @@
             <span class="select-box" hidden><select id="tag-sort" class="gallery-sort" aria-label="태그 정렬" data-i18n-attr="aria-label:tagSort.label"></select></span>
             <span class="select-box"><select id="view" class="gallery-sort" aria-label="보기" data-i18n-attr="aria-label:tools.view"></select></span>
           </div>
-          <p id="drag-hint" class="drag-hint" aria-hidden="true" hidden></p>
         </div>
         <div id="bookmark-filter" class="bookmark-filter" role="radiogroup" aria-label="북마크 거르기" data-i18n-attr="aria-label:filter.label" hidden></div>
         <p id="duplicate-rule" class="duplicate-rule" data-i18n="dup.rule" hidden>
@@ -274,6 +279,43 @@
         </div>
       </form>
     </dialog>
+    <dialog id="storage-dialog" class="confirm-dialog reset-dialog storage-dialog" aria-labelledby="storage-title">
+      <form method="dialog">
+        <h2 id="storage-title" class="reset-title" data-i18n="space.title">저장 공간</h2>
+        <p class="reset-note" data-i18n="space.note">태그·썸네일·폴더 꾸미기는 크롬의 동기화 저장 공간에 둡니다. 크롬이 확장 하나에 100KB, 항목 512개까지 줍니다.</p>
+        <div class="space-meters">
+          <p id="space-bytes" class="space-meter"><b data-i18n="space.bytesLabel">용량</b><span class="space-amount"></span><span class="space-bar" aria-hidden="true"></span></p>
+          <p id="space-items" class="space-meter"><b data-i18n="space.itemsLabel">항목</b><span class="space-amount"></span><span class="space-bar" aria-hidden="true"></span></p>
+        </div>
+        <dl class="space-kinds">
+          <div><dt data-i18n="backup.tags">태그</dt><dd data-kind="tags"></dd></div>
+          <div><dt data-i18n="backup.thumbnails">북마크 썸네일</dt><dd data-kind="thumbnails"></dd></div>
+          <div><dt data-i18n="backup.folders">폴더 꾸미기</dt><dd data-kind="folders"></dd></div>
+          <div><dt data-i18n="backup.photos">사진</dt><dd data-kind="photos"></dd></div>
+        </dl>
+        <p id="space-left" class="reset-warning" role="status"></p>
+        <div class="confirm-actions reset-actions">
+          <button value="close" class="confirm-cancel" autofocus data-i18n="common.close">닫기</button>
+          <button value="clean" class="confirm-delete space-clean" data-i18n="space.clean" disabled>정리</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="previews-dialog" class="confirm-dialog reset-dialog" aria-labelledby="previews-title">
+      <form method="dialog">
+        <h2 id="previews-title" class="reset-title" data-i18n="previews.title">미리보기 켜기</h2>
+        <p class="reset-note" data-i18n="previews.note">유튜브 썸네일과 북마크한 페이지의 대표 이미지를 타일에 보입니다.</p>
+        <ul class="previews-points">
+          <li data-i18n="previews.why">대표 이미지를 찾으려면 그 페이지를 읽어야 해서, 이어서 크롬이 모든 웹사이트에 접근해도 되는지 묻습니다.</li>
+          <li data-i18n="previews.only">화면에 보이거나 곧 보일 북마크의 페이지만 쿠키 없이 읽습니다. 다른 페이지와 내부망 주소는 읽지 않습니다.</li>
+          <li data-i18n="previews.direct">요청은 이 PC에서 그 사이트로 바로 갑니다. 개발자에게는 아무것도 보내지 않습니다.</li>
+          <li data-i18n="previews.off">‘미리보기 끄기’를 누르면 요청이 멈추고 권한도 돌려줍니다.</li>
+        </ul>
+        <div class="confirm-actions">
+          <button value="cancel" class="confirm-cancel" data-i18n="common.cancel">취소</button>
+          <button id="previews-go" type="button" class="confirm-create" autofocus data-i18n="previews.go">계속</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="folder-name-dialog" class="confirm-dialog" aria-labelledby="folder-name-label">
       <form method="dialog">
         <label id="folder-name-label" class="confirm-message" for="folder-name-input" data-i18n="name.label">새 폴더 이름</label>
@@ -317,7 +359,7 @@
         <p id="shortcuts-open-state" class="shortcuts-open-state"></p>
         <ol id="shortcuts-open-steps" class="shortcuts-open-steps" hidden>
           <li data-i18n-html="shortcuts.step1">아래 <strong>크롬 단축키 설정 열기</strong>를 누릅니다.</li>
-          <li data-i18n-html="shortcuts.step2">‘북마크 콘솔’(영어 화면은 Bookmark Console) 아래 <strong>확장 프로그램 활성화</strong>(영어 화면은 Activate the extension) 줄에서 연필(✎)을 누르고, 쓸 키를 누릅니다(예: Alt+Shift+B).</li>
+          <li data-i18n-html="shortcuts.step2">‘북마크 콘솔’(영어 화면은 Bookmark Console) 아래 <strong>확장 프로그램 활성화</strong>(영어 화면은 Activate the extension) 줄에서 연필(✎)을 누르고, 쓸 키를 누릅니다(예: Alt+Shift+G).</li>
           <li data-i18n="shortcuts.step3">이 탭으로 돌아오면 정한 키가 여기에 보입니다.</li>
         </ol>
         <div class="confirm-actions shortcuts-open-actions">

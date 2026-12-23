@@ -236,8 +236,8 @@ function markEntrance(tile: HTMLElement, key: string): void {
 
 /**
  * A card is an <article> holding the link (thumbnail, title, meta, tags) and the action buttons
- * next to it (a button may not sit inside a link): rename, for bookmarks that can be changed, and
- * tags, for every bookmark (tags live in the extension's storage, not in the bookmark).
+ * next to it (a button may not sit inside a link): rename, move (080) and delete, for bookmarks that can
+ * be changed, and thumbnail and tags, for every bookmark (they live in the extension's storage).
  */
 export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc: Document = document): HTMLElement {
   const title = displayTitle(item);
@@ -284,7 +284,11 @@ export function createCard(item: BookmarkItem, tags: readonly string[] = [], doc
   // Thumbnails live in the extension's storage, so every bookmark has this button, like tags.
   const buttons = [actionButton(doc, 'card-thumb-edit', t('tile.thumb'), title), actionButton(doc, 'card-tags-edit', t('tile.tags'), title)];
   if (item.editable) {
-    buttons.push(actionButton(doc, 'card-edit', t('tile.rename'), title), actionButton(doc, 'card-delete', t('tile.delete'), title));
+    buttons.push(
+      actionButton(doc, 'card-edit', t('tile.rename'), title),
+      actionButton(doc, 'card-move', t('tile.move'), title),
+      actionButton(doc, 'card-delete', t('tile.delete'), title),
+    );
   }
   card.append(actionBar(doc, buttons));
   markEntrance(card, `b${item.id}`);
@@ -495,7 +499,7 @@ export function previewFolderLook(thumb: HTMLElement, title: string, look: Thumb
 /**
  * A folder tile, laid out like a card: a button that opens the folder window (in the card-link
  * slot, so renaming locks it like a card), 폴더 설정 (064, 069: for every folder, as its look is the
- * gallery's own, not Chrome's) and, for folders that may change, rename and delete. Its picture is
+ * gallery's own, not Chrome's) and, for folders that may change, rename, move and delete. Its picture is
  * createFolderPicture's: its first items in its shape (기본: a folder with a tab and a front flap,
  * the items sticking out of it as papers), or the text or image chosen for it.
  */
@@ -525,7 +529,11 @@ export function createFolderCard(folder: FolderTile, doc: Document = document): 
   // In the place a bookmark card has it (064).
   const buttons = [actionButton(doc, 'card-thumb-edit', t('tile.folderSettings'), name)];
   if (folder.changeable) {
-    buttons.push(actionButton(doc, 'card-edit', t('tile.folderRename'), name), actionButton(doc, 'card-delete', t('tile.folderDelete'), name));
+    buttons.push(
+      actionButton(doc, 'card-edit', t('tile.folderRename'), name),
+      actionButton(doc, 'card-move', t('tile.move'), name),
+      actionButton(doc, 'card-delete', t('tile.folderDelete'), name),
+    );
   }
   card.append(actionBar(doc, buttons));
   setFolderCardTitle(card, folder.title);
@@ -541,6 +549,7 @@ export function setFolderCardTitle(card: HTMLElement, title: string): void {
   card.querySelector('.folder-open')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderOpen'), name }));
   card.querySelector('.card-thumb-edit')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderSettings'), name }));
   card.querySelector('.card-edit')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderRename'), name }));
+  card.querySelector('.card-move')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.move'), name }));
   card.querySelector('.card-delete')?.setAttribute('aria-label', t('tile.labelled', { action: t('tile.folderDelete'), name }));
 }
 
@@ -600,7 +609,7 @@ function signatureOf(tile: ListEntry): string {
  * Identifies a tile element across redraws: "b<id>" for a bookmark card, "f<id>" for a folder tile,
  * "g<key>" for a page's header in 중복 (062).
  */
-function keyOfElement(element: Element): string | undefined {
+export function keyOfElement(element: Element): string | undefined {
   if (!(element instanceof HTMLElement)) return undefined;
   if (element.classList.contains('card') && element.dataset.id !== undefined) return `b${element.dataset.id}`;
   if (element.classList.contains('folder-card') && element.dataset.folderId !== undefined) return `f${element.dataset.folderId}`;
@@ -691,16 +700,14 @@ export function renderTiles(
     }
     return element;
   });
+  // What is gone or built anew first (080), so that the tiles after it stay in the page as they are, focus in them kept.
+  const staying = new Set<ChildNode>(wanted);
+  for (const child of [...container.childNodes]) if (!staying.has(child)) child.remove();
   // Put each wanted tile in its place, moving only those that are not there yet.
   let next: ChildNode | null = container.firstChild;
   for (const element of wanted) {
     if (element === next) next = element.nextSibling;
     else container.insertBefore(element, next);
-  }
-  while (next) {
-    const after: ChildNode | null = next.nextSibling;
-    next.remove();
-    next = after;
   }
 }
 

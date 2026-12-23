@@ -9,6 +9,11 @@
   font-size: 0.82rem;
 }
 
+/* A bookmark's five buttons (080: 폴더로 옮기기 with them) in the room of four: no wider than the picture. */
+:where(.cards)[data-view='small'] .card {
+  --action-width: 22px;
+}
+
 .cards[data-view='small'] .card-initial {
   width: 44px;
   height: 44px;
@@ -143,6 +148,10 @@
   padding-right: 148px;
 }
 
+:where(.cards)[data-view='list'] .card {
+  --action-width: 24px;
+}
+
 /* The buttons sit at the end of the row, in its middle. */
 :where(.cards)[data-view='list'] .card-actions,
 :where(.cards)[data-view='list'] .card:hover .card-actions,
@@ -202,6 +211,11 @@
   .cards[data-view] {
     --tile-size: 160px;
     padding: 12px 4px 48px;
+  }
+
+  /* And so do a bookmark's buttons (080), as in the small view. */
+  :where(.cards):not([data-view='list']) .card {
+    --action-width: 22px;
   }
 
   /* The search pill and 보여 줄 것 beside it (078) on the second row. */

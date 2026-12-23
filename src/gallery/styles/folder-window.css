@@ -134,7 +134,12 @@ body[data-front='gallery'] .folder-window:not(:hover):not(:focus-within) {
 .folder-path-step:focus-visible {
   color: var(--text);
   background: var(--surface);
-  outline: none;
+}
+
+/* A ring, as everything else (080): the light under it alone does not show where the focus is. */
+.folder-path-step:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
 }
 
 .folder-path-current {

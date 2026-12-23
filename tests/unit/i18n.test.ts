@@ -5,6 +5,7 @@ import { MESSAGES, type MessageKey } from '../../src/gallery/messages';
 import { VIEWS } from '../../src/gallery/view';
 import { BOOKMARK_FILTERS, CATEGORIES } from '../../src/gallery/rail';
 import { BACKDROPS } from '../../src/gallery/backdrop';
+import { backdropLabel } from '../../src/gallery/palette';
 import { SHORTCUT_ACTIONS, assignKey, defaultShortcuts } from '../../src/gallery/shortcuts';
 import { folderSummary } from '../../src/gallery/render';
 
@@ -117,13 +118,14 @@ describe('i18n', () => {
 
   it('gives the menus, categories, backdrops and shortcuts in the language shown now', () => {
     expect(VIEWS.map((view) => view.label)).toEqual(['작은 타일', '보통 타일', '큰 타일', '목록']);
-    expect(BACKDROPS.find((backdrop) => backdrop.id === 'solid-navy')).toMatchObject({ label: '단색 · 남색', name: '남색' });
+    const backdropNames = () => ['solid-navy', 'picture-ocean'].map((id) => backdropLabel(BACKDROPS.find((backdrop) => backdrop.id === id)!));
+    expect(backdropNames()).toEqual(['단색 · 남색', '밤바다']);
     setLang('en');
     expect(VIEWS.map((view) => view.label)).toEqual(['Small tiles', 'Medium tiles', 'Large tiles', 'List']);
     expect(CATEGORIES.map((category) => category.label)).toEqual(['All', 'Bookmarks', 'Folders', 'Tags', 'Untagged', 'Duplicates']);
     // Not 'All' twice: 보여 줄 것's All (전체) shows right above 북마크's filter (078).
     expect(BOOKMARK_FILTERS.map((filter) => filter.label)).toEqual(['All bookmarks', 'Untagged', 'Duplicates']);
-    expect(BACKDROPS.find((backdrop) => backdrop.id === 'solid-navy')).toMatchObject({ label: 'Solid · Navy', name: 'Navy' });
+    expect(backdropNames()[0]).toBe('Solid · Navy');
     expect(SHORTCUT_ACTIONS[0]!.label).toBe('Go to search');
     expect(folderSummary({ bookmarks: 1, folders: 2 })).toBe('1 bookmark · 2 folders');
     expect(folderSummary({ bookmarks: 0, folders: 0 })).toBe('Empty');

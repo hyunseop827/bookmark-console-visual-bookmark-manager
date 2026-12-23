@@ -3,7 +3,7 @@
 // menu grants the activeTab permission for that tab, which lets the extension capture what it shows; no
 // install warning, no request to any site. The image is kept on this PC like an uploaded photo
 // (photo-store.ts).
-import { flattenBookmarks } from '../gallery/bookmarks';
+import { flattenBookmarks, readBookmarkTree } from '../gallery/bookmarks';
 import { preparePhoto, storePhoto } from '../gallery/photo-store';
 import { normalizeUrl, urlKey } from '../storage/url-key';
 import { showBadge } from './badge';
@@ -55,14 +55,16 @@ export function pageBookmark<T extends { url: string }>(bookmarks: Iterable<T>, 
 /**
  * The bookmark of the page at `url` (078: quick add, and the capture): one with that very address
  * (bookmarks.search, quick), else the first that is the same page (pageBookmark), the tree read once
- * and compared without hashing every address; none when the page is not bookmarked.
+ * and compared without hashing every address; none when the page is not bookmarked. Of a page in both the
+ * account's bookmarks and this device's (080), the account's, unless only this device's has that very address.
  */
 export async function findPageBookmark(url: string): Promise<PageBookmark | undefined> {
-  const same = await chrome.bookmarks.search({ url }).catch((): chrome.bookmarks.BookmarkTreeNode[] => []);
-  const exact = same.find((node) => node.url !== undefined);
+  const found = await chrome.bookmarks.search({ url }).catch((): chrome.bookmarks.BookmarkTreeNode[] => []);
+  const same = found.filter((node) => node.url !== undefined);
+  const exact = same.find((node) => node.syncing) ?? same[0];
   if (exact) return { id: exact.id, title: exact.title, url: exact.url! };
-  const found = pageBookmark(flattenBookmarks(await chrome.bookmarks.getTree()), url);
-  return found && { id: found.id, title: found.title, url: found.url };
+  const page = pageBookmark(flattenBookmarks(await readBookmarkTree()), url);
+  return page && { id: page.id, title: page.title, url: page.url };
 }
 
 /** Captures the visible part of a window as an image (Chrome's capture, by default). */

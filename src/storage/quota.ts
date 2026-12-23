@@ -9,6 +9,17 @@ import { MAX_ITEMS, QUOTA_BYTES, QUOTA_BYTES_PER_ITEM, itemBytes } from './codec
  */
 export const TAG_ITEMS_RESERVED = 16;
 
+/** From this share of its bytes or its items on, storage.sync is said to be nearly full. */
+export const NEAR_LIMIT_RATIO = 0.9;
+
+/**
+ * How full storage.sync is with `bytes` and `items` in it, as shares of what it takes (080: of the items,
+ * those besides the ones kept free for the tags, past which nothing new of the others' fits).
+ */
+export function fullness({ bytes, items }: { bytes: number; items: number }): { bytes: number; items: number } {
+  return { bytes: bytes / QUOTA_BYTES, items: items / (MAX_ITEMS - TAG_ITEMS_RESERVED) };
+}
+
 /** The parts of chrome.storage.sync the check asks (a fake implements them in unit tests). */
 interface MeasuredArea {
   get(keys: null): Promise<Record<string, unknown>>;

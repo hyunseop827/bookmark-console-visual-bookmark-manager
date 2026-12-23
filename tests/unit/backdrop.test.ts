@@ -13,6 +13,7 @@ import {
   restBackdrop,
   type Backdrop,
 } from '../../src/gallery/backdrop';
+import { t } from '../../src/gallery/i18n';
 
 describe('BACKDROPS', () => {
   it('have unique ids, known groups, and a paint for each theme', () => {
@@ -33,7 +34,7 @@ describe('BACKDROPS', () => {
     expect(BACKDROPS[0]?.id).toBe(DEFAULT_BACKDROP);
     expect(DEFAULT_BACKDROP).toBe('picture-aurora');
     const pictures = BACKDROPS.filter((backdrop) => backdrop.group === 'default');
-    expect(pictures.map((backdrop) => backdrop.label)).toEqual(['오로라', '밤바다', '노을', '성운', '안개 숲']);
+    expect(pictures.map((backdrop) => t(backdrop.name))).toEqual(['오로라', '밤바다', '노을', '성운', '안개 숲']);
     for (const backdrop of pictures) {
       expect(backdrop.paint.light).toEqual(backdrop.paint.dark);
       expect(backdrop.paint.dark.layer).toBe('picture');
@@ -79,21 +80,20 @@ describe('isBackdropId and paintOf', () => {
 describe('backdropMenu', () => {
   it('groups the backdrops in the group order and leaves out empty groups', () => {
     const menu = backdropMenu();
-    expect(menu.map((entry) => entry.label)).toEqual(['기본', '단색']);
+    expect(menu.map((entry) => t(entry.name))).toEqual(['기본', '단색']);
     expect(menu.flatMap((entry) => entry.backdrops)).toEqual(BACKDROPS);
   });
 
   it('takes a backdrop made for a theme into its own group, with its own layer per theme', () => {
     const made: Backdrop = {
       id: 'theme-night',
-      label: '밤하늘',
-      name: '밤하늘',
+      name: 'backdrop.navy',
       group: 'theme',
       paint: { light: { color: '#dde4f5', layer: 'none' }, dark: { color: '#03050d', layer: 'picture', image: 'backdrops/night.svg' } },
     };
     const backdrops = [...BACKDROPS, made];
     const menu = backdropMenu(backdrops);
-    expect(menu.map((entry) => entry.label)).toEqual(['기본', '단색', '테마']);
+    expect(menu.map((entry) => t(entry.name))).toEqual(['기본', '단색', '테마']);
     expect(menu[2]?.backdrops).toEqual([made]);
     expect(isBackdropId('theme-night', backdrops)).toBe(true);
     expect(paintOf('theme-night', 'dark', backdrops)).toEqual({ color: '#03050d', layer: 'picture', image: 'backdrops/night.svg' });

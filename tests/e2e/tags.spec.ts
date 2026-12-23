@@ -404,14 +404,14 @@ test('warns when the sync space is nearly full and when a save does not fit', as
   const page = await context.newPage();
   await page.clock.install();
   await openGallery(page, extensionId);
-  await expect(page.locator('#storage-warning')).toContainText('태그 저장 공간을 9');
+  await expect(page.locator('#storage-warning')).toContainText('동기화 저장 공간(태그·썸네일·폴더 꾸미기)을 9');
   // The header's line says so too (hidden while all is well, 051: home.spec.ts).
   await expect(page.locator('.home-sync')).toBeVisible();
   await expect(page.locator('.home-sync')).toHaveText('저장 확인 필요');
 
   await setTags(page, 0, Array.from({ length: 10 }, (_, i) => `${i}${'가'.repeat(24)}`).join(', '));
   await passSaveDelay(page);
-  await expect(page.locator('#storage-warning')).toContainText('태그 저장 공간이 가득 차');
+  await expect(page.locator('#storage-warning')).toContainText('동기화 저장 공간(태그·썸네일·폴더 꾸미기)이 가득 차');
   // The tags stay on screen even though they could not be saved.
   expect((await chipTexts(page, 0)).length).toBe(10);
 });
@@ -742,6 +742,110 @@ test('an open tag editor shows its bookmark’s tags changed elsewhere, and keep
   // Not the old name back.
   await page.close();
   await expect.poll(() => storedTags(serviceWorker, 'https://a.example/')).toEqual(['ML', '재즈']);
+});
+
+test('while a tag editor is open, the tiles, the rail and the dock say the tags as they are now, the tile edited in its place; a tag pressed then is pressed (080)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, [
+    { title: 'A', url: 'https://a.example/' },
+    { title: 'B', url: 'https://b.example/' },
+    { title: 'C', url: 'https://c.example/' },
+    { title: 'D', url: 'https://d.example/' },
+  ]);
+  await installStore(serviceWorker);
+  await remoteSet(serviceWorker, 'https://d.example/', ['넷']);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openGallery(page, extensionId);
+  const titles = page.locator('#cards .card:not([hidden]) .card-title');
+  const chipsOf = (title: string) => page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: title }) }).locator('.card-tag');
+  const rail = page.locator('#tag-bar .tag-chip:not([hidden]) .tag-chip-name');
+  const input = page.locator('#dock-editor .card-tags-form-input');
+  const edit = async (title: string) => {
+    await page.locator('#cards .card').filter({ has: page.locator('.card-title', { hasText: title }) }).click();
+    await page.locator('#dock-actions [data-action="tags"]').click();
+    await expect(input).toBeFocused();
+  };
+
+  // In 태그 없음, A gets a tag: it is no longer one without, yet stays while it is edited.
+  await chooseShow(page, 'untagged');
+  await edit('A');
+  await input.pressSequentially('하나 ');
+  await expect(chipsOf('A')).toHaveText(['#하나']);
+  await expect(rail).toHaveText(['#넷', '#하나']);
+  await expect(page.locator('#dock-tags .dock-tag')).toHaveText(['#하나']);
+  // B gets one on another PC meanwhile.
+  await remoteSet(serviceWorker, 'https://b.example/', ['둘']);
+  await expect(chipsOf('B')).toHaveText(['#둘']);
+  await expect(rail).toHaveText(['#넷', '#둘', '#하나']);
+  await expect(titles).toHaveText(['A', 'B', 'C']);
+  await expect(input).toBeFocused();
+  await input.press('Escape');
+  await expect(titles).toHaveText(['C']);
+
+  // A word still typed becomes a tag as a tag of the rail is pressed, and the press counts all the same.
+  await edit('C');
+  await input.pressSequentially('셋');
+  const chip = page.locator('#tag-bar .tag-chip[data-tag="하나"]');
+  await chip.hover();
+  await page.mouse.down();
+  await expect(input).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.locator('#search')).toHaveValue('#하나');
+  await expect(titles).toHaveText(['A']);
+  await expect(rail).toHaveText(['#넷', '#둘', '#셋', '#하나']);
+  await expect(chip).toBeFocused();
+});
+
+test('what is typed in a tag editor open in its tile does not move that tile: the first tag brings the rail, and a line on the tile, as it closes (080)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, [
+    { title: 'A', url: 'https://a.example/' },
+    { title: 'B', url: 'https://b.example/' },
+  ]);
+  await installStore(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const place = () => page.locator('.card').first().boundingBox();
+  const input = await openTags(page, 0);
+  const before = await place();
+  await input.pressSequentially('하나 둘');
+  expect(await editorChips(page, 0)).toEqual(['#하나']);
+  expect(await place()).toEqual(before);
+  // Another tile's, from another PC, shows; the rail waits.
+  await remoteSet(serviceWorker, 'https://b.example/', ['셋']);
+  await expect.poll(() => chipTexts(page, 1)).toEqual(['#셋']);
+  await expect(page.locator('#tag-bar')).toBeHidden();
+  await input.press('Escape');
+  await expect(page.locator('#tag-bar .tag-chip')).toHaveCount(3);
+  expect(await chipTexts(page, 0)).toEqual(['#하나', '#둘']);
+});
+
+test('in 태그 없음, a tile whose editor closed by pressing another tile’s tag button leaves the list once that one is done (080)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker, [
+    { title: 'A', url: 'https://a.example/' },
+    { title: 'B', url: 'https://b.example/' },
+  ]);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await chooseShow(page, 'untagged');
+  const titles = page.locator('#cards .card:not([hidden]) .card-title');
+  const first = await openTags(page, 0);
+  await first.pressSequentially('하나');
+  const second = await openTags(page, 1);
+  await expect(titles).toHaveText(['A', 'B']);
+  await second.press('Escape');
+  await expect(titles).toHaveText(['B']);
 });
 
 test('changing tags does not redraw the cards or reload their thumbnails', async ({ context, extensionId, serviceWorker }) => {

@@ -19,12 +19,11 @@ import {
   toItems,
   type Metadata,
 } from './codec';
+import { NEAR_LIMIT_RATIO, fullness } from './quota';
 
 export const SAVE_DELAY_MS = 1000;
 /** 2 s apart keeps a long editing session under the 1,800 writes an hour limit. */
 export const MIN_SAVE_INTERVAL_MS = 2000;
-/** Share of the sync quota at which the gallery warns that space is running out. */
-const NEAR_LIMIT_RATIO = 0.9;
 /** Longest tag, in characters (code points). Longer tags are dropped, not cut. */
 export const MAX_TAG_LENGTH = 25;
 /** Most tags a bookmark keeps; the ones after the first MAX_TAGS are dropped. */
@@ -52,6 +51,7 @@ export type StoreError =
 interface Usage {
   bytes: number;
   quota: number;
+  /** How full storage.sync is: of its bytes or (080) of its items, whichever is nearer its end. */
   ratio: number;
   nearLimit: boolean;
 }
@@ -177,6 +177,11 @@ export class MetadataStore {
     return [...(this.data.tags.get(key) ?? [])];
   }
 
+  /** Every key with tags (080), whether this PC has a bookmark of it or not. */
+  keys(): string[] {
+    return [...this.data.tags.keys()];
+  }
+
   /** Replaces the tags of `key` and schedules a save. */
   setTags(key: string, tags: readonly string[]): void {
     const normalized = normalizeTags(tags);
@@ -218,6 +223,16 @@ export class MetadataStore {
       const after = before.filter((name) => tagKey(name) !== key);
       if (after.length !== before.length) changes.push({ key: entry, before, after });
     }
+    return this.commit(changes);
+  }
+
+  /** Takes away the tags of `keys` (080: 저장 공간's 정리). One save for all of it. */
+  forget(keys: readonly string[]): TagEdit {
+    if (!this.ready) return { ok: false, reason: 'notReady' };
+    const changes = keys.flatMap((key): TagChange[] => {
+      const before = this.data.tags.get(key);
+      return before === undefined ? [] : [{ key, before, after: [] }];
+    });
     return this.commit(changes);
   }
 
@@ -274,7 +289,9 @@ export class MetadataStore {
 
   async usage(): Promise<Usage> {
     const bytes = await this.area.getBytesInUse(null);
-    const ratio = bytes / QUOTA_BYTES;
+    // Each thumbnail and folder look is an item of its own: they may run out of items first (080).
+    const full = fullness({ bytes, items: Object.keys(await this.area.get(null)).length });
+    const ratio = Math.max(full.bytes, full.items);
     return { bytes, quota: QUOTA_BYTES, ratio, nearLimit: ratio >= NEAR_LIMIT_RATIO };
   }
 

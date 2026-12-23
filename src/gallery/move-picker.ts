@@ -1,6 +1,7 @@
 // Moving a bookmark or folder to another folder from the dock (047): the folders it can go to, the
 // ones used last first, narrowed by what is typed. The gallery shows them in a small dialog, and the
 // quick add's small window (078) under its folder field, with the folder it is in now first.
+import { bookmarkBar } from './bookmarks';
 import { folderName } from './folder-name';
 import { t } from './i18n';
 import { fold } from './tags';
@@ -47,7 +48,7 @@ export function folderChoices(
   const moving = nodesById.get(movingId);
   const root = rootId === undefined ? undefined : nodesById.get(rootId);
   if (!moving || !root) return [];
-  const barId = root.children?.[0]?.id; // the bookmark bar, as topLevel (bookmarks.ts) finds it
+  const barId = bookmarkBar(root.children ?? [])?.id;
   const all: FolderChoice[] = [];
   let current: FolderChoice | undefined;
   const walk = (node: BookmarkNode, above: string[]) => {

@@ -17,9 +17,11 @@ describe('the service worker (background.ts)', () => {
       get: vi.fn(async (key: string) => (key in stored ? { [key]: stored[key] } : {})),
       set: vi.fn(async (entry: Record<string, unknown>) => void Object.assign(stored, entry)),
     };
+    const tabs = { create: vi.fn(async () => ({})) };
     vi.stubGlobal('chrome', {
       action: { onClicked: event('action.onClicked') },
-      runtime: { onInstalled: event('runtime.onInstalled'), onStartup: event('runtime.onStartup') },
+      runtime: { onInstalled: event('runtime.onInstalled'), onStartup: event('runtime.onStartup'), getManifest: () => ({ version: '0.2.0' }), getURL: (path: string) => path },
+      tabs,
       contextMenus,
       commands: { onCommand: event('commands.onCommand') },
       bookmarks: { onMoved: event('bookmarks.onMoved') },
@@ -27,7 +29,7 @@ describe('the service worker (background.ts)', () => {
     });
     vi.resetModules();
     await import('../../src/background');
-    return { listeners, contextMenus, local };
+    return { listeners, contextMenus, local, tabs };
   };
 
   it('makes the right-click menus again at each start of Chrome, as on an install or update (079)', async () => {
@@ -43,9 +45,25 @@ describe('the service worker (background.ts)', () => {
     expect(made()).toEqual(['console', 'quick-add', 'capture-thumbnail', 'quick-add-action']);
 
     // An update: made again, and no welcome.
-    listeners.get('runtime.onInstalled')!({ reason: 'update' });
+    listeners.get('runtime.onInstalled')!({ reason: 'update', previousVersion: '0.2.0' });
     expect(contextMenus.removeAll).toHaveBeenCalledTimes(2);
     expect(made()).toHaveLength(8);
+  });
+
+  it('opens the welcome on a first install only; a new version leaves its number for the gallery to say (080)', async () => {
+    const stored: Record<string, unknown> = {};
+    const { listeners, tabs } = await start(stored);
+    const onInstalled = listeners.get('runtime.onInstalled')!;
+    // Chrome itself updated, and the same version loaded again (a developer's reload): nothing.
+    onInstalled({ reason: 'chrome_update' });
+    onInstalled({ reason: 'update', previousVersion: '0.2.0' });
+    onInstalled({ reason: 'install' });
+    expect(tabs.create).toHaveBeenCalledTimes(1);
+    expect(tabs.create).toHaveBeenCalledWith({ url: 'gallery/index.html#welcome' });
+    expect(stored).toEqual({});
+    onInstalled({ reason: 'update', previousVersion: '0.1.0' });
+    await vi.waitFor(() => expect(stored).toEqual({ updatedTo: '0.2.0' }));
+    expect(tabs.create).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the folder chosen in the small window for the next quick add once Chrome says the bookmark is there (079)', async () => {

@@ -12,7 +12,7 @@
 // without its backdrop picture.
 import { MetadataStore, normalizeTags, type StoreError } from '../storage/metadata-store';
 import { urlKey } from '../storage/url-key';
-import { displayHost, displayTitle, flattenBookmarks, topLevel, trimBlank } from './bookmarks';
+import { displayHost, displayTitle, flattenBookmarks, readBookmarkTree, topLevel, trimBlank } from './bookmarks';
 import { folderName } from './folder-name';
 import { applyI18n, t } from './i18n';
 import { QUICK_ADD_CHOICE_KEY, QUICK_ADD_FOLDER_KEY, RECENT_FOLDERS_KEY, folderChoices, readRecent, startFolderPicker, withRecent } from './move-picker';
@@ -109,7 +109,7 @@ function storeErrorText(error: StoreError): string {
 /** Reads the bookmark tree again (it changed: the bookmark moved). */
 async function readTree(): Promise<BookmarkNode[]> {
   const asked = lastMove;
-  const tree = await chrome.bookmarks.getTree();
+  const tree = await readBookmarkTree();
   nodesById = new Map();
   const index = (node: BookmarkNode) => {
     nodesById.set(node.id, node);

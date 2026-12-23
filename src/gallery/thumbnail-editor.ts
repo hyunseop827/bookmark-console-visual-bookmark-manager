@@ -28,7 +28,7 @@ import { MAX_THUMBNAIL_TEXT, normalizeLook, normalizeThumbnailUrl, textCharacter
 import { MESSAGES } from './messages';
 import { languageFor, t } from './i18n';
 
-interface ThumbnailEditorOptions {
+export interface ThumbnailEditorOptions {
   /** True for a folder's look (064) rather than a bookmark's thumbnail. */
   folder?: boolean;
   /** The address chosen now (synced), if any. */
@@ -45,7 +45,7 @@ interface ThumbnailEditorOptions {
   drawShape?(picture: HTMLElement, shape: FolderShape): void;
   /** Whether previews (YouTube thumbnails and web previews, 061) are on now (a bookmark's only). */
   previewsOn?: boolean;
-  /** Turns previews on as the toolbar's button does: called in the press, as Chrome asks for access then. */
+  /** Turns previews on as the toolbar's button does (080: told what they do before Chrome asks for access). */
   turnOnPreviews?(): void;
   /** Element that gets focus back when the editor closes after a press or a key (the button that opened it). */
   returnFocusTo?: FocusReturn;
@@ -74,6 +74,11 @@ interface ThumbnailEditorOptions {
   showPreview?(draw: ((picture: HTMLElement) => void) | undefined): void;
   /** Called once the editor is gone, before focus goes back and `end` (063: the dock shows its buttons again). */
   closed?(): void;
+  /**
+   * Called as a change begins to be saved, which takes a while for a big photo (080). Returns what to call once
+   * it is saved, or is not (`error`): before `end`, or after it when the editor closed meanwhile (the dock moved on).
+   */
+  saving(): (error: unknown) => void;
   /** Called once when the editor closes: after a change (saved or not) or without one. */
   end(result: { committed: boolean; error?: unknown }): void;
 }
@@ -447,7 +452,10 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
   /** Runs a change; a PhotoError stays in the editor as a warning, anything else closes it. */
   const change = async (work: () => Promise<void>) => {
     warning.hidden = true;
+    const saved = options.saving();
     const error = await run(work);
+    saved(error);
+    if (finished) return;
     if (error instanceof PhotoError) {
       // Said in 이미지, which a folder's 폴더 설정 may not show (069: it opens on 모양).
       if (shown !== 'image') show('image', false);
@@ -455,7 +463,10 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
       upload.focus();
       return;
     }
-    finish(error === undefined ? { committed: true } : { committed: false, error }, true);
+    // Focus put elsewhere while it was saved (080: the toast's 되돌리기 or the search field pressed) stays there.
+    const active = doc.activeElement;
+    const left = active !== null && active !== doc.body && !editor.contains(active);
+    finish(error === undefined ? { committed: true } : { committed: false, error }, !left);
   };
 
   tabs.addEventListener('click', (event) => {
@@ -505,7 +516,7 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
     resetAllowed = false;
     void change(() => options.reset());
   });
-  // In the press itself: Chrome asks for access to websites then (061). The parts say when it is on.
+  // The gallery tells what they do, then asks Chrome (080). The parts say when it is on.
   previews.addEventListener('click', () => options.turnOnPreviews?.());
 
   /**
@@ -619,10 +630,11 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
     if (busy || editor.contains(event.relatedTarget as Node | null)) return;
     // The page losing focus with focus still in the editor (the file chooser, Chrome's question about
     // previews, another window) is not leaving it: the page keeps its focused element for when it
-    // comes back. Tab past its last control is: focus goes to the browser's own controls, and the page
-    // keeps none.
+    // comes back. Nor is a window over the page (080: what previews do, asked from here), which gives
+    // focus back as it closes. Tab past its last control is: focus goes to the browser's own controls,
+    // and the page keeps none.
     setTimeout(() => {
-      if (busy || editor.contains(doc.activeElement)) return;
+      if (busy || editor.contains(doc.activeElement) || doc.querySelector('dialog:modal')) return;
       finish({ committed: false }, false);
     });
   });

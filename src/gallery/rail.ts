@@ -103,8 +103,9 @@ export function duplicateGroups<T>(entries: readonly T[], keyOf: (entry: T) => s
 
 /**
  * What 하나만 남기기 does to the bookmarks of one page (062), given in Chrome's order (the bookmark bar
- * first): it keeps the first one that cannot be changed (managed by an administrator, which cannot be
- * deleted anyway), else the first one, and deletes the others that can be changed.
+ * first, the account's before this device's: readBookmarkTree, 080): it keeps the first one that cannot be
+ * changed (managed by an administrator, which cannot be deleted anyway), else the first one, and deletes
+ * the others that can be changed.
  */
 export function keepOne<T extends { editable: boolean }>(entries: readonly T[]): { keep: T | undefined; remove: T[] } {
   const keep = entries.find((entry) => !entry.editable) ?? entries[0];

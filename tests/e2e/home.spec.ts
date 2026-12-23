@@ -2,7 +2,7 @@
 // pill's menu from 059, the rail's categories before), the tag wheel, the section heading, the dock and
 // the key guide.
 import type { Locator, Page, Worker } from '@playwright/test';
-import { chooseShow, expect, grantPreviews, installModule, placeFolderWindow, shownChoice, test } from './fixtures';
+import { HARDEST_PIXEL, chooseBackdrop, chooseShow, chooseTheme, contrastOver, expect, grantPreviews, installModule, placeFolderWindow, shownChoice, test } from './fixtures';
 
 async function seed(worker: Worker) {
   return worker.evaluate(async () => {
@@ -944,6 +944,23 @@ test('in forced colors what the pointer is on keeps the system’s colors, and t
   await expect(view).toBeVisible();
   await view.hover();
   expect(await colors(view)).toEqual([await systemColor(page, 'ButtonFace'), await systemColor(page, 'ButtonText')]);
+  // With a view of the folder's own (080) its edge is the system's highlight, not our accent; so is its ring.
+  await view.selectOption('list');
+  await view.hover();
+  expect((await colors(view))[1]).toBe(await systemColor(page, 'Highlight'));
+  const ringOf = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).outlineColor);
+  await page.keyboard.press('Tab');
+  await view.focus();
+  expect(await ringOf(view)).toBe(await systemColor(page, 'CanvasText'));
+  await page.locator('#folder-close').click();
+
+  // 북마크's filter (080): the one chosen in the system's highlight, without our accent as a shadow or a ring.
+  await chooseShow(page, 'untagged');
+  const chosen = page.locator('#bookmark-filter [aria-checked="true"]');
+  await expect(chosen).toBeFocused();
+  await expect(chosen).toHaveCSS('box-shadow', 'none');
+  expect(await colors(chosen)).toEqual([await systemColor(page, 'Highlight'), await systemColor(page, 'Highlight')]);
+  expect(await ringOf(chosen)).toBe(await systemColor(page, 'CanvasText'));
 
   // The welcome's dots: the step shown in the text color, the other in the system's grey, not in the
   // window's own color.
@@ -954,6 +971,49 @@ test('in forced colors what the pointer is on keeps the system’s colors, and t
   await expect(dots).toBeVisible();
   expect((await colors(dots, '::before'))[0]).toBe(await systemColor(welcome, 'CanvasText'));
   expect((await colors(dots, '::after'))[0]).toBe(await systemColor(welcome, 'GrayText'));
+});
+
+test('the focus ring of all that lies on the picture itself shows on every picture, in both themes (080)', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  await setTags(serviceWorker, { 'https://a.example/': ['음악', '여행'], 'https://b.example/': ['여행'] });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const controls = page.locator('.home-main :is(.tag-bar, .section-head, .bookmark-filter, .tag-cloud, .tag-detail) :is(button, select):visible');
+  const seen = new Set<string>();
+  const low: string[] = [];
+  for (const theme of ['light', 'dark'] as const) {
+    await chooseTheme(page, theme);
+    await page.keyboard.press('Escape');
+    for (const show of ['all', 'bookmarks', 'tags'] as const) {
+      await chooseShow(page, show);
+      if (show === 'tags') await page.locator('.tag-tile').first().click();
+      // From the keyboard, so that the rings show.
+      await page.keyboard.press('Tab');
+      for (const control of await controls.all()) {
+        await control.focus();
+        const name = (await control.getAttribute('class'))!;
+        for (const part of name.split(' ')) seen.add(part);
+        const value = await contrastOver(control, HARDEST_PIXEL[theme], 'ring');
+        if (value < 3) low.push(`${theme} ${show} ${name}: ${value.toFixed(2)}`);
+      }
+      if (show === 'tags') await page.locator('#tag-close').click();
+    }
+  }
+  expect(low).toEqual([]);
+  expect([...seen]).toEqual(expect.arrayContaining(['tag-chip', 'tool-button', 'gallery-sort', 'filter-choice', 'tag-tile', 'tag-folder']));
+
+  // The chosen filter keeps its accent edge in the band; without a picture there is no band to draw.
+  await chooseShow(page, 'untagged');
+  const chosen = page.locator('#bookmark-filter [aria-checked="true"]');
+  await expect(chosen).toHaveCSS('box-shadow', /inset.*0px 0px 0px 6px/);
+  await chooseBackdrop(page, 'solid-navy');
+  await page.keyboard.press('Escape');
+  await chosen.focus();
+  await expect(chosen).toHaveCSS('box-shadow', /^[^,]+(,[^,]+){2,3}\) 0px 0px 0px 1px inset$/);
 });
 
 test('search results show at once, and their number is said once typing pauses, not the tiles', async ({ context, extensionId, serviceWorker }) => {
@@ -1199,5 +1259,34 @@ test('a Korean or a Latin search word does not move the tiles: the heading keeps
   for (const query of ['영상', 'example', '재즈', 'B', '영', 'a']) {
     await page.locator('#search').fill(query);
     expect(await top()).toBe(first);
+  }
+});
+
+test('모두 열기 and 유튜브로 이어 보기 come and go with the words without moving the tiles, in any window and language (080)', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(async () => {
+    for (const [title, url] of [
+      ['Jazz one', 'https://youtu.be/aaaaaaaaaaa'],
+      ['Jazz two', 'https://youtu.be/bbbbbbbbbbb'],
+      ['Solo', 'https://solo.example/'],
+    ]) await chrome.bookmarks.create({ parentId: '1', title, url });
+  });
+  const page = await context.newPage();
+  for (const language of ['ko', 'en']) {
+    await openGallery(page, extensionId);
+    await page.evaluate((language) => localStorage.setItem('gallery.language', language), language);
+    await openGallery(page, extensionId);
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    // The first tile's top with nothing searched, with one of the buttons, and with both.
+    const tops: Record<number, number[]> = {};
+    for (const [words, all, watch] of [['', false, false], ['solo', true, false], ['jazz', true, true]] as const) {
+      await page.locator('#search').fill(words);
+      expect(await page.locator('#open-all').isVisible()).toBe(all);
+      expect(await page.locator('#watch-all').isVisible()).toBe(watch);
+      for (const width of [500, 560, 640, 720, 800, 860, 960, 1000, 1001, 1040, 1100, 1160, 1200, 1280, 1350, 1440, 1480, 1600, 1610, 1760]) {
+        await page.setViewportSize({ width, height: 800 });
+        (tops[width] ??= []).push(await page.locator('#cards').evaluate((list) => Math.round(list.getBoundingClientRect().top)));
+      }
+    }
+    for (const [width, [rest, ...found]] of Object.entries(tops)) expect(found, `${language} ${width}px`).toEqual([rest, rest]);
   }
 });

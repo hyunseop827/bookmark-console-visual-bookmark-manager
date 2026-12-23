@@ -4,6 +4,7 @@
 // bookmarks...) and the names below it, hashed (folderKey). When a folder is renamed or moved, its
 // color follows it (colorMoves: by the ids this PC saw it under before), and so do its text and image
 // (064, kept under the same key in folder-look-store.ts).
+import { topPlace } from './bookmarks';
 import { t } from './i18n';
 
 type BookmarkNode = chrome.bookmarks.BookmarkTreeNode;
@@ -42,10 +43,9 @@ export function hashText(text: string): string {
 }
 
 /**
- * The place of folder `id` from the top: the position of its top-level folder among the root's
- * (0 the bookmark bar, 1 other bookmarks, 2 mobile bookmarks: the same on every PC, whatever their
- * names in its language), then the names of the folders below it down to it. Undefined for the root,
- * a bookmark, or a folder not found.
+ * The place of folder `id` from the top: where its top-level folder stands (topPlace, the same on every
+ * PC, whatever its name in its language), then the names of the folders below it down to it. Undefined
+ * for the root, a bookmark, or a folder not found.
  */
 export function folderPlace(nodesById: ReadonlyMap<string, BookmarkNode>, id: string): string[] | undefined {
   const names: string[] = [];
@@ -55,8 +55,8 @@ export function folderPlace(nodesById: ReadonlyMap<string, BookmarkNode>, id: st
     const parent = nodesById.get(node.parentId!);
     if (!parent) return undefined;
     if (parent.parentId === undefined) {
-      const top = parent.children?.findIndex((child) => child.id === node!.id) ?? -1;
-      return top < 0 ? undefined : [String(top), ...names];
+      const top = parent.children?.find((child) => child.id === node!.id);
+      return top && [topPlace(parent.children!, top), ...names];
     }
     names.unshift(node.title);
     node = parent;
@@ -72,28 +72,45 @@ export function folderKey(nodesById: ReadonlyMap<string, BookmarkNode>, id: stri
   return place === undefined ? undefined : hashText(JSON.stringify(place));
 }
 
+/** What a folder has goes from the key it was under to the one it has now; `keep`: it stays under the old one as well (colorMoves). */
+export interface FolderMove {
+  from: string;
+  to: string;
+  keep?: boolean;
+}
+
+/** Whether folders `id` and `other` are of different sets of bookmarks (080): the account's, and this device's. */
+export type InOtherSet = (id: string, other: string) => boolean;
+
 /**
  * The colors to carry over since this PC last saw its colored folders (`seen`: folder id → the key
  * its color was under): for each of them still here under another key, from the old key to the new
  * one. A color kept under the new key already stays only when another folder here has that key (a
  * folder of the same name in the same place); one left by a folder deleted since gives way. Since 064
- * the same for looks (text, image): `seen` and `hasColor` are then those of the looks' store.
+ * the same for looks (text, image): `seen` and `hasColor` are then those of the looks' store. `keep`
+ * (080): another folder of the same name in the same place is under the old key still, so the color stays
+ * under it as well: one seen there before, or one of the other set of bookmarks (`inOtherSet`), which may
+ * have come while the gallery was closed. One of the same set made there since takes nothing over. Come
+ * back to such a folder, with the same color as is there (`same`), there is nothing to keep apart: it goes.
  */
 export function colorMoves(
   seen: Readonly<Record<string, string>>,
   keysById: ReadonlyMap<string, string>,
   hasColor: (key: string) => boolean,
-): { from: string; to: string }[] {
-  const moves: { from: string; to: string }[] = [];
+  same: (key: string, other: string) => boolean = () => false,
+  inOtherSet: InOtherSet = () => false,
+): FolderMove[] {
+  const moves: FolderMove[] = [];
   const taken = new Set<string>();
   const holders = new Map<string, number>();
   for (const key of keysById.values()) holders.set(key, (holders.get(key) ?? 0) + 1);
+  const stays = (id: string, key: string) => [...keysById].some(([other, now]) => now === key && (seen[other] === key || inOtherSet(id, other)));
   for (const [id, from] of Object.entries(seen)) {
     const to = keysById.get(id);
     if (to === undefined || to === from || !hasColor(from) || taken.has(to)) continue;
-    if (hasColor(to) && (holders.get(to) ?? 0) > 1) continue;
+    if (hasColor(to) && (holders.get(to) ?? 0) > 1 && !same(from, to)) continue;
     taken.add(to);
-    moves.push({ from, to });
+    moves.push({ from, to, ...(stays(id, from) && { keep: true }) });
   }
   return moves;
 }

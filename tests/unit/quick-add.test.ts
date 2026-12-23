@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pageBookmark } from '../../src/background/capture';
+import { findPageBookmark, pageBookmark } from '../../src/background/capture';
 import { onMenuClicked, registerMenus } from '../../src/background/menus';
 import { WINDOW_HEIGHT, WINDOW_WIDTH, bookmarkTitle, defaultFolder, keepChosenFolder, quickAdd, quickAddPage, windowPlace } from '../../src/background/quick-add';
 
@@ -61,6 +61,25 @@ describe('quick add helpers', () => {
     expect(pageBookmark(bookmarks, 'https://a.example/page')?.id).toBe('2');
     expect(pageBookmark(bookmarks, 'http://a.example/page')).toBeUndefined();
     expect(pageBookmark(bookmarks, 'https://a.example/other')).toBeUndefined();
+  });
+
+  it('finds the account’s bookmark of a page that this device has one of too, on its own (080)', async () => {
+    const page = (id: string, parentId: string, url: string, syncing: boolean) => ({ id, parentId, title: id, url, syncing });
+    const bar = (id: string, syncing: boolean, child: object) => ({ id, parentId: '0', title: '북마크바', folderType: 'bookmarks-bar', syncing, children: [child] });
+    const search = vi.fn(async () => [page('11', '1', 'https://a.example/', false), page('51', '5', 'https://a.example/', true)]);
+    vi.stubGlobal('chrome', {
+      bookmarks: {
+        search,
+        getTree: async () => [
+          { id: '0', title: '', children: [bar('1', false, page('11', '1', 'https://www.a.example/', false)), bar('5', true, page('51', '5', 'https://a.example/#top', true))] },
+        ],
+      },
+    });
+    expect((await findPageBookmark('https://a.example/'))?.id).toBe('51');
+    // Neither at that very address, but the same page.
+    search.mockResolvedValue([]);
+    expect((await findPageBookmark('https://a.example/'))?.id).toBe('51');
+    vi.unstubAllGlobals();
   });
 });
 

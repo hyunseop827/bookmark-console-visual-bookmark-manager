@@ -147,6 +147,18 @@ test('tags are edited in the dock from its button or the tile’s: chips, sugges
   await dockEditor(page).locator('.editor-done').click();
   await expect(dockEditor(page)).toBeHidden();
   await expect(dockButton(page, '태그')).toBeFocused();
+  // With something changed too, drawn again as the press ends; and again as the keys undo it (080).
+  await tagInput(page).waitFor({ state: 'detached' });
+  await dockButton(page, '태그').click();
+  await dockEditor(page).locator('.card-tags-form-remove').last().click();
+  await expect(tile(page, 'A').locator('.card-tag')).toHaveCount(9);
+  await dockEditor(page).locator('.editor-done').click();
+  await expect(dockEditor(page)).toBeHidden();
+  await expect(dockButton(page, '태그')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('#status')).toHaveText('되돌렸습니다: ‘A’ 태그 편집');
+  await expect(tile(page, 'A').locator('.card-tag')).toHaveCount(10);
+  await expect(dockButton(page, '태그')).toBeFocused();
   // 완료 reached by Shift+Tab, then Escape there.
   await dockButton(page, '태그').press('Enter');
   await expect(tagInput(page)).toBeFocused();
@@ -456,7 +468,14 @@ test('the edit ends when the dock moves on, dropping a look not applied; drawn a
   await page.evaluate(() => {
     for (const card of document.querySelectorAll('#cards .card, #cards .card-thumb')) (card as unknown as { kept: boolean }).kept = true;
   });
+  // What they do is told first (080): not now, the edit is as it was, focus back on the button.
   await editor.locator('.card-thumb-previews').click();
+  await expect(page.locator('#previews-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#previews-dialog')).toBeHidden();
+  await expect(editor.locator('.card-thumb-previews')).toBeFocused();
+  await editor.locator('.card-thumb-previews').click();
+  await page.locator('#previews-go').click();
   await expect(page.locator('#web-previews')).toHaveText('미리보기 끄기');
   await expect(editor.locator('.card-thumb-about')).toHaveText(/미리보기가 켜져 있어/);
   await expect(editor.locator('.card-thumb-previews')).toBeHidden();

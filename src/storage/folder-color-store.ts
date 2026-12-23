@@ -9,7 +9,7 @@
 // The same store keeps folder shapes (067) in their own item "fs" ({ folder key: shape }), carried over
 // to renamed or moved folders the same way (FolderShapeStore): older versions do not know the item.
 import { fitsInSync } from './quota';
-import { FOLDER_KEY, isFolderColor, type FolderColor } from '../gallery/folder-colors';
+import { FOLDER_KEY, isFolderColor, type FolderColor, type FolderMove } from '../gallery/folder-colors';
 import { isFolderShape, type FolderShape } from '../gallery/folder-shape';
 import { t } from '../gallery/i18n';
 
@@ -113,6 +113,11 @@ class FolderValueStore<V extends string> {
     return this.colors.has(key);
   }
 
+  /** Whether two folder keys have the same color now, one being written included (080, folder-carry.ts). */
+  same(key: string, other: string): boolean {
+    return this.colors.get(key) === this.colors.get(other);
+  }
+
   /** Sets (or, with undefined, takes away) the color of `key`, in one write, after the writes before it. */
   set(key: string, color: V | undefined): Promise<void> {
     return this.inTurn(async () => {
@@ -132,15 +137,15 @@ class FolderValueStore<V extends string> {
    * the colors are read again as stored and said changed. After the writes before it; a color set
    * meanwhile is written after it.
    */
-  move(moves: readonly { from: string; to: string }[]): Promise<void> {
+  move(moves: readonly FolderMove[]): Promise<void> {
     return this.inTurn(async () => {
-      const carried = moves.flatMap(({ from, to }) => {
+      const carried = moves.flatMap(({ from, to, keep }) => {
         const color = this.colors.get(from);
-        return color === undefined ? [] : [{ from, to, color }];
+        return color === undefined ? [] : [{ from, to, keep, color }];
       });
       if (carried.length === 0) return;
       const next = new Map(this.colors);
-      for (const { from } of carried) next.delete(from);
+      for (const { from, keep } of carried) if (!keep) next.delete(from);
       for (const { to, color } of carried) next.set(to, color);
       try {
         await this.write(next);
@@ -159,6 +164,20 @@ class FolderValueStore<V extends string> {
    */
   clear(): Promise<void> {
     return this.inTurn(() => this.write(new Map()));
+  }
+
+  /** Takes away the colors of `keys` (080: 저장 공간's 정리), in one write, after the writes before it. */
+  forget(keys: readonly string[]): Promise<void> {
+    return this.inTurn(async () => {
+      const next = new Map(this.colors);
+      for (const key of keys) next.delete(key);
+      if (next.size < this.colors.size) await this.write(next);
+    });
+  }
+
+  /** Every folder key with a color (080). */
+  keys(): string[] {
+    return [...this.colors.keys()];
   }
 
   /** Runs `write` once the writes before it are done (whether they worked or not). */

@@ -5,7 +5,7 @@
 // new layer, its rules in the style sheet).
 // The backdrop shows as <html data-backdrop="id" data-backdrop-layer="layer"> and the
 // --backdrop-color and --backdrop-image properties, which the style sheet paints `.backdrop` by.
-import { t } from './i18n';
+// Names are the keys of their words, as in theme.ts (080).
 import type { MessageKey } from './messages';
 
 export type Theme = 'light' | 'dark';
@@ -31,31 +31,24 @@ interface BackdropPaint {
 
 export interface Backdrop {
   id: string;
-  /** The full name, as screen readers say it ("단색 · 남색"). */
-  label: string;
-  /** The name shown under its swatch ("남색"). */
-  name: string;
+  /** The key of the name shown under its swatch ("남색"). */
+  name: MessageKey;
   group: BackdropGroup;
   paint: Readonly<Record<Theme, BackdropPaint>>;
 }
 
-/** The groups, in the order the menu lists them, with their names. */
-export const BACKDROP_GROUPS: readonly { group: BackdropGroup; label: string }[] = [
-  { group: 'default', get label() { return t('backdrop.groupDefault'); } },
-  { group: 'solid', get label() { return t('backdrop.groupSolid'); } },
-  { group: 'theme', get label() { return t('backdrop.groupTheme'); } },
+/** The groups, in the order the menu lists them, with the keys of their names. */
+export const BACKDROP_GROUPS: readonly { group: BackdropGroup; name: MessageKey }[] = [
+  { group: 'default', name: 'backdrop.groupDefault' },
+  { group: 'solid', name: 'backdrop.groupSolid' },
+  { group: 'theme', name: 'backdrop.groupTheme' },
 ];
 
 /** A plain color, pale in the light theme and deep in the dark one, so text keeps its contrast. */
 function solid(id: string, name: MessageKey, light: string, dark: string): Backdrop {
   return {
     id: `solid-${id}`,
-    get label() {
-      return t('backdrop.solidPrefix', { name: t(name) });
-    },
-    get name() {
-      return t(name);
-    },
+    name,
     group: 'solid',
     paint: { light: { color: light, layer: 'none' }, dark: { color: dark, layer: 'none' } },
   };
@@ -66,12 +59,7 @@ function picture(id: string, name: MessageKey): Backdrop {
   const paint: BackdropPaint = { color: 'var(--bg)', layer: 'picture', image: `backdrops/${id}.svg` };
   return {
     id: `picture-${id}`,
-    get label() {
-      return t(name);
-    },
-    get name() {
-      return t(name);
-    },
+    name,
     group: 'default',
     paint: { light: paint, dark: paint },
   };
@@ -112,8 +100,8 @@ export function paintOf(id: string, theme: Theme, backdrops: readonly Backdrop[]
 }
 
 /** The menu: each group that has backdrops, with them, in order. */
-export function backdropMenu(backdrops: readonly Backdrop[] = BACKDROPS): { label: string; backdrops: Backdrop[] }[] {
-  return BACKDROP_GROUPS.map(({ group, label }) => ({ label, backdrops: backdrops.filter((backdrop) => backdrop.group === group) })).filter(
+export function backdropMenu(backdrops: readonly Backdrop[] = BACKDROPS): { name: MessageKey; backdrops: Backdrop[] }[] {
+  return BACKDROP_GROUPS.map(({ group, name }) => ({ name, backdrops: backdrops.filter((backdrop) => backdrop.group === group) })).filter(
     (entry) => entry.backdrops.length > 0,
   );
 }
