@@ -267,3 +267,53 @@ test('an uploaded photo is shrunk, kept on this PC, preferred to the address, an
   await expect(card(page, 'B').locator('img')).toHaveCount(0);
   expect(await photoKeys(page)).toEqual([]);
 });
+
+test('focus put elsewhere while a photo is saved stays there: in the search field, on the toast’s 되돌리기', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seed(serviceWorker);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  // A photo is read only once told to, as a big one takes a while.
+  await page.evaluate(() => {
+    const read = window.createImageBitmap.bind(window);
+    window.createImageBitmap = (async (image: ImageBitmapSource) => {
+      await new Promise((go) => window.addEventListener('read-photo', go, { once: true }));
+      return read(image);
+    }) as typeof window.createImageBitmap;
+  });
+  const editor = page.locator('.card-thumb-editor');
+  /** A photo chosen for `title`, saved while `meanwhile` has put focus elsewhere. */
+  const save = async (title: string, meanwhile: () => Promise<void>) => {
+    await (await openEditor(page, title, '이미지')).locator('.card-thumb-file').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: solidPng(300, 200) });
+    await expect(editor.locator('.card-thumb-url')).toBeDisabled();
+    await meanwhile();
+    await page.evaluate(() => window.dispatchEvent(new Event('read-photo')));
+    await expect(editor).toHaveCount(0);
+    await expect(card(page, title).locator('img.card-image')).toHaveAttribute('src', /^blob:/);
+  };
+  const search = page.locator('#search');
+  await save('A', async () => {
+    await search.click();
+    await page.keyboard.type('A');
+  });
+  await page.keyboard.type('2');
+  await expect(search).toHaveValue('A2');
+  await search.fill('');
+
+  await card(page, 'Y').locator('.card-link').focus();
+  await page.keyboard.press('Delete');
+  await page.locator('#confirm .confirm-delete').click();
+  const undo = page.locator('#status').getByRole('button', { name: '되돌리기' });
+  await expect(undo).toBeVisible();
+  await save('B', async () => {
+    await undo.hover();
+    await page.mouse.down();
+  });
+  await page.mouse.up();
+  await expect(page.locator('#status')).toHaveText('되돌렸습니다.');
+  await expect(card(page, 'Y')).toBeVisible();
+  await expect(card(page, 'B').locator('.card-link')).toBeFocused();
+});

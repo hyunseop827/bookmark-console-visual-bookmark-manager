@@ -500,6 +500,88 @@ test('the toast’s 되돌리기 pressed with an editor open undoes the change, 
   await expect(inWindow.locator('.card-link')).toBeFocused();
 });
 
+test('scrolled on once focus is on the toast, the page stays there as its 되돌리기 gives focus back to a tile', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const ids = await serviceWorker.evaluate(async () => {
+    const made: string[] = [];
+    for (let n = 10; n < 70; n++) made.push((await chrome.bookmarks.create({ parentId: '1', title: `북 ${n}`, url: `https://n${n}.example/` })).id);
+    return made;
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const status = page.locator('#status');
+  const undo = status.getByRole('button', { name: '되돌리기' });
+  const link = (n: number) => tile(page, ids[n]!).locator('.card-link');
+  const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
+  /** The last tile deleted, focus taken to the toast from `from` by a press let go beside it, then the keyboard there, far down. */
+  const undone = async (from: () => Promise<void>, meanwhile = async () => {}) => {
+    const left = (await page.locator('#cards .card').count()) - 1;
+    await page.locator('#cards .card').last().locator('.card-link').focus();
+    await page.keyboard.press('Delete');
+    await page.locator('#confirm .confirm-delete').click();
+    await expect(page.locator('#cards .card')).toHaveCount(left);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await from();
+    await undo.hover();
+    await page.mouse.down();
+    await page.mouse.move(5, 300);
+    await page.mouse.up();
+    await expect(undo).toBeFocused();
+    await expect(page.locator('.card-rename')).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await meanwhile();
+    const at = await scrolled();
+    expect(at).toBeGreaterThan(1000);
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('되돌렸습니다.');
+    await expect(page.locator('#cards .card-title').last()).toHaveText('북 69');
+    expect(await scrolled()).toBe(at);
+  };
+  // From its name's field, the tile edited.
+  await undone(async () => {
+    await link(4).focus();
+    await page.keyboard.press('F2');
+    await page.keyboard.type('북 14 다시');
+  });
+  await expect(link(4)).toBeFocused();
+  // Its tile deleted on another PC, the one in its place.
+  await undone(
+    () => link(4).focus(),
+    async () => {
+      await serviceWorker.evaluate((id) => chrome.bookmarks.remove(id), ids[4]!);
+      await expect(link(4)).toHaveCount(0);
+    },
+  );
+  await expect(link(5)).toBeFocused();
+});
+
+test('되돌리기 held for so long that the open tag, taken off its last bookmark, goes still undoes', async ({ context, extensionId, serviceWorker }) => {
+  const { A, B } = await seed(serviceWorker);
+  await tagElsewhere(serviceWorker, 'https://a.example/', ['재즈']);
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const undo = page.locator('#status').getByRole('button', { name: '되돌리기' });
+  await tile(page, B).locator('.card-link').focus();
+  await page.keyboard.press('Delete');
+  await page.locator('#confirm .confirm-delete').click();
+  await expect(undo).toBeVisible();
+  await chooseShow(page, 'tags');
+  await page.locator('#tag-cloud [data-tag-key="재즈"]').click();
+  await tile(page, A).hover();
+  await tile(page, A).locator('.card-tags-edit').click();
+  await tile(page, A).locator('.card-tags-form-remove').click();
+  await undo.hover();
+  await page.mouse.down();
+  await expect(page.locator('#tag-detail')).toBeHidden();
+  await expect(undo).toBeVisible();
+  await page.mouse.up();
+  await expect(page.locator('#status')).toHaveText('되돌렸습니다.');
+  await expect.poll(() => inFolder(serviceWorker, '1')).toEqual(['A', 'B', 'C', '음악', '공부']);
+});
+
 test('from the search field, the keys undo a cleanup that left focus there, and the text typed otherwise', async ({ context, extensionId, serviceWorker }) => {
   await seed(serviceWorker);
   await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '2', title: 'A 다시', url: 'https://a.example/#top' }));

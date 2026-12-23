@@ -455,7 +455,10 @@ export function startThumbnailEditor(host: HTMLElement, card: HTMLElement | null
       upload.focus();
       return;
     }
-    finish(error === undefined ? { committed: true } : { committed: false, error }, true);
+    // Focus put elsewhere while it was saved (080: the toast's 되돌리기 or the search field pressed) stays there.
+    const active = doc.activeElement;
+    const left = active !== null && active !== doc.body && !editor.contains(active);
+    finish(error === undefined ? { committed: true } : { committed: false, error }, !left);
   };
 
   tabs.addEventListener('click', (event) => {
