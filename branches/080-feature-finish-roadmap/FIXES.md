@@ -199,3 +199,35 @@
 ## ISSUE-049
 
 수정(8c7d483): `DESIGN.md` '되돌리기'의 북마클릿 문장에 포커스가 타일로 돌아갈 차례인 두 경우를 적었다. main에서도 같은 동작이고, 링크가 없는 타일에 포커스를 주려면 타일의 모양을 바꿔야 해서 코드는 그대로 두었다.
+
+## ISSUE-050
+
+수정(aee15ab): `src/gallery/gallery.ts`의 `wayTo`·`rememberFocus`(`still`)·`focusBeforeToast`. 알림의 단추에서 돌아갈 때는 갈 타일이 보였든 아니든 스크롤하지 않는다. 푸는 길에 적힌 '돌아가는 순간에 보이는지'로 정하지 않은 까닭: 갈 타일이 화면 밖이면 어차피 스크롤하지 않고, 보이면 스크롤할 것이 없다. 되돌린 것이 이어서 그려져 그 타일이 빠질 때도 스크롤하지 않게 했다(a978ff5, `stillFocused`). `DESIGN.md` '되돌리기'와 `docs/DECISIONS.md` 080에 적었다. 시험: `undo.spec.ts`(고치기 전 코드에서는 실패함).
+
+## ISSUE-051
+
+수정(aee15ab): ㉠ `gallery.ts`에서 알림의 단추에 포커스가 있는 동안에는 연 태그가 없어져 닫혀도 닫았다고 말하지 않는다. ㉡ `clearStatus`는 단추에 포커스가 있는 알림을 남기고, 편집기를 연 뒤에 뜬 말은 지우지 않는다. 둘 다 `DESIGN.md` '되돌리기'에 적었다. 시험: `undo.spec.ts`, `custom-thumbnails.spec.ts`(고치기 전 코드에서는 실패함).
+
+## ISSUE-052
+
+수정(a978ff5): `thumbnail-editor.ts`의 `saving`과 `gallery.ts`의 `openEditor`(`told`·`applied`·`sayNotSaved`). 편집기가 먼저 닫혔어도 저장이 끝나면 그 그림을 그리고, 하지 못했으면 알림으로 말한다. 시험: `custom-thumbnails.spec.ts`(고치기 전 코드에서는 실패함).
+
+## ISSUE-053
+
+수정(a978ff5): `undo.ts`의 `forget`. 저장을 시작할 때 앞의 것을 잊고, 하지 못했으면 돌려준 함수로 다시 쥔다(그사이 다른 것을 바꿨거나 이미 되돌렸으면 쥐지 않는다). 시험: `undo.test.ts`, `custom-thumbnails.spec.ts`(고치기 전 코드에서는 실패함).
+
+## ISSUE-054
+
+수정(a978ff5): `gallery.ts`의 `wayTo`(설정 안이면 설정 단추로), `focusAgain`(독이 놓은 타일과 창), `showStatus`(단추에 포커스가 있는 알림을 다른 알림이 대신할 때), 알림의 `focusin`·`focusout`(다른 창에 갔다 온 때), `sayUpdated`·`offerShortcut`. 시험: `undo.spec.ts`, `welcome.spec.ts`, `shortcuts.spec.ts`.
+
+## ISSUE-055
+
+수정(a978ff5): `gallery.ts`의 `keepPlace`와 `render(true)`, `render.ts`의 `renderTiles`(빠지거나 새로 그릴 것을 먼저 치움). 맨 위에 보이던 줄을 화면의 같은 자리에 둔다. 크롬의 스크롤 고정을 그릴 때마다 끄는 길은 쓰지 않았다. 목록 보기에서 위의 것이 빠지면 그만큼 밀리고, 검색을 지울 때 보던 타일을 따라가는 것(079)이 깨진다. `DESIGN.md` '되돌리기'와 `docs/DECISIONS.md` 080에 적었다. 시험: `undo.spec.ts`의 둘(고치기 전 코드에서는 실패함). 네 보기(목록·작은·보통·큰 타일)에서 바뀌는 것 14가지를 포커스가 있을 때와 없을 때로 쟀다.
+
+## ISSUE-056
+
+수정(a978ff5): `gallery.ts`의 `undoTagEdit`. 열린 편집기가 모두 닫힐 때까지 기다린다. 시험: `undo.spec.ts`(고치기 전 코드에서는 실패함).
+
+## ISSUE-057
+
+수정(a978ff5): `gallery.ts`의 `openEditor`(`toEdited`). 저장하는 사이에는 그 창의 닫기 단추로 간다. 시험: `custom-thumbnails.spec.ts`(고치기 전 코드에서는 실패함).
