@@ -578,7 +578,7 @@
 
 ## ISSUE-055 (차단) 목록이 다시 그려질 때 보던 곳이 한 줄씩 튐
 
-- 상태: 다시 열림
+- 상태: 수정됨
 - 관련 R: R27(`docs/DECISIONS.md:783`, `CHANGELOG.md:53` '화면 밖의 타일이 바뀌어도 보던 곳이 튀지 않습니다')
 - 위치: `src/gallery/render.ts`의 `renderTiles`, `src/gallery/gallery.ts`의 `render`
 - 입력(1000·1440px, 아래로 내린 채)
@@ -611,7 +611,7 @@
 
 ## ISSUE-058 (차단) 태그가 바뀌면 보던 곳이 밀림
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R27, ISSUE-055
 - **위치:** `src/gallery/gallery.ts`
   - `:1398~1415` `refreshTags`. '태그 없음'·'태그' 밖의 길이 `keepPlace` 없이 `showTagTexts`와 `applyFilter`만 부릅니다.
@@ -655,7 +655,7 @@
 
 ## ISSUE-059 (권고) Tab으로 간 '되돌리기'가 사라짐
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R6, ISSUE-051
 - **위치:** 알림의 `focusin`·`focusout`과 `showStatus`(`src/gallery/gallery.ts`)
 - **입력(1000px):** 태그 보기에서 연 태그의 하나뿐인 북마크에서 태그를 칩의 ×로 떼고, Tab으로 알림의 '되돌리기'에 간 뒤 Enter.
@@ -665,7 +665,7 @@
 
 ## ISSUE-060 (권고) 겹친 두 사진 저장이 모두 실패하면 앞선 변경을 못 되돌림
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R6, ISSUE-053
 - **위치:** `src/gallery/undo.ts:86~89`(`made` 셈)
 - **입력(1440px):** D를 지움 → A와 B의 사진을 잇따라 고름 → 둘 다 읽지 못함 → ⌘Z.
@@ -675,7 +675,7 @@
 
 ## ISSUE-061 (권고) 저장하는 사이의 ⌘Z에 말이 없음
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: R6
 - **위치:** `DESIGN.md:71`
 - **입력:** 편집기가 열린 채 저장 중일 때 빈 검색칸에서 ⌘Z.
@@ -684,7 +684,7 @@
 
 ## ISSUE-062 (권고) 이어 연 편집기가 있으면 사진이 늦게 보임
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: `DESIGN.md:88`, ISSUE-052
 - **위치:** `src/gallery/gallery.ts`의 `openEditor`, `onThumbnailsChanged`(`:2898`)
 - **입력(1440px):** 저장 중 B의 편집기를 엶.
@@ -693,7 +693,7 @@
 
 ## ISSUE-063 (권고) 되돌린 뒤 한참 지나도 포커스가 스크롤하지 않음
 
-- 상태: 미해결
+- 상태: 수정됨
 - 관련 R: `DESIGN.md:100`, ISSUE-050
 - **위치:** `src/gallery/gallery.ts:1107`(`stillFocused`), `:2575`
 - **입력(1000px):** 알림의 '되돌리기'로 포커스가 타일에 돌아옴 → 그 타일이 머리줄에 대부분 가리게 내림 → Delete로 지움.
