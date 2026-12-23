@@ -1243,6 +1243,149 @@ ISSUE-046~048(차단), ISSUE-049(권고).
 
 ISSUE-050(차단), ISSUE-051(권고).
 
+## A 7차
+
+대상 커밋: a978ff5 (리뷰: 서브 에이전트. 다시 하는 리뷰: 이전 대상 8c7d483, 볼 것 ISSUE-050~057과 R27. 사용 한도로 두 번 멈춰, 멈춘 곳부터 이어서 하게 했다)
+
+아래의 차단 1과 권고 A~E는 '발행한 ISSUE'의 ISSUE-058~063이다. 명령의 긴 경로는 5차처럼 `W`(작업 트리)와 `S`(임시 폴더)로 줄여 적었다. 리뷰의 글:
+
+**결론:** 차단 1, 권고 5. ISSUE-050·051·052·053·054·056·057은 고쳐졌습니다. ISSUE-055는 적힌 세 입력은 고쳐졌지만, 태그가 바뀔 때는 같은 문제가 남아 있습니다. 그래서 R27이 거짓입니다. 빌드와 전체 시험은 통과했습니다.
+
+저장소 파일은 고치지 않았습니다(끝에 `git status --short` 깨끗함, HEAD 24fd464, 내가 띄운 프로세스 없음).
+
+### R별 판정
+
+| R | 판정 | 근거 |
+| --- | --- | --- |
+| R27 | **거짓** | 태그가 바뀌면 보던 곳이 밀린다(차단 1). `CHANGELOG.md:55`, `docs/HANDOFF.md:49`, `docs/DECISIONS.md:786`, `DESIGN.md:101`과 다르다. |
+| R6 | 참 | ISSUE-051·052·053·054·056·057의 입력이 기대대로다. 남은 것은 권고 A~D. |
+
+- **R27의 나머지는 맞음:**
+  - IMPLEMENTATION 변경 표 98줄이 `git diff --name-status main...대상`의 98개와 종류까지 같습니다.
+  - ROADMAP의 끝낸 것은 `[x]`(080)이고, 남은 `[ ]` 다섯에는 까닭이 있습니다.
+  - `CHANGELOG.md:52~54`와 `docs/DECISIONS.md:768~770, 785, 787`은 실행 결과와 맞습니다.
+- **그 밖의 R:** 볼 것이 아니어서 하나씩 다시 판정하지 않았습니다. 전체 시험은 통과했습니다.
+- **"실행·검증 명령" 절:** 볼 것이 아니어서 프로젝트와 맞춰 보지 않았습니다.
+
+### ISSUE별 확인
+
+경계 값은 입력 → 기대 → 결과입니다. 따로 적지 않으면 1000·1440px 두 폭입니다.
+
+#### ISSUE-050 — 예
+기대는 모두 "스크롤은 그대로, 포커스만 그 타일로"입니다.
+- 1000개 폴더를 지운 알림을 이름 편집기를 연 채 누르고 바로 휠(이름 안 고침·고침) → 2000 → 2000, 포커스는 고치던 타일.
+- 마지막 타일의 이름·태그 편집기에서 Tab, 맨 위로, Enter → 0 → 0, 포커스는 그 타일. 1440px의 이름 편집기는 Tab이 독의 단추를 지나가서 그 독 단추로 감.
+- 1440px 독의 태그 편집기에서 Tab, 내려감, Enter → 보던 줄 그대로.
+- 눌렀다 밖에서 뗌(이름 안 고침·고침·썸네일), 내려가 다시 누름 → 보던 줄 그대로.
+- 폴더 창 타일의 편집기에서 창의 목록을 내리고 Enter → 1500 → 1500, 포커스는 창의 그 타일.
+- 타일이 다른 곳에서 지워짐, Enter → 보던 줄 그대로, 포커스는 그 자리에 온 타일.
+- 되살아난 것이 보던 곳 위쪽이면 스크롤 값은 36~47px 늘지만 맨 위 줄은 제자리입니다.
+
+#### ISSUE-051 — 예
+- ㉠ 90·1300·3000ms 누름 → 되돌려짐 → 모두 '되돌렸습니다.'와 함께 되돌려짐.
+- ㉡ 누르고 있는 사이 끝남, 먼저 뗌 × 북마크·폴더·읽지 못한 사진 → 되돌려지고 말이 남음 → 모두 그러함.
+- 누르지 않음 → 저장되면 알림을 지우고, 읽지 못하면 남김 → 그러함.
+- 키보드로 갈 때 한 경우가 남습니다(권고 A).
+
+#### ISSUE-052 — 예
+1440px, 북마크·폴더 × 저장됨·읽지 못함·저장 못함 × 다음에 한 일 다섯(B 고름, B의 태그·이름·사진 편집기, 빈 곳) = 30가지.
+- B를 고르거나 빈 곳을 누름 → 사진이 보임 → 바로 보임.
+- 읽지 못함·저장 못함 → 말함 → 모두 '썸네일을 바꾸지 못했습니다: …'.
+- 다음 편집기의 포커스와 치던 글은 그대로입니다. 이어 연 편집기가 있을 때 보이는 때는 권고 D.
+
+#### ISSUE-053 — 예
+저장됨·읽지 못함 × 그사이 한 일(없음, 지우기, 옮기기, 새 폴더, 이름, 단추로 되돌림, ⌘Z), 1440px은 독이 옮겨 간 뒤의 ⌘Z도.
+- 그사이 B를 지움 → ⌘Z로 B가 돌아옴 → '되돌렸습니다: ‘B’ 지우기'.
+- 한 일 없음, 저장됨 → 되돌릴 것 없음 → '되돌릴 것이 없습니다.'
+- 한 일 없음, 읽지 못함 → 앞선 변경을 되돌림 → '되돌렸습니다: ‘C’ 지우기'.
+- 나머지도 기대대로입니다. 권고 B·C가 있습니다.
+
+#### ISSUE-054 — 예
+기대는 모두 "단추를 누르기 전의 자리"입니다.
+- 설정(언어·테마·배경·설정 단추 × 누름, 밖에서 뗀 뒤 Enter, 포커스 뒤 Enter) → 설정 단추.
+- 독의 단추 다섯에서 와서 밖에서 뗀 뒤 Enter → 그 타일.
+- 다른 창에 두 번 갔다 옴(타일·검색칸·보기 메뉴) → 그 자리.
+- 단추 위에서 ⌘Z 두 번 → 그 자리.
+- '설정하기'로 연 창을 Esc·×로 닫음(타일·이름 칸·설정·검색칸) → 그 자리. 타일이 그사이 없어졌거나 처음부터 포커스가 없었으면 설정 단추.
+- '바뀐 점'(타일·이름 칸·설정) → 그 자리. 처음부터 없었으면 body.
+
+#### ISSUE-055 — **아니오(일부 남음)**
+- **고쳐진 것** (목록·작은·보통·큰 타일 × 포커스 있음·없음):
+  - 위쪽 북마크의 이름이 바뀜, 폴더에 하나 늚·줆 → 모두 제자리.
+  - 위의 1개·13개가 빠지거나 들어옴 → 목록 보기 11/11 제자리, 타일 보기는 한 칸씩만 밀림.
+  - 옮긴 타일의 되돌리기(단추·키) → 줄 제자리, 포커스는 그 자리에 온 타일.
+  - 보이던 것이 모두 빠짐, 목록이 짧아짐, 열린 태그, 중복, 폴더 보기, 폴더 창 네 보기 → 설계대로.
+  - 여기서 지우기·되돌리기·이름 바꾸기 → 네 보기 모두 설계대로.
+- **남은 것:** 태그가 바뀔 때(차단 1).
+
+#### ISSUE-056 — 예
+이름 바꿈·합침·지움 × 사진 저장됨·읽지 못함 × 이어서 연 사진·태그·이름 편집기·둘 연속 → 늦어도 편집기가 닫힌 뒤 되돌려짐 → 단추로 누른 것은 모두 그러함.
+
+#### ISSUE-057 — 예
+1440px, 타일 있는·빈·되돌린 것이 든 폴더 × 저장됨·읽지 못함·저장 못함 × 누름·누른 채 끝남·밖에서 뗀 뒤 Enter = 27가지.
+- 누름 → 되돌려지고 편집기는 저장이 끝날 때 닫힘 → 그러함. 포커스는 창의 닫기 단추.
+- 읽지 못함 → 편집기가 남음 → 포커스는 '사진 올리기'.
+- 저장이 먼저 실패하면 그 말이 '되돌리기' 알림을 대신해 단추가 없어집니다. `DESIGN.md:81`의 "저장하지 못했을 때만 … 그 말이 알림을 대신한다"와 같습니다.
+
+### 실행한 확인
+
+- 다시 읽기:
+
+  - DESIGN.md, IMPLEMENTATION.md, ISSUES.md·FIXES.md의 050~057, CHANGELOG.md, docs/ROADMAP.md·DECISIONS.md·HANDOFF.md, `.workflow/PROJECT_CONTEXT.md`를 `cat`·`sed -n`·`awk`·`grep -n`과 Read로 읽음
+  - `src/gallery/`의 gallery.ts·undo.ts·dock.ts·render.ts·thumbnail-editor.ts·shortcuts-window.ts, `src/storage/`의 thumbnail-store.ts·metadata-store.ts·folder-color-store.ts, `tests/e2e/`의 fixtures.ts·undo.spec.ts·custom-thumbnails.spec.ts·png.ts, package.json과 시험 설정을 같은 방법으로 읽음. 이 읽기 명령들의 줄 범위까지는 옮기지 못했습니다.
+- diff:
+
+  - `git status --short && git branch --show-current && git log --oneline -15 && ls -la branches/080-feature-finish-roadmap/ && wc branches/080-feature-finish-roadmap/*` → 깨끗함
+  - `git diff --stat 8c7d4835960288d5fe07bfb70c6f454bf354cf58...a978ff5dfee9bf119701b5ab5bd5fc8a4af39d35 && git diff --name-status 8c7d4835960288d5fe07bfb70c6f454bf354cf58...a978ff5dfee9bf119701b5ab5bd5fc8a4af39d35` → 17개 수정, +1230/−108
+  - `git diff 8c7d4835960288d5fe07bfb70c6f454bf354cf58...a978ff5dfee9bf119701b5ab5bd5fc8a4af39d35 > S/re.diff && wc S/re.diff && grep -n '^diff --git' S/re.diff` → 2000줄, 모두 읽음
+  - `git diff --name-status main...a978ff5dfee9bf119701b5ab5bd5fc8a4af39d35 > S/review7/names.txt`와 `node -e`로 변경 표 비교 → 98 = 98, 다른 것 없음
+  - `git rev-parse HEAD main && git diff --stat a978ff5dfee9bf119701b5ab5bd5fc8a4af39d35 HEAD && git diff --stat a978ff5dfee9bf119701b5ab5bd5fc8a4af39d35 HEAD -- src tests` → 대상 뒤로 바뀐 것은 FIXES.md·ISSUES.md뿐
+  - `git diff main...a978ff5dfee9bf119701b5ab5bd5fc8a4af39d35 --stat -- CHANGELOG.md`, `git show main:CHANGELOG.md | sed -n 25,45p`
+  - `git show main:src/gallery/gallery.ts > S/review7/main-gallery.ts`, `git show main:src/gallery/gallery.ts | grep -n …` → main에도 같은 `refreshTags`·`refreshThumbnails`·`holdPage`
+  - `git diff main...a978ff5dfee9bf119701b5ab5bd5fc8a4af39d35 -- src/gallery/gallery.ts | grep -n …`(두 번)
+- 빌드·시험:
+
+  - `mkdir -p S/review7 && cd W && (date; uptime; npm run check; echo "exit: $?"; uptime; date) > S/review7/check.log 2>&1`
+    → 형 검사 통과, 단위 시험 44파일 591개 통과, 빌드 됨, 브라우저 시험 353개 통과(12.0분), `exit: 0`
+
+  GitHub의 리눅스 확인(실행 51222400125, 같은 코드의 커밋 24fd464)의 `npm run check` → 성공. 단위 591개, 브라우저 353개 통과(다시 돌린 시험 없음).
+- 경계 값: 입력 → 기대 → 결과는 위의 'ISSUE별 확인'과 ISSUE-058~063에 있다. `cd S/review7/spec` 뒤 `./node_modules/.bin/playwright test …`로 실행했다.
+
+  | 뒤에 붙인 것 | 본 것 |
+  | --- | --- |
+  | `place-tags.spec.ts --grep '1000 all'`(두 번), `--grep-invert '1000 all'` | 차단 1 ㉠ |
+  | `place-tags2.spec.ts` | 차단 1 ㉠(태그 줄, ⌘Z) |
+  | `place-one.spec.ts` | 차단 1 ㉠·㉡ |
+  | `place-tag-here.spec.ts` | 차단 1 ㉡(여기서) |
+  | `place-looks.spec.ts`, `place-looks2.spec.ts`, `place-both.spec.ts`, `place-bulk.spec.ts` | 차단 1 ㉢ |
+  | `place-055.spec.ts --grep '1000'`, `--grep '1440'` | ISSUE-055 제자리 |
+  | `place-055b.spec.ts`, `place-055b.spec.ts creep.spec.ts --grep "055 a\|creep"` | ISSUE-055 제자리 |
+  | `place-more.spec.ts` | 열린 태그·중복·폴더·폴더 창 |
+  | `place-here.spec.ts`, `place-here.spec.ts --grep "here 1"` | 여기서 바꾼 것, 권고 E |
+  | `scroll-050.spec.ts`(두 번), `scroll-050.spec.ts --grep "050-2..6 1000"` | ISSUE-050 |
+  | `issue-051.spec.ts`, `issue-051-keys.spec.ts issue-051.spec.ts --grep "keys\|㉡"` | ISSUE-051, 권고 A |
+  | `issue-052.spec.ts`(두 번) | ISSUE-052, 권고 D |
+  | `issue-053.spec.ts`, `issue-053.spec.ts --grep 1000` | ISSUE-053, 권고 C |
+  | `issue-054.spec.ts`, `issue-054b.spec.ts` | ISSUE-054 |
+  | `issue-056.spec.ts --grep "056 1000"`, `--grep "056 1440"` | ISSUE-056 |
+  | `issue-057.spec.ts` | ISSUE-057, 권고 B |
+
+  - 처음에 실패한 것(`scroll-050`, `issue-051`, `issue-052`, `issue-053` 1000px, `place-055b`, `place-here`)은 모두 내 시험의 잘못이었습니다. 고쳐 다시 돌려 통과했습니다.
+  - `place-looks`는 두 폭 모두 중간에 크롬의 분당 저장 횟수 제한에 걸려 멈췄습니다. 작은·큰 타일은 이 시험으로 재지 못했고, 멈추기 전까지 잰 값만 썼습니다.
+  - 시험 원문과 로그 일부는 `S/review7/`에 있습니다(임시 폴더라 지워질 수 있음).
+- 실행·검증 명령: 없음(볼 것에 들지 않음)
+- 작업 밖 원인으로 막힌 확인:
+
+  없습니다. 다만 다음은 직접 확인한 것이 아닙니다.
+  - main에서는 실행하지 않았습니다. 차단 1이 main에서도 같은지는 main에서 실행해 봐야 확실합니다.
+  - 다른 PC의 변경은 서비스 워커에서 `chrome.storage.sync`와 `chrome.bookmarks`를 바꿔 흉내 냈습니다. 다른 창에 갔다 온 것은 포커스 이벤트로 흉내 냈습니다.
+
+리뷰가 돌려준 말을 옮겼다.
+
+### 발행한 ISSUE
+
+ISSUE-058(차단), ISSUE-059~063(권고). ISSUE-055는 다시 열었다.
+
 ## 최종 확인
 
 대상 커밋: 없음
