@@ -1017,11 +1017,11 @@ async function dropTile(id: string, target: HTMLElement, placement: Placement): 
 /**
  * Draws the cards (the search view while there is a query, else the outer view), the open folder
  * window, the tag bar and the search result for the current bookmarks, tags and query. With what `changed`
- * (080: bookmarks, tags or looks, here or elsewhere), what shows stays where it is on the screen (keepPlace).
+ * (080: bookmarks, tags or looks, here or elsewhere), what shows stays where it is on the screen (keepPlaces).
  */
 function render(changed = false): void {
   const restoreFocus = rememberFocus();
-  const places = changed ? [cards, ...windows.all().map((win) => win.cards)].map(keepPlace) : [];
+  const keep = changed ? keepPlaces() : undefined;
   searching = parseSearch(search.value).length > 0;
   // Every bookmark at once (a search's, 북마크's, or an open tag's, 078) comes in without the tiles' entrance.
   cards.classList.toggle('cards--instant', searching || scope === 'bookmarks' || scope === 'tags');
@@ -1048,7 +1048,7 @@ function render(changed = false): void {
   for (const win of windows.all()) renderFolderWindow(win);
   renderTagBar();
   applyFilter();
-  for (const keep of places) keep();
+  keep?.();
   restoreFocus();
 }
 
@@ -1101,10 +1101,14 @@ function focusTarget(list: HTMLElement | null, index: number, id: string, kind: 
 }
 
 /**
- * What focus was put back on without scrolling, from the toast's button (080). A redraw while it is there still
- * (of what was undone, a moment later) does not scroll either.
+ * What focus was put back on without scrolling, from the toast's button (080). Drawing what was undone, a moment
+ * later, does not scroll either: until the next key or press, or STILL_MS.
  */
 let stillFocused: Element | null = null;
+let stillTimer: ReturnType<typeof setTimeout> | undefined;
+/** How long what was undone may take to be drawn (ms). */
+const STILL_MS = 2000;
+for (const type of ['keydown', 'pointerdown']) document.addEventListener(type, () => (stillFocused = null), true);
 
 /**
  * Notes which tile button has focus (`active`), and returns a function that puts focus back on the same
@@ -1409,8 +1413,11 @@ function refreshTags(): void {
   }
   // The dock draws its buttons again: focus stays on the one it was on (080: 태그, after ⌘Z or 완료).
   const restoreFocus = rememberFocus();
+  // A tile gets taller with its first tag, and one may come into a search's results or leave them.
+  const keep = keepPlaces();
   showTagTexts();
   applyFilter();
+  keep();
   restoreFocus();
 }
 
@@ -1552,7 +1559,7 @@ function renderTagView(): void {
   const groups = currentTagGroups();
   if (openTagKey !== undefined && !groups.some((group) => group.key === openTagKey)) {
     // Not over a toast whose 되돌리기 is being pressed (080): held for long, it is still to be let go.
-    if (redrawingTags && !status.contains(document.activeElement)) {
+    if (redrawingTags && !toastHeld()) {
       showStatus(t('tagView.gone', { tag: openTagName }));
       tagGoneSaid = { key: openTagKey };
     }
@@ -2271,16 +2278,26 @@ function holdPage(hold: boolean): void {
 }
 
 /**
- * Keeps what shows of `list` (the page's, or a folder window's) where it is on the screen as what changed is drawn
- * (080), and returns what to call once it is: the first row that shows stays, however many tiles come or go above it.
- * Chrome's own way (scroll anchoring) goes along with that row's first tile, a row up as one above it goes, and does
- * so halfway too, as the tile with focus is taken out. A list whose start shows is left to it, and one with none of
- * its tiles left is not scrolled.
+ * Keeps what shows of the page's list and of every open folder window's where it is on the screen (keepPlace) as
+ * what changed is drawn (080: bookmarks, tags or looks), and returns what to call once it is.
+ */
+function keepPlaces(): () => void {
+  const lists = [cards, ...windows.all().map((win) => win.cards)].map(keepPlace);
+  return () => {
+    for (const keep of lists) keep();
+  };
+}
+
+/**
+ * keepPlaces, for one list: the first row that shows stays, however many tiles come or go above it and however tall
+ * those get. Chrome's own way (scroll anchoring) goes along with the first tile on the screen: a row up as one above
+ * it goes, and by what a row grows whose end the header covers. It does so halfway too, as the tile with focus is
+ * taken out. A list whose start shows is left to it, and one with none of its tiles left is not scrolled.
  */
 function keepPlace(list: HTMLElement): () => void {
   const page = list === cards;
   const scroller = page ? document.documentElement : list;
-  const { scrollTop } = scroller;
+  const { scrollTop, clientHeight } = scroller;
   const shown = () => ([...list.children] as HTMLElement[]).filter((tile) => !tile.hidden);
   /** Tells how far down what is scrolled each tile is now, lifted by the pointer or not. */
   const places = () => {
@@ -2292,12 +2309,18 @@ function keepPlace(list: HTMLElement): () => void {
   };
   const before = shown();
   const placeOf = places();
-  const edge = scrollTop + (page ? barBottom() : list.getBoundingClientRect().top);
-  const first = before.findIndex((tile) => placeOf(tile) + tile.offsetHeight > edge);
+  /** The first tile that goes on under `edge`. */
+  const under = (edge: number) => before.findIndex((tile) => placeOf(tile) + tile.offsetHeight > edge);
+  const top = scrollTop + (page ? 0 : list.getBoundingClientRect().top);
+  const first = under(page ? top + barBottom() : top);
   if (first < 1) return () => undefined;
   scroller.style.overflowAnchor = 'none';
   const place = placeOf(before[first]!);
   const next = before.findIndex((tile, at) => at > first && tile.offsetTop !== before[first]!.offsetTop);
+  const wide = (next < 0 ? before.length : next) - first;
+  // What is on the screen, counted from that row's start: rows the header covers before it. Two rows more each way.
+  const last = under(top + clientHeight);
+  const [from, to] = [under(top) - first - 2 * wide, (last < 0 ? before.length : last) - first + 2 * wide];
   const above = new Set(before.slice(0, first).map(keyOfElement));
   const others = new Set(before.slice(first).map(keyOfElement));
   return () => {
@@ -2310,14 +2333,30 @@ function keepPlace(list: HTMLElement): () => void {
       if (sum <= least) [start, least] = [at + 1, sum];
     }
     // By the tile in its middle: those at its ends may have gone a row up or down.
-    const middle = after[Math.min(start + Math.floor(((next < 0 ? before.length : next) - first) / 2), after.length - 1)];
-    const by = middle?.offsetParent && signs.some(Boolean) ? places()(middle) - place : 0;
-    // A pixel comes of rounding (offsetTop).
-    if (Math.abs(by) > 1) scroller.scrollTop = scrollTop + by;
-    // From here on Chrome's way again, a search's results too: tiles built anew get their heights as they are drawn.
+    const middle = after[Math.min(start + Math.floor(wide / 2), after.length - 1)];
+    if (middle && list.checkVisibility() && signs.some(Boolean)) {
+      drawNow(after.slice(Math.max(0, start + from), start + to));
+      const there = scrollTop + places()(middle) - place;
+      // A pixel comes of rounding (offsetTop).
+      if (Math.abs(there - scroller.scrollTop) > 1) scroller.scrollTop = there;
+    }
+    // From here on Chrome's way again, a search's results too: tiles further up get their heights as they are drawn.
     scroller.style.overflowAnchor = '';
     if (page) holdPage(false);
   };
+}
+
+/**
+ * Gives `tiles` the heights they have, now: one built anew, or not on the screen yet, has one only assumed until it
+ * is drawn (content-visibility). Let go of once it was, the frame after the next, it keeps the one it has.
+ */
+function drawNow(tiles: readonly HTMLElement[]): void {
+  for (const tile of tiles) tile.style.contentVisibility = 'visible';
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      for (const tile of tiles) tile.style.contentVisibility = '';
+    }),
+  );
 }
 
 /**
@@ -2478,8 +2517,10 @@ function showChangedTags(): void {
     refreshTags();
     return;
   }
+  const keep = keepPlaces();
   showTagTexts();
   dock.refresh();
+  keep();
 }
 /** The press is over: what waited for it shows. */
 function endPress(): void {
@@ -2563,6 +2604,14 @@ function startStatusTimer(): void {
   statusTimer = setTimeout(() => showStatus(''), statusMs);
 }
 
+/** What focus is on its way to while an editor that it leaves closes (080): Tab takes it there only then. */
+let focusGoing: HTMLElement | undefined;
+
+/** Whether the toast's button has focus (080), pressed or not, or is about to. */
+function toastHeld(): boolean {
+  return status.contains(document.activeElement) || (focusGoing !== undefined && status.contains(focusGoing));
+}
+
 /** How focus goes back where it was before it came to the toast's button (080); none when it came from nowhere. */
 let backFromToast: (() => void) | undefined;
 /** The toast's button that is for. */
@@ -2578,6 +2627,8 @@ function focusBeforeToast(): void {
   if (!back || !focusLost()) return;
   back();
   stillFocused = document.activeElement;
+  clearTimeout(stillTimer);
+  stillTimer = setTimeout(() => (stillFocused = null), STILL_MS);
 }
 
 /**
@@ -2861,6 +2912,7 @@ function putInPlaceOf(tile: HTMLElement, rebuilt: HTMLElement): void {
 function refreshThumbnails(keys: Iterable<string>): void {
   const changed = new Set(keys);
   const restoreFocus = rememberFocus();
+  const keep = keepPlaces();
   const replace = (tile: HTMLElement, rebuilt: HTMLElement) => {
     if (tile.classList.contains('card--editing-apart')) {
       const picture = rebuilt.querySelector('.card-thumb');
@@ -2884,6 +2936,7 @@ function refreshThumbnails(keys: Iterable<string>): void {
     if (papers.some((key) => key !== undefined && changed.has(key))) replace(tile, createFolderCard(shown.folder));
   }
   dock.refresh();
+  keep();
   restoreFocus();
   // A thumbnail chosen no more (063: a look, which asks for none) leaves the automatic one: asked for
   // now when it was not yet, on or near the screen (076: the tiles rebuilt as they come near, the card
@@ -2995,7 +3048,7 @@ let focusEdited: (() => void) | undefined;
  * nor one whose 되돌리기 is being pressed (080): that press may have closed the editor, and is still to be let go.
  */
 function clearStatus(shown: number): void {
-  if (statusCount === shown && !status.contains(document.activeElement)) showStatus('');
+  if (statusCount === shown && !toastHeld()) showStatus('');
 }
 
 /**
@@ -3110,6 +3163,8 @@ async function openEditor(action: EditAction): Promise<void> {
       const active = document.activeElement;
       const dockBack = dockHost && active instanceof HTMLElement && dockAside.contains(active) ? active.dataset.action : undefined;
       if (error !== undefined) sayNotSaved(error);
+      const keep = keepPlaces();
+      focusGoing = left;
       // The way back from what was edited here (080; a new name's is kept as it is saved): the tags the
       // bookmark had.
       if (kind === 'tags' && item) keepTagsBack(item, tagsChanged);
@@ -3146,6 +3201,8 @@ async function openEditor(action: EditAction): Promise<void> {
         refreshThumbnails(thumbnailsPending);
         thumbnailsPending.clear();
       }
+      keep();
+      focusGoing = undefined;
       if (reloadPending || error !== undefined) {
         reloadPending = false;
         scheduleReload();
@@ -3400,11 +3457,13 @@ function showColors(): void {
  * edited in the dock, the tag bar and the search following once the edit ends).
  */
 function showTagsNow(key: string): void {
+  const keep = keepPlaces();
   for (const card of document.querySelectorAll<HTMLElement>('.card')) {
     const item = itemsById.get(card.dataset.id ?? '');
     if (item && keysByUrl.get(item.url) === key) setCardTags(card, tagsOf(item));
   }
   dock.refresh();
+  keep();
 }
 
 function filterByChip(event: MouseEvent): void {

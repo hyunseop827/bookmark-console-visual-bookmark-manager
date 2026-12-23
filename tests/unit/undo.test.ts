@@ -3,6 +3,34 @@ import { TagsChanged, UndoKeeper } from '../../src/gallery/undo';
 import { MAX_TAGS, normalizeTags } from '../../src/storage/metadata-store';
 
 describe('UndoKeeper (080)', () => {
+  it('keeps the one before after all when none of the changes begun over each other was made', () => {
+    const undo = new UndoKeeper();
+    const before = vi.fn();
+    // Two photos chosen one after the other, neither of which can be read, in either order.
+    for (const order of [[0, 1], [1, 0]]) {
+      undo.keep('‘A’ 지우기', before);
+      const failed = [undo.forget(), undo.forget()];
+      failed[order[0]!]!();
+      expect(undo.run()).toBe(false);
+      failed[order[1]!]!();
+      expect(undo.run()).toBe(true);
+    }
+    expect(before).toHaveBeenCalledTimes(2);
+
+    // Undone since, it does not come back with the next one that fails.
+    undo.forget()();
+    expect(undo.run()).toBe(false);
+
+    // One of them made (the other's end alone is told), it is not undone in its place.
+    undo.keep('‘A’ 지우기', before);
+    undo.forget();
+    undo.forget()();
+    expect(undo.run()).toBe(false);
+    undo.forget()();
+    expect(undo.run()).toBe(false);
+    expect(before).toHaveBeenCalledTimes(2);
+  });
+
   it('goes back from the change made last, once, and names it', () => {
     const undo = new UndoKeeper();
     const [first, second] = [vi.fn(), vi.fn()];

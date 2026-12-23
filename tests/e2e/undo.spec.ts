@@ -29,18 +29,18 @@ const inFolder = (worker: Worker, parentId: string) =>
 
 const tile = (page: Page, id: string) => page.locator(`#cards [data-id="${id}"], #cards [data-folder-id="${id}"]`).first();
 
-/** Another PC gives the bookmark of `url` its tags. */
-async function tagElsewhere(worker: Worker, url: string, tags: string[]) {
+/** Another PC gives the bookmark of `url`, or of each of them, its tags. */
+async function tagElsewhere(worker: Worker, url: string | string[], tags: string[]) {
   await installModule(worker, 'src/storage/metadata-store.ts', 'storeModule');
   await installModule(worker, 'src/storage/url-key.ts', 'urlKeyModule');
   await worker.evaluate(
-    async ({ url, tags }) => {
+    async ({ urls, tags }) => {
       const g = globalThis as unknown as { storeModule: typeof import('../../src/storage/metadata-store'); urlKeyModule: typeof import('../../src/storage/url-key') };
       const store = await g.storeModule.MetadataStore.open();
-      store.setTags(await g.urlKeyModule.urlKey(url), tags);
+      for (const url of urls) store.setTags(await g.urlKeyModule.urlKey(url), tags);
       await store.flush();
     },
-    { url, tags },
+    { urls: [url].flat(), tags },
   );
 }
 
@@ -561,6 +561,15 @@ test('scrolled on once focus is on the toast, the page stays there as its 되돌
     },
   );
   await expect(link(5)).toBeFocused();
+  // That was for what is undone: deleted next, half under the header, the tile leaves its focus to one that is brought into view.
+  const fromHeader = (n: number, end: 'top' | 'bottom') =>
+    tile(page, ids[n]!).evaluate((element, end) => element.getBoundingClientRect()[end] - document.querySelector('header')!.getBoundingClientRect().bottom, end);
+  await page.evaluate((by) => window.scrollBy(0, by), (await fromHeader(5, 'bottom')) - 30);
+  await expect.poll(() => fromHeader(5, 'bottom')).toBeLessThan(40);
+  await page.keyboard.press('Delete');
+  await page.locator('#confirm .confirm-delete').click();
+  await expect(link(6)).toBeFocused();
+  expect(await fromHeader(6, 'top')).toBeGreaterThanOrEqual(0);
 });
 
 test('a tile that leaves from under the focus as its move is undone does not move the page, by 되돌리기 or the keys', async ({
@@ -603,13 +612,13 @@ test('a tile that leaves from under the focus as its move is undone does not mov
   }
 });
 
-test('what comes and goes above what shows leaves it where it is on the screen, in the page and in a folder window', async ({
+test('what comes and goes above what shows leaves it where it is on the screen, in the page, a search’s results and a folder window', async ({
   context,
   extensionId,
   serviceWorker,
 }) => {
   const ids = await serviceWorker.evaluate(async () => {
-    const make = async (parentId: string, title: string) => (await chrome.bookmarks.create({ parentId, title, url: `https://${encodeURIComponent(title)}.example/` })).id;
+    const make = async (parentId: string, title: string) => (await chrome.bookmarks.create({ parentId, title, url: `https://${title.replace(/\D/g, parentId === '1' ? 'n' : 'i')}.example/` })).id;
     const folder = (await chrome.bookmarks.create({ parentId: '1', title: '가' })).id;
     const [others, inside]: string[][] = [[], []];
     for (let n = 10; n < 70; n++) others!.push(await make('1', `북 ${n}`));
@@ -630,7 +639,7 @@ test('what comes and goes above what shows leaves it where it is on the screen, 
   const staying = async (list: Locator, change: () => Promise<unknown>, tiles: number) => {
     const was = await places(list);
     await change();
-    await expect(list.locator(':scope > *')).toHaveCount(tiles);
+    await expect(list.locator(':scope > :not([hidden])')).toHaveCount(tiles);
     await page.waitForTimeout(200);
     const now = await places(list);
     const all = Object.entries(was);
@@ -659,6 +668,18 @@ test('what comes and goes above what shows leaves it where it is on the screen, 
   expect(await staying(cards, () => remove(ids.others.slice(6, 16)), 50)).toBe(1);
   expect(await staying(cards, () => add('1', 10), 60)).toBe(1);
   await expect(inSight.locator('.card-link')).toBeFocused();
+  // Nor do the results of a search, which others join and leave as their tags change.
+  const urls = (from: number, to: number) => Array.from({ length: to - from }, (_, n) => `https://nn${from + n}.example/`);
+  await tagElsewhere(serviceWorker, urls(30, 70), ['공부']);
+  await page.locator('#search').fill('#공부');
+  await expect(cards.locator(':scope > :not([hidden])')).toHaveCount(40);
+  await inSight.locator('.card-link').focus();
+  await inSight.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 400));
+  await page.waitForTimeout(200);
+  expect(await staying(cards, () => tagElsewhere(serviceWorker, urls(30, 33), []), 37)).toBe(1);
+  expect(await staying(cards, () => tagElsewhere(serviceWorker, urls(26, 33), ['공부']), 44)).toBe(1);
+  await expect(inSight.locator('.card-link')).toBeFocused();
+  await page.locator('#search').fill('');
 
   await page.evaluate(() => window.scrollTo(0, 0));
   await tile(page, ids.folder).locator('.folder-open').focus();
@@ -669,6 +690,65 @@ test('what comes and goes above what shows leaves it where it is on the screen, 
   await page.waitForTimeout(200);
   expect(await staying(list, () => remove(ids.inside.slice(2, 12)), 31)).toBe(1);
   expect(await staying(list, () => add(ids.folder, 10), 41)).toBe(1);
+});
+
+test('a row that gets taller above what shows, its end under the header, leaves what shows where it is', async ({ context, extensionId, serviceWorker }) => {
+  const ids = await serviceWorker.evaluate(async () => {
+    const made: string[] = [];
+    for (let n = 10; n < 100; n++) made.push((await chrome.bookmarks.create({ parentId: '1', title: `북 ${n}`, url: `https://n${n}.example/` })).id);
+    return made;
+  });
+  const url = (n: number) => `https://n${n + 10}.example/`;
+  // The rail shows from the start.
+  await tagElsewhere(serviceWorker, url(89), ['팝']);
+  const page = await context.newPage();
+  await openGallery(page, extensionId, 1440);
+  const covered = tile(page, ids[40]!);
+  const tags = covered.locator('.card-tag');
+  await covered.locator('.card-title').click();
+  await covered.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().bottom - document.querySelector('header')!.getBoundingClientRect().bottom + 20));
+  await page.waitForTimeout(200);
+  /** Where the row after it starts, the first that shows, once `change` was drawn (`drawn` holds). */
+  const top = (tileId: string) => tile(page, tileId).evaluate((element) => element.getBoundingClientRect().top);
+  const next = await covered.evaluate((element) => {
+    let tile = element as HTMLElement;
+    while (tile.offsetTop === (element as HTMLElement).offsetTop) tile = tile.nextElementSibling as HTMLElement;
+    return tile.dataset.id!;
+  });
+  const was = await top(next);
+  const stays = async (what: string) => {
+    await page.waitForTimeout(200);
+    expect(Math.abs((await top(next)) - was), what).toBeLessThanOrEqual(1);
+  };
+  await tagElsewhere(serviceWorker, url(40), ['재즈']);
+  await expect(tags).toHaveText('#재즈');
+  await stays('a tag from another PC');
+  await tagElsewhere(serviceWorker, url(40), []);
+  await expect(tags).toHaveCount(0);
+  await stays('taken off there');
+  await page.locator('#dock-actions .dock-action[data-action="tags"]').click();
+  await page.keyboard.type('재즈');
+  await page.keyboard.press('Enter');
+  await expect(tags).toHaveText('#재즈');
+  await stays('one typed in the dock');
+  await page.locator('#dock .editor-done').click();
+  await page.keyboard.press(UNDO);
+  await expect(tags).toHaveCount(0);
+  await stays('undone');
+
+  // Thumbnails one after another, of what shows and before it, then their tags: those tiles are built anew.
+  await installModule(serviceWorker, 'src/storage/thumbnail-store.ts', 'thumbnailModule');
+  const some = Array.from({ length: 30 }, (_, n) => url(30 + n));
+  await serviceWorker.evaluate(async (urls) => {
+    const g = globalThis as unknown as { thumbnailModule: typeof import('../../src/storage/thumbnail-store'); urlKeyModule: typeof import('../../src/storage/url-key') };
+    const store = await g.thumbnailModule.ThumbnailStore.open();
+    for (const url of urls) await store.setLook(await g.urlKeyModule.urlKey(url), { text: '글자', color: 'red' });
+  }, some);
+  await expect(tile(page, ids[59]!).locator('.card-thumb')).toContainText('글자');
+  await stays('thumbnails');
+  await tagElsewhere(serviceWorker, some, ['록']);
+  await expect(tile(page, ids[59]!).locator('.card-tag')).toHaveText('#록');
+  await stays('their tags');
 });
 
 test('from the settings, 되돌리기 gives focus back to their button; from a dock button gone meanwhile, to what the dock showed', async ({
@@ -728,28 +808,42 @@ test('from the settings, 되돌리기 gives focus back to their button; from a d
   await expect(folderWindow.locator('.folder-close:not(.folder-maximize)')).toBeFocused();
 });
 
-test('되돌리기 held for so long that the open tag, taken off its last bookmark, goes still undoes', async ({ context, extensionId, serviceWorker }) => {
-  const { A, B } = await seed(serviceWorker);
-  await tagElsewhere(serviceWorker, 'https://a.example/', ['재즈']);
+test('되돌리기 pressed as the open tag, taken off its last bookmark, goes still undoes: held for long, or reached by Tab', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { A } = await seed(serviceWorker);
   const page = await context.newPage();
   await openGallery(page, extensionId);
   const undo = page.locator('#status').getByRole('button', { name: '되돌리기' });
-  await tile(page, B).locator('.card-link').focus();
-  await page.keyboard.press('Delete');
-  await page.locator('#confirm .confirm-delete').click();
-  await expect(undo).toBeVisible();
-  await chooseShow(page, 'tags');
-  await page.locator('#tag-cloud [data-tag-key="재즈"]').click();
-  await tile(page, A).hover();
-  await tile(page, A).locator('.card-tags-edit').click();
-  await tile(page, A).locator('.card-tags-form-remove').click();
-  await undo.hover();
-  await page.mouse.down();
-  await expect(page.locator('#tag-detail')).toBeHidden();
-  await expect(undo).toBeVisible();
-  await page.mouse.up();
-  await expect(page.locator('#status')).toHaveText('되돌렸습니다.');
-  await expect.poll(() => inFolder(serviceWorker, '1')).toEqual(['A', 'B', 'C', '음악', '공부']);
+  for (const way of ['held', 'Tab']) {
+    await chooseShow(page, 'all');
+    await tagElsewhere(serviceWorker, 'https://a.example/', ['재즈']);
+    await page.locator('#cards .card', { hasText: 'b.example' }).locator('.card-link').focus();
+    await page.keyboard.press('Delete');
+    await page.locator('#confirm .confirm-delete').click();
+    await expect(undo).toBeVisible();
+    await chooseShow(page, 'tags');
+    await page.locator('#tag-cloud [data-tag-key="재즈"]').click();
+    await tile(page, A).hover();
+    await tile(page, A).locator('.card-tags-edit').click();
+    await tile(page, A).locator('.card-tags-form-remove').click();
+    if (way === 'held') {
+      await undo.hover();
+      await page.mouse.down();
+    } else {
+      await page.mouse.move(5, 500);
+      await page.keyboard.press('Tab');
+      await expect(undo).toBeFocused();
+    }
+    await expect(page.locator('#tag-detail')).toBeHidden();
+    await expect(undo).toBeVisible();
+    if (way === 'held') await page.mouse.up();
+    else await page.keyboard.press('Enter');
+    await expect(page.locator('#status'), way).toHaveText('되돌렸습니다.');
+    await expect.poll(() => inFolder(serviceWorker, '1'), way).toEqual(['A', 'B', 'C', '음악', '공부']);
+  }
 });
 
 test('a tag’s new name undone while a photo is saved, and the next editor asked for, goes back once that one closes', async ({

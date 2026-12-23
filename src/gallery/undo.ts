@@ -55,6 +55,8 @@ export class UndoKeeper {
   private kept: Kept | undefined;
   /** How many changes were made so far, with a way back or without. */
   private made = 0;
+  /** The changes without a way back made or only being made since one was kept: that one, and how many they are. */
+  private making: { kept: Kept | undefined; count: number; made: number } | undefined;
 
   /**
    * Keeps `run` for the change just made, in place of the one before (`what` names the change for who
@@ -78,15 +80,20 @@ export class UndoKeeper {
   /**
    * The change just made (a thumbnail, a cleanup) has no way back, or one is only being made: nothing is
    * kept, so that the keys never go back from an older change in its place. Returns how to keep the older one
-   * after all, when the change was not made (a photo that could not be saved): unless a newer one was made, or
-   * it was undone, meanwhile.
+   * after all, when the change was not made (a photo that could not be saved), nor one begun meanwhile: unless a
+   * newer one was made, or it was undone.
    */
   forget(): () => void {
-    const { kept } = this;
-    const made = (this.made += 1);
+    const making = this.making?.made === this.made ? this.making : { kept: this.kept, count: 0, made: 0 };
+    this.making = making;
+    making.count += 1;
+    making.made = this.made += 1;
     this.kept = undefined;
     return () => {
-      if (kept && !kept.undone && this.made === made) this.kept = kept;
+      making.count -= 1;
+      if (making.count > 0 || making.made !== this.made) return;
+      this.making = undefined;
+      if (!making.kept?.undone) this.kept = making.kept;
     };
   }
 
