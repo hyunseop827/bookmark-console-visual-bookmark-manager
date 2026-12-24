@@ -41,7 +41,7 @@ npm run screenshots
 
 저장소가 공개라 따로 올릴 곳은 필요 없습니다. 아래 주소를 그대로 씁니다. `main`의 글이 바로 보입니다.
 
-    https://github.com/hyunseop827/chrome-bookmarker/blob/main/docs/PRIVACY.md
+    https://github.com/hyunseop827/bookmark-console-visual-bookmark-manager/blob/main/docs/PRIVACY.md
 
 1. `docs/PRIVACY.md`를 한 번 읽습니다. 본인 이름으로 하는 약속입니다.
 2. 로그인 안 한 브라우저(시크릿 창)에서 위 주소가 열리는지 확인합니다.
@@ -58,16 +58,16 @@ npm run screenshots
 ### 스토어 등록정보(Store listing)
 - 글: `docs/STORE.md`의 "스토어 등록정보"(카테고리, 언어, 상세 설명 영어·한국어)를 붙여 넣습니다. 이름과 짧은 설명은 manifest에서 저절로 들어갑니다.
 - 그래픽: 아이콘 `src/icons/icon-128.png`, 작은 홍보 타일 `release/promo-small.png`(언어별로 바꿀 수 없어 영어로 만들었습니다). 스크린샷은 영어 등록정보에 `release/screenshot-1.png`·`release/screenshot-2.png`를, 한국어 등록정보에 따로 올릴 수 있으면 `release/screenshot-ko-1.png`·`release/screenshot-ko-2.png`를 올립니다.
-- (선택) 홈페이지 주소, 지원 주소(GitHub Issues 등).
+- 홈페이지 URL과 지원 URL: `docs/STORE.md`의 것. 공식 URL과 동영상은 비워 둡니다.
 
 ### 개인정보 보호(Privacy)
-- 단일 목적, 권한별 사유, 원격 코드 "사용 안 함", 데이터 사용 체크: 모두 `docs/STORE.md` "개인정보 보호 탭"을 그대로 붙여 넣습니다(검토자가 읽기 쉬운 영어 답 권장).
+- 단일 목적, 권한별 사유, 원격 코드 "사용 안 함", 데이터 사용 체크: 모두 `docs/STORE.md` "개인정보 보호 탭"을 그대로 붙여 넣습니다(검토자가 읽기 쉬운 영어 답 권장). 2026-12-24의 화면에는 원격 코드와 선택 권한(모든 웹사이트 접근)의 칸이 없었습니다.
 - 개인정보처리방침 URL: 3의 주소.
 - 권한 사유를 비우거나 대충 쓰면 반려 사유가 됩니다. 빠짐없이 채웁니다.
 
 ### 배포(Distribution)
 - 결제: 무료.
-- 공개 범위: 처음엔 **비공개(Private, 테스터만)** 또는 **목록에 없음(Unlisted, 주소를 아는 사람만)**으로 올려 실제 설치·동기화를 확인한 뒤 **공개(Public)**로 바꾸는 것을 권합니다. 비공개 등록은 PC마다 같은 확장 ID를 주므로 `storage.sync` 동기화 시험에도 좋습니다.
+- 공개 범위: 처음엔 **비공개(Private, 테스터만)** 또는 **목록에 없음(Unlisted, 주소를 아는 사람만)**으로 올려 실제 설치·동기화를 확인한 뒤 **공개(Public)**로 바꾸는 것을 권합니다. 공개 범위를 바꿀 때도 다시 제출해 심사를 받습니다. 비공개 등록은 PC마다 같은 확장 ID를 주므로 `storage.sync` 동기화 시험에도 좋습니다.
 - 지역: 모든 지역.
 
 ## 6. 검토 제출
@@ -80,9 +80,9 @@ npm run screenshots
 ## 7. 게시 뒤
 
 - 스토어 주소를 홍보에 씁니다(핵심 문구: 개발자 서버가 없고, 개발자는 아무 데이터도 받지 않음. 동기화와 미리보기가 있으니 '크롬 밖으로 나가지 않는다'고는 쓰지 않음).
-- `CHANGELOG.md` 맨 위 제목 `0.1.0`의 '아직 올리지 않음'을 올린 날짜로 바꿉니다.
-- 업데이트: `CHANGELOG.md` 맨 위 제목을 새 버전과 날짜로 바꾸고 `src/manifest.json`의 `version`을 같은 값으로 올립니다(다르면 단위 시험이 실패) → `npm run package` → 대시보드의 그 항목에서 **패키지 → 새 패키지 업로드** → 제출.
-- 사용자 리뷰·지원 요청은 대시보드에서 확인합니다.
+- `CHANGELOG.md`의 제목 `0.1.0`에 적은 '제출'을 게시된 날짜로 바꾸고, `docs/ROADMAP.md`의 '지금 상태'를 고치고, `README.md`의 두 언어에 스토어 주소를 넣습니다.
+- 업데이트: `CHANGELOG.md` 맨 위 제목을 새 버전과 날짜로 바꾸고 `src/manifest.json`의 `version`을 같은 값으로 올립니다(다르면 단위 시험이 실패) → `npm run package` → 대시보드의 그 항목에서 **패키지 → 새 패키지 업로드** → `docs/STORE.md`가 바뀌었으면 대시보드의 글도 바꿈 → 제출. 앞의 것이 아직 심사 중이면 먼저 심사를 취소해야 합니다.
+- 사용자 리뷰는 대시보드에서, 지원 요청은 지원 URL로 넣은 GitHub Issues에서 확인합니다.
 
 ## 참고(공식 문서)
 
