@@ -566,4 +566,9 @@ test('with two bookmark bars, the account’s and this device’s, the account�
   await page.keyboard.press('Enter');
   await expect(page.locator('#cards .folder-card .card-title')).toHaveText(['음악', '새것', / \(이 기기에만\)$/]);
   expect(await serviceWorker.evaluate(async (id) => (await chrome.bookmarks.getChildren(id)).map((node) => node.title), account)).toEqual(['Synced', '음악', '새것']);
+  // Moved to this device's by 폴더로 옮기기, the toast says so too (086).
+  await page.locator('#cards .card .card-link').focus();
+  await page.locator('#cards .card .card-move').press('Enter');
+  await page.locator('#move-list .move-option', { hasText: '(이 기기에만)' }).first().click();
+  await expect(page.locator('#status')).toContainText(/ \(이 기기에만\)’ 폴더로 옮겼습니다\./);
 });

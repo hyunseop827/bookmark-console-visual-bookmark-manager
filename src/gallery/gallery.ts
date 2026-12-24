@@ -4075,7 +4075,7 @@ function askMoveTarget(id: string, before: Promise<void>): Promise<string | unde
   return target;
 }
 
-/** Done once the last press of 폴더로 옮기기 has moved its bookmark or folder, or not (086). */
+/** Done once every press of 폴더로 옮기기 so far has moved its bookmark or folder, or not (086). */
 let lastMoveDone: Promise<void> = Promise.resolve();
 
 /**
@@ -4089,9 +4089,9 @@ function moveToFolder(id: string | undefined): Promise<void> {
 async function moveToChosen(id: string | undefined, before: Promise<void>): Promise<void> {
   await editDone;
   const node = id === undefined ? undefined : nodesById.get(id);
-  if (!node || node.parentId === undefined || node.parentId === rootId || editing) return;
+  if (!node || node.parentId === undefined || node.parentId === rootId || editing) return before;
   const target = await askMoveTarget(node.id, before);
-  if (target === undefined) return;
+  if (target === undefined) return before;
   try {
     // Its place and both names as they are now: something may have changed while the dialog was open.
     const [from = node, folder] = await chrome.bookmarks.get([node.id, target]);
@@ -4102,7 +4102,10 @@ async function moveToChosen(id: string | undefined, before: Promise<void>): Prom
       // Not kept: it is offered in its place next time.
     }
     const name = nameOf(from);
-    showStatus(target === barId ? t('move.doneTop', { name }) : t('move.done', { name, folder: folderName(folder?.title ?? '') }), 'info', keepMoveBack(from, moved));
+    // A top-level folder's name is the gallery's, which tells this device's from the account's (080).
+    const own = nodesById.get(target);
+    const title = (own && own.parentId === rootId ? own : folder)?.title ?? '';
+    showStatus(target === barId ? t('move.doneTop', { name }) : t('move.done', { name, folder: folderName(title) }), 'info', keepMoveBack(from, moved));
   } catch (error) {
     showStatus(t('move.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
   }

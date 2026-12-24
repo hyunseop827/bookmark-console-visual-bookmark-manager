@@ -326,10 +326,16 @@ test('폴더로 옮기기 pressed right after a change shows the folders as they
   // Moved into 공부: not the folder it is in now, but the one it was in.
   await changeAndPress('move');
   await expect.poll(names).toEqual(['맨 위', '음악', '기타 북마크']);
-  // Taken, and the button pressed again before that move is on its way: the folders are read after it.
-  await page.evaluate(() => {
+  // Taken, and the button pressed again before that move is on its way, the window closed, and once more: the
+  // folders are read after the move.
+  await page.evaluate(async () => {
+    const press = () => document.querySelector<HTMLElement>('#dock .dock-action[data-action="move"]')!.click();
+    const dialog = document.getElementById('move-dialog') as HTMLDialogElement;
     document.querySelector<HTMLElement>('#move-list .move-option')!.click();
-    document.querySelector<HTMLElement>('#dock .dock-action[data-action="move"]')!.click();
+    press();
+    for (let turn = 0; turn < 20 && !dialog.open; turn++) await null;
+    dialog.close();
+    press();
   });
   await expect.poll(names).toEqual(['공부', '음악', '기타 북마크']);
   await expect(page.locator('#status')).toContainText('‘A’을(를) 맨 위로 옮겼습니다.');
@@ -359,16 +365,13 @@ test('the window of 폴더로 옮기기 opens at once and gets what is typed nex
   });
   const page = await context.newPage();
   await openGallery(page, extensionId);
-  const press = async (title: string) => {
-    await tile(page, title).locator('.card-link').focus();
-    await page.locator('#dock .dock-action', { hasText: '폴더로 옮기기' }).press('Enter');
-  };
   const names = page.locator('#move-list .move-option-name');
   const filter = page.locator('#move-filter');
   // Not told (yet): the folders are the gallery's. N is a shortcut's key on the page (새 폴더). The toast has
   // the names as they are by then.
   await page.evaluate(() => void (chrome.bookmarks.getTree = (() => new Promise(() => {})) as typeof chrome.bookmarks.getTree));
-  await press('A');
+  await tile(page, 'A').locator('.card-link').focus();
+  await page.locator('#dock .dock-action', { hasText: '폴더로 옮기기' }).press('Enter');
   await page.keyboard.type('n');
   await expect(filter).toHaveValue('n');
   await serviceWorker.evaluate(async () => {
@@ -379,47 +382,10 @@ test('the window of 폴더로 옮기기 opens at once and gets what is typed nex
   await expect(page.locator('#status')).toContainText('‘AA’을(를) ‘노래’ 폴더로 옮겼습니다.');
   expect(await childTitles(serviceWorker, '1')).toEqual(['공부', '노래', 'B']);
 
-  // Told late, of a folder made first in the bar meanwhile. Nothing typed that fits yet: it comes in. One
-  // marked by ↑↓: the list stays until the next letter, and Enter takes that one.
-  await page.reload();
-  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
-  const pressToldLate = async (keys: () => Promise<void>, made: string) => {
-    await page.evaluate(() => {
-      const read = chrome.bookmarks.getTree;
-      localStorage.removeItem('gallery.recentFolders');
-      chrome.bookmarks.getTree = (() =>
-        new Promise((told) => {
-          (globalThis as unknown as { tell: () => Promise<void> }).tell = () => read().then(told);
-          chrome.bookmarks.getTree = read;
-        })) as typeof chrome.bookmarks.getTree;
-    });
-    await press('B');
-    await keys();
-    await serviceWorker.evaluate((title) => chrome.bookmarks.create({ parentId: '1', index: 0, title }), made);
-    await page.evaluate(() => (globalThis as unknown as { tell: () => Promise<void> }).tell());
-  };
-  const downAndUp = async () => {
-    for (const key of ['ArrowDown', 'ArrowUp']) await page.keyboard.press(key);
-  };
-  await pressToldLate(() => page.keyboard.type('가요'), '가요');
-  await expect(names).toHaveText(['가요']);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#cards .folder-name', { hasText: '가요' })).toBeVisible();
-  await pressToldLate(downAndUp, '동요');
-  await expect(names).toHaveText(['가요', '공부', '노래', '기타 북마크']);
-  await page.keyboard.type('요');
-  await expect(names).toHaveText(['동요', '가요']);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#cards .folder-name', { hasText: '동요' })).toBeVisible();
-  await pressToldLate(downAndUp, '민요');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#status')).toContainText('‘B’을(를) ‘동요’ 폴더로 옮겼습니다.');
-  await page.locator('#status').getByRole('button', { name: '되돌리기' }).click();
-  await expect(tile(page, 'B')).toBeVisible();
-
   // It cannot be told: the gallery's folders stay, and nothing goes wrong. Enter held down on the button opens
   // the window and takes no folder.
-  await redrawnSince(page, serviceWorker);
+  await page.reload();
+  await expect(page.locator('body[data-ready="true"]')).toBeVisible();
   await page.evaluate(() => {
     addEventListener('unhandledrejection', ({ reason }) => ((globalThis as { unhandled?: string }).unhandled = String(reason)));
     chrome.bookmarks.getTree = (() => Promise.reject(new Error('No bookmarks'))) as typeof chrome.bookmarks.getTree;
@@ -429,9 +395,75 @@ test('the window of 폴더로 옮기기 opens at once and gets what is typed nex
   for (let times = 0; times < 4; times++) await page.keyboard.down('Enter');
   await page.keyboard.up('Enter');
   await expect(page.locator('#move-dialog')).toBeVisible();
-  await expect(names).toHaveText(['동요', '민요', '가요', '공부', '노래', '기타 북마크']);
-  expect(await childTitles(serviceWorker, '1')).toEqual(['민요', '동요', '가요', '공부', '노래', 'B']);
+  await expect(names).toHaveText(['노래', '공부', '기타 북마크']);
+  expect(await childTitles(serviceWorker, '1')).toEqual(['공부', '노래', 'B']);
   expect(await page.evaluate(() => (globalThis as { unhandled?: string }).unhandled)).toBeUndefined();
+});
+
+test('folders told late come in, but not under one being chosen: that is the one taken (086)', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(async () => {
+    for (const title of ['공부', '노래']) await chrome.bookmarks.create({ parentId: '1', title });
+    await chrome.bookmarks.create({ parentId: '1', title: 'B', url: 'https://b.example/' });
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  const names = page.locator('#move-list .move-option-name');
+  /** Opens B's window, does `choose`, and only then has Chrome tell its folders, with `made` first in the bar by then. */
+  const toldAfter = async (choose: () => Promise<void>, made: string) => {
+    await redrawnSince(page, serviceWorker);
+    await page.evaluate(() => {
+      const read = chrome.bookmarks.getTree;
+      localStorage.removeItem('gallery.recentFolders');
+      chrome.bookmarks.getTree = (() =>
+        new Promise((told) => {
+          (globalThis as unknown as { tell: () => Promise<void> }).tell = () => read().then(told);
+          chrome.bookmarks.getTree = read;
+        })) as typeof chrome.bookmarks.getTree;
+    });
+    await tile(page, 'B').locator('.card-link').focus();
+    await page.locator('#dock .dock-action', { hasText: '폴더로 옮기기' }).press('Enter');
+    await choose();
+    await serviceWorker.evaluate((title) => chrome.bookmarks.create({ parentId: '1', index: 0, title }), made);
+    await page.evaluate(() => (globalThis as unknown as { tell: () => Promise<void> }).tell());
+  };
+  /** B went to `folder`, and is put back. */
+  const taken = async (folder: string) => {
+    await expect(page.locator('#status')).toContainText(`‘B’을(를) ‘${folder}’ 폴더로 옮겼습니다.`);
+    await page.locator('#status').getByRole('button', { name: '되돌리기' }).click();
+    await expect.poll(() => childTitles(serviceWorker, '1')).toContain('B');
+  };
+
+  // Nothing found yet by what is typed: it comes in.
+  await toldAfter(() => page.keyboard.type('가요'), '가요');
+  await expect(names).toHaveText(['가요']);
+  await page.keyboard.press('Escape');
+
+  // One marked by ↑↓, the first again too: the folders stay until the next letter.
+  await toldAfter(async () => {
+    for (const key of ['ArrowDown', 'ArrowUp']) await page.keyboard.press(key);
+  }, '동요');
+  await expect(names).toHaveText(['가요', '공부', '노래', '기타 북마크']);
+  await page.keyboard.type('요');
+  await expect(names).toHaveText(['동요', '가요']);
+  await page.keyboard.press('Escape');
+
+  // A Korean syllable left open is ended by Enter, which says its letters again: no next letter.
+  const session = await context.newCDPSession(page);
+  await toldAfter(async () => {
+    await session.send('Input.imeSetComposition', { text: '요', selectionStart: 1, selectionEnd: 1 });
+    await expect(names).toHaveText(['동요', '가요']);
+  }, '민요');
+  await session.send('Input.insertText', { text: '요' });
+  await page.keyboard.press('Enter');
+  await taken('동요');
+
+  // Pressed, and let go once they came.
+  await toldAfter(async () => {
+    await page.locator('#move-list .move-option', { hasText: '공부' }).hover();
+    await page.mouse.down();
+  }, '농요');
+  await page.mouse.up();
+  await taken('공부');
 });
 
 test('폴더로 옮기기 pressed as a name is typed on the tile asks by the new name (080)', async ({ context, extensionId, serviceWorker }) => {

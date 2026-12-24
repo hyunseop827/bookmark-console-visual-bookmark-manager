@@ -106,8 +106,8 @@ interface FolderPicker {
   /** Shows `choices` narrowed by what the field holds, the first of them marked. */
   show(choices: readonly FolderChoice[]): void;
   /**
-   * The folders as they are by now (086): shown at once, or, with one marked by a letter typed or ↑↓, from
-   * the next letter on, so that Enter takes the one marked.
+   * The folders as they are by now (086): shown at once, or, once something is typed, ↑↓ marked one or one
+   * is pressed, from the next letter on, so that the folder taken is the one seen.
    */
   update(choices: readonly FolderChoice[]): void;
   /** Takes its listeners away. */
@@ -124,7 +124,9 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
   let choices: readonly FolderChoice[] = [];
   let shown: FolderChoice[] = [];
   let active = 0;
-  /** Something was typed, or ↑↓ pressed. */
+  /** What the ones shown were narrowed by. */
+  let typed = '';
+  /** Something was typed, ↑↓ marked one, or one was pressed. */
   let touched = false;
   const mark = (index: number) => {
     active = index;
@@ -136,7 +138,8 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
     else filter.removeAttribute('aria-activedescendant');
   };
   const draw = () => {
-    shown = filterChoices(choices, filter.value);
+    typed = filter.value;
+    shown = filterChoices(choices, typed);
     list.replaceChildren(
       ...shown.map((choice, index) => {
         const option = doc.createElement('li');
@@ -172,6 +175,8 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
     mark(0);
   };
   const onInput = () => {
+    // The Enter that ends a Korean syllable first says the letters already there again.
+    if (filter.value === typed) return;
     touched = true;
     draw();
   };
@@ -195,7 +200,9 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
   };
   // A press on a folder leaves focus in the field (the quick add's window stays open).
   const keepFocus = (event: MouseEvent) => {
-    if ((event.target as Element | null)?.closest('.move-option')) event.preventDefault();
+    if (!(event.target as Element | null)?.closest('.move-option')) return;
+    event.preventDefault();
+    touched = true;
   };
   filter.addEventListener('input', onInput);
   filter.addEventListener('keydown', onKey);
