@@ -68,7 +68,7 @@
 | Permission | Justification |
 | --- | --- |
 | `bookmarks` | Reads the bookmarks to show them as tiles, and bookmarks the page being viewed, renames, creates folders, moves or deletes only when the user asks. |
-| `storage` | Syncs tags, thumbnail addresses, thumbnail text and colors, folder colors, folder thumbnail text and image addresses, and folder shapes between the user's computers with `storage.sync`. Keeps the preview cache, this computer's bookmark ids of the folders given a color, a thumbnail or a shape, the folder that pages bookmarked from the right-click menu or the shortcut go in, and the version number after an update until the gallery has told the user of it, in `storage.local`. |
+| `storage` | Syncs tags, thumbnail addresses, thumbnail text and colors, folder colors, folder thumbnail text and image addresses, and folder shapes between the user's computers with `storage.sync`. Keeps the preview cache, this computer's bookmark ids of the folders given a color, a thumbnail or a shape, the folder that pages bookmarked from the right-click menu or the shortcut go in, the bookmark last given a folder in the small window that opens then (with that folder and the time), and the version number after an update until the gallery has told the user of it, in `storage.local`. |
 | `unlimitedStorage` | Keeps the thumbnail photos the user chooses (for bookmarks and folders) and the page screenshots the user takes in this computer's IndexedDB, so they are not cleared. |
 | `contextMenus` | Adds "Bookmark Console" to the right-click menu of web pages, with "Add bookmark…" (bookmarks the page) and "Use this view as the bookmark thumbnail" under it, and "Bookmark this page…" to the right-click menu of the toolbar button. |
 | `activeTab` | Used only on the tab where the user presses one of the extension's menu items or the shortcut that bookmarks the page, at that moment. "Add bookmark…", "Bookmark this page…" and the shortcut read that tab's address and title to bookmark it. "Use this view as the bookmark thumbnail" captures what that tab shows as the thumbnail of that page's bookmark. This permission is not used on any other tab. |
@@ -79,7 +79,7 @@
 | 권한 | 사유 |
 | --- | --- |
 | `bookmarks` | 북마크를 읽어 타일로 보이고, 사용자가 요청할 때 보고 있는 페이지 북마크하기·이름 바꾸기·폴더 만들기·옮기기·지우기를 합니다. |
-| `storage` | 태그·썸네일 주소·썸네일 글자와 색·폴더 색·폴더 썸네일 글자와 이미지 주소·폴더 모양을 `storage.sync`로 PC 간 동기화하고, 미리보기 캐시와 색이나 썸네일, 모양을 고른 폴더의 이 PC 북마크 번호, 우클릭 메뉴나 단축키로 북마크한 페이지가 들어갈 폴더, 업데이트를 알릴 때까지 그 버전 번호를 `storage.local`에 둡니다. |
+| `storage` | 태그·썸네일 주소·썸네일 글자와 색·폴더 색·폴더 썸네일 글자와 이미지 주소·폴더 모양을 `storage.sync`로 PC 간 동기화하고, 미리보기 캐시와 색이나 썸네일, 모양을 고른 폴더의 이 PC 북마크 번호, 우클릭 메뉴나 단축키로 북마크한 페이지가 들어갈 폴더, 그때 뜨는 작은 창에서 마지막으로 폴더를 고른 북마크와 그 폴더·시각, 업데이트를 알릴 때까지 그 버전 번호를 `storage.local`에 둡니다. |
 | `unlimitedStorage` | 사용자가 고른 썸네일 사진(북마크·폴더)과 캡처한 화면을 이 PC의 IndexedDB에 지워지지 않게 보관합니다. |
 | `contextMenus` | 웹 페이지의 우클릭 메뉴에 "북마크 콘솔"을 두고 그 아래에 "북마크 추가…"(그 페이지를 북마크)와 "이 화면을 북마크 썸네일로 쓰기"를, 툴바 아이콘의 우클릭 메뉴에 "이 페이지 북마크 추가…"를 둡니다. |
 | `activeTab` | 사용자가 그 메뉴나 바로 북마크 단축키를 누른 탭에만, 그 순간 씁니다. "북마크 추가…"·"이 페이지 북마크 추가…"와 단축키는 그 탭의 주소와 제목을 읽어 북마크하고, "이 화면을 북마크 썸네일로 쓰기"는 그 탭에 보이는 화면을 찍어 그 페이지 북마크의 썸네일로 씁니다. 이 권한을 다른 탭에는 쓰지 않습니다. |
