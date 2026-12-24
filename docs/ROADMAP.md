@@ -20,9 +20,10 @@
 위에서부터 합니다.
 
 - [x] 보던 자리가 밀리는 남은 두 경우(080의 ISSUE-064·065) — 검색 결과를 조금만 내려 볼 때와, 위쪽 북마크가 하나씩 잇따라 바뀔 때 (081)
-- [ ] 저장소의 옛 주소 고치기 — 2026-12-24에 이름을 `chrome-bookmarker`에서 `bookmark-console-visual-bookmark-manager`로 바꿈. 옛 주소는 GitHub가 새 주소로 넘겨주지만, 옛 이름으로 저장소를 새로 만들면 끊김 (src/gallery/welcome.ts의 `SOURCE_URL`, tests/e2e/welcome.spec.ts의 두 곳, LICENSE, PC마다 git 원격 주소. `docs/DECISIONS.md` 068과 `branches/`는 그때의 기록이라 그대로 둠 · S)
-- [ ] 미리보기 설명 창의 '내부망 주소는 읽지 않습니다'를 방침과 같게 좁히기 — 보통 이름을 쓰는 사내 사이트는 주소만으로 가려낼 수 없음 (src/gallery/messages.ts의 `previews.only` 두 언어, 같은 글이 박힌 src/gallery/index.html의 `#previews-dialog` · S)
-- [ ] 영어 짧은 설명의 'it stays in your Chrome'과 환영 화면의 '내 데이터는 내 크롬에'를 방침과 같게 고치기 — 동기화와 미리보기가 있는데, 크롬 밖으로 전혀 나가지 않는다고 읽힐 수 있음 (src/_locales/en/messages.json의 `appDescription`, src/gallery/messages.ts의 `welcome.private`, docs/STORE.md, tests/unit/manifest.test.ts, tests/e2e/welcome.spec.ts · S)
+- [x] 저장소의 옛 주소 고치기 — 2026-12-24에 이름을 `chrome-bookmarker`에서 `bookmark-console-visual-bookmark-manager`로 바꿈. 환영 화면과 업데이트 알림의 링크, LICENSE, 작업한 PC의 git 원격 주소를 새 주소로 바꿈. 올린 0.1.0에는 옛 주소가 들어 있고 GitHub가 새 주소로 넘겨주므로, 옛 이름으로 저장소를 새로 만들지 않음(만들면 끊김) (084)
+- [ ] 다른 PC에 받아 둔 저장소가 있으면 그 PC의 git 원격 주소도 바꾸기 — 사용자가 그 PC에서 `git remote set-url origin git@github.com:hyunseop827/bookmark-console-visual-bookmark-manager.git`. 바꾸기 전에도 GitHub가 넘겨주어 동작함 (S)
+- [x] 미리보기 설명 창의 '내부망 주소는 읽지 않습니다'를 방침과 같게 좁히기 — 보통 이름을 쓰는 사내 사이트는 주소만으로 가려낼 수 없어, 집이나 회사 안에서 쓰는 숫자 주소의 북마크를 건너뛴다고만 말함 (084)
+- [x] 영어 짧은 설명의 'it stays in your Chrome'과 환영 화면의 '내 데이터는 내 크롬에'를 방침과 같게 고치기 — 동기화와 미리보기가 있는데, 크롬 밖으로 전혀 나가지 않는다고 읽힐 수 있었음. 둘 다 방침의 첫 줄 '개발자는 아무 데이터도 받지 않습니다'로 (084)
 - [ ] 0.1.1을 올릴 때 대시보드의 `storage` 사유를 `docs/STORE.md`의 글로 바꾸기 — 사용자가 직접. 작은 창에서 마지막으로 폴더를 고른 북마크와 그 폴더, 고른 시각을 저장한다는 말이 빠져 있었음 (S)
 
 ## 1. 출시 전
@@ -71,7 +72,8 @@
 ## 3. 개발 흐름(노트북 열 줄이기)
 
 - [x] 전체 확인을 GitHub Actions로 — 문서 밖의 파일을 바꾼 push마다 `npm run check`를 원격에서 돌림(`.github/workflows/check.yml`) (079)
-- [ ] AGENTS.md의 '전체 시험'을 GitHub의 확인 결과로 대신할지 정하기 — 사용자가 정함. 다음 정식 작업의 리뷰 전에 물음 (AGENTS.md · S)
+- [x] 정식 작업의 전체 시험을 노트북 대신 GitHub의 확인 결과로 할지 정하기 — 사용자가 2026-12-24에 '앞으로도 GitHub로'를 고름. 작업 브랜치를 push해 그 확인이 통과한 것을 전체 시험으로 보고, 노트북에서는 관련 시험만 돌림 (084)
+- [ ] 그 결정을 작업 방식 문서에 적기 — 지금은 정식 트랙의 리뷰가 노트북에서 전체 시험을 돌린다고 적혀 있음 (AGENTS.md의 '전체 시험', .workflow/agents/A.md의 리뷰 글, docs/HANDOFF.md의 '시험' 줄 · S)
 - [x] 브라우저 시험의 1초 이상 고정 대기와 앱의 저장 지연 기다리기 → 페이지 시계(`page.clock`)와 조건 대기 (079)
 - [x] 브라우저 시험으로만 지키던 순수 로직을 단위 시험으로 — 폴더 값 옮기기(`folder-carry.test.ts`), 배지 시간(`badge.test.ts`), 검색 순위(`search.test.ts`) (079)
 - [x] 폴더 창의 카드 높이 규칙(`grid-auto-rows: max-content`, 018)을 뺌 — 타일이 넘치는 것을 자르지 않게 된 뒤로 줄이 줄어들 일이 없어, 네 보기에서 있으나 없으나 높이가 같음 (080)

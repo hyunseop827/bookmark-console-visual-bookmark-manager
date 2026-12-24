@@ -6,7 +6,7 @@
 
 - 이름: manifest에서 자동으로 들어가고, 대시보드에서는 고칠 수 없습니다.
 - 짧은 설명(요약): manifest의 `appDescription`이 자동으로 들어갑니다(132자 이하).
-  - 영어: Your Chrome bookmarks as thumbnail tiles in a tab of their own, gathered with tags. No developer server: it stays in your Chrome.
+  - 영어: Your Chrome bookmarks as thumbnail tiles in a tab of their own, gathered with tags. The developer receives none of your data.
   - 한국어: 크롬 북마크를 전용 탭에서 썸네일 타일로 펼쳐 보고, 태그로 모아 봅니다. 개발자 서버 없이 내 브라우저와 크롬 동기화에만 저장합니다.
 - 카테고리: 도구(Tools). 대시보드에서 생산성(Productivity) 묶음 아래에 보일 수 있습니다. 대시보드의 분류 이름이 바뀌었으면 가장 가까운 것을 고릅니다.
 - 홈페이지 URL: `https://github.com/hyunseop827/bookmark-console-visual-bookmark-manager`, 지원 URL: `https://github.com/hyunseop827/bookmark-console-visual-bookmark-manager/issues`

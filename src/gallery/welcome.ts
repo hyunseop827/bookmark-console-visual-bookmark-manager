@@ -13,7 +13,7 @@ import { THEME_CHOICES, readTheme, saveTheme, type ThemeChoice } from './theme';
 const WELCOME_HASH = '#welcome';
 const WELCOME_SETTINGS_HASH = '#welcome-settings';
 /** Where the code is published (068; 076: source available under a non-commercial license, LICENSE). */
-const SOURCE_URL = 'https://github.com/hyunseop827/chrome-bookmarker';
+const SOURCE_URL = 'https://github.com/hyunseop827/bookmark-console-visual-bookmark-manager';
 /** What each version changed (080: offered after an update). */
 export const CHANGES_URL = `${SOURCE_URL}/blob/main/CHANGELOG.md`;
 
