@@ -88,6 +88,15 @@ export async function readBookmarkTree(): Promise<BookmarkNode[]> {
   return tree;
 }
 
+/** Every bookmark and folder of `tree` by its id, put in `into`. */
+export function nodesOf(tree: readonly BookmarkNode[], into = new Map<string, BookmarkNode>()): Map<string, BookmarkNode> {
+  for (const node of tree) {
+    into.set(node.id, node);
+    nodesOf(node.children ?? [], into);
+  }
+  return into;
+}
+
 /** What a folder holds: direct children (`bookmarks`, `folders`) or everything below it. */
 export function countContents(folder: BookmarkNode, deep = false): { bookmarks: number; folders: number } {
   let bookmarks = 0;
