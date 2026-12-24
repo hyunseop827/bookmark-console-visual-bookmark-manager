@@ -9,6 +9,7 @@
   - 영어: Your Chrome bookmarks as thumbnail tiles in a tab of their own, gathered with tags. No developer server: it stays in your Chrome.
   - 한국어: 크롬 북마크를 전용 탭에서 썸네일 타일로 펼쳐 보고, 태그로 모아 봅니다. 개발자 서버 없이 내 브라우저와 크롬 동기화에만 저장합니다.
 - 카테고리: 도구(Tools). 대시보드에서 생산성(Productivity) 묶음 아래에 보일 수 있습니다. 대시보드의 분류 이름이 바뀌었으면 가장 가까운 것을 고릅니다.
+- 홈페이지 URL: `https://github.com/hyunseop827/bookmark-console-visual-bookmark-manager`, 지원 URL: `https://github.com/hyunseop827/bookmark-console-visual-bookmark-manager/issues`
 - 언어: 기본 언어는 영어입니다(`default_locale: en`). 한국어 등록정보를 더하고, 아래 상세 설명을 언어별로 붙여 넣습니다.
 
 ### 상세 설명 — 영어
@@ -55,22 +56,22 @@
 
 ## 개인정보 보호 탭
 
-이 탭은 언어가 하나라서 영어 답을 붙여 넣는 것을 권합니다. 한국어는 뜻을 확인하는 용도입니다.
+이 탭은 언어가 하나라서 영어 답을 붙여 넣는 것을 권합니다. 한국어는 뜻을 확인하는 용도입니다. 2026-12-24의 화면에는 호스트 권한(선택)과 원격 코드의 칸이 없어서, 호스트 권한의 설명을 단일 목적에 넣었습니다. 칸이 보이면 아래의 답을 씁니다.
 
 ### 단일 목적
 
-- 영어: Shows the user's Chrome bookmarks as thumbnail tiles in a tab of its own, and lets the user manage each bookmark's name, tags and thumbnail.
-- 한국어: 사용자의 크롬 북마크를 전용 탭에서 썸네일 타일로 보여 주고, 북마크별 이름·태그·썸네일을 관리하게 합니다.
+- 영어: Shows the user's Chrome bookmarks as thumbnail tiles in a tab of its own, and lets the user manage each bookmark's name, tags and thumbnail. Access to websites is optional: it is asked only when the user presses "Turn on previews", to find the image each bookmarked page names (og:image), and is given back when previews are turned off.
+- 한국어: 사용자의 크롬 북마크를 전용 탭에서 썸네일 타일로 보여 주고, 북마크별 이름·태그·썸네일을 관리하게 합니다. 웹사이트 접근은 선택입니다. 사용자가 `미리보기 켜기`를 누를 때만 묻고, 북마크한 페이지가 정한 대표 이미지(og:image)를 찾는 데 쓰며, 미리보기를 끄면 돌려줍니다.
 
 ### 권한별 사유 — 영어
 
 | Permission | Justification |
 | --- | --- |
 | `bookmarks` | Reads the bookmarks to show them as tiles, and bookmarks the page being viewed, renames, creates folders, moves or deletes only when the user asks. |
-| `storage` | Syncs tags, thumbnail addresses, thumbnail text and colors, folder colors, folder thumbnail text and image addresses, and folder shapes between the user's computers with `storage.sync`. Keeps the preview cache, this computer's bookmark ids of the folders given a color, a thumbnail or a shape, the folder that pages bookmarked from the right-click menu or the shortcut go in, and the version number after an update until the gallery has told the user of it, in `storage.local`. |
-| `unlimitedStorage` | Keeps the thumbnail photos the user chooses (for bookmarks and folders) and the page views the user captures in this computer's IndexedDB, so they are not cleared. |
+| `storage` | Syncs tags, thumbnail addresses, thumbnail text and colors, folder colors, folder thumbnail text and image addresses, and folder shapes between the user's computers with `storage.sync`. Keeps the preview cache, this computer's bookmark ids of the folders given a color, a thumbnail or a shape, the folder that pages bookmarked from the right-click menu or the shortcut go in, the bookmark last given a folder in the small window that opens then (with that folder and the time), and the version number after an update until the gallery has told the user of it, in `storage.local`. |
+| `unlimitedStorage` | Keeps the thumbnail photos the user chooses (for bookmarks and folders) and the page screenshots the user takes in this computer's IndexedDB, so they are not cleared. |
 | `contextMenus` | Adds "Bookmark Console" to the right-click menu of web pages, with "Add bookmark…" (bookmarks the page) and "Use this view as the bookmark thumbnail" under it, and "Bookmark this page…" to the right-click menu of the toolbar button. |
-| `activeTab` | Used only on the tab where the user pressed one of those menu items or the shortcut that bookmarks the page, at that moment: "Add bookmark…", "Bookmark this page…" and the shortcut read that tab's address and title to bookmark it; the capture takes that tab's view as the thumbnail of that page's bookmark. No other tab or site is accessed. |
+| `activeTab` | Used only on the tab where the user presses one of the extension's menu items or the shortcut that bookmarks the page, at that moment. "Add bookmark…", "Bookmark this page…" and the shortcut read that tab's address and title to bookmark it. "Use this view as the bookmark thumbnail" captures what that tab shows as the thumbnail of that page's bookmark. This permission is not used on any other tab. |
 | Host permissions (optional, `http://*/*`, `https://*/*`) | Asked only when the user presses "Turn on previews". Fetches the bookmarked pages to find the image they name (`og:image`). YouTube thumbnails do not need it but are turned on and off with the same button. Given back when previews are turned off. |
 
 ### 권한별 사유 — 한국어
@@ -78,10 +79,10 @@
 | 권한 | 사유 |
 | --- | --- |
 | `bookmarks` | 북마크를 읽어 타일로 보이고, 사용자가 요청할 때 보고 있는 페이지 북마크하기·이름 바꾸기·폴더 만들기·옮기기·지우기를 합니다. |
-| `storage` | 태그·썸네일 주소·썸네일 글자와 색·폴더 색·폴더 썸네일 글자와 이미지 주소·폴더 모양을 `storage.sync`로 PC 간 동기화하고, 미리보기 캐시와 색이나 썸네일, 모양을 고른 폴더의 이 PC 북마크 번호, 우클릭 메뉴나 단축키로 북마크한 페이지가 들어갈 폴더, 업데이트를 알릴 때까지 그 버전 번호를 `storage.local`에 둡니다. |
+| `storage` | 태그·썸네일 주소·썸네일 글자와 색·폴더 색·폴더 썸네일 글자와 이미지 주소·폴더 모양을 `storage.sync`로 PC 간 동기화하고, 미리보기 캐시와 색이나 썸네일, 모양을 고른 폴더의 이 PC 북마크 번호, 우클릭 메뉴나 단축키로 북마크한 페이지가 들어갈 폴더, 그때 뜨는 작은 창에서 마지막으로 폴더를 고른 북마크와 그 폴더·시각, 업데이트를 알릴 때까지 그 버전 번호를 `storage.local`에 둡니다. |
 | `unlimitedStorage` | 사용자가 고른 썸네일 사진(북마크·폴더)과 캡처한 화면을 이 PC의 IndexedDB에 지워지지 않게 보관합니다. |
 | `contextMenus` | 웹 페이지의 우클릭 메뉴에 "북마크 콘솔"을 두고 그 아래에 "북마크 추가…"(그 페이지를 북마크)와 "이 화면을 북마크 썸네일로 쓰기"를, 툴바 아이콘의 우클릭 메뉴에 "이 페이지 북마크 추가…"를 둡니다. |
-| `activeTab` | 사용자가 그 메뉴나 바로 북마크 단축키를 누른 탭에만, 그 순간 씁니다. "북마크 추가…"·"이 페이지 북마크 추가…"와 단축키는 그 탭의 주소와 제목을 읽어 북마크하고, 캡처는 그 탭의 화면을 찍어 그 페이지 북마크의 썸네일로 씁니다. 다른 탭·사이트에는 접근하지 않습니다. |
+| `activeTab` | 사용자가 그 메뉴나 바로 북마크 단축키를 누른 탭에만, 그 순간 씁니다. "북마크 추가…"·"이 페이지 북마크 추가…"와 단축키는 그 탭의 주소와 제목을 읽어 북마크하고, "이 화면을 북마크 썸네일로 쓰기"는 그 탭에 보이는 화면을 찍어 그 페이지 북마크의 썸네일로 씁니다. 이 권한을 다른 탭에는 쓰지 않습니다. |
 | 호스트 권한(선택, `http://*/*`, `https://*/*`) | 사용자가 `미리보기 켜기`를 누를 때만 요청합니다. 북마크한 페이지를 받아 대표 이미지(`og:image`)를 찾습니다. 유튜브 썸네일은 이 권한이 필요 없지만 같은 단추로 함께 켜고 끕니다. 끄면 돌려줍니다. |
 
 ### 원격 코드
@@ -96,10 +97,10 @@
   - "웹사이트 콘텐츠"(Website content): 미리보기를 켜면 웹 미리보기가 페이지를 읽습니다.
   - 데이터는 사용자 기기와 사용자의 크롬 동기화에만 있고 개발자에게 오지 않습니다. 그래도 대시보드는 확장이 다루는 데이터를 표시하라고 정하므로 표시합니다.
 - 세 가지 확인 항목을 모두 체크합니다(대시보드의 영어 문장, 뜻).
-  - I do not sell or transfer user data to third parties, outside of the approved use cases (제3자에게 판매하지 않음)
+  - I do not sell or transfer user data to third parties, outside of the approved use cases (허용된 경우 말고는 제3자에게 팔거나 넘기지 않음)
   - I do not use or transfer user data for purposes that are unrelated to my item's single purpose (단일 목적과 무관한 용도로 쓰거나 전송하지 않음)
   - I do not use or transfer user data to determine creditworthiness or for lending purposes (신용도 판단·대출 목적으로 쓰지 않음)
-- 개인정보처리방침 URL: `docs/PUBLISH_GUIDE.md` 3에서 만든 주소.
+- 개인정보처리방침 URL: `docs/PUBLISH_GUIDE.md` 3의 주소.
 
 ## 이름을 바꿀 때
 
