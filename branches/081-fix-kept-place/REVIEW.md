@@ -1,5 +1,5 @@
 # 081 조금 내려온 검색 결과와 잇따른 변경에서도 보던 자리를 지킴
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -469,14 +469,313 @@ A가 더함: GitHub의 리눅스 확인(실행 51516695564, 대상 커밋과 코
 
 ISSUE-007·008(차단), ISSUE-009(권고).
 
+## A 3차
+
+대상 커밋: 9d22ff8 (리뷰: 서브 에이전트)
+
+이전 대상 47b7599에 이은 다시 하는 리뷰다. 차단 1은 ISSUE-010, 권고 1·2·3은 ISSUE-011·012·013이다. 아래는 리뷰가 돌려준 말을 옮긴 것이다.
+
+**결론: 차단 1, 권고 3.** ISSUE-007~009는 셋 다 고쳐졌습니다. 차단은 글의 문제입니다. 마지막 태그가 없어지며 페이지 끝에 닿으면 R1이 성립하지 않는데 예외로 적혀 있지 않습니다. 동작은 0.1.0과 같은 값이라 코드를 고칠 일은 아닙니다.
+
+짧은 이름:
+- W: `/Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269`
+- `DESIGN.md`·`IMPLEMENTATION.md`·`ISSUES.md`·`FIXES.md`는 `W/branches/081-fix-kept-place/`, `gallery.ts`는 `W/src/gallery/gallery.ts`, `DECISIONS.md`는 `W/docs/DECISIONS.md`, `CHANGELOG.md`는 `W/CHANGELOG.md`
+- 이 빌드: `W/dist`(9d22ff8). 0.1.0: `/private/tmp/claude-501/s/111819006897/scratchpad/zip010`에 이미 풀려 있던 빌드이고 main의 코드와 같습니다(#47, #48).
+- px는 보이는 첫 줄의 가운데 타일이 화면에서 움직인 거리입니다. +는 아래, −는 위입니다. '가림'은 그 줄이 머리줄에 가린 높이, '+3'은 맨 앞에 한꺼번에 든 새 북마크 수입니다.
+- #번호는 명령을 실행한 차례입니다.
+
+### R별 판정
+
+| R | 판정 | 근거 |
+| --- | --- | --- |
+| R1 | **거짓**(페이지 끝에 닿을 때만) | 태그 줄이 나타나고 없어지는 64번(#88)에서 페이지 끝에 닿은 4번과 보이던 줄 자체가 지워진 2번을 뺀 58번이 1px 안. 페이지 끝에서 시작한 30번(#89)은 22번이 0px, 8번이 +23px(차단 1) |
+| R2 | 참 | ISSUE-007의 입력 62번, 키 큰 타일과 많은 새것 56번, 무작위 409번과 폴더 창 131번, 가장자리 76번, 다른 보기 222번에서 1px을 넘은 것 0. 모자란 것은 모두 페이지 끝이나 맨 위에 닿은 것. 하나씩 잇따라 드는 경우를 넣은 193번에서는 5번 넘음(R2가 말하지 않는 경우라 권고 2) |
+| R3 | 참 | 전체 시험의 'the first row of a search's results …'가 맨 위에서 태그가 생겨도 scrollY 0임을 봄. 따로 재지 않음 |
+| R4 | 참 | 전체 시험의 'changes elsewhere one after another …', 세 번 더 돌려도 통과(#90). 따로 재지 않음 |
+| R5 | 참 | 전체 시험 통과. 검색 결과가 아닌 자리 92줄이 0.1.0과 1px 안에서 같음(#68). 보기·정렬·검색을 바꿀 때의 스크롤과 포커스 21줄은 0.1.0과 줄마다 같음(#93). 타일이 적은 둘째 줄도 같은 값(#79, #97) |
+
+A가 더함: R1은 `DESIGN.md`를 고친 뒤 참이다(ISSUE-010. 동작은 바꾸지 않음).
+
+### ISSUE별
+
+| ISSUE | 고쳐졌나 | 근거 |
+| --- | --- | --- |
+| 007 | 예 | 적힌 입력을 다시 재니 모두 0.67px 안(#55, #57). 47b7599의 빌드에서는 같은 스크립트가 −56.12px과 −19px을 냄(#79) |
+| 008 | 예 | R2, 예외 첫째(`DESIGN.md:34`), `DECISIONS.md:803`, `CHANGELOG.md:9`에 적힘. 적힌 입력은 늘 페이지 끝까지 가고, 0.1.0보다 덜 밀림(#56, #57) |
+| 009 | 예 | 적힌 세 가지(여럿이면 온 수만큼, 타일 보기에서는 가운데 타일이 다음 줄로, 옮기기만 해도)가 글에 들어갔고 값도 맞음(#64). 글이 아직 좁은 곳은 권고 1 |
+
+### 작업 밖 원인
+
+없음.
+
+A가 더함: GitHub의 리눅스 확인(실행 51531546603, 대상 커밋과 코드·시험이 같은 1a41e47)의 `npm run check` → 성공. 단위 592개, 브라우저 358개 통과(9.6분, 다시 돌린 시험 없음).
+
+### 실행한 확인
+
+앞에 `cd`가 없는 명령은 W에서 실행했습니다. 스크립트 원문은 뺐습니다.
+
+- 다시 읽기:
+
+  도구로 읽음: #2 `DESIGN.md`, #3 `IMPLEMENTATION.md`, #4 `ISSUES.md`, #5 `FIXES.md`. 도구로 만듦(`r3b/`): #39 `lib.mjs`, #42 `cases.mjs`, #43 `fuzz.mjs`, #51 `moved.mjs`, #52 `window.mjs`, #60 `drip.mjs`, #65 `scopes.mjs`. #84는 도구 찾기(ToolSearch)입니다.
+  ```
+  #8 F=/Users/hyunseop/.claude/projects/-Users-hyunseop-Developer-Projects-chrome-bookmarker--claude-worktrees-project-improvement-review-e49269/bc2890cb-fec9-4bc4-8157-3e0681206762/tool-results/bki53t1gi.txt; wc -l "$F"; grep -n '^diff --git' "$F"; sed -n '1,95p' "$F"
+  #9 F=/Users/hyunseop/.claude/projects/-Users-hyunseop-Developer-Projects-chrome-bookmarker--claude-worktrees-project-improvement-review-e49269/bc2890cb-fec9-4bc4-8157-3e0681206762/tool-results/bki53t1gi.txt; L=$(grep -n '^diff --git a/docs/DECISIONS.md' "$F" | cut -d: -f1); sed -n "${L},\$p" "$F"
+  #11 grep -n "keepPlace\|holdPage\|drawNow\|content-visibility\|contain-intrinsic\|gridTemplateColumns\|overflow-anchor" -r src tests | head -80
+  #12 cat package.json playwright.config.ts vitest.config.ts tsconfig.json && ls scripts tests tests/e2e tests/unit dist release test-results src src/* | head -150
+  #13 cat src/gallery/styles/tiles.css | sed -n 1,200p
+  #14 cat src/gallery/styles/views.css && grep -rn "grid-template-columns" src/gallery/styles src/gallery/*.css
+  #15 cat tests/e2e/fixtures.ts && sed -n 560,850p tests/e2e/undo.spec.ts
+  #17 ls -la /private/tmp/claude-501/s/111819006897/scratchpad 2>/dev/null | head -100; ps aux | grep -i -E "playwright|chromium|vitest|esbuild" | grep -v grep | head; uptime; sysctl -n hw.ncpu; node --version
+  #18 cat "/Users/hyunseop/.claude/projects/-Users-hyunseop-Developer-Projects-chrome-bookmarker--claude-worktrees-project-improvement-review-e49269/bc2890cb-fec9-4bc4-8157-3e0681206762/tool-results/boceex6wf.txt"
+  #19 grep -n "실행·검증" -A 40 .workflow/PROJECT_CONTEXT.md | head -80; cat .gitignore
+  #20 cd /private/tmp/claude-501/s/111819006897/scratchpad && ls -lat | head -120; ls -d */ | tr '\n' ' '
+  #21 cd /private/tmp/claude-501/s/111819006897/scratchpad && ls -la zip010 zip-main dist081 dist081c ext-main oldmain main 2>/dev/null | head -120; ls -la r3 rv081c rv081 | head -120
+  #24 sed -n 1000,1130p src/gallery/gallery.ts
+  #25 sed -n 2030,2240p src/gallery/gallery.ts
+  #26 cat src/gallery/styles/folder-window.css | sed -n 100,330p; grep -n "keyOfElement" -r src | head
+  #27 sed -n 60,140p branches/080-feature-finish-roadmap/DESIGN.md
+  #28 grep -n "ISSUE-064" -A 40 branches/080-feature-finish-roadmap/ISSUES.md | head -90; grep -n "ISSUE-064\|ISSUE-065" -A 14 branches/080-feature-finish-roadmap/FIXES.md | head -60
+  #30 grep -n -i "changelog\|변경 내역" README.md docs/*.md .workflow/PROJECT_CONTEXT.md tests/unit/*.ts scripts/*.mjs | head -40; ls docs
+  #31 cd /private/tmp/claude-501/s/111819006897/scratchpad && ls -la rv081c/h rv081/h; sed -n 1,200p rv081c/h/lib.mjs 2>/dev/null
+  #32 tail -5 /private/tmp/claude-501/s/111819006897/scratchpad/r3b/check.log
+  #33 cd /private/tmp/claude-501/s/111819006897/scratchpad && cat rv081/h/lib.mjs; echo ======; cat rv081c/h/few.mjs
+  #34 cd /private/tmp/claude-501/s/111819006897/scratchpad && cat rv081c/h/second.mjs; echo ======; cat rv081c/h/window-few.mjs; echo =====; cat rv081c/h/few-end.mjs
+  #35 cd /private/tmp/claude-501/s/111819006897/scratchpad && cat rv081c/h/few-fuzz.mjs; echo ======; cat rv081c/h/dbg138.mjs; echo =====; cat rv081c/h/margin.mjs; echo; echo =====; cat r3/*.log | grep -v "✓" | head -80
+  #36 grep -n "scheduleReload\|RELOAD" src/gallery/gallery.ts | head -40; grep -n "function scheduleReload" -A 40 src/gallery/gallery.ts; grep -n "function barBottom" -B 6 -A 12 src/gallery/gallery.ts
+  #37 sed -n 1395,1440p src/gallery/gallery.ts; echo ...; sed -n 2515,2560p src/gallery/gallery.ts; echo ...; sed -n 2915,2950p src/gallery/gallery.ts; echo ...; sed -n 3165,3195p src/gallery/gallery.ts; echo ...; sed -n 3460,3490p src/gallery/gallery.ts
+  #38 sed -n 200,420p src/gallery/styles/tiles.css; grep -n "line-clamp\|max-height" src/gallery/styles/*.css | head -40
+  #40 tail -3 /private/tmp/claude-501/s/111819006897/scratchpad/r3b/check.log; grep -c "✓" /private/tmp/claude-501/s/111819006897/scratchpad/r3b/check.log; grep -n "✘\|failed\|flaky" /private/tmp/claude-501/s/111819006897/scratchpad/r3b/check.log | head; cd /Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269 && grep -c "^test(\|^  test(" tests/e2e/*.spec.ts | awk -F: '{s+=$2} END {print s}'
+  #41 tail -12 /private/tmp/claude-501/s/111819006897/scratchpad/rv081c/check.log; tail -5 /private/tmp/claude-501/s/111819006897/scratchpad/rv081/check.log; date; ps -o etime,command -ax | grep "playwright test" | grep -v grep | head -3
+  #44 sleep 100; tail -2 /private/tmp/claude-501/s/111819006897/scratchpad/r3b/check.log; date
+  #46 sed -n 800,960p tests/e2e/undo.spec.ts
+  #49 ls tests/e2e tests/unit; grep -rn "export async function chooseShow\|export const chooseShow\|chooseShow =" tests/e2e | head; grep -n "function chooseShow" -A 14 tests/e2e/*.ts | head -30; cat /private/tmp/claude-501/s/111819006897/scratchpad/rv081c/h/scopes.mjs | head -80
+  #50 sleep 110; tail -1 /private/tmp/claude-501/s/111819006897/scratchpad/r3b/check.log; date
+  #53 sleep 75; tail -4 /private/tmp/claude-501/s/111819006897/scratchpad/r3b/check.log; date
+  #67 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && grep -n "Error" -B 3 -A 12 s-new.txt | head -60; grep -c "^ok" s-new.txt; grep "^OFF\|^END" s-new.txt | head -40; echo ...; tail -30 s-new.txt | head -12
+  #69 grep -rn "scroll-behavior\|prefers-reduced-motion\|scroll-padding\|scroll-margin" src/gallery | head -20; grep -n "position: sticky\|position: fixed" src/gallery/styles/*.css | head -20
+  #70 sleep 60; cat "/private/tmp/claude-501/-Users-hyunseop-Developer-Projects-chrome-bookmarker--claude-worktrees-project-improvement-review-e49269/bc2890cb-fec9-4bc4-8157-3e0681206762/tasks/bd5jl04um.output"; tail -2 /private/tmp/claude-501/s/111819006897/scratchpad/r3b/s-new.txt
+  #71 sleep 45; cat "/private/tmp/claude-501/-Users-hyunseop-Developer-Projects-chrome-bookmarker--claude-worktrees-project-improvement-review-e49269/bc2890cb-fec9-4bc4-8157-3e0681206762/tasks/bd5jl04um.output" | tail -40; tail -1 /private/tmp/claude-501/s/111819006897/scratchpad/r3b/s-new.txt
+  #72 sed -n 1,60p src/gallery/sort.ts; grep -n "gallery.sort\|gallery.view" -r src/gallery/*.ts | head
+  #73 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && python3 - <<'EOF' (스크립트)
+      cat > edges.mjs <<'EOF' (스크립트)
+      sleep 20; tail -1 s-new.txt
+  #74 sleep 25; cat "/private/tmp/claude-501/-Users-hyunseop-Developer-Projects-chrome-bookmarker--claude-worktrees-project-improvement-review-e49269/bc2890cb-fec9-4bc4-8157-3e0681206762/tasks/bd5jl04um.output" | tail -40; tail -1 /private/tmp/claude-501/s/111819006897/scratchpad/r3b/s-new.txt; tail -1 /private/tmp/claude-501/s/111819006897/scratchpad/r3b/s-main.txt
+  #76 cat /private/tmp/claude-501/s/111819006897/scratchpad/rv081/h/g-perf.mjs; ls /private/tmp/claude-501/s/111819006897/scratchpad/ | grep -i perf; grep -rl "longtask" /private/tmp/claude-501/s/111819006897/scratchpad/*.log /private/tmp/claude-501/s/111819006897/scratchpad/r3 2>/dev/null | head
+  #77 sleep 100; cat "/private/tmp/claude-501/-Users-hyunseop-Developer-Projects-chrome-bookmarker--claude-worktrees-project-improvement-review-e49269/bc2890cb-fec9-4bc4-8157-3e0681206762/tasks/b58bg1m00.output"
+  #78 sleep 30; tail -14 "/private/tmp/claude-501/-Users-hyunseop-Developer-Projects-chrome-bookmarker--claude-worktrees-project-improvement-review-e49269/bc2890cb-fec9-4bc4-8157-3e0681206762/tasks/b58bg1m00.output"
+  #85 sleep 60; cat /private/tmp/claude-501/s/111819006897/scratchpad/r3b/perf.log; ps -ax -o pid,etime,command | grep "g-perf.mjs" | grep -v grep | head
+  #86 sleep 75; cat /private/tmp/claude-501/s/111819006897/scratchpad/r3b/perf.log | tail -12
+  #95 git status --short && git log --oneline -3 && echo "--- DESIGN" && cat -n branches/081-fix-kept-place/DESIGN.md && echo "--- CHANGELOG" && sed -n 1,14p CHANGELOG.md | cat -n && echo "--- DECISIONS" && grep -n "081\|남은 예외" docs/DECISIONS.md | cut -c1-900
+  #96 grep -n -A 14 "ISSUE-00[789]" branches/081-fix-kept-place/ISSUES.md; echo "--- FIXES"; grep -n -A 12 "ISSUE-00[789]" branches/081-fix-kept-place/FIXES.md; echo "--- code"; sed -n 2299,2375p src/gallery/gallery.ts | cat -n | sed 's/^ *\([0-9]*\)/\1/' | awk '{n=$1+2298; $1=""; print n":"$0}'
+  #98 sed -n 797,806p docs/DECISIONS.md; echo "--- time in ISSUES/FIXES"; grep -n "ms\b\|시간\|longtask\|긴 작업" branches/081-fix-kept-place/ISSUES.md branches/081-fix-kept-place/FIXES.md; echo "--- g-perf"; sed -n 1,40p /private/tmp/claude-501/s/111819006897/scratchpad/rv081/h/g-perf.mjs; echo "--- settle"; grep -n -A 8 "export .*settle" /private/tmp/claude-501/s/111819006897/scratchpad/r3b/lib.mjs
+  #100 cat /private/tmp/claude-501/-Users-hyunseop-Developer-Projects-chrome-bookmarker--claude-worktrees-project-improvement-review-e49269/bc2890cb-fec9-4bc4-8157-3e0681206762/tasks/bvjk2lopl.output | cut -c1-300; echo "--- browsers left over from test runs (main processes only)"; ps -ax -o pid,ppid,lstart,etime,command | grep -i "user-data-dir" | grep -v "type=\|grep" | cut -c1-330; echo "--- user data dirs the scripts use"; grep -n "launchPersistentContext\|mkdtemp\|user-data" /private/tmp/claude-501/s/111819006897/scratchpad/rv081/h/lib.mjs /private/tmp/claude-501/s/111819006897/scratchpad/r3b/lib.mjs; cd /Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269; echo "--- did the time text change in this diff"; git diff 47b7599 9d22ff8 -- branches/081-fix-kept-place/DESIGN.md | grep "^[-+]" | grep -n "시간\|ms" | cut -c1-500; git status --short; git rev-parse --short HEAD
+  #102 cat > /private/tmp/claude-501/s/111819006897/scratchpad/r3b/said.mjs <<'EOF' (스크립트)
+      node /private/tmp/claude-501/s/111819006897/scratchpad/r3b/said.mjs "/Users/hyunseop/.claude/projects/-Users-hyunseop-Developer-Projects-chrome-bookmarker--claude-worktrees-project-improvement-review-e49269/bc2890cb-fec9-4bc4-8157-3e0681206762/subagents/agent-a6bf54cf6848ee9de.jsonl" > /private/tmp/claude-501/s/111819006897/scratchpad/r3b/said.txt; wc /private/tmp/claude-501/s/111819006897/scratchpad/r3b/said.txt; head -c 28000 /private/tmp/claude-501/s/111819006897/scratchpad/r3b/said.txt
+  #103 cd /Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269 && ls -la test-results 2>/dev/null | head; echo "--- where the test covers the top (R3)"; sed -n 754,796p tests/e2e/undo.spec.ts; echo "--- 0.1.0 off in the tag bar checks"; grep "^OFF" /private/tmp/claude-501/s/111819006897/scratchpad/r3b/bar-main.log; echo "--- counts"; grep -c "^ok" /private/tmp/claude-501/s/111819006897/scratchpad/r3b/bar.log; git status --short; git rev-parse --short HEAD; tail -c 1500 /private/tmp/claude-501/s/111819006897/scratchpad/r3b/said.txt; ls /private/tmp/claude-501/s/111819006897/scratchpad/r3b
+  ```
+- diff:
+
+  ```
+  #1 git status --short && git log --oneline -15 && git branch -a | head -50 && ls -la && ls branches/081-fix-kept-place/
+  #6 git diff 47b7599...9d22ff8 --stat && git diff 47b7599...9d22ff8
+  #7 git diff --name-status main...9d22ff8 && echo --- && git log --oneline main..9d22ff8 && echo --- && git log --oneline 9d22ff8..HEAD && git diff --name-status 9d22ff8..HEAD
+  #10 git diff 9d22ff8 HEAD --stat && sed -n 2240,2400p src/gallery/gallery.ts
+  #16 git show main:src/gallery/gallery.ts | sed -n 2280,2360p; echo ----- ; git show 47b7599:src/gallery/gallery.ts | sed -n 2280,2360p
+  #22 S=/private/tmp/claude-501/s/111819006897/scratchpad && cat > $S/zz-r3b-which-build.mjs <<'EOF' (스크립트)
+      node $S/zz-r3b-which-build.mjs
+  #29 sed -n 780,812p docs/DECISIONS.md; echo ----; sed -n 1,40p CHANGELOG.md; echo ----; git diff main...9d22ff8 -- docs/ROADMAP.md docs/HANDOFF.md
+  #45 git diff main...9d22ff8 -- tests/e2e/undo.spec.ts | grep "^[+-]test(" ; sed -n 690,800p tests/e2e/undo.spec.ts
+  #47 cd /private/tmp/claude-501/s/111819006897/scratchpad && for f in gallery/gallery.js background.js gallery/quick-add.js gallery/gallery.css; do a=$(grep -v sourceMappingURL zip010/$f | shasum | cut -c1-12); b=$(grep -v sourceMappingURL rel8/dist/$f 2>/dev/null | shasum | cut -c1-12); c=$(grep -v sourceMappingURL old13/dist/$f 2>/dev/null | shasum | cut -c1-12); echo "$f zip010=$a rel8=$b old13=$c"; done; W=/Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269; cd $W && git diff --stat 3d73875 main -- src scripts package.json package-lock.json; unzip -l release/bookmark-console-0.1.0.zip | tail -3; for f in gallery/gallery.js gallery/gallery.css background.js; do unzip -p release/bookmark-console-0.1.0.zip $f | shasum | cut -c1-12; shasum /private/tmp/claude-501/s/111819006897/scratchpad/zip010/$f | cut -c1-12; done
+  #48 S=/private/tmp/claude-501/s/111819006897/scratchpad && node -e '(스크립트)' $S/rel8/dist main && node -e '(스크립트)' $S/dist081b 47b7599
+  ```
+  - #6: 모두 읽었습니다. `REVIEW.md` 부분의 본문만 읽지 않았고 판단에도 쓰지 않았습니다.
+  - #7: 파일 11개가 `IMPLEMENTATION.md` 변경 표의 11줄과 같습니다. 9d22ff8 뒤로는 `FIXES.md`와 `ISSUES.md`만 바뀌어 소스는 대상 커밋과 같습니다.
+  - #29: `CHANGELOG.md`는 `## 다음 버전` 아래 한 줄이라는 규칙을 지켰습니다.
+  - #45: 더한 시험은 4개입니다.
+  - #47, #48: 0.1.0의 빌드는 main의 코드, `dist081b`는 47b7599의 코드와 같습니다(소스 55개씩).
+- 빌드·시험:
+
+  ```
+  #23 mkdir -p /private/tmp/claude-501/s/111819006897/scratchpad/r3b && (time npm run check) > /private/tmp/claude-501/s/111819006897/scratchpad/r3b/check.log 2>&1; echo "exit $?" >> /private/tmp/claude-501/s/111819006897/scratchpad/r3b/check.log
+  #54 sleep 20; tail -8 /private/tmp/claude-501/s/111819006897/scratchpad/r3b/check.log; grep -n "Test Files\|Tests  \|✘\|flaky\|did not run\|error TS" /private/tmp/claude-501/s/111819006897/scratchpad/r3b/check.log; sed -n 1,20p /private/tmp/claude-501/s/111819006897/scratchpad/r3b/check.log; cd /Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269 && git status --short; diff -rq dist /private/tmp/claude-501/s/111819006897/scratchpad/dist081c && echo "dist = dist081c"
+  #90 uptime && npx playwright test tests/e2e/undo.spec.ts -g "several new ones before the first row|the first row of a search|with words typed in 태그|changes elsewhere one after another" --repeat-each=3 --output=/private/tmp/claude-501/s/111819006897/scratchpad/r3b/pw-out 2>&1 | tail -20; git status --short; uptime
+  ```
+  - #23: 타입 검사 통과, 단위 44파일 592개 통과, 빌드 통과, 브라우저 358개 통과(9.8분), exit 0
+  - #54: `dist`가 `dist081c`와 같고 작업 트리는 깨끗함
+  - #90: 이 작업이 더한 네 시험을 세 번씩, 12개 통과
+- 경계 값:
+
+  **볼 것의 입력**
+
+  ```
+  #55 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && time TABLE=seven node cases.mjs
+  #56 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && time TABLE=eight node cases.mjs; EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 TABLE=eight node cases.mjs
+  #57 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && python3 - <<'EOF' (스크립트)
+      CASES='[{"tab":[1920,680],"view":"large","words":"북","total":6,"old":"tall","cut":[1],"front":[7]},{"tab":[1366,640],"view":"large","words":"북","total":4,"old":"tall","cut":[30],"front":[2]},{"tab":[1440,760],"view":"large","words":"북","total":7,"old":"tall","cut":[30],"front":[2]},{"tab":[1440,760],"view":"medium","words":"북","total":10,"old":"tall","cut":[30],"front":[2]}]' node cases.mjs
+  #79 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && EXT=/private/tmp/claude-501/s/111819006897/scratchpad/dist081b CASES='[{"tab":[700,400],"view":"medium","words":"북","total":3,"cut":[2],"front":[4]},{"tab":[1366,500],"view":"small","words":"","total":11,"row":1,"cut":[2],"front":[2]}]' node cases.mjs; echo; echo "0.1.0:"; EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 CASES='[{"tab":[1366,500],"view":"small","words":"","total":11,"row":1,"cut":[1,2],"front":[2,7]},{"tab":[1000,500],"view":"small","words":"","total":11,"row":1,"cut":[1],"front":[2,7]},{"tab":[1000,500],"view":"small","words":"북","total":11,"row":1,"cut":[1],"front":[2,7]}]' node cases.mjs; echo; echo "this build:"; CASES='[{"tab":[1366,500],"view":"small","words":"","total":11,"row":1,"cut":[1,2],"front":[2,7]},{"tab":[1000,500],"view":"small","words":"","total":11,"row":1,"cut":[1],"front":[2,3,7]}]' node cases.mjs
+  #97 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 CASES='[{"tab":[1000,500],"view":"small","words":"","total":11,"row":1,"cut":[1],"front":[3]}]' node cases.mjs
+  ```
+  ISSUE-007의 입력(#55는 62번 중 1px 넘은 것 0, 한 입력은 그만큼 스크롤할 수 없어 못 잼):
+
+  | 입력 | 기대 | 결과 |
+  | --- | --- | --- |
+  | 700×400 보통, 결과 1개, 가림 1px, +3 | 1px 안 | −0.12px |
+  | 같은 탭, 결과 2개, 가림 10px, +3 | 1px 안 | −0.12px |
+  | 같은 탭, 결과 3개, 가림 1·10px, +4 | 1px 안 | −0.12·−0.12px |
+  | 같은 탭, 결과 1·2개, 스크롤 10·30·60, +3·+6 | 1px 안 | −0.12·−0.25px |
+  | 960×420 큰, 결과 1~3개, 스크롤 10·40·70, +1~4(36번) | 1px 안 | 0 또는 −0.12px |
+  | 1000×500 작은, 결과 6개, 가림 1px, +7·+12 | 1px 안 | −0.33·0.34px |
+  | 1366×500 작은, 검색 없이 11개의 둘째 줄, +2·+7 | 1px 안, 0.1.0과 같음 | 0·−0.11px, 0.1.0도 같음 |
+  | 1000×500 작은, 같은 자리, +2·+7 | 1px 안, 0.1.0과 같음 | 0·0.67px, 0.1.0도 같음 |
+  | 1920×680 큰, 결과 6개(태그로 키 큰 타일), 가림 1px, +7 | 1px 안 | 0.22px |
+
+  ISSUE-008의 입력(기대는 모두 페이지 끝까지 가는 것):
+
+  | 입력 | 이 빌드 | 0.1.0 |
+  | --- | --- | --- |
+  | 1000×800 큰 7개, 가림 1px, +2 | +137.38px(71에서 끝 170) | +236.38px |
+  | 480×740 보통 5개, 가림 1px, +1 | +135.88px(163에서 끝 209) | +181.88px |
+  | 1440×760 큰 7개(긴 이름), 가림 30px, +2 | +119.13px(100에서 끝 221) | +240.13px |
+  | 1440×760 보통 10개(긴 이름), 가림 30px, +2 | +195.13px(100에서 끝 107) | +202.13px |
+  | 1000×500 작은 6개, 가림 1px, +3 | +145.67px(71에서 끝 90) | +164.67px |
+  | 1366×640 큰 4개(키 큰 타일), 가림 30px, +2 | +218.75px(156에서 끝 197) | 안 잼 |
+  | 1440×760 큰 7개(키 큰 타일), 가림 30px, +2 | +73.13px(156에서 끝 346) | 안 잼 |
+  | 1440×760 보통 10개(키 큰 타일), 가림 30px, +2 | +149.13px(156에서 끝 232) | 안 잼 |
+
+  - #79: 47b7599의 빌드는 700×400 결과 3개에 +4가 −56.12px, 1366×500 둘째 줄에 +2가 −19px. `FIXES.md`가 적은 값과 같습니다.
+  - #79, #97: 1000×500 작은 타일 11개, 검색 없이 둘째 줄, +3은 두 빌드 모두 +145.67px(236에서 끝 255)
+
+  **그 밖의 경계 값(기대는 1px 안, 또는 페이지 끝이나 맨 위까지)**
+
+  ```
+  #58 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && CASES='[
+  {"tab":[1000,800],"view":"small","words":"북","total":30,"old":"most","cut":[1,30,120],"front":[3,40,120]},
+  {"tab":[1000,800],"view":"medium","words":"북","total":30,"old":"first","cut":[1,30,120],"front":[3,40,120]},
+  {"tab":[1440,900],"view":"small","words":"북","total":30,"old":"first","cut":[1,30,120],"front":[3,40,120]},
+  {"tab":[1000,500],"view":"small","words":"북","total":30,"old":"first","cut":[1,30,120],"front":[3,40,120]},
+  {"tab":[700,400],"view":"medium","words":"북","total":30,"old":"most","cut":[1,30,120],"front":[3,40]},
+  {"tab":[1000,800],"view":"large","words":"북","total":30,"old":"most","cut":[1,30,120],"front":[3,40]},
+  {"tab":[1000,800],"view":"list","words":"북","total":30,"old":"most","cut":[1,30],"front":[3,40]},
+  {"tab":[480,800],"view":"list","words":"북","total":30,"old":"most","cut":[1,30],"front":[3,40]}
+  ]' node cases.mjs
+  #59 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && (SEED=11 SECONDS=100 node fuzz.mjs > f-11.log 2>&1 & SEED=22 SECONDS=100 node fuzz.mjs > f-22.log 2>&1 & SEED=33 SECONDS=100 SCALE=1.25 node fuzz.mjs > f-33.log 2>&1 & wait); cat f-11.log f-22.log f-33.log
+  #62 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && export KINDS=front,front,front,above,both,remove,name && (SEED=101 SECONDS=110 node fuzz.mjs > f-101.log 2>&1 & SEED=202 SECONDS=110 MOST=12 HEIGHTS=260,300,360,400,450,500 node fuzz.mjs > f-202.log 2>&1 & SEED=303 SECONDS=110 SCALE=1.5 node fuzz.mjs > f-303.log 2>&1 & wait); cat f-101.log f-202.log f-303.log
+  #63 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && export KINDS=front,front,front,above,both,remove,name && (SEED=404 SECONDS=110 SCALE=0.9 node fuzz.mjs > f-404.log 2>&1 & SEED=505 SECONDS=110 MOST=120 WIDTHS=1920,2560,3440,3840 HEIGHTS=700,1080,1440,2160 node fuzz.mjs > f-505.log 2>&1 & SEED=7 SECONDS=110 node window.mjs > w-7.log 2>&1 & wait); cat f-404.log f-505.log w-7.log
+  #66 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && (node scopes.mjs > s-new.txt 2>&1 & EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 node scopes.mjs > s-main.txt 2>&1 & wait); tail -1 s-new.txt; tail -1 s-main.txt; grep "OFF\|END\|ERROR\|Error" s-new.txt | head -40; echo; echo "lines that differ (this build / 0.1.0):"; diff s-new.txt s-main.txt | head -80
+  #68 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && python3 - <<'EOF' (스크립트)
+      grep -n "example" scopes.mjs; (node scopes.mjs > s-new.txt 2>&1 & EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 node scopes.mjs > s-main.txt 2>&1 & wait); tail -1 s-new.txt; tail -1 s-main.txt; grep "^OFF\|^END\|ERROR\|Error" s-new.txt | head -40; echo; echo "R5 lines (no words, or tags) that differ in how far the row moved by more than 1px:"; node -e '(스크립트)'
+  #75 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && grep "^ok\|^END\|^OFF" s-new.txt | awk '{print $4, ($5=="no"?"no-words":"words")}' | sort | uniq -c; grep "tags" s-new.txt | grep "^ok" | head -6; time SORT=recent node edges.mjs
+  #88 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && cat > bar.mjs <<'EOF' (스크립트)
+      export KINDS=front,front,front,above,both,remove,name; (MOTION=1 SEED=606 SECONDS=80 node fuzz.mjs > f-606.log 2>&1 & SEED=17 SCALE=1.5 SECONDS=80 node window.mjs > w-17.log 2>&1 & node bar.mjs > bar.log 2>&1 & wait); cat f-606.log w-17.log bar.log
+  #93 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && cat > switch.mjs <<'EOF' (스크립트)
+      node switch.mjs > sw-new.txt 2>&1; EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 node switch.mjs > sw-main.txt 2>&1; cat sw-new.txt; echo; diff sw-new.txt sw-main.txt && echo "the same as 0.1.0, line for line"
+  ```
+
+  | 명령 | 입력 | 결과 |
+  | --- | --- | --- |
+  | #58 | 첫 줄이 큰 타일, 짧은 새것 3·40·120개, 네 보기 | 56번, 넘은 것 0, 최대 0.5px |
+  | #59 | 무작위, 하나씩 잇따라 들기 포함 | 65+62+66번, 넘은 것 5(모두 잇따라 들기, 권고 2) |
+  | #62 | 무작위, 낮은 탭과 배율 1.5 포함 | 74+77+70번, 넘은 것 0, 최대 −0.87px, 끝·맨 위 8 |
+  | #63 | 무작위, 배율 0.9와 폭 3840까지, 폴더 창 | 79+70번과 폴더 창 77번, 넘은 것 0, 최대 0.64px, 끝·맨 위 5 |
+  | #88 | 움직임 켠 무작위, 폴더 창 배율 1.5 | 39번과 54번, 넘은 것 0, 최대 0.63px |
+  | #88 | 태그 줄이 나타나고 없어짐(새 북마크와 함께, 태그만), 낮은 탭 | 64번, 넘은 것 0, 페이지 끝 4, 줄 자체가 지워져 못 잰 것 2 |
+  | #66 | 북마크·폴더·태그 없음·중복·태그 보기, 낮은 탭과 적은 타일 | 제 스크립트의 잘못(주소가 겹쳐 태그가 붙음)으로 시간 초과. 고쳐 #68로 다시 함 |
+  | #68 | 같음 | 222번, 넘은 것 0, 페이지 끝 1(960×420 큰, 폴더 "북" 4개, +2에 +7px). 0.1.0은 59번 넘음 |
+  | #75 | 400개로 뛴 직후 변경, 한꺼번에 +1000, 아주 작은 탭(400×160~1000×60), 이름 없음·아주 긴 이름·기호, 최근 추가순 | 76번, 넘은 것 0 |
+  | #93 | 보기·정렬·검색을 바꿀 때의 스크롤, 포커스 | 21줄이 0.1.0과 같음 |
+
+  **차단과 권고의 근거**
+
+  ```
+  #61 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && export CASES='[
+  {"width":1000,"height":800,"view":"list","words":"북","row":0},
+  {"width":1000,"height":800,"view":"medium","words":"북","row":0},
+  {"width":1440,"height":900,"view":"small","words":"북","row":0},
+  {"width":480,"height":800,"view":"medium","words":"북","row":0},
+  {"width":1000,"height":800,"view":"medium","words":"","row":2},
+  {"width":480,"height":800,"view":"medium","words":"","row":2}
+  ]'; echo "this build"; node drip.mjs; echo "0.1.0 build"; EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 node drip.mjs
+  #64 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && export CASES='[
+  {"view":"list","words":"북","row":0,"many":1},{"view":"list","words":"북","row":0,"many":3},{"view":"list","words":"북","row":0,"many":5},
+  {"width":480,"view":"list","words":"북","row":0,"many":1},
+  {"view":"medium","words":"북","row":0,"many":1},{"view":"medium","words":"북","row":0,"many":3},{"view":"medium","words":"북","row":0,"many":5},
+  {"view":"list","words":"북","row":1,"many":1},{"view":"list","words":"북","row":1,"many":2},{"view":"list","words":"북","row":1,"many":3},{"view":"list","words":"북","row":3,"many":3},{"view":"list","words":"북","row":3,"many":5},
+  {"view":"list","words":"","row":1,"many":1},{"view":"list","words":"","row":1,"many":2},{"view":"list","words":"","row":3,"many":5},
+  {"view":"medium","words":"북","row":1,"many":3},{"view":"medium","words":"북","row":1,"many":6},{"view":"medium","words":"","row":1,"many":6}
+  ]'; echo "this build"; node moved.mjs; echo "0.1.0 build"; EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 node moved.mjs
+  #89 uptime; ps -Ao pcpu,etime,comm -r | head -8; cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && cat > end-tag.mjs <<'EOF' (스크립트)
+      echo "this build"; node end-tag.mjs; echo "0.1.0"; EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 node end-tag.mjs
+  #92 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && cat > ranked.mjs <<'EOF' (스크립트)
+      echo "this build"; node ranked.mjs; echo "0.1.0"; EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 node ranked.mjs
+  #94 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && export CASES='[
+  {"width":700,"height":400,"view":"medium","words":"북","row":0},
+  {"width":1000,"height":800,"view":"small","words":"북","row":0},
+  {"width":1000,"height":800,"view":"medium","words":"북","row":0,"sort":"recent"},
+  {"width":480,"height":740,"view":"medium","words":"북","row":0},
+  {"width":320,"height":700,"view":"medium","words":"북","row":0}
+  ]'; echo "this build"; node drip.mjs; echo "0.1.0"; EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 node drip.mjs
+  #101 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 node bar.mjs > bar-main.log 2>&1; tail -1 bar-main.log; echo "--- the inputs this build ended at the page's end on"; grep -n "^END\|null" bar.log | cut -d: -f1 | while read n; do echo "this  $(sed -n "${n}p" bar.log)"; echo "0.1.0 $(sed -n "${n}p" bar-main.log)"; done; echo "--- 0.1.0 off, by how much"; grep "^OFF" bar-main.log | grep -o "moved [-0-9.]*px" | sort | uniq -c; echo "--- page end in the earlier issues"; grep -n "끝" /Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269/branches/081-fix-kept-place/ISSUES.md /Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269/branches/081-fix-kept-place/FIXES.md | cut -c1-420
+  ```
+  - #64: 첫 줄이 일부만 보일 때는 글과 맞습니다. 목록 1·3·5개에 +79·+237·+395px, 보통 1000px 1·3·5개에 0·+191.44·+191.44px. 나머지는 권고 1의 표에 있고 두 빌드가 같습니다.
+  - #92: 권고 1의 표. 첫 줄이 보일 때는 목록 1개에 +79px, 보통 3개에 +214.44px. 두 빌드가 같습니다.
+  - #61, #94: 권고 2의 표
+  - #89: 첫 태그가 생기는 15번은 이 빌드가 모두 0px, 0.1.0은 9번이 +56px. 마지막 태그가 없어지는 15번은 두 빌드 모두 8번이 +23px, 7번이 0px
+  - #101: 0.1.0은 64번 중 4번 넘음(56px 둘, 79px 둘). 페이지 끝에 닿은 4번은 이 빌드와 같은 값
+
+  **시간(북마크 3,000개에서 태그 하나가 바뀜. #91과 #99는 1,500개)**
+
+  ```
+  #80 cd /private/tmp/claude-501/s/111819006897/scratchpad && W=/Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269 && echo "0.1.0"; EXT=$PWD/zip010 node rv081/h/g-perf.mjs; echo "this build"; EXT=$W/dist node rv081/h/g-perf.mjs
+  #81 cd /private/tmp/claude-501/s/111819006897/scratchpad && W=/Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269 && echo "0.1.0, 2560x1440"; EXT=$PWD/zip010 WIDTH=2560 HEIGHT=1440 VIEWS=small,list node rv081/h/g-perf.mjs; echo "this build, 2560x1440"; EXT=$W/dist WIDTH=2560 HEIGHT=1440 VIEWS=small,list node rv081/h/g-perf.mjs
+  #82 cd /private/tmp/claude-501/s/111819006897/scratchpad && W=/Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/project-improvement-review-e49269 && for one in "0.1.0 $PWD/zip010" "47b7599 $PWD/dist081b" "9d22ff8 $W/dist" "0.1.0 $PWD/zip010" "9d22ff8 $W/dist"; do set -- $one; echo "$1, 2560x1440"; EXT=$2 WIDTH=2560 HEIGHT=1440 VIEWS=small node rv081/h/g-perf.mjs; done; echo "1920x1080"; for one in "0.1.0 $PWD/zip010" "9d22ff8 $W/dist"; do set -- $one; echo "$1, 1920x1080"; EXT=$2 WIDTH=1920 HEIGHT=1080 VIEWS=small,medium node rv081/h/g-perf.mjs; done
+  #83 pkill -f "rv081/h/g-perf.mjs"; sleep 1; ps -ax -o pid,etime,command | grep -i "g-perf\|playwright_chromium\|Chromium" | grep -v grep | head -5; cat > /private/tmp/claude-501/s/111819006897/scratchpad/r3b/perf.sh <<'EOF' (스크립트)
+      bash /private/tmp/claude-501/s/111819006897/scratchpad/r3b/perf.sh > /private/tmp/claude-501/s/111819006897/scratchpad/r3b/perf.log 2>&1
+  #87 sleep 20; tail -3 /private/tmp/claude-501/s/111819006897/scratchpad/r3b/perf.log; ps -ax -o pid,etime,command | grep "g-perf.mjs" | grep -v grep | head -3; uptime; cat > /private/tmp/claude-501/s/111819006897/scratchpad/r3b/perf2.sh <<'EOF' (스크립트)
+      sleep 5; bash /private/tmp/claude-501/s/111819006897/scratchpad/r3b/perf2.sh
+  #91 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && cat > drawn.mjs <<'EOF' (스크립트)
+      S=/private/tmp/claude-501/s/111819006897/scratchpad; uptime
+      for tab in 1440x900 1920x1080 2560x1440; do echo "0.1.0"; EXT=$S/zip010 TAB=$tab VIEWS=small node drawn.mjs; echo "this build"; TAB=$tab VIEWS=small node drawn.mjs; done; uptime
+  #99 cd /private/tmp/claude-501/s/111819006897/scratchpad/r3b && uptime && echo "this build" && TAB=1920x1080 VIEWS=small node drawn.mjs && echo "0.1.0" && EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 TAB=1920x1080 VIEWS=small node drawn.mjs && echo "this build" && TAB=1440x900 VIEWS=list,medium node drawn.mjs && echo "0.1.0" && EXT=/private/tmp/claude-501/s/111819006897/scratchpad/zip010 TAB=1440x900 VIEWS=list,medium node drawn.mjs; uptime; ps -ax -o pid,etime,command | grep "scratchpad/r3b\|r3b/.*mjs\|g-perf.mjs" | grep -v grep | head -5
+  ```
+  - #80(1440×800, 긴 작업의 가운데 값, 검색 전·검색 중): 목록은 0.1.0이 58·74ms, 이 빌드가 52·74ms. 보통은 61·60ms와 59·59ms. 가장 긴 것은 79ms와 76ms
+  - #81, #83(2560×1440 작은 타일, 변경 8번의 긴 작업 합, 검색 전·검색 중): 0.1.0은 255·577, 512·394, 269·598ms. 이 빌드는 1021·1084, 1010·1109, 992·1031ms. 47b7599는 882·966ms
+  - #83, #87(1920×1080 작은 타일, 같은 합): 0.1.0은 361·461, 220·1068, 712·440ms. 이 빌드는 370·1405, 815·776, 1148·1292ms. 47b7599는 1422·1253ms
+  - #82: zsh에서 `set -- $one`이 나뉘지 않아 빌드 경로가 비었고, 확장이 뜨지 않아 시간 초과. 제 명령의 잘못이라 멈추고 #83으로 다시 했습니다.
+  - #91, #99(변경 한 번에 탭이 쓴 작업 시간의 가운데 값, 검색 전·검색 중):
+
+  | 보기·탭 | 그린 타일 0.1.0 | 그린 타일 이 빌드 | 시간 0.1.0 | 시간 이 빌드 |
+  | --- | --- | --- | --- | --- |
+  | 작은 1440×900 | 60 | 150 | 43·63ms | 72·85ms |
+  | 작은 1920×1080 | 99 | 270 | 48·77ms | 103·116ms |
+  | 작은 1920×1080, 차례 바꿔 다시 | 99 | 270 | 69·107ms | 79·115ms |
+  | 작은 2560×1440 | 182 | 520 | 93·96ms | 160·151ms |
+  | 목록 1440×900 | 15 | 47 | 49·56ms | 71·76ms |
+  | 보통 1440×900 | 36 | 76 | 51·93ms | 74·81ms |
+- 실행·검증 명령: 없음(볼 것에 들어 있지 않음)
+
+A 확인: `git diff --name-only 9d22ff8 HEAD -- . ':!branches/'` → 비어 있음(HEAD bb8499b. 이 기록의 커밋도 기록 폴더의 문서만 바꿈). `git diff --name-status main...9d22ff8` → 변경 표의 11줄과 같음. 차단 1과 권고 1·2의 값을 대상 커밋의 빌드로 다시 잼 → 같음. `DESIGN.md`를 고치고 다시 읽음 → ISSUE-010~013을 `확인됨`으로 바꿈.
+
+### 하지 않은 것과 남은 것
+
+- `PROJECT_CONTEXT.md`의 '실행·검증 명령' 대조는 볼 것에 없어 하지 않았습니다.
+- 새 시험이 47b7599의 코드에서 실패하는지는 커밋을 옮겨야 해서 시험으로 돌리지 않았습니다. 대신 그 빌드에서 같은 입력을 쟀습니다(#79).
+- 소스와 문서를 고치거나 커밋하지 않았고, HEAD는 bb8499b, `git status --short`는 비어 있습니다.
+- `npm run check`가 `dist/`를 다시 만들었고, `test-results/`를 비워 전에 있던 `zz-soft-several-new-ones-b-a82d4-…` 폴더가 없어졌습니다. 둘 다 git이 무시하는 폴더입니다.
+- #83의 `pkill`은 스크립트 이름으로 멈춘 것입니다. 이 세션의 다른 에이전트가 그때 `rv081/h/g-perf.mjs`를 돌리고 있었다면 함께 멈췄을 수 있습니다. 그런 실행이 있었는지는 확인하지 못했습니다.
+- 만든 스크립트와 로그는 `/private/tmp/claude-501/s/111819006897/scratchpad/r3b/`와 `/private/tmp/claude-501/s/111819006897/scratchpad/zz-r3b-which-build.mjs`에 있습니다.
+
+### 발행한 ISSUE
+
+ISSUE-010(차단), ISSUE-011·012·013(권고).
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 9d22ff8
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
