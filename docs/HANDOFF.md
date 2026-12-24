@@ -17,7 +17,7 @@
 | 보기 전환(전체·북마크·폴더·태그)과 북마크의 거르기(모두·태그 없음·중복) | `rail.ts`(`Category`, `SHOW_CHOICES`, `BOOKMARK_FILTERS`, `shownChoice`), `gallery.ts`의 `setScope`·`showScope`·`scopeChoice` | 078 |
 | 검색: 낱말, `#태그`, 맞는 정도 순 | `search.ts`, `gallery.ts`의 `applyFilter`·`orderResults`(자리가 바뀐 타일만 옮김)·`holdPage`(결과가 바뀌는 동안 스크롤 고정 끄기), 북마크마다 한 번 만든 찾을 글자 `searchTexts`, 한글 조합 중에는 `searchAsTyped` | 029, 047, 054, 059, 079, 080 |
 | `모두 열기`와 `유튜브로 이어 보기` | `open-all.ts`, `youtube.ts`의 `watchVideosUrl`, `gallery.ts`의 `bookmarksToOpen`, 단추가 생겨도 타일이 밀리지 않게 하는 폭 `styles/controls.css` | 080 |
-| 타일과 목록, 등장 움직임, 정렬, 타일 크기, 다시 그린 뒤 포커스와 보던 곳 | `render.ts`(`createCard`·`createFolderCard`·`renderTiles`), `view.ts`, `sort.ts`, `fallback-art.ts`, `gallery.ts`의 `rememberFocus`·`keepPlace` | 031, 045, 046, 048, 051, 052, 080 |
+| 타일과 목록, 등장 움직임, 정렬, 타일 크기, 다시 그린 뒤 포커스와 보던 곳 | `render.ts`(`createCard`·`createFolderCard`·`renderTiles`), `view.ts`, `sort.ts`, `fallback-art.ts`, `gallery.ts`의 `rememberFocus`·`keepPlace` | 031, 045, 046, 048, 051, 052, 080, 081 |
 | 독(창 폭 1001px부터): 고른 타일이나 앞 폴더 창의 폴더, 그 안의 편집기 | `dock.ts`, `tag-editor.ts`, `thumbnail-editor.ts`, `inline-edit.ts`, `gallery.ts`의 `openEditor` | 042, 060, 063 |
 | 폴더 창 여러 개 | `folder-window.ts`(창 하나), `folder-windows.ts`(여러 창), `gallery.ts`의 `openFolder`·`wireWindow` | 044, 056, 065 |
 | 폴더 타일과 꾸미기: 색·모양·글자·이미지, 이름을 바꾸거나 옮겨도 따라가기 | `render.ts`의 `createFolderPicture`·`createPaper`(폴더 타일에 처음 항목을 `FOLDER_PREVIEWS` 4개까지 줌), `folder-name.ts`, `folder-colors.ts`, `folder-shape.ts`(모양마다 보이는 항목 수 `shapeSlots`: 격자 4, 기본·카드·캡슐 3), `src/storage/folder-color-store.ts`(색 `fc`·모양 `fs`), `src/storage/folder-look-store.ts`(글자·주소 `fl.`), `folder-carry.ts`(`FolderCarrier`: 저장소마다 따로 따라 옮김), `gallery.ts`의 `carryFolderLooks` | 057, 064, 069, 074, 079 |
