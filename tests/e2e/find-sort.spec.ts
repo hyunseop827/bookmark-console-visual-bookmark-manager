@@ -457,12 +457,19 @@ test('folders told late come in, but not under one being chosen: that is the one
   await page.keyboard.press('Enter');
   await taken('동요');
 
-  // Pressed, and let go once they came.
+  // Pressed, and let go once they came: by the mouse, and by a finger, whose click lands on what is there by then.
+  const row = page.locator('#move-list .move-option', { hasText: '공부' });
   await toldAfter(async () => {
-    await page.locator('#move-list .move-option', { hasText: '공부' }).hover();
+    await row.hover();
     await page.mouse.down();
   }, '농요');
   await page.mouse.up();
+  await taken('공부');
+  await toldAfter(async () => {
+    const { x, y } = (await row.boundingBox())!;
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + 20, y: y + 4 }] });
+  }, '판소리');
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await taken('공부');
 });
 

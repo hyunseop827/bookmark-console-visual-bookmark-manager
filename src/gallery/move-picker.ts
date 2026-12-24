@@ -194,19 +194,23 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
       if (choice) pick(choice.id);
     }
   };
+  const optionAt = (event: Event) => (event.target as Element | null)?.closest<HTMLElement>('.move-option');
   const onClick = (event: MouseEvent) => {
-    const id = (event.target as Element | null)?.closest<HTMLElement>('.move-option')?.dataset.folderId;
+    const id = optionAt(event)?.dataset.folderId;
     if (id !== undefined) pick(id);
+  };
+  // Not mousedown: a finger's comes only as it is let go.
+  const onPress = (event: PointerEvent) => {
+    if (optionAt(event)) touched = true;
   };
   // A press on a folder leaves focus in the field (the quick add's window stays open).
   const keepFocus = (event: MouseEvent) => {
-    if (!(event.target as Element | null)?.closest('.move-option')) return;
-    event.preventDefault();
-    touched = true;
+    if (optionAt(event)) event.preventDefault();
   };
   filter.addEventListener('input', onInput);
   filter.addEventListener('keydown', onKey);
   list.addEventListener('click', onClick);
+  list.addEventListener('pointerdown', onPress);
   list.addEventListener('mousedown', keepFocus);
   return {
     show(next) {
@@ -222,6 +226,7 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
       filter.removeEventListener('input', onInput);
       filter.removeEventListener('keydown', onKey);
       list.removeEventListener('click', onClick);
+      list.removeEventListener('pointerdown', onPress);
       list.removeEventListener('mousedown', keepFocus);
     },
   };

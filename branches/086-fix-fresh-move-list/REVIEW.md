@@ -604,6 +604,109 @@ cd /Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/websto
 
 ISSUE-006(차단), ISSUE-007(차단), ISSUE-008(차단). ISSUE-004는 다시 열림
 
+## A 4차
+
+대상 커밋: 77ec73f (리뷰: 서브 에이전트)
+
+차단 1, 권고 0. 문제 1은 ISSUE-009다. 아래는 리뷰가 돌려준 말을 옮긴 것이다(문제의 글은 `ISSUES.md`에 있다). R2의 글은 이 차수 뒤에 고쳐 썼으므로, 여기의 R과 줄 번호는 77ec73f의 것이다.
+
+- ISSUE-004, 006, 007, 008은 모두 고쳐졌습니다. R1, R2, R4는 참입니다.
+- 새 문제가 **차단 1개** 있습니다. 줄을 손가락(터치)으로 누르는 동안 목록이 오면 누른 폴더가 아닌 폴더로 옮깁니다. 이번 커밋이 마우스만 고친 것의 남은 길입니다. 크롬의 답을 붙잡아 만들었을 때만 나왔고, 붙잡지 않은 60번에서는 한 번도 나오지 않았습니다. 권고는 없습니다.
+
+아래에서 `W`는 `/Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/webstore-publisher-setup-4628a9`, `S`는 `/private/tmp/claude-501/s/621537764460/scratchpad`입니다.
+
+### R별 판정
+
+| R | 판정 | 근거 |
+| --- | --- | --- |
+| R1 | 참 | 'pressed right after a change'와 'with two bookmark bars' 통과. 고르자마자 다시 연 창(d-again 36/36, k-gap-list 36/36), 사이에 취소한 창(j-twice 27/27, k-cancel-flow 27/27), 창을 열지 못한 누름(b-wait)에서 목록이 모두 맞음. 알림의 이름은 목록에서 고른 이름과 37/37 같음(d-names) |
+| R2 | 참(적힌 글자대로) | 'opens at once', 'folders told late', 080 시험 둘 통과. 글자, ↑↓, 마우스, 조합 Enter 모두 보고 고른 폴더로 감. R2는 '마우스로'만 말하므로 손가락은 문제 1로 따로 적음 |
+| R3 | 참(볼 것 아님) | `find-sort.spec.ts` 통과. GitHub에서 도는 것은 뺌 |
+| R4 | 참 | `CHANGELOG.md` '다음 버전'의 한 줄, `docs/ROADMAP.md:27`, `docs/DECISIONS.md:44·72·78·825~`. 취소한 창, 조합 Enter, 누른 줄, 알림의 이름까지 있음. IMPLEMENTATION 변경 표의 파일 16개가 `git diff --name-status main...77ec73f`와 같음 |
+| R5 | 판정 안 함 | 담당이 GitHub의 확인으로 봄 |
+
+- R3·R5(A): **참.** GitHub의 확인이 77ec73f에서 통과했다(아래 `빌드·시험:`). R3의 시험도 그 안에서 2.2초에 통과했다.
+
+### 볼 것의 ISSUE
+
+| ISSUE | 고쳐짐 | 근거 |
+| --- | --- | --- |
+| 004 | 예 | d-again(0~120ms, 페이지를 400ms 붙잡은 때) 36/36, k-gap-list('북마크' 보기 3,000개, CPU 1·2·4배, 100~300ms) 36/36. 남는 길이던 취소한 창은 007에서 막힘 |
+| 006 | 예 | a-ime 4/4, b-ime-real 28/28, d-ime-flow 12/12, e-keys 9/9. 새로 만든 c-ime 17/17: 조합 Enter를 이루는 사건 넷(keydown 229, input, compositionend, keydown 13) 각각에 목록이 와도 '나'로 감 |
+| 007 | 예 | j-twice 27/27, k-cancel-flow 27/27. ISSUE가 '실행 안 함'으로 남긴 4092줄의 길(이름 바꾸는 중, 갤러리에 없는 id, 최상위 폴더)도 b-wait에서 맞음 |
+| 008 | 예 | c-two-sets 5/5, d-names 37/37(한국어·영어, 계정의 북마크바가 비었을 때, 목록이 오기 전·뒤, 이름 없는 폴더, 최상위와 이름이 같은 보통 폴더, 폴더를 옮길 때, 맨 위로, 한 벌일 때) |
+
+ISSUE-004·006·007·008은 `확인됨`으로 바꾸었다.
+
+### 실행한 확인
+
+모두 `W`에서 실행했습니다(앞의 `cd W &&`는 뺌).
+
+- 다시 읽기: 그 밖의 명령은 파일과 로그를 읽은 `cat`·`sed`·`awk`·`grep`·`ls`·`wc`, 상태를 본 `ps`·`uptime`·`pmset -g therm`(발열 경고 없음)입니다. 이것들은 낱낱이 옮기지 않았습니다.
+
+- diff:
+
+| 명령 | 결과 |
+| --- | --- |
+| `git status --short \| head -20; git branch --show-current; git log --oneline -15; ls branches/086-fix-fresh-move-list/; wc -c branches/086-fix-fresh-move-list/*` | 깨끗함, `fix/086-fresh-move-list`, HEAD 84ac7b7 |
+| `git diff d236427...77ec73f` | 모두 읽음(REVIEW.md 부분은 판단에 쓰지 않음) |
+| `git diff --name-status main...77ec73f; echo ---; git diff --name-status d236427...77ec73f; echo ---; git diff --stat 77ec73f HEAD; echo; git rev-parse main 77ec73f d236427 HEAD; git merge-base main 77ec73f` | 파일 16개. 대상 뒤로는 FIXES.md만 다름. 갈라진 곳은 main(f1a0439) |
+| `git diff --stat 77ec73f -- src tests scripts package.json playwright.config.ts vitest.config.ts tsconfig.json` | 차이 없음(시험한 코드 = 대상 커밋) |
+| `git diff d236427...77ec73f -- tests` | 시험 부분을 다시 읽음 |
+| `git show main:src/gallery/gallery.ts \| sed -n '4040,4100p'`, `git show main:src/gallery/move-picker.ts \| sed -n '100,215p'` | main은 연 뒤 목록을 바꾸지 않음 |
+
+- 빌드·시험:
+  - 전체 시험: GitHub의 확인 51679358994(77ec73f) → success. 44개 파일 594개, 브라우저 361개 통과(10.9분), 실패·flaky 없음
+
+| 명령 | 결과 |
+| --- | --- |
+| `npm run typecheck` | 통과 |
+| `npm test` | 파일 44개, 시험 594개 모두 통과 |
+| `npm run build` | `built dist/` |
+| `npm run test:e2e -- tests/e2e/find-sort.spec.ts tests/e2e/folders.spec.ts tests/e2e/quick-add.spec.ts tests/e2e/undo.spec.ts tests/e2e/window-dock.spec.ts` | 74개 모두 통과(2.6분) |
+
+- 경계 값:
+
+**앞 리뷰의 스크립트** (틀린 줄 `WRONG`·`NOT the` 없음)
+
+| 명령 | 결과 |
+| --- | --- |
+| `npx playwright test -c $S/r086b/playwright.config.ts d-again k-gap-list` | 12 passed. 목록 36/36, 36/36 |
+| `npx playwright test -c $S/r086c/playwright.config.ts j-twice k-cancel-flow c-two-sets a-ime b-ime-real` | 22 passed. 27/27, 27/27, 5/5, 4/4, 28/28 |
+| `npx playwright test -c $S/r086c/playwright.config.ts d-ime-flow e-keys` | 12 passed. 12/12, 9/9 |
+
+**새로 만든 경계 값** (`npx playwright test -c $S/r086e/playwright.config.ts <이름>`)
+
+| 이름 | 입력 → 기대 → 결과 |
+| --- | --- |
+| `a-press` | 마우스와 손가락 8개는 문제 1의 표. 마우스로 '나'를 누르고 '하나'에서 놓은 뒤 Enter → 놓을 때 안 옮기고 표시된 '가'로 → 맞음. 밖에서 놓고 '새' Enter → 새 목록의 '새것' → 맞음. 오른쪽 단추로 누른 뒤 Enter → 표시된 '가' → 맞음 |
+| `b-wait`, 이어서 `b-wait -g "없는 북마크\|최상위 폴더"` | 앞선 옮기기를 붙잡고, 창을 열지 못한 누름 3가지를 혼자 또는 취소한 창 둘과 섞은 뒤 다시 엶 → 지금 폴더 목록 → 6/6. 둘을 고르고 둘 다 붙잡음 → 셋째 창이 맞음. 붙잡지 않고 한 차례 안에 섞음 → 5/5 |
+| `c-ime d-names`, 고친 뒤 `c-ime` | 여러 글자 조합 중, 누르고 있는 조합 Enter(한 번만 옮김), 버린 조합, 다른 글자로 확정, 조합 Esc, 조합 중 ↓와 빈칸, 맞는 폴더가 없던 글자, 빠른 추가의 작은 창 → DESIGN.md:24~26대로 → 17/17. d-names 37/37 |
+| `e-touch-real` | 답을 붙잡지 않음, 3,000개 '북마크' 보기, 맨 앞에 폴더가 생긴 직후 → 누른 줄 → 손가락 CPU 4배 15/15, CPU 그대로 15/15, 마우스 4배 15/15 |
+| `f-touch-early` | 같음, 창이 열린 뒤 60~180ms에 누름, 손가락 CPU 4배 → 15/15 |
+| `g-touch-cause h-touch-import` | 앞은 문제 1의 원인 확인. 뒤는 북마크 3,000개가 들어오는 동안 누름 → 누른 줄 → 손가락 15/15, 마우스 15/15 |
+| `i-harness` | 앱이 없는 페이지에서 CDP 조합 흉내의 버릇 확인(아래) |
+
+**처음 실행에서 어긋났던 것은 모두 제 시험의 문제였습니다.**
+
+- b-wait 4개 실패: 흉내 낸 누름 때문에 독이 다른 타일을 가리켰습니다. 포커스를 다시 주게 고친 뒤 통과했습니다.
+- c-ime 첫 실행의 조합 10개: 사건을 하나씩 기다려 글자가 '나나'로 두 번 들어갔습니다. 앱이 없는 페이지에서도 똑같아(i-harness) 흉내의 버릇입니다. 기다리지 않게 고친 것이 위의 17/17입니다.
+- i-harness 첫 실행 2개 실패: 빈 탭에서 페이지가 넘어갔습니다. 따로 만든 페이지로 바꾼 뒤 통과했습니다.
+
+- 실행·검증 명령: 없음(볼 것에 들어 있지 않음)
+
+### 작업 밖 원인
+
+- 실제 한글 입력기, 실제 터치 기기, 최상위 폴더가 정말 두 벌인 크롬이 없어 모두 흉내로만 봤습니다.
+- main에서는 실행하지 않았습니다. 터치가 main에서 맞는지는 브랜치를 옮기지 않고는 알 수 없어 코드로만 판단했습니다.
+- DESIGN.md:41-42의 '고치지 않은 코드에서 실패하는 것을 봄'은 소스를 바꿔야 해서, DESIGN.md:33의 GitHub 확인 세 번은 담당의 몫이라 확인하지 않았습니다.
+
+추적되는 파일은 바꾸지 않았고 `git status`는 깨끗합니다. 바뀐 것은 무시되는 `W/dist/`, `W/test-results/`와 임시 폴더 `S/r086b`·`r086c`의 결과물, 새로 만든 `S/r086e/`입니다. 남은 시험 프로그램은 없습니다.
+
+### 발행한 ISSUE
+
+ISSUE-009(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음
