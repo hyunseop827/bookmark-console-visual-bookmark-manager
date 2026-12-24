@@ -1,34 +1,66 @@
 # 개인정보처리방침 — Bookmark Console
 
-시행일: 2026-12-22
+[English](#privacy-policy--bookmark-console)
 
-Bookmark Console(북마크 콘솔, 이하 "확장")는 크롬 북마크를 썸네일 타일로 보여 주는 크롬 확장 프로그램입니다. 확장은 개발자가 운영하는 서버가 없으며, 사용자의 데이터를 개발자나 제3자에게 보내거나 팔지 않습니다. 분석·광고·추적 코드도 없습니다. 이 확장은 다루는 데이터를 제한적 사용(Limited Use) 요건을 포함한 크롬 웹스토어 사용자 데이터 정책에 맞게 씁니다.
+시행일: 2026-12-24
 
-## 다루는 데이터와 저장 위치
+Bookmark Console(북마크 콘솔, 아래에서는 "확장")은 크롬 북마크를 썸네일 타일로 보여 주는 크롬 확장 프로그램입니다.
 
-| 데이터 | 저장 위치 | 설명 |
-| --- | --- | --- |
-| 북마크(제목, 주소, 폴더) | 크롬 북마크 | 갤러리에 보이고, 사용자가 이름 바꾸기·폴더 만들기·옮기기·지우기를 할 때만 바꿉니다. 크롬의 북마크 동기화를 따릅니다. 보고 있는 페이지를 우클릭 메뉴(`북마크 콘솔` → `북마크 추가…`, 툴바 아이콘의 `이 페이지 북마크 추가…`)나 바로 북마크 단축키로 북마크할 때는, 사용자가 누른 그 탭의 주소와 제목만 읽어 북마크를 만듭니다. 다른 탭은 읽지 않습니다. |
-| 태그, 직접 지정한 썸네일(이미지 주소, 또는 직접 넣은 글자와 고른 색), 폴더 색(폴더 자리를 줄인 값과 색 이름), 폴더 썸네일(직접 넣은 글자 또는 이미지 주소, 폴더 자리를 줄인 값으로), 폴더마다 고른 모양(폴더 자리를 줄인 값과 모양 이름) | `chrome.storage.sync` | 사용자의 구글 계정으로 크롬이 동기화합니다. |
-| 웹 미리보기·유튜브 재생목록 썸네일 주소 캐시, 색이나 썸네일, 모양을 고른 폴더의 이 PC 북마크 번호, 바로 북마크할 때 쓰는 폴더(작은 창에서 마지막으로 고른 폴더와 그 북마크의 이 PC 북마크 번호, 고른 시각), 업데이트 알림을 보일 때까지 업데이트된 버전 번호 | `chrome.storage.local` | 이 PC에만 있습니다. |
-| 사용자가 고른 썸네일 사진(북마크와 폴더), 사용자가 캡처한 페이지 화면 | 확장의 IndexedDB | 이 PC에만 있고 동기화하지 않습니다. 줄인 사본만 저장합니다. 폴더 사진은 이 PC의 폴더 번호로 저장하고, 폴더가 없어지면 지웁니다. 화면은 사용자가 그 페이지의 우클릭 메뉴로 요청할 때만, 북마크한 페이지일 때만 찍습니다. |
-| 화면 설정(정렬 방식, 태그 정렬, 보기, 폴더마다 보기, 테마, 배경, 언어, 단축키), 폴더 창 위치와 크기, `폴더로 옮기기`와 바로 북마크 작은 창에서 최근 고른 폴더(이 PC 북마크 번호, 5개까지), 단축키 안내를 한 번만 보이기 위한 표시 | 확장 페이지의 localStorage | 이 PC에만 있습니다. |
-| 백업 파일(사용자가 고른 태그, 직접 지정한 썸네일, 폴더 꾸미기, 사진, 화면 설정. 폴더 사진과 폴더마다 보기는 폴더 자리를 줄인 값으로) | 사용자가 내보낸 JSON 파일 | 설정의 `백업`에서 사용자가 내보낼 때만 만들어 브라우저의 다운로드로 저장합니다. 확장이 어디로도 보내지 않으며, 사용자가 고른 파일에서만 가져옵니다. 북마크 자체는 담지 않습니다. |
+## 한눈에 보기
 
-설정의 `초기화`로 태그, 썸네일, 화면 설정(언어는 빼고 폴더 창 위치와 크기는 함께)을 골라 지우거나 이 확장이 저장한 모든 것을 지울 수 있습니다. 태그와 썸네일은 동기화된 모든 PC에서 지워집니다. 지우기 전에 `백업`으로 파일에 담아 두었다가 다시 가져올 수 있습니다. 가져온 태그·썸네일·폴더 꾸미기는 동기화된 모든 PC에 반영됩니다. 설정의 `저장 공간`에서 `정리`를 누르면 이 PC의 크롬에 없는(지운) 북마크의 태그·썸네일·사진과 없는 폴더의 꾸미기를 지웁니다. 누르지 않으면 지우지 않습니다. 폴더 사진은 위 표처럼 폴더가 없어지면 저절로 지웁니다.
+- **개발자는 아무 데이터도 받지 않습니다.** 개발자 서버가 없고, 광고·분석·추적 코드도 없습니다.
+- **저장한 것은 사용자의 크롬에 있습니다.** 크롬 동기화를 켰다면 태그, 썸네일(사진 제외), 폴더 꾸미기는 구글 계정에도 저장되고 다른 PC에서도 보입니다.
+- **썸네일을 가져올 때만 인터넷에 연결합니다.** 썸네일을 찾아 주는 '미리보기'는 처음에 꺼져 있고, 직접 켜야 시작합니다.
+- **데이터를 팔지 않고, 광고에 쓰지도 않습니다.**
 
-## 네트워크 요청
+## 무엇을 어디에 저장하나요?
 
-확장이 보내는 요청은 아래 경우뿐이며, 모두 사용자의 브라우저에서 바로 나가고 개발자의 서버를 거치지 않습니다.
+| 저장하는 것 | 저장하는 곳 |
+| --- | --- |
+| 북마크(이름, 주소, 폴더) | 크롬 북마크에 원래대로 있습니다. 확장은 읽어서 보여 주고, 사용자가 시킬 때만 바꿉니다. |
+| 태그, 이미지 주소나 글자로 정한 썸네일, 폴더의 색과 모양 | 크롬 동기화. 같은 구글 계정으로 동기화하는 PC에서 함께 보입니다. |
+| 직접 고른 사진, 썸네일로 찍은 페이지 화면 | 이 PC에만 |
+| 미리보기로 찾은 이미지의 주소 | 이 PC에만 |
+| 화면 설정(테마, 정렬, 단축키 등), 폴더 창의 위치와 크기, 최근에 고른 폴더 | 이 PC에만 |
+| 확장이 쓰는 작은 기록(꾸민 폴더의 번호, 안내를 이미 보였는지 등) | 이 PC에만 |
 
-- **미리보기(선택):** 사용자가 `미리보기 켜기`를 눌러 사이트 접근 권한을 허락했을 때만 아래 두 가지를 요청합니다. 모든 북마크를 한꺼번에 요청하지 않고, 화면에 보이거나 곧 보일 북마크의 것만 요청합니다. `미리보기 끄기`를 누르면 권한을 돌려주고 요청을 멈춥니다. 기다리던 요청은 보내지 않고, 진행 중인 요청은 끊습니다. `chrome://extensions`에서 사이트 접근을 거둬도 같습니다.
-  - **유튜브 썸네일:** 유튜브 영상 북마크의 썸네일을 `i.ytimg.com`에서, 재생목록 북마크의 썸네일 주소를 `www.youtube.com/oembed`에서 받아 그 이미지를 유튜브 이미지 서버(`*.ytimg.com`)에서 받습니다. 이때 해당 영상·재생목록 ID가 유튜브에 전달됩니다. 재생목록 썸네일 주소는 이 PC에 저장해 두고, 찾은 것은 30일, 없던 것은 1일이 지나면 다시 확인합니다. 요청이 실패하면(연결 끊김 등) 저장하지 않고 다음에 다시 요청합니다.
-  - **웹 미리보기:** 북마크한 웹 페이지를 쿠키 없이 받아 대표 이미지(`og:image` 등) 주소를 찾고, 그 이미지를 페이지가 가리키는 주소에서 받아 보여 줍니다. 이 주소는 북마크한 사이트와 다른 호스트(이미지 서버 등)일 수 있습니다. 내부망 주소의 북마크와 대표 이미지는 요청하지 않습니다. 결과는 이 PC에 저장해 두고, 이미지를 찾은 페이지는 30일, 찾지 못한 페이지는 7일, 요청이 실패한 페이지(연결 끊김, 시간 초과 등)는 1일이 지나면 다시 확인합니다. 이렇게 기한이 지난 결과는 갤러리를 열 때 지웁니다.
-- **직접 지정한 이미지 주소:** 사용자가 북마크나 폴더에 넣은 이미지 주소의 이미지를 불러옵니다.
+백업 파일은 설정의 `백업`에서 내보낼 때만 만들어지고, 사용자의 PC에 저장됩니다. 확장은 그 파일을 어디로도 보내지 않습니다.
 
-이미지 요청에는 리퍼러를 보내지 않습니다.
+## 열어 둔 웹 페이지를 읽나요?
 
-북마크를 열면 그 주소가 브라우저 탭에서 열립니다. `유튜브로 이어 보기`를 누르면 그때 보이는 유튜브 영상 북마크의 영상 ID(50개까지)를 담은 유튜브 주소가 새 탭에서 열립니다.
+아래 두 가지를 할 때만, 보고 있는 탭 하나만 읽습니다. 다른 탭이나 크롬의 방문 기록은 읽지 않습니다.
+
+- 확장의 우클릭 메뉴나 단축키로 페이지를 북마크하면 그 탭의 주소와 제목을 읽습니다.
+- 우클릭 메뉴의 `이 화면을 북마크 썸네일로 쓰기`를 누르면 그 탭에 보이는 화면을 찍습니다. 북마크한 페이지일 때만 찍습니다.
+
+## 언제 인터넷에 연결하나요?
+
+사용자가 눌러서 여는 페이지(북마크, `유튜브로 이어 보기` 등) 말고는, 아래 두 경우뿐입니다. 사용자의 브라우저가 그 사이트에 바로 연결하고, 개발자를 거치지 않습니다. 보통 웹 페이지를 볼 때처럼 그 사이트는 사용자의 IP 주소를 알 수 있고, 이미지를 받을 때는 쿠키가 함께 갈 수 있습니다.
+
+**1. 미리보기를 켰을 때**
+
+`미리보기 켜기`를 누르고, 크롬의 확인 창에서 모든 웹사이트에 대한 접근을 허락해야 시작합니다. 허락해도 화면에 보이거나 곧 보일 북마크에 대해서만 연결합니다.
+
+- 유튜브 영상과 재생목록: 유튜브에서 썸네일을 받습니다. 유튜브는 어떤 영상·재생목록인지 알 수 있습니다.
+- 그 밖의 북마크: 그 페이지를 쿠키 없이(로그인하지 않은 상태로) 읽어 대표 이미지를 찾고, 그 이미지를 받습니다. 이미지가 다른 사이트에 있으면 그곳에도 연결합니다. 집이나 회사 안에서 쓰는 숫자 주소(192.168.0.1 등)의 북마크는 건너뜁니다.
+
+찾은 이미지의 주소는 이 PC에 저장해 두고 다시 씁니다. 30일이 지나면 확장을 열 때 지웁니다.
+
+`미리보기 끄기`를 누르면 연결을 멈추고 사이트 접근 권한을 돌려줍니다.
+
+**2. 썸네일로 쓸 이미지 주소를 직접 넣었을 때**
+
+미리보기가 꺼져 있어도, 그 썸네일을 보여 줄 때 그 주소에서 이미지를 받습니다.
+
+## 저장한 것은 어떻게 지우나요?
+
+- **골라서 지우기:** 설정의 `초기화`에서 태그, 썸네일, 화면 설정을 골라 지우거나 모두 지울 수 있습니다. 북마크는 그대로입니다. 태그와 썸네일은 동기화된 다른 PC에서도 지워지고, 사진은 이 PC의 것만 지워집니다.
+- **지운 북마크의 태그와 썸네일:** 그대로 남습니다. 설정의 `저장 공간`에서 `정리`를 누르면 지운 폴더의 꾸미기와 함께 지워집니다.
+- **그만 쓸 때:** 동기화된 태그와 썸네일까지 지우려면, 설정의 `초기화`에서 `모두 초기화`를 누른 다음 확장을 삭제하세요.
+
+## 크롬 웹스토어 규칙
+
+데이터는 북마크를 보여 주고 정리하는 데만 쓰고, 팔거나 광고에 쓰지 않습니다. 이 확장은 '제한적 사용'(Limited Use) 요건을 포함해 크롬 웹스토어 사용자 데이터 정책을 지킵니다.
 
 ## 문의
 
@@ -38,35 +70,65 @@ gustjq2580@gmail.com
 
 # Privacy Policy — Bookmark Console
 
-Effective: 2026-12-22
+Effective: 2026-12-24
 
-Bookmark Console ("the extension") shows your Chrome bookmarks as thumbnail tiles. The developer runs no server, and the extension does not send or sell your data to the developer or any third party. It contains no analytics, advertising or tracking code. Bookmark Console uses the data it handles in line with the Chrome Web Store User Data Policy, including its Limited Use requirements.
+Bookmark Console ("the extension") is a Chrome extension that shows your Chrome bookmarks as thumbnail tiles.
 
-## Data handled and where it is kept
+## At a glance
 
-| Data | Where | Notes |
-| --- | --- | --- |
-| Bookmarks (titles, URLs, folders) | Chrome bookmarks | Shown in the gallery; changed only when you rename, create folders, move or delete. Synced by Chrome's own bookmark sync. When you bookmark the page you are viewing from the right-click menu (`Bookmark Console` → `Add bookmark…`, or `Bookmark this page…` on the toolbar button) or with the shortcut for it, only the address and title of that tab are read to make the bookmark. No other tab is read. |
-| Tags, thumbnails you set (image URLs, or text you type and the color you choose), folder colors (a short hash of the folder's place and the color name), folder thumbnails (text you type or an image URL, by that short hash), each folder's own shape (that short hash and the shape name) | `chrome.storage.sync` | Synced by Chrome through your Google account. |
-| Cached web preview and YouTube playlist thumbnail URLs, this computer's bookmark ids of the folders you gave a color, a thumbnail or a shape, and the folder pages you bookmark that way go in (the one chosen last in the small window and the bookmark it was chosen for, by this computer's bookmark ids, and when it was chosen), and the version number after an update until the gallery has told you of it | `chrome.storage.local` | This computer only. |
-| Thumbnail photos you choose (for bookmarks and folders), page screens you capture | The extension's IndexedDB | This computer only, not synced; a reduced copy is stored. A folder's photo is kept by the folder's id on this computer and removed once the folder is gone. A page is captured only when you ask from its right-click menu, and only if it is bookmarked. |
-| Display settings (sort order, tag order, view, each folder's view, theme, backdrop, language, shortcuts), the folder window's place and size, the folders last chosen in `Move to folder` or in the small window of a page you bookmark (up to five, by this computer's bookmark ids), and a mark so the shortcut tip shows only once | The extension page's localStorage | This computer only. |
-| Backup files (the tags, thumbnails you set, folder styles, photos and display settings you choose; folder photos and each folder's view by that short hash) | A JSON file you export | Made only when you export one from `Backup` in the settings, and saved through the browser's downloads. The extension sends it nowhere, and imports only from a file you choose. Your bookmarks themselves are not in it. |
+- **The developer receives none of your data.** There is no developer server, and no advertising, analytics or tracking code.
+- **What the extension saves is kept in your Chrome.** If Chrome sync is on, tags, thumbnails (not photos) and folder styles are also saved in your Google account, and show on your other computers.
+- **It goes online only to get thumbnails.** Previews, which find thumbnails for you, are off until you turn them on.
+- **Your data is not sold, and not used for advertising.**
 
-`Reset` in the settings deletes the tags, the thumbnails or the display settings (all but the language, the folder window's place and size among them) you choose, or everything the extension keeps. Tags and thumbnails are deleted on every synced computer. Before that, `Backup` can save them to a file to import later; imported tags, thumbnails and folder styles reach every synced computer. `Clean up` under `Storage` in the settings deletes the tags, thumbnails and photos of bookmarks, and the styles of folders, that this computer's Chrome no longer has; they are not deleted until you press it. A folder's photo is removed by itself once the folder is gone, as the table says.
+## What is saved, and where?
 
-## Network requests
+| What | Where |
+| --- | --- |
+| Your bookmarks (names, addresses, folders) | In Chrome's bookmarks, as before. The extension reads them to show them, and changes them only when you ask it to. |
+| Tags, thumbnails you set with an image address or text, folder colors and shapes | Chrome sync. They show on the computers you sync with the same Google account. |
+| Photos you choose, page screenshots you take as thumbnails | This computer only |
+| Addresses of the images that previews found | This computer only |
+| Display settings (theme, sort order, shortcuts and so on), the folder window's position and size, folders you chose recently | This computer only |
+| Small records the extension uses (ids of the folders you styled, whether a notice was shown, and so on) | This computer only |
 
-The extension makes only these requests, all sent straight from your browser and never through a server of the developer:
+A backup file is made only when you export one from `Backup` in the settings, and is saved on your computer. The extension sends it nowhere.
 
-- **Previews (optional):** only after you press "Turn on previews" and grant access to websites, the extension makes the two kinds of requests below, and only for the bookmarks on screen or about to scroll into view, not for all of them at once. Turning previews off returns the permission and stops the requests: those waiting are not sent, and those under way are cut off. Removing the site access in `chrome://extensions` does the same.
-  - **YouTube thumbnails:** thumbnails of YouTube video bookmarks from `i.ytimg.com`, and the thumbnail address of playlist bookmarks from `www.youtube.com/oembed`, the image then from YouTube's image servers (`*.ytimg.com`). YouTube receives the video or playlist ID. A playlist's thumbnail address is kept on this computer and checked again after 30 days, or after 1 day when the playlist had none. A failed request (offline, for example) is not kept, and is made again next time.
-  - **Web previews:** your bookmarked web pages are fetched without cookies to find the image they name (`og:image` and the like), and that image is loaded from the address the page gives and shown. That address may be on a different host from the bookmarked site (an image server, for example). Bookmarks and images at addresses on the local network are not requested. Results are kept on this computer, and a page is checked again 30 days after its image was found, 7 days after none was found, or 1 day after a failed request (offline, timed out and the like). Results past that time are deleted when the gallery opens.
-- **Image URLs you set:** the image at an address you enter for a bookmark or a folder is loaded.
+## Does it read the pages you have open?
 
-Image requests are sent without a referrer.
+Only when you do one of these two things, and only the tab you are on. It does not read other tabs or Chrome's browsing history.
 
-Opening a bookmark opens its address in a browser tab. `Watch on YouTube` opens, in a new tab, a YouTube address that holds the video IDs of the YouTube bookmarks shown at that moment (up to 50).
+- When you bookmark a page from the extension's right-click menu or with its shortcut, it reads that tab's address and title.
+- When you press `Use this view as the bookmark thumbnail` in the right-click menu, it takes a picture of what that tab shows, and only if the page is bookmarked.
+
+## When does it go online?
+
+Apart from the pages you open yourself (a bookmark, `Watch on YouTube` and so on), only in the two cases below. Your browser connects straight to the site, never through the developer. As when you view any web page, the site can see your IP address, and cookies may be sent when an image is loaded.
+
+**1. When previews are on**
+
+They start only after you press `Turn on previews` and allow access to all websites when Chrome asks. Even then, the extension connects only for the bookmarks on screen or about to be.
+
+- YouTube videos and playlists: the thumbnail comes from YouTube, which can tell which video or playlist it is.
+- Other bookmarks: the page is read without cookies (so you are not signed in) to find its main image, and that image is loaded. If the image is on another site, that site is contacted too. Bookmarks to numeric addresses used inside a home or office, such as 192.168.0.1, are skipped.
+
+The addresses of the images found are saved on this computer and used again. After 30 days, they are deleted when you open the extension.
+
+`Turn off previews` stops the connections and gives back the access to websites.
+
+**2. When you set an image address as a thumbnail**
+
+The image is loaded from that address when the thumbnail shows, even with previews off.
+
+## How do you delete what is saved?
+
+- **Choose what to delete:** `Reset` in the settings deletes the tags, the thumbnails or the display settings, or everything. Your bookmarks stay. Tags and thumbnails are deleted on your other synced computers too; photos only on this computer.
+- **Tags and thumbnails of deleted bookmarks:** they stay. `Clean up` under `Storage` in the settings deletes them, along with the styles of deleted folders.
+- **When you stop using it:** to delete the synced tags and thumbnails too, press `Reset everything` under `Reset` in the settings, then remove the extension.
+
+## Chrome Web Store rules
+
+Your data is used only to show and organize your bookmarks, and is not sold or used for advertising. The extension's use of data complies with the Chrome Web Store User Data Policy, including the Limited Use requirements.
 
 ## Contact
 

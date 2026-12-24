@@ -43,11 +43,11 @@
 
 - **미리보기(켰을 때만):** `미리보기 켜기`로 사이트 접근을 허락한 뒤, 화면에 보이거나 곧 보일 북마크에 대해서만 요청합니다.
   - 유튜브 썸네일: 영상은 `i.ytimg.com`에서 받고, 재생목록은 `www.youtube.com/oembed`에 썸네일 주소를 물어 유튜브 이미지 서버(`*.ytimg.com`)에서 받습니다. 이때 영상·재생목록 ID가 유튜브에 전달됩니다.
-  - 웹 미리보기: 북마크한 페이지를 쿠키 없이 받아 대표 이미지(`og:image` 등)를 찾아 보입니다. 이미지는 페이지가 가리키는 주소에서 받는데, 북마크한 사이트와 다른 호스트(이미지 서버 등)일 수 있습니다. 내부망 주소의 북마크와 이미지는 요청하지 않습니다.
+  - 웹 미리보기: 북마크한 페이지를 쿠키 없이 받아 대표 이미지(`og:image` 등)를 찾아 보입니다. 이미지는 페이지가 가리키는 주소에서 받는데, 북마크한 사이트와 다른 호스트(이미지 서버 등)일 수 있습니다. 주소로 보아 내부망인 북마크와 이미지는 요청하지 않습니다(보통 이름을 쓰는 사내 사이트는 가려내지 못함).
   - `미리보기 끄기`를 누르거나 `chrome://extensions`에서 사이트 접근을 거두면 요청을 멈춥니다.
 - **직접 넣은 이미지 주소:** 그 주소의 이미지를 불러옵니다.
 
-이미지 요청에는 리퍼러를 보내지 않습니다.
+이미지 요청에는 리퍼러를 보내지 않습니다. 보통 웹 페이지의 이미지처럼 그 서버의 쿠키는 함께 갈 수 있습니다.
 
 ### 권한
 
@@ -140,11 +140,11 @@ The extension makes only these requests, all sent straight from your browser and
 
 - **Previews (only when on):** after you press `Turn on previews` and allow access to websites, requests go out only for the bookmarks on screen or about to scroll into view.
   - YouTube thumbnails: videos from `i.ytimg.com`; for playlists, `www.youtube.com/oembed` gives the thumbnail address and the image comes from YouTube's image servers (`*.ytimg.com`). YouTube receives the video or playlist ID.
-  - Web previews: the bookmarked page is fetched without cookies to find the image it names (`og:image` and the like), which is then loaded from the address the page gives and shown. That address may be on a different host from the bookmarked site (an image server, for example). Bookmarks and images on the local network are not requested.
+  - Web previews: the bookmarked page is fetched without cookies to find the image it names (`og:image` and the like), which is then loaded from the address the page gives and shown. That address may be on a different host from the bookmarked site (an image server, for example). Bookmarks and images whose address is plainly on the local network are not requested (a company's inside site with an ordinary name cannot be told apart).
   - `Turn off previews`, or removing the site access in `chrome://extensions`, stops the requests.
 - **Image addresses you set:** the image at that address is loaded.
 
-Image requests are sent without a referrer.
+Image requests are sent without a referrer. As with images on any web page, that server's cookies may go with them.
 
 ### Permissions
 
