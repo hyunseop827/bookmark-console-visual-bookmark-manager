@@ -8,6 +8,7 @@
 - "2. 미리보기 설명 창의 '내부망 주소는 읽지 않습니다'를 `docs/PRIVACY.md`의 말과 같게 좁히기: `src/gallery/messages.ts`의 `previews.only` 두 언어, 같은 글이 박힌 `src/gallery/index.html`의 `#previews-dialog`."
 - "3. 영어 짧은 설명의 'it stays in your Chrome'과 환영 화면의 '내 데이터는 내 크롬에'를 방침과 같게 고치기: `src/_locales/en/messages.json`의 `appDescription`, `src/gallery/messages.ts`의 `welcome.private`, `docs/STORE.md`, `tests/unit/manifest.test.ts`, `tests/e2e/welcome.spec.ts`."
 - "끝난 모습: 세 줄이 로드맵에서 `[x]`와 작업 번호로 바뀌고, `CHANGELOG.md`의 '다음 버전'에 사용자에게 보이는 변경이 적혀 있으며, 리뷰와 최종 확인까지 마친 브랜치가 있습니다. 병합은 사용자가 맡길 때만 합니다. 대시보드의 `storage` 사유를 바꾸는 줄은 사용자가 직접 할 일이라 건드리지 않습니다."
+- 리뷰 전에 사용자에게 '리뷰의 전체 시험을 노트북 대신 GitHub의 확인 결과로 대신할까요?'라고 물었고, 사용자가 고른 답은 "앞으로도 GitHub로"다(2026-12-24). 고른 답의 설명: "브랜치 fix/084-true-words를 GitHub(공개 저장소)에 push하고, 10~13분 걸리는 확인 결과를 전체 시험으로 씁니다. 노트북에서는 관련 시험만 돌립니다. 다음 정식 작업도 이렇게 하며, AGENTS.md에 적는 것은 따로 작업으로 합니다."
 
 ## 목표
 
@@ -20,7 +21,7 @@
 - R3 미리보기를 켜기 전의 설명 창이 두 언어 모두 방침과 같이 '집이나 회사 안에서 쓰는 숫자 주소(192.168.0.1 등)의 북마크는 건너뜁니다'라고 말하고, 내부망 주소를 모두 읽지 않는다고는 말하지 않는다. `index.html`에 박힌 글은 `messages.ts`의 한국어와 같다.
 - R4 영어 짧은 설명과 환영 화면 셋째 안내의 제목(두 언어)이 방침의 첫 줄 '개발자는 아무 데이터도 받지 않습니다'('The developer receives none of your data')로 말하고, 데이터가 크롬에만 있다고는 말하지 않는다. 영어 짧은 설명은 132자 이하이고 `docs/STORE.md`의 글과 같다.
 - R5 확장이 하는 일(건너뛰는 주소, 저장, 요청, 권한)은 그대로다. `src/`에서 바뀌는 것은 글과 링크의 주소뿐이다.
-- R6 로드맵의 세 줄이 `[x]`와 084로 바뀌고 `CHANGELOG.md`의 '다음 버전'에 쓰는 사람이 알아챌 변경이 있다. 대시보드의 `storage` 사유 줄은 그대로다.
+- R6 로드맵의 세 줄이 `[x]`와 084로 바뀌고 `CHANGELOG.md`의 '다음 버전'에 쓰는 사람이 알아챌 변경이 있다. 대시보드의 `storage` 사유 줄은 그대로다. 전체 시험을 GitHub의 확인으로 대신한다는 결정이 로드맵 3절에 적혀 있고, 작업 방식 문서에 적는 일은 `[ ]` 줄로 남아 있다.
 
 ## 설계와 이유
 
@@ -42,5 +43,5 @@
 - R2: `git remote -v`, `git fetch origin`
 - R3: `tests/e2e/web-previews.spec.ts`(창의 둘째 줄), `tests/unit/i18n.test.ts`(박힌 글), 두 언어의 화면을 찍어 봄
 - R4: `tests/unit/manifest.test.ts`(글과 길이), `tests/e2e/welcome.spec.ts`(두 언어의 제목), `docs/STORE.md`와 대조, 환영 화면을 찍어 봄
-- R5: `git diff main -- src`에 글과 주소 말고 바뀐 것이 없음, 전체 시험
+- R5: `git diff main -- src`에 글과 주소 말고 바뀐 것이 없음, 전체 시험(GitHub의 확인. 노트북에서는 단위 시험과 `welcome.spec.ts`·`web-previews.spec.ts`만)
 - R6: 두 문서를 읽어 확인

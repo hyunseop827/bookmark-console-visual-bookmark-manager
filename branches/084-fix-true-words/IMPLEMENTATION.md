@@ -14,7 +14,7 @@
 | `tests/unit/i18n.test.ts` | 수정 | `index.html`에 박힌 글이 `messages.ts`의 한국어와 같은지 보는 시험을 더함 | R3 |
 | `tests/unit/manifest.test.ts` | 수정 | 영어 짧은 설명 | R4 |
 | `docs/STORE.md` | 수정 | 영어 짧은 설명 | R4 |
-| `docs/ROADMAP.md` | 수정 | 세 줄을 끝냄으로, 다른 PC의 원격 주소를 `[ ]` 줄로 나눔 | R6 |
+| `docs/ROADMAP.md` | 수정 | 세 줄을 끝냄으로, 다른 PC의 원격 주소를 `[ ]` 줄로 나눔. 3절에 전체 시험을 GitHub의 확인으로 대신한다는 결정과 남은 일 | R6 |
 | `CHANGELOG.md` | 수정 | '다음 버전'에 세 줄 | R6 |
 | `docs/DECISIONS.md` | 수정 | 084 절과 차례의 줄 | - |
 | `docs/HANDOFF.md` | 수정 | 코드 지도의 작업 번호, 앱 안의 글도 방침과 같게 쓴다는 말 | - |
