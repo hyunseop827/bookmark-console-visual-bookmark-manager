@@ -237,8 +237,8 @@ export const MESSAGES = m({
   'welcome.claudeAbout': { ko: 'Anthropic의 AI Claude와 바이브 코딩으로 설계하고 만들었습니다.', en: 'Designed and built by vibe coding with Claude, Anthropic’s AI.' },
   'welcome.private': { ko: '개발자는 아무 데이터도 받지 않습니다', en: 'The developer receives none of your data' },
   'welcome.privateAbout': {
-    ko: '외부 서버가 없습니다. 태그와 썸네일은 크롬 계정 동기화로만 저장되고, 사진은 이 PC에만 있습니다.',
-    en: 'There is no server. Tags and thumbnails are kept by Chrome sync only, and photos stay on this computer.',
+    ko: '개발자 서버가 없습니다. 태그와 썸네일은 크롬 계정 동기화로만 저장되고, 사진은 이 PC에만 있습니다.',
+    en: 'There is no developer server. Tags and thumbnails are kept by Chrome sync only, and photos stay on this computer.',
   },
   'welcome.next': { ko: '다음', en: 'Next' },
   'welcome.settings': { ko: '처음 설정', en: 'First settings' },
