@@ -253,8 +253,8 @@
 - 빌드: `npm run build` — `dist/`를 지우고 압축해제 확장을 새로 만든다. esbuild가 TypeScript 진입점 넷(`background.ts`, `gallery/gallery.ts`, `gallery/quick-add.ts`, `gallery/theme-boot.ts`)과 스타일시트를 묶는다. 스타일시트는 `src/gallery/gallery.css`가 `src/gallery/styles/`의 부분 29개를 차례로 `@import`만 하고, 빌드가 `dist/gallery/gallery.css` 한 파일로 합친다(079). 그 밖의 `src/` 파일은 그대로 복사하되, 숨은 파일과 확장에 들지 않는 파일(`scripts/shipped.mjs`에 적음: `src/icons/icon-small.svg`)은 복사하지 않는다(079)
 - 타입 검사: `npm run typecheck`
 - 시험(단위): `npm test` — Vitest, `tests/unit/`
-- 시험(브라우저): `npm run test:e2e` — 빌드한 뒤 Playwright가 `dist/`를 Chromium에 확장으로 올려 `tests/e2e/`를 하나씩 실행한다
-- 전체 확인: `npm run check` — 타입 검사 + 단위 시험 + 빌드 + 브라우저 시험
+- 시험(브라우저): `npm run test:e2e` — 빌드한 뒤 Playwright가 `dist/`를 Chromium에 확장으로 올려 `tests/e2e/`를 하나씩 실행한다. 고른 파일만 돌리려면 `npm run test:e2e -- tests/e2e/<파일>`
+- 전체 확인: `npm run check` — 타입 검사 + 단위 시험 + 빌드 + 브라우저 시험. 작업의 전체 시험은 이것을 아래 GitHub의 확인에서 돌린 결과다(`AGENTS.md` 3절)
 - GitHub의 확인(`.github/workflows/check.yml`, 079): 어느 브랜치든 문서 밖의 파일을 바꾼 push마다 저절로 돈다. `*.md`(버전 시험이 읽는 `CHANGELOG.md`는 빼고), `docs/`, `branches/`, `design/`, `.workflow/`, `LICENSE`, `workflow`, `workflow.cmd`만 바꾼 push에는 돌지 않는다. 손으로도 돌린다(`gh workflow run check --ref <브랜치>` 또는 Actions 페이지의 단추). ubuntu-24.04와 Node 26에서 `npm ci`, Chromium과 그 라이브러리, 한글 글꼴(나눔고딕)을 받은 뒤 `npm run check`를 한다(크롬 언어 한국어 `LANGUAGE=ko`, 시간대 서울). 거기서는 실패한 브라우저 시험을 한 번 더 하고, 두 번째에 통과하면 실패가 아니라 flaky로 적는다. 확인이 실패하면 실패한 시험의 화면(`test-results/`)을 7일 동안 남긴다. 같은 브랜치에 새로 push하면 앞의 확인은 멈춘다. 한 번에 13분쯤 걸린다(43c817d에서 12분 46초)
 - 실제 실행: `npm run build` 뒤 크롬 `chrome://extensions`에서 개발자 모드를 켜고 "압축해제된 확장 프로그램 로드"로 `dist/`를 고른다. 자동 확인은 브라우저 시험으로 한다
 - 아이콘: `npm run icons` — `scripts/icons.mjs`가 Playwright의 Chromium으로 `src/icons/icon.svg`(48·128px)와 `icon-small.svg`(16·32px)에서 `src/icons/icon-{16,32,48,128}.png`를 다시 그린다(결과는 커밋)
