@@ -2327,9 +2327,12 @@ function keepPlace(list: HTMLElement): () => void {
     return (at < 0 ? before.length : at) - first;
   };
   // What Chrome keeps drawn, by how many tiles: what shows of the list and one and a half of the tab's heights more
-  // each way. With fewer than that above, as many as fill it below: new ones may come in there.
+  // each way. Above, no fewer than fill that in rows as tall as this one: new ones may come in where there were none.
+  // And a row more: with other tiles in it, the furthest one has only some of those.
   const far = 1.5 * window.innerHeight;
-  const up = Math.max(-count(top - far), count(top + far));
+  const rows = Math.ceil((place - top + far) / before[first]!.offsetHeight);
+  const columns = getComputedStyle(list).gridTemplateColumns.split(' ').length;
+  const up = Math.max(-count(top - far), rows * columns) + columns;
   const down = count(top + clientHeight + far);
   const above = new Set(before.slice(0, first).map(keyOfElement));
   const others = new Set(before.slice(first).map(keyOfElement));

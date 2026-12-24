@@ -794,40 +794,48 @@ test('the first row of a search’s results, scrolled a little, stays as the tag
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
-test('several new ones before the first row of a search’s results at once, or one in a narrow window, leave that row where it is', async ({
+test('several new ones before the first row that shows at once, or one in a narrow window, leave that row where it is, with few tiles too', async ({
   context,
   extensionId,
   serviceWorker,
 }) => {
-  await serviceWorker.evaluate(async () => {
-    for (let n = 10; n < 60; n++) await chrome.bookmarks.create({ parentId: '1', title: `북 ${n}`, url: `https://n${n}.example/` });
-  });
+  const add = (count: number, name: string) =>
+    serviceWorker.evaluate(
+      ({ count, name }) =>
+        Promise.all(Array.from({ length: count }, async (_, n) => (await chrome.bookmarks.create({ parentId: '1', index: 0, title: `북 ${name} ${n}`, url: `https://${name}${n}.example/` })).id)),
+      { count, name },
+    );
   const page = await context.newPage();
   const shown = page.locator('#cards > :not([hidden])');
-  for (const [view, width, count] of [
-    ['medium', 1000, 3],
-    ['list', 700, 1],
+  for (const [view, width, height, words, total, row, count] of [
+    ['medium', 1000, 800, '북', 50, 0, 3],
+    ['list', 700, 800, '북', 50, 0, 1],
+    // Fewer tiles than Chrome keeps drawn above what shows or below: a search's results, and the second row without one.
+    ['medium', 700, 400, '북', 3, 0, 4],
+    ['small', 1366, 500, '', 11, 1, 2],
   ] as const) {
+    const ids = await add(total, 'old');
     await openGallery(page, extensionId, width);
+    await page.setViewportSize({ width, height });
     await page.locator('#view').selectOption(view);
-    await page.locator('#search').fill('북');
-    // The header covers 10px of the first row. By the tile in its middle: the others may go to the row above or below.
-    await shown.first().evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - document.querySelector('header')!.getBoundingClientRect().bottom + 10));
+    await page.locator('#search').fill(words);
+    await expect(shown).toHaveCount(total);
+    // The header covers a little of that row. By the tile in its middle: the others may go to the row above or below.
+    const middle = await shown.evaluateAll((elements, row) => {
+      const tiles = elements as HTMLElement[];
+      const { offsetTop } = tiles.filter((tile, n) => tile.offsetTop !== tiles[n - 1]?.offsetTop)[row]!;
+      const inRow = tiles.filter((tile) => tile.offsetTop === offsetTop);
+      window.scrollBy(0, inRow[0]!.getBoundingClientRect().top - document.querySelector('header')!.getBoundingClientRect().bottom + 2);
+      return inRow[Math.floor(inRow.length / 2)]!.dataset.id!;
+    }, row);
     await page.waitForTimeout(200);
-    const middle = await shown.evaluateAll((tiles) => {
-      const row = (tiles as HTMLElement[]).filter((tile) => tile.offsetTop === (tiles[0] as HTMLElement).offsetTop);
-      return row[Math.floor(row.length / 2)]!.dataset.id!;
-    });
     const top = () => tile(page, middle).evaluate((element) => element.getBoundingClientRect().top);
     const was = await top();
-    const come = await serviceWorker.evaluate(
-      (count) => Promise.all(Array.from({ length: count }, async (_, n) => (await chrome.bookmarks.create({ parentId: '1', index: 0, title: `북 앞 ${n}`, url: `https://front${n}.example/` })).id)),
-      count,
-    );
-    await expect(shown).toHaveCount(50 + count);
+    ids.push(...(await add(count, 'new')));
+    await expect(shown).toHaveCount(total + count);
     await page.waitForTimeout(200);
-    expect(Math.abs((await top()) - was), view).toBeLessThanOrEqual(1);
-    await serviceWorker.evaluate((ids) => Promise.all(ids.map((id) => chrome.bookmarks.remove(id))), come);
+    expect(Math.abs((await top()) - was), `${view}, ${total} of them`).toBeLessThanOrEqual(1);
+    await serviceWorker.evaluate((ids) => Promise.all(ids.map((id) => chrome.bookmarks.remove(id))), ids);
   }
 });
 
