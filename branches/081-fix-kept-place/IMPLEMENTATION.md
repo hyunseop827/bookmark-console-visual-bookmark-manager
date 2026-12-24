@@ -14,7 +14,6 @@
 | `branches/081-fix-kept-place/IMPLEMENTATION.md` | 생성 | 이 문서 | - |
 | `branches/081-fix-kept-place/REVIEW.md` | 생성 | 상태, 차수, 최종 확인 | - |
 | `branches/081-fix-kept-place/ISSUES.md` | 생성 | 리뷰가 낸 문제 | - |
-| `branches/081-fix-kept-place/FIXES.md` | 생성 | 그 문제를 고친 곳과 반박 | - |
 
 ## 설계와 달라진 점
 
