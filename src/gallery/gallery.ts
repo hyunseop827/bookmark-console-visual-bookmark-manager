@@ -4056,9 +4056,9 @@ function askMoveTarget(title: string, choices: readonly FolderChoice[]): Promise
 /**
  * Moves bookmark or folder `id` to a folder chosen in the move dialog (047), to its end; the toast
  * can put it back where it was. The folders moved to last are offered first. An edit in progress ends
- * (and is saved) first. The folders are as Chrome has them now, read here (086): right after a change, as
- * the move before this one, the gallery still has those before it (scheduleReload). The window opens a
- * moment after the press for that, so not over another opened meanwhile.
+ * (and is saved) first. The folders are read from Chrome as the window opens (086): right after a change,
+ * such as the last move, the gallery's own are still those before it (scheduleReload). It opens a moment
+ * after the press for that, and not over a window opened meanwhile.
  */
 async function moveToFolder(id: string | undefined): Promise<void> {
   await editDone;

@@ -1,7 +1,7 @@
 // Finding and sorting out (047): search results by how well they match and Enter to open the best,
 // moving a bookmark or folder to another folder from the dock, and tags in use offered while typing.
 import type { Locator, Page, Worker } from '@playwright/test';
-import { chooseShow, expect, keepTabs, test } from './fixtures';
+import { chooseShow, expect, keepTabs, redrawnSince, test } from './fixtures';
 
 async function openGallery(page: Page, extensionId: string, width = 1440) {
   await page.setViewportSize({ width, height: 1000 });
@@ -337,7 +337,7 @@ test('폴더로 옮기기 pressed right after a change offers the folders as Chr
   await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['공부', '음악', 'A']);
 
   // A folder made just now is offered, one renamed by its new name; the toast says where it went.
-  await expect(tile(page, 'A')).toBeVisible();
+  await redrawnSince(page, serviceWorker);
   await tile(page, 'A').locator('.card-link').focus();
   await changeAndPress('folders', ['폴더로 옮기기']);
   await expect(dialog).toBeVisible();
@@ -349,7 +349,7 @@ test('폴더로 옮기기 pressed right after a change offers the folders as Chr
   await expect.poll(() => childTitles(serviceWorker, '1')).toEqual(['공부', '노래', 'A']);
 
   // Not over a question asked meanwhile: the window opens a moment after its press.
-  await expect(tile(page, 'A')).toBeVisible();
+  await redrawnSince(page, serviceWorker);
   await tile(page, 'A').locator('.card-link').focus();
   await changeAndPress('none', ['폴더로 옮기기', '지우기']);
   await expect(page.locator('#confirm')).toBeVisible();
