@@ -13,14 +13,14 @@
 - 반려되면 까닭이 개발자 계정의 메일로 옵니다. 그 메일을 보고 고칠 곳을 찾고, 코드를 고치면 번호를 올려 새 zip을 냅니다. 게시됐다는 메일은 대시보드의 계정 페이지에서 알림을 켜야 옵니다.
 - 게시되면 1절의 손 점검을 하고, 아직 공개가 아니면 배포 탭에서 공개로 바꿔 다시 제출합니다. 공개 범위만 바꿔도 심사를 다시 받으니, 0.1.1이 준비됐으면 새 zip과 함께 냅니다. 그 뒤는 `docs/PUBLISH_GUIDE.md` 7절입니다.
 - 심사 중에 새 zip을 올리려면 먼저 심사를 취소해야 합니다. 그동안 고친 것은 `main`에 모아 두었다가 통과한 뒤 다음 버전으로 올립니다.
-- 올린 zip(`release/bookmark-console-0.1.0.zip`, git에는 없고 이 PC의 저장소 폴더에 있음)은 080의 코드(3d73875)로 만들었습니다. 083까지는 문서만 바뀌어 `main`의 코드와 같습니다(081이 병합되면 달라짐).
+- 올린 zip(`release/bookmark-console-0.1.0.zip`, git에는 없고 올린 PC의 저장소 폴더에만 있음)은 080의 코드(3d73875)로 만들었습니다. 081부터 `main`의 코드가 그보다 앞서 있습니다.
 
 ## 다음 업데이트 (0.1.1)
 
 위에서부터 합니다.
 
-- [ ] 보던 자리가 밀리는 남은 두 경우(080의 ISSUE-064·065) — 고친 코드와 시험이 `fix/081-kept-place` 브랜치에 있음(이 PC에만 있고 `main`에는 없음). 남은 일은 그 브랜치의 `branches/081-fix-kept-place/IMPLEMENTATION.md` 끝에 차례대로 적음 (S)
-- [ ] 저장소의 옛 주소 고치기 — 2026-12-24에 이름을 `chrome-bookmarker`에서 `bookmark-console-visual-bookmark-manager`로 바꿈. 옛 주소는 GitHub가 새 주소로 넘겨주지만, 옛 이름으로 저장소를 새로 만들면 끊김 (src/gallery/welcome.ts의 `SOURCE_URL`, tests/e2e/welcome.spec.ts의 두 곳, LICENSE, 이 PC의 git 원격 주소. `docs/DECISIONS.md` 068과 `branches/`는 그때의 기록이라 그대로 둠 · S)
+- [x] 보던 자리가 밀리는 남은 두 경우(080의 ISSUE-064·065) — 검색 결과를 조금만 내려 볼 때와, 위쪽 북마크가 하나씩 잇따라 바뀔 때 (081)
+- [ ] 저장소의 옛 주소 고치기 — 2026-12-24에 이름을 `chrome-bookmarker`에서 `bookmark-console-visual-bookmark-manager`로 바꿈. 옛 주소는 GitHub가 새 주소로 넘겨주지만, 옛 이름으로 저장소를 새로 만들면 끊김 (src/gallery/welcome.ts의 `SOURCE_URL`, tests/e2e/welcome.spec.ts의 두 곳, LICENSE, PC마다 git 원격 주소. `docs/DECISIONS.md` 068과 `branches/`는 그때의 기록이라 그대로 둠 · S)
 - [ ] 미리보기 설명 창의 '내부망 주소는 읽지 않습니다'를 방침과 같게 좁히기 — 보통 이름을 쓰는 사내 사이트는 주소만으로 가려낼 수 없음 (src/gallery/messages.ts의 `previews.only` 두 언어, 같은 글이 박힌 src/gallery/index.html의 `#previews-dialog` · S)
 - [ ] 영어 짧은 설명의 'it stays in your Chrome'과 환영 화면의 '내 데이터는 내 크롬에'를 방침과 같게 고치기 — 동기화와 미리보기가 있는데, 크롬 밖으로 전혀 나가지 않는다고 읽힐 수 있음 (src/_locales/en/messages.json의 `appDescription`, src/gallery/messages.ts의 `welcome.private`, docs/STORE.md, tests/unit/manifest.test.ts, tests/e2e/welcome.spec.ts · S)
 - [ ] 0.1.1을 올릴 때 대시보드의 `storage` 사유를 `docs/STORE.md`의 글로 바꾸기 — 사용자가 직접. 작은 창에서 마지막으로 폴더를 고른 북마크와 그 폴더, 고른 시각을 저장한다는 말이 빠져 있었음 (S)

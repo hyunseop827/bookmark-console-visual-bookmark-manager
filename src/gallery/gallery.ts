@@ -2292,7 +2292,9 @@ function keepPlaces(): () => void {
  * keepPlaces, for one list: the first row that shows stays, however many tiles come or go above it and however tall
  * those get. Chrome's own way (scroll anchoring) goes along with the first tile on the screen: a row up as one above
  * it goes, and by what a row grows whose end the header covers. It does so halfway too, as the tile with focus is
- * taken out. A list whose start shows is left to it, and one with none of its tiles left is not scrolled.
+ * taken out. A list whose start shows is left to it, but not a search's results once scrolled at all: for most of
+ * them it is off (holdPage). The words typed in 태그 look for tags, not for what this list holds. A list with none
+ * of its tiles left is not scrolled.
  */
 function keepPlace(list: HTMLElement): () => void {
   const page = list === cards;
@@ -2313,14 +2315,25 @@ function keepPlace(list: HTMLElement): () => void {
   const under = (edge: number) => before.findIndex((tile) => placeOf(tile) + tile.offsetHeight > edge);
   const top = scrollTop + (page ? 0 : list.getBoundingClientRect().top);
   const first = under(page ? top + barBottom() : top);
-  if (first < 1) return () => undefined;
+  const results = page && searching && scope !== 'tags';
+  if (first < 0 || (first === 0 && !(results && scrollTop > 0))) return () => undefined;
   scroller.style.overflowAnchor = 'none';
   const place = placeOf(before[first]!);
   const next = before.findIndex((tile, at) => at > first && tile.offsetTop !== before[first]!.offsetTop);
   const wide = (next < 0 ? before.length : next) - first;
-  // What is on the screen, counted from that row's start: rows the header covers before it. Two rows more each way.
-  const last = under(top + clientHeight);
-  const [from, to] = [under(top) - first - 2 * wide, (last < 0 ? before.length : last) - first + 2 * wide];
+  /** How many tiles there are from that row's start down to `edge` (less than none: up to it). */
+  const count = (edge: number) => {
+    const at = under(edge);
+    return (at < 0 ? before.length : at) - first;
+  };
+  // What Chrome keeps drawn, by how many tiles: what shows of the list and one and a half of the tab's heights more
+  // each way. Above, no fewer than fill that in rows as tall as this one: new ones may come in where there were none.
+  // And a row more: with other tiles in it, the furthest one has only some of those.
+  const far = 1.5 * window.innerHeight;
+  const rows = Math.ceil((place - top + far) / before[first]!.offsetHeight);
+  const columns = getComputedStyle(list).gridTemplateColumns.split(' ').length;
+  const up = Math.max(-count(top - far), rows * columns) + columns;
+  const down = count(top + clientHeight + far);
   const above = new Set(before.slice(0, first).map(keyOfElement));
   const others = new Set(before.slice(first).map(keyOfElement));
   return () => {
@@ -2335,10 +2348,10 @@ function keepPlace(list: HTMLElement): () => void {
     // By the tile in its middle: those at its ends may have gone a row up or down.
     const middle = after[Math.min(start + Math.floor(wide / 2), after.length - 1)];
     if (middle && list.checkVisibility() && signs.some(Boolean)) {
-      drawNow(after.slice(Math.max(0, start + from), start + to));
+      drawNow(after.slice(Math.max(0, start - up), start + down));
       const there = scrollTop + places()(middle) - place;
-      // A pixel comes of rounding (offsetTop).
-      if (Math.abs(there - scroller.scrollTop) > 1) scroller.scrollTop = there;
+      // Whole pixels (offsetTop): a single one too, for what is rounded off now to come back with the next change.
+      if (Math.abs(there - scroller.scrollTop) > 0.5) scroller.scrollTop = there;
     }
     // From here on Chrome's way again, a search's results too: tiles further up get their heights as they are drawn.
     scroller.style.overflowAnchor = '';

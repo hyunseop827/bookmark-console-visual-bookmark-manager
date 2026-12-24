@@ -751,6 +751,196 @@ test('a row that gets taller above what shows, its end under the header, leaves 
   await stays('their tags');
 });
 
+test('the first row of a search’s results, scrolled a little, stays as the tag bar comes and goes over it and one comes in before it', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const ids = await serviceWorker.evaluate(async () => {
+    const made: string[] = [];
+    for (let n = 10; n < 60; n++) made.push((await chrome.bookmarks.create({ parentId: '1', title: `북 ${n}`, url: `https://n${n}.example/` })).id);
+    return made;
+  });
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#view').selectOption('list');
+  await page.locator('#search').fill('북');
+  const first = tile(page, ids[0]!);
+  const top = () => first.evaluate((element) => element.getBoundingClientRect().top);
+  // Its end alone shows under the header.
+  const end = () => first.evaluate((element) => element.getBoundingClientRect().bottom - document.querySelector('header')!.getBoundingClientRect().bottom);
+  await page.evaluate((by) => window.scrollBy(0, by), (await end()) - 10);
+  await page.waitForTimeout(200);
+  expect(Math.round(await end())).toBe(10);
+  const was = await top();
+  const stays = async (what: string) => {
+    await page.waitForTimeout(200);
+    expect(Math.abs((await top()) - was), what).toBeLessThanOrEqual(1);
+  };
+  await tagElsewhere(serviceWorker, 'https://n50.example/', ['재즈']);
+  await expect(tile(page, ids[40]!).locator('.card-tag')).toHaveText('#재즈');
+  await stays('the first tag');
+  await tagElsewhere(serviceWorker, 'https://n50.example/', []);
+  await expect(tile(page, ids[40]!).locator('.card-tag')).toHaveCount(0);
+  await stays('the last one gone');
+  await serviceWorker.evaluate(() => chrome.bookmarks.create({ parentId: '1', index: 0, title: '북 1', url: 'https://n1.example/' }));
+  await expect(page.locator('#cards > :not([hidden])')).toHaveCount(51);
+  await stays('one more before it');
+  // At the very top the bar is seen to come.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await tagElsewhere(serviceWorker, 'https://n50.example/', ['재즈']);
+  await expect(tile(page, ids[40]!).locator('.card-tag')).toHaveText('#재즈');
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('several new ones before the first row that shows at once, or one in a narrow window, leave that row where it is, with few tiles too', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const add = (count: number, name: string) =>
+    serviceWorker.evaluate(
+      ({ count, name }) =>
+        Promise.all(Array.from({ length: count }, async (_, n) => (await chrome.bookmarks.create({ parentId: '1', index: 0, title: `북 ${name} ${n}`, url: `https://${name}${n}.example/` })).id)),
+      { count, name },
+    );
+  const page = await context.newPage();
+  const shown = page.locator('#cards > :not([hidden])');
+  for (const [view, width, height, words, total, row, count] of [
+    ['medium', 1000, 800, '북', 50, 0, 3],
+    ['list', 700, 800, '북', 50, 0, 1],
+    // Fewer tiles than Chrome keeps drawn above what shows or below: a search's results, and the second row without one.
+    ['medium', 700, 400, '북', 3, 0, 4],
+    ['small', 1366, 500, '', 11, 1, 2],
+  ] as const) {
+    const ids = await add(total, 'old');
+    await openGallery(page, extensionId, width);
+    await page.setViewportSize({ width, height });
+    await page.locator('#view').selectOption(view);
+    await page.locator('#search').fill(words);
+    await expect(shown).toHaveCount(total);
+    // The header covers a little of that row. By the tile in its middle: the others may go to the row above or below.
+    const middle = await shown.evaluateAll((elements, row) => {
+      const tiles = elements as HTMLElement[];
+      const { offsetTop } = tiles.filter((tile, n) => tile.offsetTop !== tiles[n - 1]?.offsetTop)[row]!;
+      const inRow = tiles.filter((tile) => tile.offsetTop === offsetTop);
+      window.scrollBy(0, inRow[0]!.getBoundingClientRect().top - document.querySelector('header')!.getBoundingClientRect().bottom + 2);
+      return inRow[Math.floor(inRow.length / 2)]!.dataset.id!;
+    }, row);
+    await page.waitForTimeout(200);
+    const top = () => tile(page, middle).evaluate((element) => element.getBoundingClientRect().top);
+    const was = await top();
+    ids.push(...(await add(count, 'new')));
+    await expect(shown).toHaveCount(total + count);
+    await page.waitForTimeout(200);
+    expect(Math.abs((await top()) - was), `${view}, ${total} of them`).toBeLessThanOrEqual(1);
+    await serviceWorker.evaluate((ids) => Promise.all(ids.map((id) => chrome.bookmarks.remove(id))), ids);
+  }
+});
+
+test('with words typed in 태그 and a tag open, the tags stay where they are as more of them come', async ({ context, extensionId, serviceWorker }) => {
+  await serviceWorker.evaluate(async () => {
+    for (let n = 10; n < 60; n++) await chrome.bookmarks.create({ parentId: '1', title: `북 ${n}`, url: `https://n${n}.example/` });
+  });
+  await tagElsewhere(
+    serviceWorker,
+    Array.from({ length: 40 }, (_, n) => `https://n${n + 10}.example/`),
+    ['가요'],
+  );
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await chooseShow(page, 'tags');
+  const open = page.locator('.tag-tile[data-tag-key="가요"]');
+  await open.click();
+  await page.locator('#search').fill('가');
+  await page.evaluate(() => window.scrollTo(0, 30));
+  await page.waitForTimeout(200);
+  const cloud = () => page.locator('#tag-cloud').evaluate((element) => (element as HTMLElement).offsetHeight);
+  const top = () => open.evaluate((element) => element.getBoundingClientRect().top);
+  const [tall, was] = [await cloud(), await top()];
+  // A row more of them: ten is the most one bookmark has.
+  const more = [...'나다라마바사아자차카타파'].map((letter) => `가방${letter}`);
+  await tagElsewhere(serviceWorker, 'https://n58.example/', more.slice(0, 6));
+  await tagElsewhere(serviceWorker, 'https://n59.example/', more.slice(6));
+  await expect(page.locator('.tag-tile')).toHaveCount(13);
+  await page.waitForTimeout(200);
+  expect(await cloud()).toBeGreaterThan(tall);
+  expect(await page.evaluate(() => window.scrollY)).toBe(30);
+  expect(Math.abs((await top()) - was)).toBeLessThanOrEqual(1);
+});
+
+test('changes elsewhere one after another above what shows do not add up to a move, in the page or a small folder window', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const seedMany = (parentId: string, count: number) =>
+    serviceWorker.evaluate(
+      async ({ parentId, count }) => {
+        const made: string[] = [];
+        for (let n = 10; n < 10 + count; n++) made.push((await chrome.bookmarks.create({ parentId, title: `북 ${n}`, url: `https://n${n}.example/` })).id);
+        return made;
+      },
+      { parentId, count },
+    );
+  const ids = await seedMany('1', 90);
+  await installModule(serviceWorker, 'src/storage/thumbnail-store.ts', 'thumbnailModule');
+  await installModule(serviceWorker, 'src/storage/url-key.ts', 'urlKeyModule');
+  const page = await context.newPage();
+  await openGallery(page, extensionId);
+  await page.locator('#view').selectOption('large');
+  // The row of 60 ends under the header; the one after it shows whole.
+  const above = tile(page, ids[60]!);
+  for (let n = 0; n < 2; n++) {
+    await above.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().bottom - document.querySelector('header')!.getBoundingClientRect().bottom + 20));
+    await page.waitForTimeout(150);
+  }
+  const topOf = (shown: Locator) => shown.evaluate((element) => element.getBoundingClientRect().top);
+  const seen = tile(page, ids[64]!);
+  let was = await topOf(seen);
+  for (let at = 36; at < 52; at++) {
+    await serviceWorker.evaluate(async (url) => {
+      const g = globalThis as unknown as { thumbnailModule: typeof import('../../src/storage/thumbnail-store'); urlKeyModule: typeof import('../../src/storage/url-key') };
+      const store = await g.thumbnailModule.ThumbnailStore.open();
+      await store.setLook(await g.urlKeyModule.urlKey(url), { text: '글자', color: 'red' });
+    }, `https://n${at + 10}.example/`);
+    await expect(tile(page, ids[at]!).locator('.card-thumb')).toContainText('글자');
+    await page.waitForTimeout(50);
+  }
+  expect(Math.abs((await topOf(seen)) - was), 'thumbnails, in the page').toBeLessThanOrEqual(1);
+
+  // Chrome draws as far as the tab is tall in a folder window too, however small that is.
+  const folder = await serviceWorker.evaluate(async () => (await chrome.bookmarks.create({ parentId: '1', index: 0, title: '폴더' })).id);
+  const inside = await seedMany(folder, 130);
+  await openGallery(page, extensionId, 1440);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await placeFolderWindow(page, { x: 40, y: 120, width: 520, height: 380 });
+  await tile(page, folder).locator('.folder-open').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('.folder-window[open] .folder-view').selectOption('small');
+  const list = page.locator('.folder-window[open] .folder-window-cards');
+  await page.waitForTimeout(200);
+  // Straight down to the row of 110 or so, until it holds still for two frames.
+  await list.locator(`[data-id="${inside[110]}"]`).evaluate(async (element) => {
+    const list = element.closest('.folder-window-cards')!;
+    for (let n = 0, off = Infinity; n < 8 && Math.abs(off) >= 1; n++) {
+      off = element.getBoundingClientRect().bottom - list.getBoundingClientRect().top + 20;
+      list.scrollBy(0, off);
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }
+  });
+  await page.waitForTimeout(300);
+  const first = list.locator(`[data-id="${inside[111]}"]`);
+  was = await topOf(first);
+  for (let at = 100; at > 90; at--) {
+    await serviceWorker.evaluate((id) => chrome.bookmarks.update(id, { title: '새 이름' }), inside[at]!);
+    await expect(list.locator(`[data-id="${inside[at]}"] .card-title`)).toHaveText('새 이름');
+    await page.waitForTimeout(50);
+  }
+  expect(Math.abs((await topOf(first)) - was), 'names, in a folder window').toBeLessThanOrEqual(1);
+});
+
 test('from the settings, 되돌리기 gives focus back to their button; from a dock button gone meanwhile, to what the dock showed', async ({
   context,
   extensionId,
