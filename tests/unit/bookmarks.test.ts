@@ -6,6 +6,7 @@ import {
   displayTitle,
   flattenBookmarks,
   isOpenable,
+  nodesOf,
   opensAsLink,
   readBookmarkTree,
   topLevel,
@@ -83,6 +84,19 @@ describe('flattenBookmarks', () => {
     const [item] = flattenBookmarks([root([node])]);
     // The outermost folder is the bookmark bar (the root's first child), whose name is left out (054).
     expect(item?.folderPath).toHaveLength(199);
+  });
+});
+
+describe('nodesOf', () => {
+  it('finds every bookmark and folder by its id, however deep, adding to the map given', () => {
+    const page = bookmark('5', 'A', 'https://a.example/');
+    const inner = folder('4', '재즈', [page]);
+    const nodes = nodesOf([root([folder('1', '북마크바', [inner]), folder('2', '기타 북마크', [])])]);
+    expect([...nodes.keys()]).toEqual(['0', '1', '4', '5', '2']);
+    expect(nodes.get('5')).toBe(page);
+    const kept = new Map([['9', page]]);
+    expect(nodesOf([inner], kept)).toBe(kept);
+    expect([...kept.keys()]).toEqual(['9', '4', '5']);
   });
 });
 

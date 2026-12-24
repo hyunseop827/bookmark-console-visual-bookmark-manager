@@ -4022,70 +4022,84 @@ function undoLast(): void {
 }
 
 /**
- * Asks which folder to move `title` to (047): a field narrowing `choices` by name or path, ↑↓ to mark
- * one (the first at first), Enter or a press to take it (move-picker.ts, as the quick add's window
- * does, 078). Resolves the folder's id, or undefined on cancel or Escape.
+ * Asks which folder to move bookmark or folder `id` to (047), those in `recent` first: a field narrowing
+ * them by name or path, ↑↓ to mark one (the first at first), Enter or a press to take it (move-picker.ts,
+ * as the quick add's window does, 078). The window opens at once, so that it gets what is typed next, with
+ * the folders the gallery has; right after a change, such as the last move, those are still the ones before
+ * it (scheduleReload), so Chrome's are read too and shown as they come (086). Resolves the folder and the
+ * name `id` goes by, or undefined on cancel or Escape.
  */
-function askMoveTarget(title: string, choices: readonly FolderChoice[]): Promise<string | undefined> {
+function askMoveTarget(id: string, recent: readonly string[]): Promise<{ name: string; folder: FolderChoice } | undefined> {
   const dialog = document.getElementById('move-dialog') as HTMLDialogElement;
   const filter = document.getElementById('move-filter') as HTMLInputElement;
   const list = document.getElementById('move-list')!;
+  let closed = false;
   const target = onceClosed(dialog, () => {
+    closed = true;
     picker.stop();
-    return dialog.returnValue === 'move' ? picked : undefined;
+    return dialog.returnValue === 'move' && picked ? { name, folder: picked } : undefined;
   });
-  document.getElementById('move-title')!.textContent = t('move.title', { name: title });
-  let picked: string | undefined;
+  let name = '';
+  let choices: readonly FolderChoice[] | undefined;
+  let picked: FolderChoice | undefined;
   const picker = startFolderPicker({
     filter,
     list,
     idPrefix: 'move-option',
-    pick: (id) => {
-      picked = id;
+    pick: (folderId) => {
+      picked = choices?.find((choice) => choice.id === folderId);
       dialog.close('move');
     },
   });
+  const show = (nodes: ReadonlyMap<string, BookmarkNode>) => {
+    const node = nodes.get(id);
+    // Gone meanwhile: moving it says so.
+    if (closed || !node) return;
+    name = nameOf(node);
+    document.getElementById('move-title')!.textContent = t('move.title', { name });
+    const now = folderChoices(nodes, rootId, id, recent);
+    if (JSON.stringify(now) === JSON.stringify(choices)) return;
+    choices = now;
+    picker.show(now, true);
+  };
   filter.value = '';
-  picker.show(choices);
+  show(nodesById);
   dialog.returnValue = '';
   dialog.showModal();
   filter.focus();
+  // Not read: the gallery's stay.
+  void readBookmarkTree().then((tree) => show(nodesOf(tree)), () => undefined);
   return target;
 }
 
 /**
  * Moves bookmark or folder `id` to a folder chosen in the move dialog (047), to its end; the toast
  * can put it back where it was. The folders moved to last are offered first. An edit in progress ends
- * (and is saved) first. The folders are read from Chrome as the window opens (086): right after a change,
- * such as the last move, the gallery's own are still those before it (scheduleReload). It opens a moment
- * after the press for that, and not over a window opened meanwhile.
+ * (and is saved) first.
  */
 async function moveToFolder(id: string | undefined): Promise<void> {
   await editDone;
-  if (id === undefined) return;
-  const nodes = nodesOf(await readBookmarkTree());
-  const node = nodes.get(id);
-  if (!node || node.parentId === undefined || node.parentId === rootId || editing || document.querySelector('dialog:modal')) return;
-  const name = nameOf(node);
+  const node = id === undefined ? undefined : nodesById.get(id);
+  if (!node || node.parentId === undefined || node.parentId === rootId || editing) return;
   let recent: string[] = [];
   try {
     recent = readRecent(localStorage.getItem(RECENT_FOLDERS_KEY));
   } catch {
     // Without storage, no folders are offered first.
   }
-  const target = await askMoveTarget(name, folderChoices(nodes, rootId, node.id, recent));
-  if (target === undefined) return;
+  const answer = await askMoveTarget(node.id, recent);
+  if (!answer) return;
+  const { name, folder } = answer;
   try {
     // Its place as it is now: something may have moved while the dialog was open.
     const [from] = await chrome.bookmarks.get(node.id);
-    const moved = await chrome.bookmarks.move(node.id, { parentId: target });
+    const moved = await chrome.bookmarks.move(node.id, { parentId: folder.id });
     try {
-      localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(withRecent(recent, target)));
+      localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(withRecent(recent, folder.id)));
     } catch {
       // Not kept: it is offered in its place next time.
     }
-    const folder = folderName(nodes.get(target)?.title ?? '');
-    showStatus(target === barId ? t('move.doneTop', { name }) : t('move.done', { name, folder }), 'info', keepMoveBack(from ?? node, moved));
+    showStatus(folder.id === barId ? t('move.doneTop', { name }) : t('move.done', { name, folder: folder.name }), 'info', keepMoveBack(from ?? node, moved));
   } catch (error) {
     showStatus(t('move.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
   }

@@ -103,8 +103,8 @@ interface FolderPickerParts {
 }
 
 interface FolderPicker {
-  /** Shows `choices` narrowed by what the field holds, the first of them marked. */
-  show(choices: readonly FolderChoice[]): void;
+  /** Shows `choices` narrowed by what the field holds, the first of them marked, or with `keepMark` the one ↑↓ marked before. */
+  show(choices: readonly FolderChoice[], keepMark?: boolean): void;
   /** Takes its listeners away. */
   stop(): void;
 }
@@ -171,7 +171,9 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
       mark((active + (event.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      const choice = shown[active];
+      // Held down (from the press that opened the window, say) it takes none: let go, moving to the first
+      // again and again would send a bookmark to and fro between the last two folders (086).
+      const choice = event.repeat ? undefined : shown[active];
       if (choice) pick(choice.id);
     }
   };
@@ -188,9 +190,12 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
   list.addEventListener('click', onClick);
   list.addEventListener('mousedown', keepFocus);
   return {
-    show(next) {
+    show(next, keepMark = false) {
+      const marked = keepMark && active > 0 ? shown[active]?.id : undefined;
       choices = next;
       draw();
+      const at = shown.findIndex((choice) => choice.id === marked);
+      if (at > 0) mark(at);
     },
     stop() {
       filter.removeEventListener('input', draw);
