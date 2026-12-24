@@ -147,6 +147,8 @@ test('turning previews on asks for websites, then shows each page image and YouT
   await expect(told.locator('#previews-title')).toHaveText('미리보기 켜기');
   await expect(told.locator('li')).toHaveCount(4);
   await expect(told.locator('li').first()).toContainText('크롬이 모든 웹사이트에 접근해도 되는지 묻습니다.');
+  // What is skipped, no more than docs/PRIVACY.md promises (084): an office's own site under an ordinary name is not told.
+  await expect(told.locator('li').nth(1)).toContainText('집이나 회사 안에서 쓰는 숫자 주소(192.168.0.1 등)의 북마크는 건너뜁니다.');
   await expect(told.locator('#previews-go')).toBeFocused();
   await told.getByRole('button', { name: '취소' }).click();
   await expect(told).toBeHidden();

@@ -31,8 +31,8 @@
 | 되돌리기: 알림의 단추와 ⌘Z·Ctrl+Z | `undo.ts`(`UndoKeeper`: 마지막 일 하나, `TagsChanged`: 태그 편집기가 바꾼 것만), `shortcuts.ts`의 `isUndoKey`, `gallery.ts`의 `keepTagsBack`·`keepNameBack`·`restoreAll`·`moveBack`(그 뒤에 다시 옮겼는지는 `lastMoves`)·`undoTagEdit` | 046, 062, 078, 080 |
 | 설정: 테마·배경·언어·단축키·백업·초기화·만든 이 | `palette.ts`, `theme.ts`, `backdrop.ts`(쉴 때 그림 멈춤 `restBackdrop`), `i18n.ts`(영어 날짜 형식 `localeFor`), `settings.ts`(이 PC의 화면 설정 표), `backup.ts`·`backup-window.ts`, `reset.ts` | 036, 041, 051, 053, 066, 073, 079 |
 | 보고 있는 페이지에서: 빠른 북마크 추가, 화면을 썸네일로 | `src/background/menus.ts`·`quick-add.ts`·`capture.ts`·`badge.ts`, `quick-add.html`·`quick-add.ts` | 037, 078 |
-| 처음 설치 환영, 업데이트 알림 | `src/background/welcome.ts`, `welcome.ts`, `src/storage/update-note.ts`, `gallery.ts`의 `sayUpdated` | 068, 072, 080 |
-| 미리보기를 켜기 전의 설명 창 | `index.html`의 `#previews-dialog`, `gallery.ts`의 `togglePreviews`·`askForPreviews` | 080 |
+| 처음 설치 환영, 업데이트 알림 | `src/background/welcome.ts`, `welcome.ts`, `src/storage/update-note.ts`, `gallery.ts`의 `sayUpdated` | 068, 072, 080, 084 |
+| 미리보기를 켜기 전의 설명 창 | `index.html`의 `#previews-dialog`, `gallery.ts`의 `togglePreviews`·`askForPreviews` | 080, 084 |
 | 빌드와 스토어 자료 | `scripts/build.mjs`, `scripts/shipped.mjs`(확장에 들지 않는 파일), `scripts/package.mjs`, `scripts/screenshots.mjs`, `src/icons/`, `docs/PUBLISH_GUIDE.md`, `docs/STORE.md` | 023, 071, 075, 076, 079 |
 
 ## 코드를 더할 때
@@ -43,7 +43,7 @@
 - **`export`:** 다른 파일(`src`, `tests`, `scripts`)이 가져다 쓰는 이름에만 답니다. `import type`, `typeof import`, 브라우저 시험이 `installModule`로 읽는 이름도 씀으로 셉니다. 아직 이것을 확인하는 시험은 없습니다.
 - **저장:** 태그는 고친 뒤 1~2초 모아서, 크기를 잰 다음 씁니다(`metadata-store.ts`). 페이지가 가려지면(`visibilitychange`) `flush`, 사라지면(`pagehide`) `saveNow`로 그 순간 씁니다. 저장이 실패하면 `onError`로 알리고 다음 저장을 예약합니다.
 - **저장 형식:** 태그 문서는 버전(`v: 1`)을 검사하고, 모르는 버전이면 덮어쓰지 않고 저장을 멈춥니다. 형식을 바꿀 때는 옛 버전 PC와 옛 백업 파일을 함께 생각합니다.
-- **저장하거나 바깥에 요청하는 것이 늘면:** `docs/PRIVACY.md`(쉬운 말로 짧게 씀, 082)와 그 시행일, `docs/STORE.md`의 권한별 사유, `README.md`의 표도 고칩니다.
+- **저장하거나 바깥에 요청하는 것이 늘면:** `docs/PRIVACY.md`(쉬운 말로 짧게 씀, 082)와 그 시행일, `docs/STORE.md`의 권한별 사유, `README.md`의 표도 고칩니다. 앱 안의 글(환영 화면의 셋째 안내, 미리보기를 켜기 전의 설명 창)과 스토어의 짧은 설명은 방침이 약속한 것만 말합니다(084).
 - **확장에 들지 않는 파일을 `src/`에 두면:** `scripts/shipped.mjs`의 `NOT_SHIPPED`에 더합니다. 배포 빌드의 파일 목록은 `tests/unit/release.test.ts`의 `SHIPPED`가 지킵니다.
 - **북마크를 고치는 일:** 끝에 `undo.keep`(되돌리는 길)이나 `undo.forget`(되돌릴 수 없음)을 부릅니다. 부르지 않으면 ⌘Z가 그 앞의 일을 되돌립니다. 오래 걸리는 일(사진 저장)은 시작할 때 `undo.forget`을 부르고, 하지 못했으면 그것이 돌려준 함수를 불러 앞의 것을 다시 쥡니다.
 - **목록을 다시 그리는 일:** 북마크·태그·꾸미기가 바뀌어 그리면 `render(true)`입니다(보던 줄이 제자리에 있음). 보기·정렬·검색을 바꿔 그리면 `render()`입니다. 다시 그리지 않고 타일의 태그나 썸네일만 바꿀 때는 먼저 `keepPlaces()`를 부르고, 바꾼 뒤에 그것이 돌려준 함수를 부릅니다.

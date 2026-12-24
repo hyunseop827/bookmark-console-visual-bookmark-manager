@@ -235,7 +235,7 @@ export const MESSAGES = m({
   'welcome.sourceLink': { ko: 'GitHub에서 보기', en: 'View on GitHub' },
   'welcome.claude': { ko: 'Claude와 함께 만들었습니다', en: 'Made with Claude' },
   'welcome.claudeAbout': { ko: 'Anthropic의 AI Claude와 바이브 코딩으로 설계하고 만들었습니다.', en: 'Designed and built by vibe coding with Claude, Anthropic’s AI.' },
-  'welcome.private': { ko: '내 데이터는 내 크롬에', en: 'Your data stays in your Chrome' },
+  'welcome.private': { ko: '개발자는 아무 데이터도 받지 않습니다', en: 'The developer receives none of your data' },
   'welcome.privateAbout': {
     ko: '외부 서버가 없습니다. 태그와 썸네일은 크롬 계정 동기화로만 저장되고, 사진은 이 PC에만 있습니다.',
     en: 'There is no server. Tags and thumbnails are kept by Chrome sync only, and photos stay on this computer.',
@@ -598,8 +598,8 @@ export const MESSAGES = m({
     en: 'Finding that image takes reading the page, so next Chrome asks whether the extension may access all websites.',
   },
   'previews.only': {
-    ko: '화면에 보이거나 곧 보일 북마크의 페이지만 쿠키 없이 읽습니다. 다른 페이지와 내부망 주소는 읽지 않습니다.',
-    en: 'Only the pages of bookmarks on screen, or about to be, are read, without cookies. No other page is, nor any address on your local network.',
+    ko: '화면에 보이거나 곧 보일 북마크의 페이지만 쿠키 없이 읽습니다. 다른 페이지는 읽지 않고, 집이나 회사 안에서 쓰는 숫자 주소(192.168.0.1 등)의 북마크는 건너뜁니다.',
+    en: 'Only the pages of bookmarks on screen, or about to be, are read, without cookies. No other page is read, and bookmarks to numeric addresses used inside a home or office, such as 192.168.0.1, are skipped.',
   },
   'previews.direct': {
     ko: '요청은 이 PC에서 그 사이트로 바로 갑니다. 개발자에게는 아무것도 보내지 않습니다.',

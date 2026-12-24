@@ -36,6 +36,14 @@ describe('i18n', () => {
     for (const key of keys) expect(MESSAGES, key).toHaveProperty([key]);
   });
 
+  it('has the same Korean words in index.html as in the messages (084)', () => {
+    // The page is written with them, and t() puts them in again once it runs: changed in one place only, they would differ.
+    const html = readFileSync('src/gallery/index.html', 'utf8');
+    const words = [...html.matchAll(/data-i18n="([^"]+)"[^>]*>([^<]*)</g)];
+    expect(words.length).toBeGreaterThan(80);
+    for (const [, key, text] of words) expect(text!.trim(), key).toBe(MESSAGES[key as MessageKey].ko);
+  });
+
   it('knows every key the quick add’s window marks in quick-add.html (078), in both languages', () => {
     const html = readFileSync('src/gallery/quick-add.html', 'utf8');
     const keys = [

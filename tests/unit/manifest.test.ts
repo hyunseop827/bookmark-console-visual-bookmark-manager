@@ -62,7 +62,7 @@ describe('manifest', () => {
     // Chrome and the store take at most 75 characters for a name, and 132 for the description (the
     // store's summary, as docs/STORE.md has it).
     for (const name of [en.appName!.message, ko.appName!.message]) expect([...name].length).toBeLessThanOrEqual(75);
-    expect(en.appDescription!.message).toBe('Your Chrome bookmarks as thumbnail tiles in a tab of their own, gathered with tags. No developer server: it stays in your Chrome.');
+    expect(en.appDescription!.message).toBe('Your Chrome bookmarks as thumbnail tiles in a tab of their own, gathered with tags. The developer receives none of your data.');
     expect(ko.appDescription!.message).toBe('크롬 북마크를 전용 탭에서 썸네일 타일로 펼쳐 보고, 태그로 모아 봅니다. 개발자 서버 없이 내 브라우저와 크롬 동기화에만 저장합니다.');
     for (const description of [en.appDescription!.message, ko.appDescription!.message]) expect([...description].length).toBeLessThanOrEqual(132);
   });
