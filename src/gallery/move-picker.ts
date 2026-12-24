@@ -103,8 +103,13 @@ interface FolderPickerParts {
 }
 
 interface FolderPicker {
-  /** Shows `choices` narrowed by what the field holds, the first of them marked, or with `keepMark` the one ↑↓ marked before. */
-  show(choices: readonly FolderChoice[], keepMark?: boolean): void;
+  /** Shows `choices` narrowed by what the field holds, the first of them marked. */
+  show(choices: readonly FolderChoice[]): void;
+  /**
+   * The folders as they are by now (086): shown at once, or, with one marked by a letter typed or ↑↓, from
+   * the next letter on, so that Enter takes the one marked.
+   */
+  update(choices: readonly FolderChoice[]): void;
   /** Takes its listeners away. */
   stop(): void;
 }
@@ -119,6 +124,8 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
   let choices: readonly FolderChoice[] = [];
   let shown: FolderChoice[] = [];
   let active = 0;
+  /** Something was typed, or ↑↓ pressed. */
+  let touched = false;
   const mark = (index: number) => {
     active = index;
     list.querySelectorAll<HTMLElement>('.move-option').forEach((option, i) => {
@@ -164,10 +171,15 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
     }
     mark(0);
   };
+  const onInput = () => {
+    touched = true;
+    draw();
+  };
   const onKey = (event: KeyboardEvent) => {
     if (event.isComposing) return;
     if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && shown.length > 0) {
       event.preventDefault();
+      touched = true;
       mark((active + (event.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length);
     } else if (event.key === 'Enter') {
       event.preventDefault();
@@ -185,20 +197,22 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
   const keepFocus = (event: MouseEvent) => {
     if ((event.target as Element | null)?.closest('.move-option')) event.preventDefault();
   };
-  filter.addEventListener('input', draw);
+  filter.addEventListener('input', onInput);
   filter.addEventListener('keydown', onKey);
   list.addEventListener('click', onClick);
   list.addEventListener('mousedown', keepFocus);
   return {
-    show(next, keepMark = false) {
-      const marked = keepMark && active > 0 ? shown[active]?.id : undefined;
+    show(next) {
       choices = next;
       draw();
-      const at = shown.findIndex((choice) => choice.id === marked);
-      if (at > 0) mark(at);
+    },
+    update(next) {
+      if (JSON.stringify(next) === JSON.stringify(choices)) return;
+      choices = next;
+      if (!touched || shown.length === 0) draw();
     },
     stop() {
-      filter.removeEventListener('input', draw);
+      filter.removeEventListener('input', onInput);
       filter.removeEventListener('keydown', onKey);
       list.removeEventListener('click', onClick);
       list.removeEventListener('mousedown', keepFocus);

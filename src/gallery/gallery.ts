@@ -4021,15 +4021,24 @@ function undoLast(): void {
   focusBeforeToast();
 }
 
+/** The folders moved to last (047, 078); none without storage. */
+function recentFolders(): string[] {
+  try {
+    return readRecent(localStorage.getItem(RECENT_FOLDERS_KEY));
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Asks which folder to move bookmark or folder `id` to (047), those in `recent` first: a field narrowing
- * them by name or path, ↑↓ to mark one (the first at first), Enter or a press to take it (move-picker.ts,
- * as the quick add's window does, 078). The window opens at once, so that it gets what is typed next, with
- * the folders the gallery has; right after a change, such as the last move, those are still the ones before
- * it (scheduleReload), so Chrome's are read too and shown as they come (086). Resolves the folder and the
- * name `id` goes by, or undefined on cancel or Escape.
+ * Asks which folder to move bookmark or folder `id` to (047), the ones moved to last first: a field
+ * narrowing them by name or path, ↑↓ to mark one (the first at first), Enter or a press to take it
+ * (move-picker.ts, as the quick add's window does, 078). The window opens at once, so that it gets what is
+ * typed next, with the folders the gallery has. Right after a change those are still the ones before it
+ * (scheduleReload), so Chrome's are read too, once the move before this one is made (`before`), and shown
+ * as they come (086). Resolves the folder's id, or undefined on cancel or Escape.
  */
-function askMoveTarget(id: string, recent: readonly string[]): Promise<{ name: string; folder: FolderChoice } | undefined> {
+function askMoveTarget(id: string, before: Promise<void>): Promise<string | undefined> {
   const dialog = document.getElementById('move-dialog') as HTMLDialogElement;
   const filter = document.getElementById('move-filter') as HTMLInputElement;
   const list = document.getElementById('move-list')!;
@@ -4037,69 +4046,63 @@ function askMoveTarget(id: string, recent: readonly string[]): Promise<{ name: s
   const target = onceClosed(dialog, () => {
     closed = true;
     picker.stop();
-    return dialog.returnValue === 'move' && picked ? { name, folder: picked } : undefined;
+    return dialog.returnValue === 'move' ? picked : undefined;
   });
-  let name = '';
-  let choices: readonly FolderChoice[] | undefined;
-  let picked: FolderChoice | undefined;
+  let picked: string | undefined;
   const picker = startFolderPicker({
     filter,
     list,
     idPrefix: 'move-option',
     pick: (folderId) => {
-      picked = choices?.find((choice) => choice.id === folderId);
+      picked = folderId;
       dialog.close('move');
     },
   });
-  const show = (nodes: ReadonlyMap<string, BookmarkNode>) => {
+  const offer = (nodes: ReadonlyMap<string, BookmarkNode>, show: (choices: FolderChoice[]) => void) => {
     const node = nodes.get(id);
     // Gone meanwhile: moving it says so.
     if (closed || !node) return;
-    name = nameOf(node);
-    document.getElementById('move-title')!.textContent = t('move.title', { name });
-    const now = folderChoices(nodes, rootId, id, recent);
-    if (JSON.stringify(now) === JSON.stringify(choices)) return;
-    choices = now;
-    picker.show(now, true);
+    document.getElementById('move-title')!.textContent = t('move.title', { name: nameOf(node) });
+    show(folderChoices(nodes, rootId, id, recentFolders()));
   };
   filter.value = '';
-  show(nodesById);
+  offer(nodesById, picker.show);
   dialog.returnValue = '';
   dialog.showModal();
   filter.focus();
   // Not read: the gallery's stay.
-  void readBookmarkTree().then((tree) => show(nodesOf(tree)), () => undefined);
+  void before.then(readBookmarkTree).then((tree) => offer(nodesOf(tree), picker.update), () => undefined);
   return target;
 }
 
+/** Done once the last press of 폴더로 옮기기 has moved its bookmark or folder, or not (086). */
+let lastMoveDone: Promise<void> = Promise.resolve();
+
 /**
  * Moves bookmark or folder `id` to a folder chosen in the move dialog (047), to its end; the toast
- * can put it back where it was. The folders moved to last are offered first. An edit in progress ends
- * (and is saved) first.
+ * can put it back where it was. An edit in progress ends (and is saved) first.
  */
-async function moveToFolder(id: string | undefined): Promise<void> {
+function moveToFolder(id: string | undefined): Promise<void> {
+  return (lastMoveDone = moveToChosen(id, lastMoveDone));
+}
+
+async function moveToChosen(id: string | undefined, before: Promise<void>): Promise<void> {
   await editDone;
   const node = id === undefined ? undefined : nodesById.get(id);
   if (!node || node.parentId === undefined || node.parentId === rootId || editing) return;
-  let recent: string[] = [];
+  const target = await askMoveTarget(node.id, before);
+  if (target === undefined) return;
   try {
-    recent = readRecent(localStorage.getItem(RECENT_FOLDERS_KEY));
-  } catch {
-    // Without storage, no folders are offered first.
-  }
-  const answer = await askMoveTarget(node.id, recent);
-  if (!answer) return;
-  const { name, folder } = answer;
-  try {
-    // Its place as it is now: something may have moved while the dialog was open.
-    const [from] = await chrome.bookmarks.get(node.id);
-    const moved = await chrome.bookmarks.move(node.id, { parentId: folder.id });
+    // Its place and both names as they are now: something may have changed while the dialog was open.
+    const [from = node, folder] = await chrome.bookmarks.get([node.id, target]);
+    const moved = await chrome.bookmarks.move(node.id, { parentId: target });
     try {
-      localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(withRecent(recent, folder.id)));
+      localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(withRecent(recentFolders(), target)));
     } catch {
       // Not kept: it is offered in its place next time.
     }
-    showStatus(folder.id === barId ? t('move.doneTop', { name }) : t('move.done', { name, folder: folder.name }), 'info', keepMoveBack(from ?? node, moved));
+    const name = nameOf(from);
+    showStatus(target === barId ? t('move.doneTop', { name }) : t('move.done', { name, folder: folderName(folder?.title ?? '') }), 'info', keepMoveBack(from, moved));
   } catch (error) {
     showStatus(t('move.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
   }

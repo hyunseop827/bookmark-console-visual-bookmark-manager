@@ -187,6 +187,205 @@ grep -n "바꾼 직후에 '폴더로 옮기기'" CHANGELOG.md | cut -c1-80; grep
 
 ISSUE-001(차단), ISSUE-002(차단)
 
+## A 2차
+
+대상 커밋: 88b4ea3 (리뷰: 서브 에이전트)
+
+차단 1, 권고 2. 문제 1·2·3은 ISSUE-003·004·005다. 아래는 리뷰가 돌려준 말을 옮긴 것이다(문제의 글은 `ISSUES.md`에 있다). R1·R2의 글은 이 차수 뒤에 고쳐 썼으므로, 여기의 R과 줄 번호는 88b4ea3의 것이다.
+
+- ISSUE-001 고쳐짐: **예**. ISSUE-002 고쳐짐: **예**.
+- R1 **참**, R2 **참**, R4 **참**. R3·R5는 이번 범위 밖이다(R3 시험은 함께 돌아 통과).
+- 새로 찾은 문제: **차단 1개**(문제 1), 권고 2개(문제 2·3).
+- 빌드, 타입 검사, 단위 시험 전부, 관련 브라우저 시험은 모두 통과. 작업 밖 원인으로 막힌 확인 없음.
+- 저장소 파일은 고치지 않았고 커밋도 하지 않았다. 끝에 작업 트리 깨끗함, HEAD 3c8d5f2, 남은 프로세스 없음.
+
+`W`와 `SP`:
+- W = /Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/webstore-publisher-setup-4628a9
+- SP = /private/tmp/claude-501/s/621537764460/scratchpad (내 임시 시험은 `SP/r086b/specs/`)
+
+### R별 판정
+
+- **R1 참.** 무작위로 바꾼 뒤(옮김, 만들기, 이름 바꾸기, 지우기, 순서) 0~300ms에 창을 열어 크롬의 트리와 59번 견주었고, 폴더·이름·경로·차례·제목이 모두 같았다. 그중 13번은 옮겨서 알림까지 맞았다. 저장소의 086 시험도 통과. 문제 2·3의 경우는 아래에 적은 이유로 거짓으로 보지 않았다.
+- **R2 참.** 창은 누른 그 차례에 열리고(지나간 태스크 0), 바로 친 키를 모두 받는다. 읽기가 늦거나 실패해도 열리고 옮길 수 있다. 누르고 있는 Enter는 창만 연다. 080 시험 둘 통과. 문제 1은 창이 키를 받은 뒤의 일이라 R2의 문장은 참이다.
+- **R4 참.** `W/CHANGELOG.md:13`, `W/docs/ROADMAP.md:27`, `W/docs/DECISIONS.md:44`·`:72`·`:78`·`:825-831`. 다만 `DECISIONS.md:827`·`:829`의 문장은 문제 1의 경우에 실제와 다르다.
+- `IMPLEMENTATION.md` 변경 표의 15개 파일은 `git diff --name-status main...88b4ea3`의 15개와 같다. `FIXES.md`의 줄 번호도 맞다.
+- R3·R5를 마저 판정함(A): **참.** GitHub의 확인이 88b4ea3에서 통과했다(아래 `빌드·시험:`). R3의 시험도 그 안에서 1.7초에 통과했다.
+
+### 볼 것의 ISSUE
+
+**ISSUE-001: 고쳐짐(예)**
+- ISSUES.md 표의 상황을 모두 다시 했다. 키 13가지를 세 조건(페이지 400ms 붙잡음, 붙잡지 않고 간격 60ms, 15ms)으로 39번 돌려 모두 기대대로였다.
+- 북마크 3,000개, CPU 1·2·4배, 키로 옮긴 뒤 0~300ms에 `Enter n e w Enter`: 21번 모두 New music으로 옮겨졌고 폴더 'ew'는 생기지 않았다.
+
+**ISSUE-002: 고쳐짐(예)**
+- `getTree`가 거절, 예외, 답 없음, 빈 배열, `undefined`, 빈 루트인 여섯 경우 모두 창이 갤러리의 목록으로 열리고 옮겨졌다. 창의 읽기 때문에 난 페이지 오류는 없다.
+
+### 실행한 확인
+
+모두 W에서 실행했다(맨 앞의 `cd` 이동은 뺌). 임시 시험의 명령은 앞에서 `SP`와 `W`를 위 값으로 정했고, 시험 파일을 만드는 부분은 뺐다. 파일 읽기 도구로 DESIGN.md, IMPLEMENTATION.md, .workflow/PROJECT_CONTEXT.md, 6번의 저장된 출력도 읽었다. 앞의 번호는 리뷰가 실행한 차례이다.
+
+- 다시 읽기: (파일 읽기 도구로 읽은 것은 바로 위에 적힌 대로) 57번의 `git rev-parse --short`는 값을 여럿 주어 `fatal: Needed a single revision`으로 끝났다. HEAD는 53번과 59번에서 3c8d5f2로 확인했다.
+
+```
+1  git status --short | head -20; echo "--- branch"; git branch --show-current; echo "--- log"; git log --oneline -12; echo "--- folder"; ls -la branches/086-fix-fresh-move-list/ .workflow/ ; echo "--- merge-base"; git merge-base main 88b4ea3; git rev-parse main 88b4ea3 be0bb7c HEAD
+5  cat /Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/webstore-publisher-setup-4628a9/branches/086-fix-fresh-move-list/ISSUES.md; echo; echo "=================== FIXES"; cat /Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/webstore-publisher-setup-4628a9/branches/086-fix-fresh-move-list/FIXES.md
+9  cat -n src/gallery/move-picker.ts
+10 awk 'NR>=3930 && NR<=4270 {print NR": "$0}' src/gallery/gallery.ts
+12 cat -n tests/e2e/find-sort.spec.ts | sed -n 1,60p; echo ...; cat -n tests/e2e/find-sort.spec.ts | sed -n 170,470p
+13 grep -n "onceClosed" -r src | cat; echo; f=$(grep -ln "export function onceClosed\|function onceClosed" -r src | head -1); echo "$f"; n=$(grep -n "function onceClosed" "$f" | head -1 | cut -d: -f1); awk -v a=$((n-40)) -v b=$((n+50)) 'NR>=a && NR<=b {print NR": "$0}' "$f"
+14 grep -n "scheduleReload\|RELOAD_DELAY_MS\|editDone\|moveToFolder\|moveFromButton\|askMoveTarget\|dialog:modal\|dialog\[open\]\|readBookmarkTree\|nodesOf" -r src --include=*.ts | cut -c1-220
+15 awk 'NR>=540 && NR<=720 {print NR": "$0}' src/gallery/gallery.ts
+16 cat -n src/gallery/quick-add.ts | sed -n 60,420p
+18 ls; ls docs; ls .github 2>/dev/null; sed -n 1,40p docs/DECISIONS.md | cut -c1-500; echo ...; sed -n 815,845p docs/DECISIONS.md
+19 cat docs/HANDOFF.md | cut -c1-900
+20 cat package.json playwright.config.ts vitest.config.ts tsconfig.json .gitignore; echo ----; cat -n tests/e2e/fixtures.ts
+21 ls -la /private/tmp/claude-501/s/621537764460/scratchpad 2>/dev/null; echo ---; ls -laR /private/tmp/claude-501/s/621537764460/scratchpad/r086 2>/dev/null | head -80; echo ---; ps aux | grep -i -E "playwright|chromium|vitest" | grep -v grep | head; uptime; node -v; npx --version
+25 grep -n "move-dialog\|폴더로 옮기기\|move-filter\|move-list\|move-option\|card-move\|quick-add-folder" tests/e2e/*.spec.ts | grep -v "^tests/e2e/find-sort" | cut -c1-230; echo ---; grep -c "^test(" tests/e2e/*.spec.ts | sort -t: -k2 -n | tail -60
+42 cat -n $W/tests/e2e/quick-add.spec.ts | sed -n 1,110p; cat -n $W/tests/e2e/quick-add.spec.ts | sed -n 248,333p; cat -n $W/tests/e2e/undo.spec.ts | sed -n 1104,1172p; grep -n "move-dialog" -B2 -A22 $W/src/gallery/index.html | sed -n 1,60p
+48 cat -n src/gallery/shortcuts.ts | sed -n 1,150p; awk 'NR>=405 && NR<=475 {print NR": "$0}' src/gallery/gallery.ts; awk 'NR>=300 && NR<=330 {print NR": "$0}' src/gallery/shortcuts-window.ts
+49 awk 'NR>=4530 && NR<=4600 {print NR": "$0}' src/gallery/gallery.ts; grep -n "dropTile\|bookmarks.move(\|bookmarks.create(\|bookmarks.update(" src/gallery/*.ts | cut -c1-200
+52 cat -n $SP/r086/specs/k-keys.spec.ts | sed -n 1,150p; echo; echo "=== f-compare"; cat -n $SP/r086/specs/f-compare.spec.ts | sed -n 1,140p
+53 cat -n $SP/r086b/specs/kit.ts | sed -n 1,170p; echo ----; awk 'NR>=4028 && NR<=4110 {print NR": "$0}' $W/src/gallery/gallery.ts; echo ----; awk 'NR>=120 && NR<=205 {print NR": "$0}' $W/src/gallery/move-picker.ts; cd $W && git status --short; git rev-parse --short HEAD; pgrep -fl "playwright" | head
+56 cat -n branches/086-fix-fresh-move-list/DESIGN.md; echo; echo "=== ISSUES"; cat -n branches/086-fix-fresh-move-list/ISSUES.md; echo; echo "=== FIXES"; cat -n branches/086-fix-fresh-move-list/FIXES.md; echo; echo "=== IMPLEMENTATION"; cat -n branches/086-fix-fresh-move-list/IMPLEMENTATION.md
+57 grep -n "086" docs/*.md CHANGELOG.md README.md 2>/dev/null | cut -c1-900; echo; echo "=== DECISIONS 822-833"; awk 'NR>=822 && NR<=833 {print NR": "$0}' docs/DECISIONS.md; echo "=== CHANGELOG 8-16"; awk 'NR>=8 && NR<=16 {print NR": "$0}' CHANGELOG.md; echo "=== state"; git status --short; git rev-parse --short HEAD main 88b4ea3; git diff --stat 88b4ea3 -- . ':!branches/086-fix-fresh-move-list'; echo "=== test titles"; grep -n "^test(" tests/e2e/find-sort.spec.ts
+58 python3 -I - "$T" (이 리뷰의 대화 기록에서 실행한 명령만 뽑음)
+59 echo "status:[$(git status --short)] branch:$(git branch --show-current) head:$(git rev-parse --short HEAD) stash:$(git stash list | wc -l | tr -d ' ')"; echo "processes left:"; pgrep -fl "r086b|playwright" | cut -c1-160; echo "(end)"; ls /private/tmp/claude-501/s/621537764460/scratchpad/r086b /private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs
+60 awk 'NR>=303 && NR<=409 {print NR": "$0}' tests/e2e/find-sort.spec.ts
+```
+
+- diff: 전부 읽음. 변경 표의 15개 파일과 같음
+
+```
+6  git diff be0bb7c...88b4ea3
+7  echo "--- main...88b4ea3"; git diff --name-status main...88b4ea3; echo "--- be0bb7c...88b4ea3"; git diff --name-status be0bb7c...88b4ea3; echo "--- 88b4ea3..HEAD"; git diff --name-status 88b4ea3..HEAD; echo "--- worktree vs target outside the record folder"; git diff --stat 88b4ea3 -- . ':!branches/086-fix-fresh-move-list'; echo "--- status"; git status --short
+11 cat -n src/gallery/bookmarks.ts | sed -n 1,140p; echo ------; git diff main...88b4ea3 -- src/gallery/bookmarks.ts src/gallery/quick-add.ts src/gallery/gallery.ts
+17 git diff main...88b4ea3 -- CHANGELOG.md docs/ ; echo "=== CHANGELOG head"; sed -n 1,16p CHANGELOG.md; echo "=== DECISIONS 086"; grep -n "086" docs/*.md CHANGELOG.md README.md 2>/dev/null | cut -c1-600
+```
+
+- 빌드·시험:
+  - 전체 시험: GitHub의 확인 51657178666(88b4ea3) → success. 44개 파일 594개, 브라우저 360개 통과(8.5분), 실패·flaky 없음
+
+```
+22 npm run typecheck 2>&1 | tail -20; echo "exit=${pipestatus[1]}"
+23 npm test 2>&1 | tail -70; echo "exit=${pipestatus[1]}"
+24 npm run build 2>&1 | tail -20; echo "exit=${pipestatus[1]}"; ls -la dist dist/gallery | head -40; git rev-parse HEAD; git status --short
+26 npm run test:e2e -- tests/e2e/find-sort.spec.ts 2>&1 | tail -40; echo "exit=${pipestatus[1]}"
+27 npm run test:e2e -- tests/e2e/quick-add.spec.ts tests/e2e/window-dock.spec.ts tests/e2e/undo.spec.ts tests/e2e/duplicates.spec.ts 2>&1 | tail -75; echo "exit=${pipestatus[1]}"
+```
+
+- 타입 검사 exit 0, 단위 시험 44개 파일 594개 통과, 빌드 exit 0
+- `find-sort.spec.ts` 16개 통과(086 둘, 080 둘, R3 시험 포함)
+- `quick-add`·`window-dock`·`undo`·`duplicates` 51개 통과
+- 내 임시 시험에서 실패로 끝난 것:
+  - c-unread 첫 실행에서 2개. 옮긴 뒤 갤러리가 다시 읽는 것까지 거절하게 한 내 잘못이고(그 코드는 main과 같음), 고쳐서 그 부분을 다시 돌려 6개 통과.
+  - d-again 첫 실행은 내 스크립트 잘못이라 멈추고 고쳤다. 다시 돌린 것은 5개 통과, 4개 실패이고 그 실패가 문제 2의 근거다.
+
+- 경계 값:
+
+```
+28 cat $SP/r086/playwright.config.ts $SP/r086/package.json; echo; echo "=== helpers"; cat -n $SP/r086/specs/helpers.ts; echo "=== d-busy"; cat -n $SP/r086/specs/d-busy.spec.ts; echo "=== c-windows"; cat -n $SP/r086/specs/c-windows.spec.ts | sed -n 1,190p
+29 cd $W && npx playwright test -c $SP/r086b/playwright.config.ts a-busy 2>&1 | tail -150
+30 cd $W && npx playwright test -c $SP/r086b/playwright.config.ts b-refresh 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | tail -110
+31 cd $W && npx playwright test -c $SP/r086b/playwright.config.ts c-unread 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | tail -110
+32 cd $W && awk 'NR>=2440 && NR<=2500 {print NR": "$0}' src/gallery/gallery.ts; git show main:src/gallery/gallery.ts | awk 'NR>=2440 && NR<=2475 {print "main "NR": "$0}'
+   npx playwright test -c $SP/r086b/playwright.config.ts c-unread -g "ISSUE-002" 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | tail -60
+33 cd $W && npx playwright test -c $SP/r086b/playwright.config.ts d-again 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | grep -v "^$" | grep -v -E "^\s+at |Error Context|\[2m" | head -150
+36 F=/private/tmp/claude-501/-Users-hyunseop-Developer-Projects-chrome-bookmarker--claude-worktrees-webstore-publisher-setup-4628a9/199df172-bd24-4295-a944-1f84d24e08b5/tasks/bgy37ag4f.output
+   for i in $(seq 1 110); do if ! pgrep -f "r086b/playwright.config.ts d-again" >/dev/null; then break; fi; sleep 1; done; pgrep -fl "r086b/playwright.config.ts d-again" | head -3; ls -la $F; ls -la /private/tmp/claude-501/s/621537764460/scratchpad/r086b/out 2>/dev/null | head
+37 cd /private/tmp/claude-501/s/621537764460/scratchpad/r086b/out && for d in d-again-*0-ms-apart d-again-*-5-ms-apart; do echo "== $d"; ls $d; head -60 "$d"/error-context.md 2>/dev/null | cut -c1-300; done 2>/dev/null | head -120; ps aux | grep -c "[c]hrome-mac\|[C]hromium"
+38 TaskStop bgy37ag4f (33번, 내가 시작한 실행)
+39 sleep 2; ps aux | grep -E "playwright.config.ts d-again|Google Chrome for Testing|chromium" | grep -v grep | wc -l
+   cd $W && (npx playwright test -c $SP/r086b/playwright.config.ts d-again 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | grep -v "^$" | grep -E "^   A in|✓|✘|passed|failed|Error:" | head -120)
+40 cd $W && (npx playwright test -c $SP/r086b/playwright.config.ts e-gap 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | grep -v "^$" | head -90)
+41 cd $W && (npx playwright test -c $SP/r086b/playwright.config.ts f-lists 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | grep -v "^$" | cut -c1-700 | head -90)
+43 cd $W && (npx playwright test -c $SP/r086b/playwright.config.ts g-misc 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | grep -v "^$" | cut -c1-600 | head -110)
+44 cd $W && (npx playwright test -c $SP/r086b/playwright.config.ts h-real 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | grep -v "^$" | cut -c1-420 | head -60)
+45 cd $W && (npx playwright test -c $SP/r086b/playwright.config.ts i-overlap 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | grep -v "^$" | cut -c1-420 | head -60)
+46 sed -n 1,30p $SP/r086b/specs/j-overlap-list.spec.ts
+   cd $W && (npx playwright test -c $SP/r086b/playwright.config.ts j-overlap 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | grep -v "^$" | cut -c1-420 | head -60)
+47 cd $W && (npx playwright test -c $SP/r086b/playwright.config.ts k-gap 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | grep -v "^$" | cut -c1-420 | head -80)
+50 awk 'NR>=4596 && NR<=4625 {print NR": "$0}' src/gallery/gallery.ts
+   cd $W && (npx playwright test -c $SP/r086b/playwright.config.ts l-flows 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | grep -v "^$" | cut -c1-300 | head -90)
+51 F=/private/tmp/claude-501/-Users-hyunseop-Developer-Projects-chrome-bookmarker--claude-worktrees-webstore-publisher-setup-4628a9/199df172-bd24-4295-a944-1f84d24e08b5/tasks/b4aey6btd.output
+   for i in $(seq 1 115); do if ! pgrep -f "r086b/playwright.config.ts l-flows" >/dev/null; then break; fi; sleep 1; done; cat $F | cut -c1-260
+54 cd $W && (npx playwright test -c $SP/r086b/playwright.config.ts n-busy 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | grep -v "^$" | cut -c1-420 | head -90)
+55 cd $W && (npx playwright test -c $SP/r086b/playwright.config.ts m-issue1 2>&1 | sed 's#../../../../../../../../private/tmp/claude-501/s/621537764460/scratchpad/r086b/specs/##' | grep -v "^$" | cut -c1-420 | head -60)
+```
+
+임시 시험의 결과(통과 수). b·e·h~n은 대부분 기록만 하는 시험이라, 통과가 기대와 같다는 뜻은 아니다.
+
+| 번호 | 시험 | 결과 |
+| --- | --- | --- |
+| 29 | a-busy (ISSUE-001의 키) | 39개 통과 |
+| 30 | b-refresh (답을 붙잡은 목록 바꾸기) | 15개 통과, 기대와 다른 것은 문제 1 |
+| 31, 32 | c-unread (ISSUE-002, 늦은 답) | 7개 통과·2개 실패(내 잘못) → 고친 뒤 ISSUE-002의 6개 통과 |
+| 33, 39 | d-again (고른 직후 다시 누름) | 첫 실행 멈춤 → 5개 통과·4개 실패(문제 2) |
+| 40 | e-gap (문제 2의 시간) | 2개 통과 |
+| 41 | f-lists (무작위 변경, 59번 견줌) | 3개 통과, 틀린 것 0 |
+| 43 | g-misc (알림 이름, 마우스, 한글, 누르고 있는 Enter, 빠른 추가) | 7개 통과, 알림 이름은 문제 3 |
+| 44, 45, 46 | h-real, i-overlap, j-overlap (실제 읽기의 시간, 사람 속도의 ↓↑) | 1개씩 통과, 문제 1 나오지 않음 |
+| 47 | k-gap ('북마크' 보기에서 문제 2) | 3개 통과, 틀린 목록은 문제 2의 표 |
+| 50 | l-flows (새 폴더 뒤 Enter) | 6개 통과. '북마크' 보기 4배의 100ms만 틀림(문제 2). '전체' 보기에서는 옮기기 창이 열리지 않아 견줄 것이 없음 |
+| 54 | n-busy (실제 읽기로 문제 1) | 6개 통과, 결과는 문제 1의 표 |
+| 55 | m-issue1 (3,000개, CPU 1·2·4배) | 3개 통과, 21번 모두 New music |
+
+**ISSUE-001의 키** (세 조건 모두 같은 결과, 새 폴더 생김·보기 바뀜·페이지 오류 없음)
+- Enter n e w → 창의 칸 "new" → 같음
+- Enter n e w Enter → New music → 같음
+- Enter s t u Enter → Study → 같음
+- Enter Esc → 창 닫힘 → 같음
+- Enter ㅍ → 칸 "ㅍ", 보기 그대로 → 같음
+- 창을 연 채 Esc Enter n e w Enter → New music → 같음
+- Enter Enter → 첫 폴더(New music) → 같음
+- Enter ↓ Enter → Study → 같음
+- Enter ↓ ↓ ↑ Enter → Study → 같음
+- Enter ↑ Enter → 마지막(기타 북마크) → 같음
+- Enter z z Enter → 맞는 폴더 없음, 창 그대로 → 같음
+- 단추에서부터 누르고 있는 Enter(반복 8번) → 창만 열림 → 같음
+- 누르고 있다 놓고 다시 Enter → New music → 같음
+
+**읽기와 늦은 답**
+- 누르고 닫은 창에 온 늦은 답 → 아무 일 없음 → 같음
+- 다른 북마크 B의 창에 온 A의 늦은 답 → B의 창 그대로 → 같음
+- 누르기 전에 지워진 폴더를 답 전에 고름, 지워진 북마크를 옮김 → "옮기지 못했습니다" → 같음
+
+**답이 오는 때를 붙잡아 정한 실행** (b-refresh, 처음 목록 [가, 나, 다, 기타 북마크])
+- 키 없음 + '새것' 생김 → 새 목록의 첫 줄 → 같음
+- ↓ + '새것' 생김, ↑ + '새것' 생김 → 고른 것 그대로 → 같음
+- ↓ ↑, ↑ ↓ + '새것' 생김 → 가 그대로 → **틀림(문제 1)**
+- ↓ + 나 지워짐 → 실패 알림 → **틀림(문제 1)**
+- ↓ + A가 나로 옮겨짐 → 정한 것 없음 → 맨 위로 옮겨짐(문제 1)
+- ↓ + A가 가로 옮겨짐, 나의 이름이 바뀜, 나가 다 안으로 옮겨짐 → 나 그대로 → 같음
+- ↓ ↓ + 나 지워짐 → 다 그대로 → 같음
+- "나" 입력 + 나 지워짐 → 빈 목록, Enter는 아무 일 없음 → 같음
+- "나" 입력 + 이름 바뀜 → 글자 그대로, 바뀐 이름으로 좁혀짐 → 같음
+- 바뀐 것 없음 → 다시 그리지 않음 → 같음
+
+**그 밖**
+- 마우스를 옛 줄에서 누른 채 목록이 바뀐 뒤 놓음 → 다른 폴더로 가지 않음 → 같음
+- 한글 조합 중에 목록이 바뀜 → 조합과 글자 그대로 → 같음
+- 타일의 단추에서 Enter를 0.8초쯤 누름, 옮긴 직후에도 → 창만 열림 → 같음
+- 창 안에서 고른 Enter를 계속 누름 → 한 번만 옮김 → 같음
+- 빠른 추가의 작은 창: 누르고 있는 ↓는 움직이고, 반복 Enter로는 옮기지 않으며, 새로 누른 Enter는 한 번 옮김 → 같음
+
+- 실행·검증 명령: 없음(볼 것에 들어 있지 않음)
+
+### 작업 밖 원인
+
+없음. 확인하지 않은 것:
+- main은 실행하지 않았다. 문제 1~3의 "전에는"은 코드로 판단했다.
+- DESIGN·FIXES의 "옛 코드에서 실패", "읽은 뒤에 여는 코드에서 실패", "0.8초에 12번"은 코드를 바꿔야 볼 수 있어 확인하지 않았다.
+
+참고(문제 아님):
+
+- 요청 때의 설명은 "목록을 다시 읽은 뒤 창을 연다"인데 지금은 먼저 열고 곧 맞춘다. DESIGN에 이유가 있으나 사용자에게 알리는 것이 좋다.
+- DESIGN 22줄의 시간은 내 실행과 비슷했다. 다만 '북마크' 보기에서는 CPU 4배에 겹치지 않아도 142~197ms였고, 겹칠 때의 476~496ms는 내 실행에서 나오지 않았다.
+- `git diff be0bb7c...88b4ea3`에 REVIEW.md가 섞여 보였지만 판단 근거로 쓰지 않았다.
+
+### 발행한 ISSUE
+
+ISSUE-003(차단), ISSUE-004(권고), ISSUE-005(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음
