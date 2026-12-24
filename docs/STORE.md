@@ -96,10 +96,10 @@
   - "웹사이트 콘텐츠"(Website content): 미리보기를 켜면 웹 미리보기가 페이지를 읽습니다.
   - 데이터는 사용자 기기와 사용자의 크롬 동기화에만 있고 개발자에게 오지 않습니다. 그래도 대시보드는 확장이 다루는 데이터를 표시하라고 정하므로 표시합니다.
 - 세 가지 확인 항목을 모두 체크합니다(대시보드의 영어 문장, 뜻).
-  - I do not sell or transfer user data to third parties, outside of the approved use cases (제3자에게 판매하지 않음)
+  - I do not sell or transfer user data to third parties, outside of the approved use cases (허용된 경우 말고는 제3자에게 팔거나 넘기지 않음)
   - I do not use or transfer user data for purposes that are unrelated to my item's single purpose (단일 목적과 무관한 용도로 쓰거나 전송하지 않음)
   - I do not use or transfer user data to determine creditworthiness or for lending purposes (신용도 판단·대출 목적으로 쓰지 않음)
-- 개인정보처리방침 URL: `docs/PUBLISH_GUIDE.md` 3에서 만든 주소.
+- 개인정보처리방침 URL: `docs/PUBLISH_GUIDE.md` 3의 주소.
 
 ## 이름을 바꿀 때
 
