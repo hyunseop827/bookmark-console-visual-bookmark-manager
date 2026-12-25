@@ -106,10 +106,11 @@ interface FolderPicker {
   /** Shows `choices` narrowed by what the field holds, the first of them marked. */
   show(choices: readonly FolderChoice[]): void;
   /**
-   * The folders as they are by now (086): shown at once, or, once something is typed, ↑↓ marked one or one
-   * is pressed, from the next letter on, so that the folder taken is the one seen.
+   * The folders as they are by now (086): shown at once, or, once something is typed, ↑↓ marked one or
+   * anything is pressed, from the next letter on, so that the folder taken is the one seen. `also` shows what
+   * else is told with them: only a press keeps it for the next letter too.
    */
-  update(choices: readonly FolderChoice[]): void;
+  update(choices: readonly FolderChoice[], also: () => void): void;
   /** Takes its listeners away. */
   stop(): void;
 }
@@ -126,8 +127,12 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
   let active = 0;
   /** What the ones shown were narrowed by. */
   let typed = '';
-  /** Something was typed, ↑↓ marked one, or one was pressed. */
+  /** Something was typed, or ↑↓ marked one. */
   let touched = false;
+  /** Something was pressed, on a folder or not (onPress). */
+  let pressed = false;
+  /** What else was told since (update). */
+  let late: (() => void) | undefined;
   const mark = (index: number) => {
     active = index;
     list.querySelectorAll<HTMLElement>('.move-option').forEach((option, i) => {
@@ -178,6 +183,8 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
     // The Enter that ends a Korean syllable first says the letters already there again.
     if (filter.value === typed) return;
     touched = true;
+    late?.();
+    late = undefined;
     draw();
   };
   const onKey = (event: KeyboardEvent) => {
@@ -199,9 +206,12 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
     const id = optionAt(event)?.dataset.folderId;
     if (id !== undefined) pick(id);
   };
-  // Not mousedown: a finger's comes only as it is let go.
+  // A press takes what is there as it is let go, and the window grows and shrinks with its folders and title:
+  // pressed anywhere in it, above or below, it stays as it is. Beside it none of it comes (the second press of
+  // a double one on 독's button). Not mousedown: a finger's comes only as it is let go.
   const onPress = (event: PointerEvent) => {
-    if (optionAt(event)) touched = true;
+    const { left, right } = (list.closest('dialog') ?? list).getBoundingClientRect();
+    if (event.clientX >= left && event.clientX <= right) pressed = true;
   };
   // A press on a folder leaves focus in the field (the quick add's window stays open).
   const keepFocus = (event: MouseEvent) => {
@@ -210,24 +220,26 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
   filter.addEventListener('input', onInput);
   filter.addEventListener('keydown', onKey);
   list.addEventListener('click', onClick);
-  list.addEventListener('pointerdown', onPress);
   list.addEventListener('mousedown', keepFocus);
+  doc.addEventListener('pointerdown', onPress);
   return {
     show(next) {
       choices = next;
       draw();
     },
-    update(next) {
+    update(next, also) {
+      if (pressed) late = also;
+      else also();
       if (JSON.stringify(next) === JSON.stringify(choices)) return;
       choices = next;
-      if (!touched || shown.length === 0) draw();
+      if (!pressed && (!touched || shown.length === 0)) draw();
     },
     stop() {
       filter.removeEventListener('input', onInput);
       filter.removeEventListener('keydown', onKey);
       list.removeEventListener('click', onClick);
-      list.removeEventListener('pointerdown', onPress);
       list.removeEventListener('mousedown', keepFocus);
+      doc.removeEventListener('pointerdown', onPress);
     },
   };
 }

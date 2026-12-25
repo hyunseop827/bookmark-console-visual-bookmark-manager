@@ -4058,15 +4058,19 @@ function askMoveTarget(id: string, before: Promise<void>): Promise<string | unde
       dialog.close('move');
     },
   });
-  const offer = (nodes: ReadonlyMap<string, BookmarkNode>, show: (choices: FolderChoice[]) => void) => {
+  const offer = (nodes: ReadonlyMap<string, BookmarkNode>, show: (choices: FolderChoice[], title: () => void) => void) => {
     const node = nodes.get(id);
     // Gone meanwhile: moving it says so.
     if (closed || !node) return;
-    document.getElementById('move-title')!.textContent = t('move.title', { name: nameOf(node) });
-    show(folderChoices(nodes, rootId, id, recentFolders()));
+    show(folderChoices(nodes, rootId, id, recentFolders()), () => {
+      document.getElementById('move-title')!.textContent = t('move.title', { name: nameOf(node) });
+    });
   };
   filter.value = '';
-  offer(nodesById, picker.show);
+  offer(nodesById, (choices, title) => {
+    title();
+    picker.show(choices);
+  });
   dialog.returnValue = '';
   dialog.showModal();
   filter.focus();

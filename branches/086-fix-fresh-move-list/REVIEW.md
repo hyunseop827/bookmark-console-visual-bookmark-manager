@@ -707,6 +707,126 @@ ISSUE-004·006·007·008은 `확인됨`으로 바꾸었다.
 
 ISSUE-009(차단)
 
+## A 5차
+
+대상 커밋: 2987ded (리뷰: 서브 에이전트)
+
+차단 2, 권고 0. 문제 1은 ISSUE-010, 문제 2는 ISSUE-011이다. 아래는 리뷰가 돌려준 말을 옮긴 것이다(두 문제와 고치는 길의 글은 `ISSUES.md`에 있다). R1·R2의 글은 이 차수 뒤에 고쳐 썼으므로, 여기의 R과 줄 번호는 2987ded의 것이다.
+
+**차단 2, 권고 0입니다.** ISSUE-009에 적힌 경우는 모두 고쳐졌습니다. 하지만 누르는 동안 늦게 온 답이 창의 크기를 바꾸면, 손가락은 아직 고르지 않은 폴더로 북마크를 옮깁니다.
+- 문제 1: 줄을 누르는 동안 제목의 줄 수가 바뀔 때
+- 문제 2: 줄이 아닌 '취소'나 찾는 칸을 누르고 있을 때
+
+둘 다 크롬의 답(`getTree`)을 일부러 늦춰 만든 경우입니다. 늦추지 않은 88번에서는 사람이 보고 누를 만한 때에 생기지 않았습니다. 임시 번들에서는 한 가지 수정으로 둘 다 없어졌습니다.
+
+아래에서 `W`, `S`, `D`는 이렇습니다.
+- `W=/Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/webstore-publisher-setup-4628a9`
+- `S=/private/tmp/claude-501/s/621537764460/scratchpad`
+- `D=$S/r086g`
+
+### R별 판정
+
+- **R2: 거짓.** DESIGN.md:14는 "누른 줄에서 뗀 마우스나 손가락은 보고 고른 폴더로 옮긴다"고 합니다. 문제 1에서는 '나'를 누른 손가락이 '가'나 '하나'로 옮깁니다. 글자, ↑↓, 한글 조합 중의 Enter, 줄이 끼거나 지워지는 경우는 맞습니다.
+- **R4: 참.** `CHANGELOG.md:13`, `docs/ROADMAP.md:27`, `docs/DECISIONS.md:825-833`에 있습니다. DECISIONS 829줄에 `pointerdown`에서 세는 것과 그 까닭이 있습니다.
+- **R1, R3:** 볼 것이 아니어서 판정하지 않았습니다. 관련 시험은 통과했습니다.
+- **R5:** 담당이 GitHub의 확인으로 봅니다.
+
+- R3·R5(A): **참.** GitHub의 확인이 2987ded에서 통과했다(아래 `빌드·시험:`). R3의 시험도 그 안에서 1.7초에 통과했다.
+
+### 볼 것의 ISSUE
+
+ISSUE-009: 고쳐졌는가 — 예. `확인됨`으로 바꾸었다.
+
+- 적힌 경우(새 폴더 0·1·2개, 누른 '나'가 지워짐)를 손가락과 마우스로 다시 실행했고 모두 기대대로입니다(a-press 11/11, g-touch-cause 4/4).
+- 더한 시험은 고친 것을 지킵니다. 임시 번들에서 `pointerdown`을 `mousedown`으로 되돌리니 'folders told late…'가 '공부' 대신 '가요'로 가서 실패했습니다.
+- FIXES.md의 줄 번호가 맞고, IMPLEMENTATION.md의 표도 실제 파일 16개와 같습니다.
+
+### 실행한 확인
+
+`W`에서 실행했습니다. 출력을 저장하고 자르는 `| tee`, `| grep`, `| tail`, `| cut`만 뺐습니다.
+
+- 다시 읽기:
+
+7. 기록 문서, 규칙 문서, 소스, 시험은 `cat`·`sed`·`awk`·`grep`으로 읽음. CHANGELOG·ROADMAP 쓰는 법을 지켰음
+
+- diff:
+
+1. `git status --short && git rev-parse HEAD && git log --oneline -20 && ls -la branches/086-fix-fresh-move-list/ && git merge-base main 2987ded && git rev-parse main`: 깨끗함. HEAD 165b7d9, main과 merge-base는 f1a0439
+2. `git diff --stat 77ec73f...2987ded && git diff 77ec73f...2987ded`: 8개 파일(+175 −17), 모두 읽음
+3. `git diff --name-status 2987ded HEAD`: FIXES.md 하나
+4. `git diff --name-status main...2987ded`: 16개, IMPLEMENTATION.md의 표와 같음
+5. `git diff --name-status 77ec73f...2987ded`, `git log --format='%h %an %ad %s' --date=iso 77ec73f..HEAD`
+6. `git show main:src/gallery/gallery.ts`, `git show main:src/gallery/move-picker.ts`, `git show 2987ded:src/gallery/gallery.ts`, `git show 2987ded:src/gallery/move-picker.ts`: 읽기만
+
+- 빌드·시험:
+  - 전체 시험: GitHub의 확인 51685900914(2987ded) → success. 44개 파일 594개, 브라우저 361개 통과(8.5분), 실패·flaky 없음
+
+8. `npm run build`: 성공
+9. `npm run typecheck`: 통과
+10. `npm test`: 44개 파일, 594개 통과
+11. `npm run test:e2e -- tests/e2e/find-sort.spec.ts tests/e2e/folders.spec.ts tests/e2e/quick-add.spec.ts tests/e2e/undo.spec.ts`: 68개 통과
+
+- 경계 값:
+
+**앞 리뷰의 스크립트**(출력의 기대와 결과를 읽음)
+
+12. `npx playwright test -c $S/r086e/playwright.config.ts a-press g-touch-cause`: 15개 모두 기대대로
+13. `npx playwright test -c $S/r086f/playwright.config.ts a-swipe`: 4개 모두 기대대로
+14. `npx playwright test -c $S/r086e/playwright.config.ts c-ime`: 17개 모두 기대대로
+15. `npx playwright test -c $S/r086e/playwright.config.ts h-touch-import -g 손가락`: 15번 모두 누른 폴더
+
+**답을 늦춘 경계 값**(결과는 위의 두 표)
+
+16. `npx playwright test -c $D/playwright.config.ts a-elsewhere`: 30개 기록
+17. `npx playwright test -c $D/playwright.config.ts b-cancel`: 14개 기록
+18. `npx playwright test -c $D/playwright.config.ts f-title`: 24개 기록
+19. `npx playwright test -c $D/playwright.config.ts g-more`: 9개 기록
+20. `npx playwright test -c $D/playwright.config.ts --repeat-each=3 -g "^.*(손가락, 취소, 새 폴더 2개|손가락, 취소의 위에서 6px, 새 폴더 하나|손가락, 짧은 이름 → 긴 이름.*16px|손가락, 긴 이름 → 짧은 이름.*16px)$"`: 네 경우 모두 3번씩 같은 결과
+
+**답을 늦추지 않음**
+
+21. `RATES=1,4 npx playwright test -c $D/playwright.config.ts c-natural`: 16번
+22. `VIEW=bookmarks AFTER=$A RATES=4 DELAYS=150,250,350,450,600 npx playwright test -c $D/playwright.config.ts c-natural`(A=120, 145): 10번
+23. `INTO=1 AFTER=$A RATES=4 DELAYS=60,200,340 npx playwright test -c $D/playwright.config.ts c-natural`(A=130, 145, 155): 9번, 그 가운데 2번이 옛 화면에 닿음. 21~23은 '취소'가 있던 옛 자리를 누르므로, 로그의 "취소를 눌렀는데 옮김"은 문제가 아님
+24. `npx playwright test -c $D/playwright.config.ts d-seen`: 14번. `BY=마우스 DELAYS=300,340,380,420,460 npx playwright test -c $D/playwright.config.ts d-seen`: 5번. 옛 화면에 닿은 것 0번
+25. `npx playwright test -c $D/playwright.config.ts e-overlap`: 2개 실패
+26. `TARGET=나 DELAYS=140,300 npx playwright test -c $D/playwright.config.ts e-overlap`: 통과, 2번 누름
+27. `DELAYS=350,420,500,600 npx playwright test -c $D/playwright.config.ts e-overlap`: 1개 통과, 1개 실패, 4번 누름
+28. `TARGET=나,취소 DELAYS=480,520 npx playwright test -c $D/playwright.config.ts e-overlap --repeat-each=4`: 5개 통과, 3개 실패, 10번 누름
+29. `TARGET=나 DELAYS=520 npx playwright test -c $D/playwright.config.ts e-overlap --repeat-each=5`: 3개 통과, 2개 실패, 3번 누름. 26~29에서 5번이 옛 화면에 닿음
+30. `npx playwright test -c $D/playwright.config.ts h-load --repeat-each=6`, `npx playwright test -c $D/playwright.config.ts h-load --repeat-each=20`, `npx playwright test -c $D/playwright.config.ts i-ready`: 25~29의 실패 8개를 봄. 모두 갤러리를 여는 단계에서 5초를 넘긴 것이고 **제품 문제가 아님**. i-ready의 24번 모두 갤러리는 0.32~0.36초에 준비됐고, `expect(...).toBeVisible()`로 기다린 8번 중 2번만 시험 쪽이 5초를 넘김. 그 까닭은 더 보지 않음
+
+실패의 까닭을 찾으며 `uptime`, `top`, `ps aux`, `pmset -g log`도 봤습니다.
+
+**임시 번들**(각각 `$D/mut`, `$D/try`에서 실행)
+
+31. `npx playwright test -c $D/mut/playwright.config.ts find-sort -g "folders told late"`: `mousedown`으로 되돌린 번들에서 1개 실패(의도한 것)
+32. `npx playwright test -c $D/try/playwright.config.ts -g "손가락|마우스, 취소, 새 폴더 [235]개|마우스, 짧은 이름 → 긴|마우스, 긴 이름|원인 확인|제목이 한 줄|폴더 40개|맞는 폴더가|목록의 안쪽|창 바로 아래|폴더 둘이"`: 54개, 기대가 있는 것은 모두 기대대로
+33. `npx playwright test -c $D/try/playwright.config.ts tests/e2e/find-sort.spec.ts -g "086|080|dock moves|not offered"`: 13개 통과
+34. `TARGET=나,취소 DELAYS=500,520 npx playwright test -c $D/try/playwright.config.ts e-overlap --repeat-each=3`: 12번 누름, 옛 화면에 닿은 3번 모두 다른 곳
+
+**다시 볼 명령:** `npx playwright test -c /private/tmp/claude-501/s/621537764460/scratchpad/r086g/playwright.config.ts a-elsewhere b-cancel f-title g-more`. 기록만 하는 시험이라 늘 통과로 끝나니 출력을 읽어야 합니다. '취소'는 "A는 맨 위 · 창 닫힘"이 기대입니다.
+
+**답을 늦추지 않았을 때**
+
+북마크 3,000개, CPU 1배와 4배에서 88번 눌렀습니다(손가락 76, 마우스 12).
+- 새 목록은 늘 창이 보인 지 0.1초 안에 들어왔습니다(가장 늦은 것 71ms).
+- 7번은 손이 닿을 때 옛 화면이 떠 있었고, **7번 모두 본 것과 다른 곳으로 갔습니다.** 모두 CPU 4배에서 갤러리가 다시 그리는 때와 겹친 경우입니다.
+- 이 7번은 문제로 세지 않았습니다. 창이 처음 그려진 지 2~20ms 뒤에 닿아, 보고 누른 것일 수 없습니다.
+- 이 경우는 위의 수정으로도 남습니다(임시 번들에서 3/3). 페이지가 `pointerdown`을 받기 전에 목록이 이미 바뀌기 때문입니다.
+
+터치는 CDP로 흉내 냈습니다. 잘못 옮긴 뒤의 알림에는 되돌리기가 있습니다.
+
+- 실행·검증 명령: 없음(볼 것에 들어 있지 않음)
+
+### 작업 밖 원인
+
+없습니다. main의 동작은 코드로만 판단했습니다. 저장소에는 빌드·시험 결과물만 생겼고, 끝난 뒤 `git status --short`는 비어 있습니다.
+
+### 발행한 ISSUE
+
+ISSUE-010(차단), ISSUE-011(차단)
+
 ## 최종 확인
 
 대상 커밋: 없음
