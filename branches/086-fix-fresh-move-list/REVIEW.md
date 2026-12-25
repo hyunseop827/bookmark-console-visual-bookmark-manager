@@ -827,6 +827,164 @@ ISSUE-009: 고쳐졌는가 — 예. `확인됨`으로 바꾸었다.
 
 ISSUE-010(차단), ISSUE-011(차단)
 
+## A 6차
+
+대상 커밋: 26c4ae3 (리뷰: 서브 에이전트)
+
+차단 0, 권고 1. 권고 1은 ISSUE-012다. 아래는 리뷰가 돌려준 말을 옮긴 것이다(권고의 글은 `ISSUES.md`에 있다). 줄 번호는 26c4ae3의 것이다.
+
+**결론:** R1·R2·R4는 참이고, ISSUE-010·011은 고쳐졌습니다. 차단은 없습니다. 권고가 1건 있습니다. 086 시험 하나가 때를 타서 가끔 실패합니다(제품의 동작은 맞음).
+
+아래에서 창은 '폴더로 옮기기' 창입니다. 명령은 모두 `/Users/hyunseop/Developer/Projects/chrome-bookmarker/.claude/worktrees/webstore-publisher-setup-4628a9`에서 실행했습니다.
+
+### R별 판정
+
+- **R1 참.**
+  - 폴더 154개·북마크 1,500개에서 크롬의 진짜 답으로 확인했습니다. 바꾼 뒤 0~300ms에 열기, 고르자마자 다시 열기, 사이에 취소하고 다시 열기입니다.
+  - 창이 열린 103번 모두 목록과 제목이 크롬의 지금 것과 같았습니다(CPU 1배 77번, 1/4배 26번).
+  - 086 시험 'pressed right after a change…'는 정해진 실행에서 통과합니다. 되풀이하면 가끔 실패합니다(권고 1).
+- **R2 참.**
+  - 무작위 누름 732번에서 누른 것이 골라지고 창이 움직이지 않았습니다. 창 크기 6가지, 확대 0.5·1.25·2배, 손가락·마우스·펜, 오른쪽·가운데 단추를 넣었습니다.
+  - DESIGN의 규칙을 옮긴 모형과 한 걸음마다 비교한 420번도 모두 같았습니다(글자, 지우기, ↑↓, 한글 조합, 누르기, 늦은 답).
+- **R4 참.** `CHANGELOG.md` '다음 버전'의 마지막 줄, `docs/ROADMAP.md:27`, `docs/DECISIONS.md:825-834`가 코드와 맞습니다. IMPLEMENTATION 변경 표의 16개 파일도 `git diff --name-status`의 16개와 같습니다.
+- R3·R5는 볼 것이 아니라 판정하지 않았습니다. R3의 시험 'the dock moves a bookmark…'는 통과했습니다.
+
+- R3·R5(A): **참.** GitHub의 확인이 26c4ae3에서 통과했다(아래 `빌드·시험:`). R3의 시험도 그 안에서 2.1초에 통과했다.
+
+### 볼 것의 ISSUE
+
+- **ISSUE-010 고쳐짐: 예.**
+  - 앞 리뷰의 재현을 그대로 돌렸습니다. 제목이 1→3줄, 3→1줄, 1→2줄로 바뀌는 동안 '나'의 위에서 4·16·28px를 손가락과 마우스로 눌렀습니다.
+  - 모두 줄이 0px 움직였고 '나'로 갔습니다. 폴더 40개일 때의 '폴더 3'도 맞았습니다.
+- **ISSUE-011 고쳐짐: 예.**
+  - 새 폴더 0·1·2·3·5개가 오는 동안 취소·찾는 칸·제목을 손가락과 마우스로 눌렀습니다(30가지). 모두 0px 움직였고 북마크는 옮겨지지 않았습니다. '취소'는 창을 닫았습니다.
+  - 취소의 위에서 3·6·10·14·18px를 누른 10가지도 같았습니다.
+
+ISSUE-010·011은 `확인됨`으로 바꾸었다.
+
+### 실행한 확인
+
+- 다시 읽기: 위 명령에서는 출력을 자르는 뒷부분(`2>&1 | cut … | tail …`)과 스크립트를 쓰고 고친 명령을 뺐습니다. 파일을 읽기만 한 `cat`·`sed`·`grep`도 뺐습니다. 읽은 것은 기록 문서 4개, `.workflow/PROJECT_CONTEXT.md`, `src/gallery/`의 `move-picker.ts`·`gallery.ts`·`quick-add.ts`·`dock.ts`·`palette.ts`·`folder-windows.ts`와 스타일, 시험 파일, `docs/`, `CHANGELOG.md`, `.github/workflows/check.yml`, `git show main:`의 두 파일입니다.
+
+- diff:
+
+- `git status --short --branch && git log --oneline -20 && ls -la branches/086-fix-fresh-move-list/ && wc -c branches/086-fix-fresh-move-list/*` → 깨끗함, HEAD 00327c6
+- `git diff --stat 2987ded...26c4ae3 && git diff 2987ded...26c4ae3 | wc -c && git diff 2987ded...26c4ae3 | wc -l` → 9개 파일, 573줄. 모두 읽음
+- `git diff --name-status main...26c4ae3 && git merge-base main 26c4ae3 && git rev-parse main 26c4ae3 HEAD 2987ded && git diff --stat 26c4ae3...HEAD` → 16개 파일. 대상 뒤에는 `FIXES.md`만 바뀜
+- `git log --format='%h %an <%ae>%n%B---' 2987ded..HEAD; grep -n "moveToFolder(" src/gallery/gallery.ts; git diff --check 2987ded...26c4ae3; echo "check: $?"` → 커밋 메시지 형식 맞음, 공백 문제 없음
+
+- 빌드·시험:
+  - 전체 시험: GitHub의 확인 51695764254(26c4ae3) → success. 44개 파일 594개, 브라우저 362개 통과(11.0분), 실패·flaky 없음
+
+- `npm run build` → 성공
+- `npm run typecheck` → 통과
+- `npm test` → 44개 파일, 594개 통과
+- `npm run test:e2e -- tests/e2e/find-sort.spec.ts tests/e2e/folders.spec.ts tests/e2e/quick-add.spec.ts tests/e2e/undo.spec.ts` → 69개 통과
+- `npx playwright test tests/e2e/find-sort.spec.ts -g "086|080\)|the dock moves" --repeat-each=6 --output /private/tmp/claude-501/s/621537764460/scratchpad/r086i/out-repo` → **77개 통과, 1개 실패**(권고 1)
+- `npx playwright test tests/e2e/find-sort.spec.ts -g "pressed right after a change shows the folders" --repeat-each=40 --output /private/tmp/claude-501/s/621537764460/scratchpad/r086i/out-repo` → 40개 통과
+- `gh run list --branch fix/086-fresh-move-list --limit 12 --json databaseId,headSha,status,conclusion,createdAt`, `gh run view <51695764254 | 51685900914 | 51679358994 | 51667776456> --log`(읽기만) → 4번 모두 성공. 26c4ae3은 단위 594개, 브라우저 362개 통과
+
+**시험이 고친 것을 지키는지**
+
+`dist`를 베껴 규칙 하나씩만 바꾼 임시 번들로 봤습니다.
+
+- `node /private/tmp/claude-501/s/621537764460/scratchpad/r086i/mutate.mjs`
+- `for m in same rows inside beside title nolate nomatch untouched mousedown; do echo "== $m"; npx playwright test -c /private/tmp/claude-501/s/621537764460/scratchpad/r086i/mut/$m/playwright.config.ts find-sort -g "nothing told late moves|folders told late"; done`
+  - 바꾸지 않은 번들(same)은 2개 통과.
+  - 다음 번들은 새 시험 'nothing told late…'가 실패: 줄만 셈, 창 안만 셈, 옆까지 셈, 제목을 바로 바꿈, 미룬 제목이 안 옴, 맞는 폴더가 없으면 바로 바꿈.
+  - 다음 번들은 두 시험 모두 실패: 글자를 안 쳤으면 바로 바꿈, `mousedown`에서 셈.
+  - DESIGN의 "실패하는 것을 봄"과 같습니다.
+
+- 경계 값:
+
+아래 `npx` 명령에는 모두 `-c /private/tmp/claude-501/s/621537764460/scratchpad/r086i/playwright.config.ts`가 붙습니다. 다른 설정을 쓴 것은 따로 적었습니다.
+
+**1. 무작위 누름(`a-fuzz`)**
+- 입력: 폴더 0~37개, 긴 이름, 안의 폴더. 줄·취소·찾는 칸·제목·창 위·아래·옆·가장자리를 누른 채, 크롬에서 더하기·지우기·이름 바꾸기·옮기기가 일어나고 답이 온 뒤 뗌.
+- 기대: 창 안·위·아래를 누르면 아무것도 안 움직이고 누른 것이 골라짐. 옆이면 바로 새 목록. 다음 글자부터 새 목록과 제목.
+- `VIEWS='[[1440,1000]]' TURNS=12 npx playwright test … a-fuzz` → 다른 것 0
+- `TURNS=70 SEED=1 npx playwright test … a-fuzz`(크기 6가지, 420번) → 600x700에서 1번 다름. 손가락의 `pointerdown`이 답이 오기 전부터 이웃 줄에 맞춰진 것을 판정이 놓쳤음
+- `VIEWS='[[600,700]]' TURNS=70 SEED=1 npx playwright test … a-fuzz`(판정을 고친 뒤) → 0
+- `for z in 2 0.5; do ZOOM=$z MORE=1 VIEWS='[[1440,1000]]' TURNS=45 SEED=3 npx playwright test … a-fuzz; done` → 좌표를 잘못 준 무효 실행
+- `npx playwright test … e-zoom` → CDP가 확대와 상관없이 CSS px를 받는 것을 확인
+- `for z in 2 0.5 1.25; do ZOOM=$z MORE=1 VIEWS='[[1440,1000]]' TURNS=60 SEED=3 npx playwright test … a-fuzz; done` → 각 60번, 0
+- `MORE=1 VIEWS='[[1440,1000]]' TURNS=60 SEED=2 npx playwright test … a-fuzz` → 1번 다름. 원인은 아래 참고 1
+- `for s in 2 4; do MORE=1 VIEWS='[[1440,1000]]' TURNS=60 SEED=$s npx playwright test … a-fuzz; done`(칸을 다시 눌러 치게 고친 뒤) → 각 60번, 0
+- 판정이 문제를 잡는지: `VIEWS='[[1440,1000]]' TURNS=60 npx playwright test -c /private/tmp/claude-501/s/621537764460/scratchpad/r086i/mut/old/playwright.config.ts a-fuzz`(2987ded의 규칙) → 처음 16번쯤 가운데 7번 다름
+
+**2. 규칙의 모형(`f-model`)**
+- 입력: 글자, Backspace, ↑↓, 한글 조합, 누르고 떼기를 아무 차례로 하고 사이에 답. 끝은 Enter·줄·취소·Esc.
+- 기대: DESIGN의 규칙대로 제목·줄·표시·값이 같고, 고른 폴더로 감.
+- `TURNS=90 SEED=1 npx playwright test … f-model` → 4번 다름. 맞는 폴더가 없을 때의 ↑가 커서를 맨 앞으로 옮긴 것을 모형이 몰랐음. 고친 뒤 같은 명령 → 0
+- `for v in '[1440,1000]' '[1000,800]' '[390,640]'; do VIEW=$v TURNS=110 SEED=2 npx playwright test … f-model; done` → 330번, 0
+
+**3. 누른 채 움직이기(`h-drag`)**
+- `npx playwright test … h-drag` → 13가지 모두 기대대로
+- 다른 줄로 끌어 뗌 → 옮기지 않음 → 맞음
+- 갔다가 돌아와 뗌 → 누른 폴더 → 맞음
+- 취소를 누르고 줄에서 뗌 → 옮기지 않음 → 맞음
+- 창 위를 누르고 줄로 끌어 뗌 → 옮기지 않음 → 맞음
+- 손가락의 5px 떨림 → 누른 폴더 → 맞음
+- 목록을 밀어 넘기는 중에 답 → 넘긴 자리 그대로 → 맞음
+- 두 손가락, 길게 누름 → 옆 폴더로 가지 않음 → 맞음
+- 답이 거절됨 → 취소로 닫힘 → 맞음
+- 창의 왼쪽 끝 0px → 창 그대로, 1px 밖 → 바로 새 목록 → 맞음
+
+**4. 진짜 답의 때(`b-natural`)**
+- 기대: 누른 뒤에 창이 바뀌지 않음.
+- `RATES='[1,4]' TURNS=30 npx playwright test … b-natural` → 0/60
+- `DELAYS='[0]' RATES='[1,4]' TURNS=12 npx playwright test … b-natural` → 첫 실행은 제 스크립트 오류, 고친 뒤 0/24
+
+**5. 바꾼 바로 뒤에 열기(`g-chain`)**
+- 기대: 잠시 뒤 목록과 제목이 크롬의 지금 것.
+- `RATES='[1]' TURNS=45 npx playwright test … g-chain` → 틀린 것 0, 창이 열리지 않음 4
+- `RATES='[1]' TURNS=40 npx playwright test … g-chain`(기록을 붙임) → 틀린 것 0, 열리지 않음 4. 두 번은 제 Enter가 손가락의 click보다 먼저 처리된 것이고, 두 번은 참고 4
+- `RATES='[4]' TURNS=26 SEED=5 npx playwright test … g-chain` → 틀린 것 0, 열리지 않음 0
+
+**6. 단추를 두 번 누르기(`c-double`)**
+- 기대: DESIGN에 적힌 대가 안.
+- `RATES='[1,4]' npx playwright test … c-double` → 단추가 창의 옆이면 0/20. 창 안이면 CPU 1배 0/10, 1/4배 2/10에서 옛 목록이 남음(사이 60ms, DESIGN에 적힌 대가)
+- `RATES='[1,4]' npx playwright test -c /private/tmp/claude-501/s/621537764460/scratchpad/r086i/mut/old/playwright.config.ts c-double` → 0/20
+- `WIDTH=1024 RATES='[1,4]' npx playwright test … c-double`(독의 단추) → 옛 목록이 남은 것 0/20(참고 2)
+
+**7. 앞 리뷰의 재현**
+- `npx playwright test -c /private/tmp/claude-501/s/621537764460/scratchpad/r086g/playwright.config.ts --output /private/tmp/claude-501/s/621537764460/scratchpad/r086i/out-g a-elsewhere b-cancel f-title g-more` → 77가지, 기대를 정한 것은 모두 맞음
+
+**8. 창의 크기**
+- `npx playwright test … d-geometry` → 너비는 내용과 상관없이 420px. 독의 단추는 1190px 이상에서 창과 겹치지 않고, 1060px에서 49px, 1001px에서 79px 겹침
+
+**9. 권고 1의 원인**
+- `WAITS='[0,600]' TURNS=5 npx playwright test … i-flake` → 0ms 0/5 실패, 600ms 5/5 실패
+- `for r in 1 4 8; do RATE=$r WAITS='[0]' TURNS=15 npx playwright test … i-flake; done` → 0/45 실패
+- `WAITS='[0]' TURNS=110 npx playwright test … i-flake` → 2/110 실패
+- `npx playwright test … j-late-poll`, `for r in 2 4; do RATE=$r LATES='[15]' TURNS=10 npx playwright test … j-late-poll; done` → 실패 0. 첫 확인이 크롬의 답보다 이르면 누름이 114~149ms로 밀려 여유가 거의 없음
+
+**10. 오른쪽 단추(참고 1)**
+- `npx playwright test … k-right`, `LETTER=a npx playwright test … k-right`, `LETTER=a npx playwright test -c /private/tmp/claude-501/s/621537764460/scratchpad/r086i/mut/old/playwright.config.ts k-right`, `npx playwright test … l-selection`
+
+- 실행·검증 명령: 없음(볼 것에 들어 있지 않음)
+
+### 작업 밖 원인
+
+없습니다. 다만 참고 1~4가 main에서도 같은지는 코드로만 봤고, main에서 실행해 봐야 확정됩니다.
+
+**문제로 세지 않은 참고**
+
+1. **맥에서 줄을 오른쪽 단추로 누르면 글자 키가 칸에 들어가지 않습니다.** 줄의 글자가 선택되기 때문입니다. ↓는 듣고, 칸을 누르면 풀리며, 그 글자부터 새 목록과 제목이 옵니다. 2987ded의 규칙에서도 같고, 원인으로 보이는 `keepFocus`는 078부터 main에 있습니다.
+2. **너비 1024px에서 독의 단추를 빠르게 두 번 누르면 둘째 누름이 막 열린 창의 줄에 떨어져 옮겨집니다.** main도 누르자마자 창을 여니 코드로는 같습니다.
+3. **띄어쓰기 없는 300자 이름은 제목이 창 옆으로 넘칩니다.** 이 작업이 바꾸지 않은 스타일입니다.
+4. **옮긴 바로 뒤 다시 연 창을 닫으면 포커스가 단추로 돌아오지 않을 때가 있습니다**(기록한 40번 중 2번). 그 사이 독이 다시 그려진 때입니다. main도 코드로는 같습니다.
+
+**남긴 것**
+
+- 저장소의 파일은 고치지 않았습니다. `dist/`만 빌드로 다시 만들어졌고, 끝난 뒤 `git status --short`는 비어 있으며 HEAD는 00327c6입니다.
+- 임시 파일은 `/private/tmp/claude-501/s/621537764460/scratchpad/r086i/`에 있습니다.
+- 담당이 만든 `/private/tmp/claude-501/s/621537764460/scratchpad/r086h/`에 `e2e.log`를 하나 새로 썼습니다. 그 안의 기존 파일은 고치지 않았습니다.
+
+### 발행한 ISSUE
+
+ISSUE-012(권고)
+
 ## 최종 확인
 
 대상 커밋: 없음

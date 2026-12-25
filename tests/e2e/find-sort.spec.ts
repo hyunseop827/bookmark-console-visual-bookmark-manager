@@ -330,44 +330,47 @@ test('폴더로 옮기기 pressed right after a change shows the folders as they
   const page = await context.newPage();
   await openGallery(page, extensionId);
   await tile(page, 'A').locator('.card-link').focus();
-  /** Makes `change` to the bookmarks and presses 독's 폴더로 옮기기 right after, before the gallery is drawn again. */
-  const changeAndPress = (change: 'move' | 'folders') =>
-    page.evaluate(async (change) => {
-      const idOf = async (title: string) => (await chrome.bookmarks.search({ title }))[0]!.id;
-      if (change === 'move') {
-        await chrome.bookmarks.move(await idOf('A'), { parentId: await idOf('공부') });
-      } else {
-        await chrome.bookmarks.create({ parentId: await idOf('공부'), title: '새 폴더' });
-        await chrome.bookmarks.update(await idOf('음악'), { title: '노래' });
-        await chrome.bookmarks.update(await idOf('A'), { title: 'AA' });
-      }
-      document.querySelector<HTMLElement>('#dock .dock-action[data-action="move"]')!.click();
-    }, change);
   const names = () => page.locator('#move-list .move-option-name').allTextContents();
 
-  // Moved into 공부: not the folder it is in now, but the one it was in.
-  await changeAndPress('move');
-  await expect.poll(names).toEqual(['맨 위', '음악', '기타 북마크']);
-  // Taken, and the button pressed again before that move is on its way, the window closed, and once more: the
-  // folders are read after the move.
-  await page.evaluate(async () => {
+  // Moved into 공부: not the folder it is in now, but the one it was in. Taken as they come in, the button pressed
+  // again before that move is on its way, the window closed, and once more: the folders are read after the move.
+  // All of it in the page, as the gallery drawn again before A is back has no tile to press the button for.
+  const first = await page.evaluate(async () => {
+    const idOf = async (title: string) => (await chrome.bookmarks.search({ title }))[0]!.id;
     const press = () => document.querySelector<HTMLElement>('#dock .dock-action[data-action="move"]')!.click();
     const dialog = document.getElementById('move-dialog') as HTMLDialogElement;
-    document.querySelector<HTMLElement>('#move-list .move-option')!.click();
+    const list = document.getElementById('move-list')!;
+    const shown = () => [...list.querySelectorAll('.move-option-name')].map((name) => name.textContent);
+    await chrome.bookmarks.move(await idOf('A'), { parentId: await idOf('공부') });
+    press();
+    await new Promise<void>((done) => {
+      new MutationObserver(() => shown()[0] === '맨 위' && done()).observe(list, { childList: true });
+      setTimeout(done, 5_000);
+    });
+    const names = shown();
+    list.querySelector<HTMLElement>('.move-option')!.click();
     press();
     for (let turn = 0; turn < 20 && !dialog.open; turn++) await null;
     dialog.close();
     press();
+    return names;
   });
-  await expect.poll(names).toEqual(['공부', '음악', '기타 북마크']);
+  expect(first).toEqual(['맨 위', '음악', '기타 북마크']);
   await expect(page.locator('#status')).toContainText('‘A’을(를) 맨 위로 옮겼습니다.');
+  await expect.poll(names).toEqual(['공부', '음악', '기타 북마크']);
   expect(await childTitles(serviceWorker, '1')).toEqual(['공부', '음악', 'A']);
   await page.keyboard.press('Escape');
 
   // A folder made just now is offered, one renamed by its new name, as is what is moved; the toast says so.
   await redrawnSince(page, serviceWorker);
   await tile(page, 'A').locator('.card-link').focus();
-  await changeAndPress('folders');
+  await page.evaluate(async () => {
+    const idOf = async (title: string) => (await chrome.bookmarks.search({ title }))[0]!.id;
+    await chrome.bookmarks.create({ parentId: await idOf('공부'), title: '새 폴더' });
+    await chrome.bookmarks.update(await idOf('음악'), { title: '노래' });
+    await chrome.bookmarks.update(await idOf('A'), { title: 'AA' });
+    document.querySelector<HTMLElement>('#dock .dock-action[data-action="move"]')!.click();
+  });
   await expect.poll(names).toEqual(['공부', '새 폴더', '노래', '기타 북마크']);
   await expect(page.locator('#move-title')).toHaveText('‘AA’ 옮길 폴더');
   await page.locator('#move-list .move-option', { hasText: '새 폴더' }).click();
