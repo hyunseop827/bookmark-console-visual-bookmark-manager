@@ -1,5 +1,5 @@
 # 086 옮긴 직후에 여는 폴더 목록
-상태: A 작업
+상태: 병합 가능
 
 ## A 1차
 
@@ -985,14 +985,166 @@ ISSUE-010·011은 `확인됨`으로 바꾸었다.
 
 ISSUE-012(권고)
 
+## A 7차
+
+대상 커밋: 46da025 (리뷰: 서브 에이전트)
+
+차단 0, 권고 0. 아래는 리뷰가 돌려준 말을 옮긴 것이다. 줄 번호는 46da025의 것이다.
+
+**결론:** ISSUE-012는 고쳐졌고 R1은 참입니다. R5도 전체 시험을 빼고 제가 본 부분은 참입니다. 차단과 권고 모두 없습니다.
+
+### R별 판정
+
+- **R1 참.**
+  - 앱 코드는 26c4ae3에서 바뀌지 않았습니다.
+  - R1의 시험 둘(`find-sort.spec.ts:325`, `folders.spec.ts:499`)이 통과합니다.
+  - 시험에 없는 경계 값에서도 목록·길·제목·알림·옮긴 자리가 모두 맞았습니다. 기대값은 앱 코드 없이 크롬의 트리에서 따로 계산했습니다.
+- **R5 참(전체 시험 부분은 빼고).** 빌드, 타입 검사, 단위 594개, 관련 브라우저 32개가 통과했습니다.
+  - 참고로 GitHub의 확인 51704901704(46da025)는 success입니다. 단위 594개, 브라우저 362개가 통과했고 실패·flaky는 없습니다. 판정은 담당이 하세요.
+
+- R5의 전체 시험(A): **참.** GitHub의 확인이 46da025에서 통과했다(아래 `빌드·시험:`).
+- R2·R3·R4(A): **참.** 26c4ae3 뒤로 `src/`, `docs/`, `CHANGELOG.md`가 바뀌지 않아 6차의 판정 그대로다. R3의 시험은 46da025의 전체 시험에서도 1.5초에 통과했다.
+
+### 볼 것의 ISSUE
+
+**ISSUE-012 고쳐졌는가: 예.**
+
+- **되풀이:** 저장소의 시험 그대로 100번 모두 통과했습니다.
+- **옛 시험과 견줌:** 시험 도구가 시키는 일마다 늦게 보내니, 옛 시험은 ISSUE-012와 같은 362줄에서 같은 목록으로 실패했습니다.
+
+| 도구가 늦는 정도 | 옛 시험(26c4ae3) | 새 시험(46da025) |
+| --- | --- | --- |
+| +50ms | 4/4 통과 | 4/4 통과 |
+| +100ms | **0/4** | 4/4 통과 |
+| +150ms | **0/4** | 4/4 통과 |
+| +300ms | **0/4** | 4/4 통과 |
+| +1000, +2500ms | 안 봄 | 각 1/1 통과 |
+
+- **까닭:** 창의 읽기가 갤러리의 다시 읽기보다 늘 먼저 나가고 답도 먼저 옵니다. CPU 1/20에서는 목록이 옮긴 뒤 201~317ms에 들어왔지만, 10번 모두 A의 타일이 사라지기 전에 셋째 창까지 열렸습니다.
+- **가장 나쁜 때의 멈춤:** 옮겼다는 사건과 답 사이에 페이지를 100~1000ms 멈춰도 16번 모두 통과했습니다.
+- **고친 시험도 여전히 문제를 잡습니다.** 번들의 규칙을 하나씩 바꿔 세 번씩 돌렸고, FIXES와 DESIGN의 말과 같습니다.
+
+| 바꾼 번들 | 결과 |
+| --- | --- |
+| 그대로 | 3/3 통과 |
+| 새로 읽지 않음(옛 동작) | 3/3 실패(358줄) |
+| 앞선 옮기기를 기다리지 않음 | 3/3 실패(360줄) |
+| 취소한 창이 앞선 옮기기를 잊음 | 3/3 실패(360줄) |
+| 알림에 갤러리의 이름을 씀 | 3/3 실패(377줄) |
+| 제목을 바꾸지 않음 | 3/3 실패(375줄) |
+| 최상위 폴더에 크롬의 이름을 씀 | `folders.spec.ts:573`에서 1/1 실패(그대로인 번들은 통과) |
+| 창을 열지 못한 누름이 앞선 옮기기를 잊음 | 3/3 통과. 이 시험이 잡지 못하지만 잡는다고 적은 문서도 없음 |
+
+ISSUE-012는 `확인됨`으로 바꾸었다.
+
+### 실행한 확인
+
+- 다시 읽기: 모두 저장소의 루트에서 실행했습니다. 파일을 읽기만 한 `cat`·`sed`·`grep`·`ls`, 상태만 본 `uptime`·`pmset`·`ps`, 스크립트를 쓰고 고친 명령은 뺐습니다. 출력을 자르거나 로그로 보내는 뒷부분(`> … 2>&1`, `| tail`, `echo`)과 trace 파일을 지우는 `rm -f`도 뺐습니다. 아래의 `S`와 `G`는 이 값입니다.
+
+```
+S=/private/tmp/claude-501/s/621537764460/scratchpad/r086k
+G="pressed right after a change shows the folders"
+```
+
+- diff:
+
+- `git status --short && git branch --show-current && git log --oneline -20 && ls -la branches/086-fix-fresh-move-list/` → 깨끗함, HEAD 1daaa9c
+- `git diff 26c4ae3...46da025` → 6개 파일(기록 5개, `tests/e2e/find-sort.spec.ts`). 모두 읽음
+- `git diff --stat 26c4ae3...46da025 && git diff --name-status 26c4ae3...46da025 && echo '--- main...46da025' && git diff --name-status main...46da025 && echo '--- 46da025..HEAD' && git diff --stat 46da025..HEAD && git diff --name-status 46da025..HEAD` → main과는 16개 파일, 대상 뒤에는 `FIXES.md`만 바뀜
+- `git diff 46da025..HEAD` → `FIXES.md`의 ISSUE-012. 줄 번호 338과 설명이 실제와 맞음
+- `git show 26c4ae3:tests/e2e/find-sort.spec.ts`, `git show 46da025 --stat --format='%h %an <%ae> %ad%n%B'`, `git show 1daaa9c --stat --format='%h %an <%ae> %ad%n%B'`, `git log --format='%h %an | %s | %b' main..HEAD` → 커밋 메시지 형식 맞음
+- `git diff --check 26c4ae3...46da025` → 공백 문제 없음
+- `diff <(git diff --name-status main...46da025 | awk '{print $2}' | sort) <(sed -n '/^## 변경 표/,/^## 설계와/p' branches/086-fix-fresh-move-list/IMPLEMENTATION.md | grep -oE '^\| `[^`]+`' | sed 's/^| `//; s/`$//' | sort)` → 다른 것 없음. 생성·수정 구분도 16개 모두 같음
+
+- 빌드·시험:
+  - 전체 시험: GitHub의 확인 51704901704(46da025) → success. 44개 파일 594개, 브라우저 362개 통과(8.4분), 실패·flaky 없음
+
+- `npm run build` → 성공
+- `npm run typecheck` → 통과
+- `npm test` → 44개 파일, 594개 통과
+- `npm run test:e2e -- tests/e2e/find-sort.spec.ts tests/e2e/folders.spec.ts` → 32개 통과
+
+**ISSUE-012**
+
+`new.spec.ts`와 `old.spec.ts`는 46da025와 26c4ae3의 시험 파일에서 가져오는 곳만 바꾼 사본입니다.
+
+- `npx playwright test tests/e2e/find-sort.spec.ts -g "pressed right after a change shows the folders" --repeat-each=100 --output $S/out-repo` → 100개 통과
+- `npx playwright test tests/e2e/find-sort.spec.ts tests/e2e/folders.spec.ts -g "\(086\)|the dock moves a bookmark|with two bookmark bars" --repeat-each=6 --output $S/out-repo` → 36개 통과
+- `for f in new old; do RATE=1 npx playwright test -c $S/playwright.config.ts $f.spec.ts -g "$G"; done`, `RATE=8 TRACE=$S/trace-try.jsonl npx playwright test -c $S/playwright.config.ts new.spec.ts -g "$G"` → 각 1개 통과
+- `RATE=1 TRACE=$S/trace-1x.jsonl npx playwright test -c $S/playwright.config.ts new.spec.ts -g "$G" --repeat-each=12` → 12개 통과. 목록은 6.5~8.4ms에 들어옴
+- `npx playwright test -c $S/playwright.config.ts who.spec.ts` → 갤러리를 연 뒤 0.5초 동안 저절로 다시 읽지 않음(3번)
+- `for slow in 50 100 150 300; do for f in new old; do SLOW=$slow npx playwright test -c $S/playwright.config.ts $f.spec.ts -g "$G" --repeat-each=4 --output $S/out-$f; done; done` → 위 표. 그 전에 `50 150 300`으로 두 번 돌린 것은 무효입니다. 첫째는 가져오는 경로 오류였고, 둘째는 Playwright의 `slowMo`가 필요한 단계를 늦추지 못해 모두 통과했습니다. 둘째 전에 `SLOW=300`으로 새 시험만 한 번 돌린 것도 같은 까닭으로 무효입니다.
+- `for slow in 1000 2500; do SLOW=$slow npx playwright test -c $S/playwright.config.ts new.spec.ts -g "$G" --output $S/out-new; done` → 각 1개 통과
+- `for rate in 4 8 20; do RATE=$rate TRACE=$S/trace-new-$rate.jsonl npx playwright test -c $S/playwright.config.ts new.spec.ts -g "$G" --repeat-each=10 --output $S/out-new; done` → 각 10개 통과
+- `for f in new old; do npx playwright test -c $S/playwright.config.ts $f.spec.ts -g "$G" --repeat-each=60 --workers=4 --output $S/out-$f; done` → 둘 다 60개 통과
+- `for stall in 100 200 400 1000; do for f in new old; do STALL=$stall TRACE=$S/trace-stall-$stall-$f.jsonl npx playwright test -c $S/playwright.config.ts $f.spec.ts -g "$G" --repeat-each=4 --output $S/out-$f; done; done` → 모두 통과(옛 시험도)
+- `node $S/mutate.mjs`
+- `for m in same never nowait cancel nonode galleryNames title; do npx playwright test -c $S/mut/$m/playwright.config.ts find-sort -g "pressed right after a change shows the folders" --repeat-each=3; done` → 위 표
+- `for m in same chromeNames; do npx playwright test -c $S/mut/$m/playwright.config.ts folders -g "with two bookmark bars"; done` → 위 표
+- `for slow in 100 300; do SLOW=$slow npx playwright test -c $S/playwright.config.ts new.spec.ts -g "opens at once|folders told late|nothing told late|the dock moves a bookmark" --output $S/out-new; done` → 각 4개 통과
+- `RATE=8 npx playwright test -c $S/playwright.config.ts new.spec.ts -g "opens at once|folders told late|nothing told late|the dock moves a bookmark" --repeat-each=2 --output $S/out-new` → 8개 통과. 앞 줄과 함께, 086의 다른 시험은 때에 걸리지 않는다는 FIXES의 말과 맞음
+
+**GitHub(읽기만)**
+
+- `gh run list --branch fix/086-fresh-move-list --limit 15 --json databaseId,headSha,status,conclusion,createdAt,updatedAt`
+- `gh run view 51704901704 --json status,conclusion,headSha,createdAt,updatedAt`, `gh run view 51704901704 --log`, `gh run view 51704901704 --json jobs --jq '.jobs[] | .name + " " + .conclusion + " " + .startedAt + " " + .completedAt'` → R5에 적음
+- `for r in 51649643010 51657178666 51667776456 51679358994 51685900914 51695764254; do gh run view $r --log; gh run view $r --json headSha,conclusion --jq '.headSha[0:7] + " " + .conclusion'; done` → 여섯 번 모두 success. 'the dock moves a bookmark…'는 1.7~2.2초라 `DESIGN.md:35`의 "여섯 번에서는 나오지 않았다"와 맞음
+
+- 경계 값:
+
+- `GAPS='[0]' npx playwright test -c $S/playwright.config.ts r1.spec.ts` → 목록과 제목은 모두 맞음. 고른 뒤의 확인 10개가 다르게 나온 것은 제 스크립트가 앞 차례의 같은 알림을 새것으로 본 탓이라 고쳤음
+- `npx playwright test -c $S/playwright.config.ts --timeout 900000 r1.spec.ts` → 100개, 다른 것 0
+- `RATES='[4]' GAPS='[0,150]' npx playwright test -c $S/playwright.config.ts --timeout 900000 r1.spec.ts` → 50개, 다른 것 0
+- `npx playwright test -c $S/playwright.config.ts --timeout 900000 chain.spec.ts` → 60개, 다른 것 0
+- `RATES='[4]' SEED=2 RANDOM_TURNS=20 npx playwright test -c $S/playwright.config.ts --timeout 900000 chain.spec.ts` → 40개, 다른 것 0
+- `npx playwright test -c $S/playwright.config.ts --timeout 240000 r1b.spec.ts` → 4개 통과, 1개는 제 준비 단계의 잘못으로 실패(폴더 창 대신 그 안의 타일이 골라짐)
+- `npx playwright test -c $S/playwright.config.ts --timeout 240000 r1b.spec.ts -g "폴더 창을 고른"`(고친 뒤) → 통과
+- `npx playwright test -c $S/playwright.config.ts other.spec.ts` → 6개 통과
+
+| 입력 | 기대 | 결과 |
+| --- | --- | --- |
+| 바뀐 것 없음, 공부·안의 폴더·기타 북마크로 옮김, 다섯 번 잇따라 옮김 | 지금 든 폴더만 없음 | 맞음 |
+| 빈 이름, 공백뿐인 이름, 420자, 태그 모양, 이모지와 오른쪽 글, 같은 이름 둘 | 지금 이름(비었으면 '이름 없는 폴더') | 맞음 |
+| 옮길 북마크의 이름을 비움, 420자로 바꿈 | 제목과 알림이 지금 이름(비었으면 주소의 호스트) | 맞음 |
+| 폴더 300개를 만듦, 모두 지움, 첫 폴더를 지움, 차례나 자리를 바꿈 | 307개, 1개('기타 북마크'), 5개, 7개 | 맞음 |
+| 폴더 F를 옮김(안에 만듦, 안으로 옮겨 옴, F를 옮김, 이름을 비움) | F와 그 안은 없음 | 맞음 |
+| 옮길 북마크가 지워짐 | 창이 열려 있으면 "옮기지 못했습니다" | 맞음(타일이 사라진 뒤에는 열리지 않음) |
+| 고른 뒤 0·1·2·5·20번 열었다 닫고 다시 엶, 사이 0·15·60ms | 마지막 목록이 크롬의 지금 것 | 맞음 |
+| 고른 폴더가 지워져 옮기기가 실패한 뒤 0·1·3번 닫고 다시 엶 | 같음 | 맞음 |
+| 고르기·닫기·취소를 아무 차례로 1~7번, 사이 0~160ms | 같음. 북마크는 마지막에 고른 폴더에 있음 | 맞음 |
+| 폴더 F를 고르자마자 다른 북마크의 창을 엶 | F의 길이 지금 것 | 맞음 |
+| 폭 1000의 타일 단추, 폴더 창을 고른 독의 단추 | 같음 | 맞음 |
+| 최상위 폴더가 두 벌 | 네 폴더와 보통 폴더 모두 목록과 알림의 이름이 같고, 이 기기의 둘에 '(이 기기에만)' | 맞음(계정의 북마크바는 '맨 위') |
+| 북마크 3,000개, 바꾼 뒤 0·100·150·250ms에 누름 | 폴더 수와 제목이 지금 것 | 맞음(CPU 그대로 6~26ms, 1/4배 24~102ms) |
+
+위의 여섯 줄(바뀐 것 없음~옮길 북마크가 지워짐)은 바꾼 뒤 0·100·150·300ms에, CPU 1/4에서는 0·150ms에 눌렀습니다.
+
+- 실행·검증 명령: 없음(볼 것에 들어 있지 않음)
+
+A 확인: `git diff --name-only 46da025 HEAD -- . ':!branches/'` → 빈 결과. 대상 커밋 뒤로 기록 폴더 밖 파일은 바뀌지 않았다.
+
+### 작업 밖 원인
+
+없습니다.
+
+**한계와 남긴 것**
+
+- 옛 시험은 제 실행에서 저절로 실패한 적이 없습니다. 고친 효과는 도구를 늦춘 조건과 사건의 차례로 확인했습니다.
+- 두 벌인 최상위 폴더는 `folders.spec.ts`처럼 트리를 흉내 낸 것입니다.
+- 저장소의 파일은 고치지 않았고(`dist/`만 빌드로 다시 만들어짐), 끝난 뒤 `git status --short`는 비어 있습니다. 임시 파일은 `/private/tmp/claude-501/s/621537764460/scratchpad/r086k/`에 있습니다.
+
+### 발행한 ISSUE
+
+없음
+
 ## 최종 확인
 
-대상 커밋: 없음
+대상 커밋: 46da025
 
 | 항목 | A |
 | --- | --- |
-| 요청을 모두 충족(정식은 완료 조건 R까지) | [ ] |
-| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [ ] |
-| 남은 ISSUE 없음 | [ ] |
-| 기록 문서가 실제 변경과 맞음 | [ ] |
-| 병합 허가 | [ ] |
+| 요청을 모두 충족(정식은 완료 조건 R까지) | [x] |
+| 실행한 확인이 모두 통과(정식은 빌드·전체 시험) | [x] |
+| 남은 ISSUE 없음 | [x] |
+| 기록 문서가 실제 변경과 맞음 | [x] |
+| 병합 허가 | [x] |
