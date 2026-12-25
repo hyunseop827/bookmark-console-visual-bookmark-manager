@@ -12,7 +12,7 @@
 // without its backdrop picture.
 import { MetadataStore, normalizeTags, type StoreError } from '../storage/metadata-store';
 import { urlKey } from '../storage/url-key';
-import { displayHost, displayTitle, flattenBookmarks, readBookmarkTree, topLevel, trimBlank } from './bookmarks';
+import { displayHost, displayTitle, flattenBookmarks, nodesOf, readBookmarkTree, topLevel, trimBlank } from './bookmarks';
 import { folderName } from './folder-name';
 import { applyI18n, t } from './i18n';
 import { QUICK_ADD_CHOICE_KEY, QUICK_ADD_FOLDER_KEY, RECENT_FOLDERS_KEY, folderChoices, readRecent, startFolderPicker, withRecent } from './move-picker';
@@ -110,12 +110,7 @@ function storeErrorText(error: StoreError): string {
 async function readTree(): Promise<BookmarkNode[]> {
   const asked = lastMove;
   const tree = await readBookmarkTree();
-  nodesById = new Map();
-  const index = (node: BookmarkNode) => {
-    nodesById.set(node.id, node);
-    for (const child of node.children ?? []) index(child);
-  };
-  for (const node of tree) index(node);
+  nodesById = nodesOf(tree);
   rootId = tree[0]?.id;
   barId = topLevel(tree).bar?.id;
   // Chrome answers in turn: the tree shows how the last move went, unless another was asked for while it was read (079).

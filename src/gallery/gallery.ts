@@ -20,6 +20,7 @@ import {
   flattenBookmarks,
   folderTrail,
   isChangeable,
+  nodesOf,
   opensAsLink,
   readBookmarkTree,
   topLevel,
@@ -598,11 +599,7 @@ async function loadAndDraw(): Promise<void> {
   itemsById.clear();
   for (const item of items) itemsById.set(item.id, item);
   nodesById.clear();
-  const index = (node: BookmarkNode) => {
-    nodesById.set(node.id, node);
-    for (const child of node.children ?? []) index(child);
-  };
-  for (const node of tree) index(node);
+  nodesOf(tree, nodesById);
   rootId = tree[0]?.id;
   barId = topLevel(tree).bar?.id;
   // Each folder's key (its place), under which its color, look and shape are kept (057, 064, 067).
@@ -4024,67 +4021,95 @@ function undoLast(): void {
   focusBeforeToast();
 }
 
+/** The folders moved to last (047, 078); none without storage. */
+function recentFolders(): string[] {
+  try {
+    return readRecent(localStorage.getItem(RECENT_FOLDERS_KEY));
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Asks which folder to move `title` to (047): a field narrowing `choices` by name or path, ↑↓ to mark
- * one (the first at first), Enter or a press to take it (move-picker.ts, as the quick add's window
- * does, 078). Resolves the folder's id, or undefined on cancel or Escape.
+ * Asks which folder to move bookmark or folder `id` to (047), the ones moved to last first: a field
+ * narrowing them by name or path, ↑↓ to mark one (the first at first), Enter or a press to take it
+ * (move-picker.ts, as the quick add's window does, 078). The window opens at once, so that it gets what is
+ * typed next, with the folders the gallery has. Right after a change those are still the ones before it
+ * (scheduleReload), so Chrome's are read too, once the move before this one is made (`before`), and shown
+ * as they come (086). Resolves the folder's id, or undefined on cancel or Escape.
  */
-function askMoveTarget(title: string, choices: readonly FolderChoice[]): Promise<string | undefined> {
+function askMoveTarget(id: string, before: Promise<void>): Promise<string | undefined> {
   const dialog = document.getElementById('move-dialog') as HTMLDialogElement;
   const filter = document.getElementById('move-filter') as HTMLInputElement;
   const list = document.getElementById('move-list')!;
+  let closed = false;
   const target = onceClosed(dialog, () => {
+    closed = true;
     picker.stop();
     return dialog.returnValue === 'move' ? picked : undefined;
   });
-  document.getElementById('move-title')!.textContent = t('move.title', { name: title });
   let picked: string | undefined;
   const picker = startFolderPicker({
     filter,
     list,
     idPrefix: 'move-option',
-    pick: (id) => {
-      picked = id;
+    pick: (folderId) => {
+      picked = folderId;
       dialog.close('move');
     },
   });
+  const offer = (nodes: ReadonlyMap<string, BookmarkNode>, show: (choices: FolderChoice[], title: () => void) => void) => {
+    const node = nodes.get(id);
+    // Gone meanwhile: moving it says so.
+    if (closed || !node) return;
+    show(folderChoices(nodes, rootId, id, recentFolders()), () => {
+      document.getElementById('move-title')!.textContent = t('move.title', { name: nameOf(node) });
+    });
+  };
   filter.value = '';
-  picker.show(choices);
+  offer(nodesById, (choices, title) => {
+    title();
+    picker.show(choices);
+  });
   dialog.returnValue = '';
   dialog.showModal();
   filter.focus();
+  // Not read: the gallery's stay.
+  void before.then(readBookmarkTree).then((tree) => offer(nodesOf(tree), picker.update), () => undefined);
   return target;
 }
 
+/** Done once every press of 폴더로 옮기기 so far has moved its bookmark or folder, or not (086). */
+let lastMoveDone: Promise<void> = Promise.resolve();
+
 /**
  * Moves bookmark or folder `id` to a folder chosen in the move dialog (047), to its end; the toast
- * can put it back where it was. The folders moved to last are offered first. An edit in progress ends
- * (and is saved) first.
+ * can put it back where it was. An edit in progress ends (and is saved) first.
  */
-async function moveToFolder(id: string | undefined): Promise<void> {
+function moveToFolder(id: string | undefined): Promise<void> {
+  return (lastMoveDone = moveToChosen(id, lastMoveDone));
+}
+
+async function moveToChosen(id: string | undefined, before: Promise<void>): Promise<void> {
   await editDone;
   const node = id === undefined ? undefined : nodesById.get(id);
-  if (!node || node.parentId === undefined || node.parentId === rootId || editing) return;
-  const name = nameOf(node);
-  let recent: string[] = [];
+  if (!node || node.parentId === undefined || node.parentId === rootId || editing) return before;
+  const target = await askMoveTarget(node.id, before);
+  if (target === undefined) return before;
   try {
-    recent = readRecent(localStorage.getItem(RECENT_FOLDERS_KEY));
-  } catch {
-    // Without storage, no folders are offered first.
-  }
-  const target = await askMoveTarget(name, folderChoices(nodesById, rootId, node.id, recent));
-  if (target === undefined) return;
-  try {
-    // Its place as it is now: something may have moved while the dialog was open.
-    const [from] = await chrome.bookmarks.get(node.id);
+    // Its place and both names as they are now: something may have changed while the dialog was open.
+    const [from = node, folder] = await chrome.bookmarks.get([node.id, target]);
     const moved = await chrome.bookmarks.move(node.id, { parentId: target });
     try {
-      localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(withRecent(recent, target)));
+      localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(withRecent(recentFolders(), target)));
     } catch {
       // Not kept: it is offered in its place next time.
     }
-    const folder = folderName(nodesById.get(target)?.title ?? '');
-    showStatus(target === barId ? t('move.doneTop', { name }) : t('move.done', { name, folder }), 'info', keepMoveBack(from ?? node, moved));
+    const name = nameOf(from);
+    // A top-level folder's name is the gallery's, which tells this device's from the account's (080).
+    const own = nodesById.get(target);
+    const title = (own && own.parentId === rootId ? own : folder)?.title ?? '';
+    showStatus(target === barId ? t('move.doneTop', { name }) : t('move.done', { name, folder: folderName(title) }), 'info', keepMoveBack(from, moved));
   } catch (error) {
     showStatus(t('move.failed', { error: error instanceof Error ? error.message : String(error) }), 'error');
   }
@@ -4223,12 +4248,7 @@ async function deleteDuplicates(pages: readonly DuplicatePage[]): Promise<Set<st
       const tree = await readBookmarkTree();
       const now = flattenBookmarks(tree);
       await keyUrls(now);
-      const nodes = new Map<string, BookmarkNode>();
-      const index = (node: BookmarkNode) => {
-        nodes.set(node.id, node);
-        for (const child of node.children ?? []) index(child);
-      };
-      for (const node of tree) index(node);
+      const nodes = nodesOf(tree);
       const pagesNow = duplicatePages(now).filter((page) => keys.has(page.key));
       for (const page of pagesNow) if (page.keep) kept.add(page.keep.id);
       // Not the bookmark being edited, as deleteNode.

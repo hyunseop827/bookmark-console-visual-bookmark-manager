@@ -25,7 +25,7 @@
 | 저장 공간: 한도 검사와 경고, 설정의 `저장 공간` 창과 정리 | `src/storage/quota.ts`(썸네일·폴더 색·폴더 꾸미기가 함께 쓰는 한도 검사, 경고와 창이 함께 쓰는 찬 정도 `fullness`), `metadata-store.ts`의 `usage`, `storage-space.ts`, `gallery.ts`의 `checkUsage`·`onStoreError`·`leftOf`·`cleanStorage` | 005, 078, 079, 080 |
 | 썸네일: 정한 것(사진 > 주소 또는 글자·색), 미리보기(유튜브 영상 > 재생목록 > 웹), 대체 아트 | `src/storage/thumbnail-store.ts`, `photo-store.ts`, `youtube.ts`, `playlist-thumbnails.ts`, `web-previews.ts`, `preview-watch.ts`(화면 근처만), `request-limiter.ts`, `cache-writer.ts`, `gallery.ts`의 `holdPreviews`·`requestPreviewsNear`·`refreshThumbnails` | 020, 021, 061, 063, 076 |
 | 끌어서 옮기기와 순서 | `drag.ts`(`nearestInRows`: 포인터가 있는 줄 둘레만 잼), `gallery.ts`의 `dropPlacement`·`dropTile` | 016, 018, 025, 059, 079 |
-| `폴더로 옮기기` 창(빠른 추가의 작은 창도 같은 목록) | `move-picker.ts`의 `startFolderPicker` | 047, 078 |
+| `폴더로 옮기기` 창(빠른 추가의 작은 창도 같은 목록) | `move-picker.ts`의 `startFolderPicker` | 047, 078, 086 |
 | 키보드와 단축키 | `keyboard-nav.ts`, `shortcuts.ts`, `shortcuts-window.ts` | 032, 038, 046, 049 |
 | 중복 정리 | `src/storage/url-key.ts`(같은 페이지로 보는 기준), `rail.ts`의 `duplicateGroups`·`keepOne`, `render.ts`의 `createGroupHeader`, `gallery.ts`의 `duplicateTiles`·`deleteDuplicates`·`changeTogether`(여러 북마크를 바꾸는 동안 다시 그리기 한 번) | 046, 062 |
 | 되돌리기: 알림의 단추와 ⌘Z·Ctrl+Z | `undo.ts`(`UndoKeeper`: 마지막 일 하나, `TagsChanged`: 태그 편집기가 바꾼 것만), `shortcuts.ts`의 `isUndoKey`, `gallery.ts`의 `keepTagsBack`·`keepNameBack`·`restoreAll`·`moveBack`(그 뒤에 다시 옮겼는지는 `lastMoves`)·`undoTagEdit` | 046, 062, 078, 080 |

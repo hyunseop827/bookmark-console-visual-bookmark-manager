@@ -105,6 +105,12 @@ interface FolderPickerParts {
 interface FolderPicker {
   /** Shows `choices` narrowed by what the field holds, the first of them marked. */
   show(choices: readonly FolderChoice[]): void;
+  /**
+   * The folders as they are by now (086): shown at once, or, once something is typed, ↑↓ marked one or
+   * anything is pressed, from the next letter on, so that the folder taken is the one seen. `also` shows what
+   * else is told with them: only a press keeps it for the next letter too.
+   */
+  update(choices: readonly FolderChoice[], also: () => void): void;
   /** Takes its listeners away. */
   stop(): void;
 }
@@ -119,6 +125,14 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
   let choices: readonly FolderChoice[] = [];
   let shown: FolderChoice[] = [];
   let active = 0;
+  /** What the ones shown were narrowed by. */
+  let typed = '';
+  /** Something was typed, or ↑↓ marked one. */
+  let touched = false;
+  /** Something was pressed, on a folder or not (onPress). */
+  let pressed = false;
+  /** What else was told since (update). */
+  let late: (() => void) | undefined;
   const mark = (index: number) => {
     active = index;
     list.querySelectorAll<HTMLElement>('.move-option').forEach((option, i) => {
@@ -129,7 +143,8 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
     else filter.removeAttribute('aria-activedescendant');
   };
   const draw = () => {
-    shown = filterChoices(choices, filter.value);
+    typed = filter.value;
+    shown = filterChoices(choices, typed);
     list.replaceChildren(
       ...shown.map((choice, index) => {
         const option = doc.createElement('li');
@@ -164,39 +179,67 @@ export function startFolderPicker({ filter, list, idPrefix, pick }: FolderPicker
     }
     mark(0);
   };
+  const onInput = () => {
+    // The Enter that ends a Korean syllable first says the letters already there again.
+    if (filter.value === typed) return;
+    touched = true;
+    late?.();
+    late = undefined;
+    draw();
+  };
   const onKey = (event: KeyboardEvent) => {
     if (event.isComposing) return;
     if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && shown.length > 0) {
       event.preventDefault();
+      touched = true;
       mark((active + (event.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      const choice = shown[active];
+      // Held down (from the press that opened the window, say) it takes none: let go, moving to the first
+      // again and again would send a bookmark to and fro between the last two folders (086).
+      const choice = event.repeat ? undefined : shown[active];
       if (choice) pick(choice.id);
     }
   };
+  const optionAt = (event: Event) => (event.target as Element | null)?.closest<HTMLElement>('.move-option');
   const onClick = (event: MouseEvent) => {
-    const id = (event.target as Element | null)?.closest<HTMLElement>('.move-option')?.dataset.folderId;
+    const id = optionAt(event)?.dataset.folderId;
     if (id !== undefined) pick(id);
+  };
+  // A press takes what is there as it is let go, and the window grows and shrinks with its folders and title:
+  // pressed anywhere in it, above or below, it stays as it is. Beside it none of it comes (the second press of
+  // a double one on 독's button). Not mousedown: a finger's comes only as it is let go.
+  const onPress = (event: PointerEvent) => {
+    const { left, right } = (list.closest('dialog') ?? list).getBoundingClientRect();
+    if (event.clientX >= left && event.clientX <= right) pressed = true;
   };
   // A press on a folder leaves focus in the field (the quick add's window stays open).
   const keepFocus = (event: MouseEvent) => {
-    if ((event.target as Element | null)?.closest('.move-option')) event.preventDefault();
+    if (optionAt(event)) event.preventDefault();
   };
-  filter.addEventListener('input', draw);
+  filter.addEventListener('input', onInput);
   filter.addEventListener('keydown', onKey);
   list.addEventListener('click', onClick);
   list.addEventListener('mousedown', keepFocus);
+  doc.addEventListener('pointerdown', onPress);
   return {
     show(next) {
       choices = next;
       draw();
     },
+    update(next, also) {
+      if (pressed) late = also;
+      else also();
+      if (JSON.stringify(next) === JSON.stringify(choices)) return;
+      choices = next;
+      if (!pressed && (!touched || shown.length === 0)) draw();
+    },
     stop() {
-      filter.removeEventListener('input', draw);
+      filter.removeEventListener('input', onInput);
       filter.removeEventListener('keydown', onKey);
       list.removeEventListener('click', onClick);
       list.removeEventListener('mousedown', keepFocus);
+      doc.removeEventListener('pointerdown', onPress);
     },
   };
 }
